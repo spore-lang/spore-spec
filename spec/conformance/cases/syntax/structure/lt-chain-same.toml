@@ -1,0 +1,5 @@
+id = "syntax-lt-chain-same"
+left = "lt-chain.sp"
+right = "lt-chain-left-paren.sp"
+same = true
+rules = ["G-precedence"]

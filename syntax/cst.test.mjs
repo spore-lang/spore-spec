@@ -1,0 +1,952 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import { createParser, parse } from "./cst.mjs";
+
+const grammar = readFileSync(new URL("../spec/grammar/spore.ohm", import.meta.url), "utf8");
+test("source budgets are per projection and diagnostics use UTF-8 byte offsets", () => {
+  const parser = createParser(grammar);
+  const source = 'static 名 = "🌿";';
+  const match = parser.match(source, "Module");
+  assert.ok(match.accepted);
+  assert.throws(() => match.sourceTree({ maxNodes: 1 }), /node budget/);
+  assert.throws(() => match.sourceTree({ maxDepth: 1 }), /depth budget/);
+  const tree = match.sourceTree();
+  assert.deepEqual([tree.kind, tree.start, tree.end], ["Module", 0, Buffer.byteLength(source)]);
+  assert.deepEqual(match.shape(), parse(source, grammar, "Spore", true).tree);
+  const unfinished = source + " static x =";
+  const failure = parser.match(unfinished);
+  assert.equal(failure.accepted, false);
+  assert.equal(failure.diagnostic.start, Buffer.byteLength(unfinished));
+  assert.equal(failure.diagnostic.end, failure.diagnostic.start);
+});
+
+const recognize = (source) => parse(source, grammar);
+const shape = (source) => {
+  const parsed = parse(source, grammar, "Spore", true);
+  assert.ok(parsed.accepted, parsed.message);
+  return parsed.tree;
+};
+function nodes(node) {
+  return typeof node === "object" && node !== null ? [node, ...(node.c ?? []).flatMap(nodes)] : [];
+}
+const value = (source) => nodes(shape(source)).find((node) => node.n === "Initializer").c[1];
+
+test("associated function heads keep the owner and operation as distinct names", () => {
+  const parser = createParser(grammar);
+  for (const head of ["fn", "pub primitive fn"]) {
+    const source = head + "@<u> Example.keep[A: Type@<u>](p: A) -> A;";
+    const match = parser.match(source);
+    assert.ok(match.accepted, match.message);
+    const binder = nodes(match.cst()).find((node) => node.n === "AssociatedNameBinder");
+    assert.deepEqual(
+      binder.c.filter((node) => node.n === "ident").map((node) => node.t),
+      ["Example", "keep"],
+    );
+    const visit = (node) =>
+      node.kind === "AssociatedNameBinder" ? node : node.children?.map(visit).find(Boolean);
+    const { start, end } = visit(match.sourceTree());
+    assert.equal(source.slice(start, end), "@<u> Example.keep[A: Type@<u>]");
+  }
+  assert.equal(parser.match("fn outer.Example.keep() {}").accepted, false);
+});
+
+const stdlib = new URL("../spec/stdlib/", import.meta.url);
+
+function readModule(file, parser) {
+  const source = readFileSync(new URL(file, stdlib), "utf8");
+  const match = parser.match(source);
+  assert.ok(match.accepted, `${file}: ${match.diagnostic?.message}`);
+  return match.cst();
+}
+
+const identifiers = (parts) => parts.filter((node) => node.n === "ident").map((node) => node.t);
+
+test("an import path keeps each dot with the name it selects", () => {
+  const path = nodes(shape("pub import builtin.eq.Eq;")).find((node) => node.n === "ScopePath");
+  const [root, ...steps] = path.c;
+  assert.equal(root.t, "builtin");
+  assert.deepEqual(
+    steps.map((step) => [step.c[0], step.c[1].t]),
+    [
+      [".", "eq"],
+      [".", "Eq"],
+    ],
+  );
+});
+
+function moduleBindings(tree) {
+  const declarations = new Map();
+  const imports = new Map();
+  for (const item of tree.c) {
+    const parts = nodes(item);
+    const declaration = item.c[0];
+    if (declaration.n === "ImportDecl") {
+      const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
+      const visibility = declaration.c.find((node) => node.n === "Visibility");
+      imports.set(
+        path.join("."),
+        visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
+      );
+    } else {
+      const binder = parts.find((node) => ["NameBinder", "AssociatedNameBinder"].includes(node.n));
+      if (binder) declarations.set(identifiers(binder.c).join("."), parts);
+    }
+  }
+  return { declarations, imports };
+}
+
+test("standard library modules own their primitives and the root re-exports their names", () => {
+  const parser = createParser(grammar);
+  const primitiveOwners = {
+    "builtin.sp": ["Type", "Unit"],
+    "builtin/eq.sp": ["Eq", "recursor", "refl"],
+    "builtin/path.sp": ["to_eq"],
+  };
+  const files = readdirSync(stdlib, { recursive: true })
+    .filter((name) => name.endsWith(".sp"))
+    .map((name) => name.replaceAll("\\", "/"));
+  for (const file of files) {
+    const tree = readModule(file, parser);
+    const { declarations } = moduleBindings(tree);
+    const primitives = [...declarations]
+      .filter(([, parts]) => parts.some((node) => node.n === "primitiveKw"))
+      .map(([name]) => name)
+      .toSorted();
+    assert.deepEqual(primitives, primitiveOwners[file] ?? [], file);
+    assert.equal(nodes(tree).filter((node) => node.n === "primitiveKw").length, primitives.length);
+  }
+  const root = moduleBindings(readModule("builtin.sp", parser));
+  const eq = moduleBindings(readModule("builtin/eq.sp", parser));
+  const path = moduleBindings(readModule("builtin/path.sp", parser));
+  assert.deepEqual(
+    root.imports,
+    new Map([
+      ["builtin.eq", "pub"],
+      ["builtin.path", "pub"],
+      ["builtin.eq.Eq", "pub"],
+      ["builtin.path.Path", "pub"],
+    ]),
+  );
+  assert.deepEqual(path.imports, new Map([["builtin.eq.Eq", "private"]]));
+  assert.equal(eq.imports.size, 0);
+  for (const [module, name] of [
+    [eq, "Eq"],
+    [eq, "refl"],
+    [path, "Path"],
+    [path, "refl"],
+  ]) {
+    assert.ok(
+      module.declarations.get(name).some((node) => node.n === "pubKw"),
+      name,
+    );
+    assert.ok(!root.declarations.has(name), name);
+  }
+  for (const name of ["transport", "compose"]) {
+    assert.ok(eq.declarations.has(name) && path.declarations.has(name), name);
+    assert.ok(!root.declarations.has(name), name);
+  }
+});
+
+test("builtin.eq derives transport independently of the path bridge", () => {
+  const eq = readModule("builtin/eq.sp", createParser(grammar));
+  assert.ok(!identifiers(nodes(eq)).some((name) => ["path", "Path", "to_eq"].includes(name)));
+  const { declarations } = moduleBindings(eq);
+  for (const [name, family, explicit] of [
+    ["recursor", "C", ["base", "h"]],
+    ["transport", "P", ["h", "pa"]],
+  ]) {
+    const parts = declarations.get(name);
+    const parameterNames = (group, binding) => {
+      const parameters = parts.find((node) => node.n === group);
+      const list = nodes(parameters).find((node) => node.n === "NonemptyListOf");
+      return list.c
+        .filter((node) => node.n === binding)
+        .map((node) => nodes(node.c[0]).find((token) => token.n === "ident").t);
+    };
+    assert.deepEqual(
+      parameterNames("GenericParams", "GenericParam"),
+      ["A", "a", "b", family],
+      name,
+    );
+    assert.deepEqual(parameterNames("TypedParams", "DeclaredParam"), explicit, name);
+  }
+  const body = declarations.get("transport").find((node) => node.n === "BlockExpr");
+  assert.ok(nodes(body).some((node) => node.n === "ident" && node.t === "recursor"));
+});
+
+test("explicit holes remain distinct from blocks, names and inference holes", () => {
+  const source = "fn choose(x: A) -> @{} { @{}(x, @{}, @{}, @{}, _) }";
+  const tree = nodes(shape(source));
+  assert.deepEqual(
+    tree.filter((node) => node.n === "explicitHole").map((node) => node.t),
+    Array(5).fill("@{}"),
+  );
+  assert.equal(tree.filter((node) => node.n === "underscore").length, 1);
+  assert.equal(tree.filter((node) => node.n === "BlockExpr").length, 1);
+  assert.notDeepEqual(shape("static x = @{};"), shape("static x = _;"));
+  assert.deepEqual(shape("static x = (@{});"), shape("static x = @{};"));
+  for (const invalidSource of [
+    "static x = ? name;",
+    "static x = ? # label\nname;",
+    "static x = ?if;",
+    "static x = ?_;",
+    "static x = ?;",
+    "static x = ?name;",
+    "static x = @{name};",
+    "static x = @{42};",
+    "static x = @{ };",
+    "static x = @ {};",
+    "static x = @{# content\n};",
+    "static x = @{{}};",
+    "static x = Type@<@{}>;",
+    "static x = p@(@{});",
+    "fn f(x: A) -> B { match x { @{} => value } }",
+    'prefix: 70 "?" => f;',
+  ])
+    assert.equal(recognize(invalidSource).accepted, false, invalidSource);
+  assert.ok(recognize('prefix: 70 "??" => f; static x = ??value;').accepted);
+});
+
+test("impl declarations retain endpoints and completion bodies without binding a type name", () => {
+  const tree = nodes(
+    shape(`
+    impl A <: B;
+    impl B :> A { method render() -> Str { self.text } };
+    impl@<u>[T: Type@<u>] F[T] <: G[T];
+  `),
+  );
+  const declarations = tree.filter((node) => node.n === "RelationDecl");
+  assert.equal(declarations.length, 3);
+  assert.equal(nodes(declarations[0]).filter((node) => node.n === "NameBinder").length, 0);
+  assert.equal(nodes(declarations[1]).filter((node) => node.n === "MethodDecl").length, 1);
+  assert.equal(nodes(declarations[2]).filter((node) => node.n === "LevelParams").length, 1);
+  assert.equal(nodes(declarations[2]).filter((node) => node.n === "GenericParams").length, 1);
+  assert.notDeepEqual(shape("impl A <: B;"), shape("impl A :> B;"));
+});
+
+test("impl is required only for independent relation declarations", () => {
+  for (const source of [
+    "A <: B;",
+    "B :> A;",
+    "A <: B {};",
+    "[T: Type] F[T] <: G[T];",
+    "@<u>[T: Type@<u>] F[T] <: G[T];",
+    "impl A <: B",
+    "impl A <: B {}",
+    "static impl = 1;",
+    'static x = impl"text";',
+    "impl F: C;",
+  ])
+    assert.equal(recognize(source).accepted, false, source);
+  const tree = nodes(
+    shape(`
+    fn relation[T <: Base](value: T) { impl Local <: Base; T <: Base }
+    type Vec[A, n: Nat] { cases { case Nil <: Vec[A, zero]; } }
+    static proof: (Local <: Base) = evidence;
+    static impl_value = 1;
+    static implementation = impl_value;
+  `),
+  );
+  assert.equal(tree.filter((node) => node.n === "RelationDecl").length, 1);
+  assert.equal(tree.filter((node) => node.n === "CaseDecl").length, 1);
+});
+
+test("level binders precede names while level arguments remain on references", () => {
+  const definition = "fn@<u, v> keep[A: Type@<u>, B: Type@<v>](x: A) -> A { x }";
+  const tree = nodes(shape(definition));
+  const binder = tree.find((node) => node.n === "NameBinder");
+  assert.deepEqual(
+    binder.c.map((node) => node.n),
+    ["LevelParams", "ident", "GenericParams"],
+  );
+  assert.equal(binder.c[1].t, "keep");
+  assert.deepEqual(
+    nodes(binder.c[0])
+      .filter((node) => node.n === "ident")
+      .map((node) => node.t),
+    ["u", "v"],
+  );
+  assert.equal(tree.filter((node) => node.n === "LevelArgs").length, 2);
+  assert.deepEqual(
+    shape(definition),
+    shape(
+      "fn # keyword\n @<u, # level\n v> # name\n keep[A: Type@<u>, B: Type@<v>](x: A) -> A { x }",
+    ),
+  );
+  for (const source of [
+    "type@<u> T[A: Type@<u>] { field@<v> map[B: Type@<v>]: B -> B; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
+    "static@<u> value[A: Type@<u>]: A -> A = x => x;",
+    "fn f() { let@<u> id[A: Type@<u>] = (x: A) => x; id@<0>[Int](1) }",
+    "axiom fn@<u> refl[A: Type@<u>](x: A) -> (x ~= x);",
+    "static record = T { @<u> map[A: Type@<u>]: (x: A) => x };",
+    "impl@<u>[A: Type@<u>] F[A] <: G[A]; @<u>[A: Type@<u>] F[A]: C[A];",
+  ])
+    assert.ok(recognize(source).accepted, source);
+  const call = nodes(shape("static result = keep@<0, v + 1>[A, B](x);"));
+  assert.equal(call.filter((node) => node.n === "LevelParams").length, 0);
+  assert.equal(call.filter((node) => node.n === "LevelArgs").length, 1);
+});
+
+test("old declaration positions and non-name level binders are rejected", () => {
+  for (const source of [
+    "fn f<u>(x: A) { x }",
+    "fn f@<u>(x: A) { x }",
+    "type T<u>;",
+    "type T@<u>;",
+    "type T { field f<u>: A; }",
+    "static record = T { f<u>[A]: x };",
+    "static record = T { f@<u>[A]: x };",
+    "impl<u>[A] F[A] <: G[A];",
+    "fn@<0> f() { 0 }",
+    "fn@<_> f() { 0 }",
+    "fn@<u + 1> f() { 0 }",
+    "fn@<> f() { 0 }",
+    "module@<u> M;",
+  ])
+    assert.equal(recognize(source).accepted, false, source);
+});
+
+test("list literals retain empty, singleton, and nested element boundaries", () => {
+  assert.deepEqual(value("static xs = [];"), { n: "ListLiteral", c: [] });
+  assert.deepEqual(value("static xs = [1];"), {
+    n: "ListLiteral",
+    c: [{ n: "numberLiteral", t: "1", c: [] }],
+  });
+  const nested = value("static xs = [[], [1, 2]];");
+  assert.equal(nested.n, "ListLiteral");
+  assert.deepEqual(
+    nested.c.map((child) => [child.n, child.c.length]),
+    [
+      ["ListLiteral", 0],
+      ["ListLiteral", 2],
+    ],
+  );
+  assert.deepEqual(shape("static xs = [[], [1, 2]];"), shape("static xs = ([[], [1, 2,],]);"));
+  assert.notDeepEqual(shape("static xs = [];"), shape("static xs = ();"));
+  assert.notDeepEqual(shape("static xs = [1];"), shape("static xs = 1;"));
+});
+
+test("list literals compose with calls, operators, and generic arguments", () => {
+  const list = value("static xs = [f(1, 2), 3 + 4 * 5];");
+  assert.equal(list.c.length, 2);
+  assert.equal(list.c[0].n, "StructuralTrailer_call");
+  assert.equal(list.c[1].n, "Infix");
+  assert.equal(list.c[1].c[2].n, "Infix");
+  const generic = value("static xs = F[[1, 2]];");
+  assert.equal(generic.n, "StructuralTrailer_generic");
+  assert.equal(generic.c.length, 2);
+  assert.equal(generic.c[1].n, "ListLiteral");
+  assert.notDeepEqual(shape("static xs = F[[1, 2]];"), shape("static xs = F[1, 2];"));
+  for (const source of [
+    "static xs = [,];",
+    "static xs = [1,,2];",
+    "static xs = [1 2];",
+    "static xs = [1;2];",
+    "static xs = [1, ...tail];",
+    "static xs = [1, 2;",
+    "static xs = f[];",
+    "fn f(xs: List[Int]) { match xs { [] => 0, _ => 1 } }",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
+});
+
+test("let is local to executable blocks and instance members require type scopes", () => {
+  const contexts = [
+    ["module root", (item) => item, false, false],
+    ["nested module", (item) => `module helpers { ${item} }`, false, false],
+    ["type", (item) => `type T { ${item} }`, false, true],
+    ["type with cases", (item) => `type T { cases {} ${item} }`, false, true],
+    ["branch type", (item) => `type T { cases { case C { ${item} } } }`, false, true],
+    ["relation", (item) => `impl A <: B { ${item} };`, false, true],
+    ["function body", (item) => `fn f() { ${item} 0 }`, true, false],
+    ["method body", (item) => `type T { method f() { ${item} 0 } }`, true, false],
+    ["initializer block", (item) => `static value = { ${item} 0 };`, true, false],
+  ];
+  // These are recognition checks. S-primitive checks the originating module after parsing.
+  for (const [name, wrap, local, instance] of contexts) {
+    for (const [item, expected] of [
+      ["let x = 1;", local],
+      ["let x: Int;", local],
+      ["let (let x, _) = pair;", local],
+      ["pub let x = 1;", false],
+      ["field x: Int;", instance],
+      ["pub field x: Int = 1;", instance],
+      ["method f() -> Int;", instance],
+      ["pub method f() { 1 }", instance],
+      ["field same: (x: Int) -> (x == x);", instance],
+      ["pub method same() -> (1 == 1) { proof }", instance],
+      ["axiom static witness: (1 ~= 1);", true],
+      ["pub axiom fn reflexive[A](x: A) -> (x ~= x);", true],
+      ["primitive static truth: Bool;", true],
+      ["pub primitive fn negate(x: Bool) -> Bool;", true],
+      ["static x = 1;", true],
+      ["fn identity(x: Int) { x }", true],
+      ["type Inner;", true],
+      ["module inner;", true],
+    ]) {
+      assert.equal(recognize(wrap(item)).accepted, expected, `${name}: ${item}`);
+    }
+  }
+});
+
+test("nested declarations establish their own scope while their expressions allow local lets", () => {
+  const parsed = recognize(`
+    module outer {
+      type Box {
+        module helpers { static limit = { let n = 1; n }; }
+        field value: Int = { let n = helpers.limit; n };
+        fn make() { let n = helpers.limit; Box { value: n } }
+        method get() { let n = self.value; n }
+      }
+    }
+    static next = { let x = 1; { let y = x; y } };
+  `);
+  assert.ok(parsed.accepted, parsed.message);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "LetDecl").length, 6);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
+  for (const source of [
+    "fn f() { module inner { let x = 1; } 0 }",
+    "fn f() { type Inner { let x = 1; } 0 }",
+    "type T { module inner { field x: Int; } }",
+    "type T { module inner { method f() { 1 } } }",
+    "type T { module inner { field proof: (1 == 1); } }",
+    "type T { fn f() { field x: Int; 0 } }",
+    "type T { method f() { method proof() -> (1 == 1) { builtin.eq.refl(1) } 0 } }",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
+});
+
+test("container semicolons are empty definitions and preserve headers", () => {
+  for (const head of ["type T", "module M", "pub type@<u> T[A: Type@<u>]: Structure[A]"]) {
+    assert.deepEqual(shape(`${head};`), shape(`${head} {}`));
+    assert.notDeepEqual(recognize(`${head};`).tree, recognize(`${head} {}`).tree);
+  }
+  assert.deepEqual(
+    shape("type T { cases { case C[A]; } }"),
+    shape("type T { cases { case C[A] {} } }"),
+  );
+  assert.notDeepEqual(shape("type T { cases {} }"), shape("type T;"));
+  assert.notDeepEqual(shape("type T;"), shape("static T = ();"));
+});
+
+test("type values use ordinary bindings and declarations retain missing definitions", () => {
+  for (const source of [
+    "type T = Int;",
+    "pub type T[A] = F[A];",
+    "module M = Other;",
+    "type T { cases { case C = Other; } }",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
+  const parsed = recognize(
+    "static T = Int; pub static Exported = T; static x: Int; static y: Int; fn f() -> Int;",
+  );
+  assert.ok(parsed.accepted, parsed.message);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "Initializer").length, 2);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "TypeDecl").length, 0);
+  assert.notDeepEqual(shape("static x: Int;"), shape("static x: Int = 0;"));
+});
+
+test("fn definitions require result blocks and declarations retain their annotation", () => {
+  for (const head of [
+    "fn f(x: Int)",
+    "fn f(x: Int) -> Int",
+    "pub fn@<u> f[A: Type@<u>](x: A) -> A",
+  ]) {
+    const parsed = recognize(`${head} { x } static after = f(1);`);
+    assert.ok(parsed.accepted, parsed.message);
+    assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
+    assert.equal(nodes(parsed.tree).filter((node) => node.n === "BlockExpr").length, 1);
+    assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
+    for (const body of ["= x;", "= { x };", "\n# body\n= x;"]) {
+      assert.equal(recognize(`${head} ${body}`).accepted, false, `${head} ${body}`);
+    }
+  }
+  const declaration = recognize("fn f(x: Int) -> Int;");
+  assert.ok(declaration.accepted, declaration.message);
+  assert.equal(nodes(declaration.tree).filter((node) => node.n === "BlockExpr").length, 0);
+  for (const source of ["fn f(x: Int);", "fn f(x: Int) {}", "fn f(x: Int) { x; }"]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
+});
+
+test("source modifiers retain the declaration kind, signature and visibility", () => {
+  const parser = createParser(grammar);
+  for (const source of ["axiom", "primitive"]) {
+    for (const visibility of ["", "pub ", "pub(package.internal) "]) {
+      for (const [kind, signature] of [
+        ["function", "fn@<u> f[A: Type@<u>](x: A,) -> A;"],
+        ["value", "static@<u> t[A: Type@<u>]: A -> A;"],
+      ]) {
+        const input = visibility + source + " " + signature;
+        const parsed = parser.match(input);
+        assert.ok(parsed.accepted, input);
+        const [item] = parsed.sourceTree().children;
+        const declaration = visibility ? item.children[1] : item;
+        if (visibility) assert.equal(item.children[0].kind, "Visibility");
+        assert.ok(nodes(parsed.cst()).some((node) => node.n === "ModifiedDecl_" + kind));
+        const semanticKind = source === "axiom" ? "Axiom" : "Primitive";
+        assert.equal(declaration.kind, semanticKind + "Decl");
+        const [modifier] = declaration.children;
+        assert.equal(modifier.kind, "SourceModifier");
+        assert.equal(input.slice(modifier.start, modifier.end), source);
+        const signatureNode = declaration.children.at(-2);
+        assert.equal(signatureNode.kind, semanticKind + "Signature_" + kind);
+        const parameters = signatureNode.children.filter((node) => node.kind === "TypedParams");
+        assert.equal(parameters.length, kind === "function" ? 1 : 0);
+      }
+    }
+    for (const type of ["if flag { A } else { B }", "{ let T = Type; T }", "R { value: x }.Type"]) {
+      for (const signature of ["static p:", "fn p() ->"]) {
+        const input = source + " " + signature + " " + type + "; static after = 1;";
+        const parsed = parser.match(input);
+        assert.ok(parsed.accepted, input);
+        assert.equal(nodes(parsed.cst()).filter((node) => node.n === "StaticDecl").length, 1);
+      }
+    }
+  }
+  assert.notDeepEqual(shape("axiom static p: P;"), shape("axiom fn p() -> P;"));
+  assert.notDeepEqual(shape("axiom static p: P;"), shape("primitive static p: P;"));
+  assert.notDeepEqual(shape("axiom fn p() -> P;"), shape("fn p() -> P;"));
+  assert.notDeepEqual(shape("axiom fn p() -> P;"), shape("axiom fn p(x: ()) -> P;"));
+});
+
+test("a source modifier requires one complete fn or static signature", () => {
+  const parser = createParser(grammar);
+  for (const source of ["axiom", "primitive"]) {
+    for (const tail of [
+      "p: P;",
+      "p() -> P;",
+      "@<u> p: Type@<u>;",
+      "fn p;",
+      "fn p();",
+      "fn p(x) -> P;",
+      "static p;",
+      "fn p() -> P",
+      "static p: P",
+      "static p: P = proof;",
+      "static p = proof;",
+      "fn p() -> P { proof }",
+      "fn p() -> P = proof;",
+      "static (p, q): P;",
+      "pub fn p() -> P;",
+      "axiom fn p() -> P;",
+      "primitive static p: P;",
+      "let p: P;",
+      "field p: P;",
+      "method p() -> P;",
+      "type T;",
+    ]) {
+      const input = source + " " + tail;
+      assert.equal(parser.match(input).accepted, false, input);
+    }
+    for (const input of [
+      "static " + source + " = 1;",
+      "static text = " + source + '"text";',
+      "fn f() { " + source + " let p: P; p }",
+      "type T { " + source + " field p: P; }",
+      "type T { cases { " + source + " static p: P; } }",
+      "T: C { " + source + " fn p() -> P; };",
+    ]) {
+      assert.equal(parser.match(input).accepted, false, input);
+    }
+  }
+});
+
+test("refinement expressions preserve grouping, precedence and declaration boundaries", () => {
+  assert.deepEqual(shape("static T = A when p;"), shape("static T = (A when p);"));
+  assert.deepEqual(shape("static T = A -> B when p;"), shape("static T = (A -> B) when p;"));
+  assert.notDeepEqual(shape("static T = A -> B when p;"), shape("static T = A -> (B when p);"));
+  assert.deepEqual(shape("type T: A when p {}"), shape("type T: (A when p) {}"));
+  const source =
+    "type T: A when predicate { field value: Int; } fn f(x: A when p) -> A when q { x } static next = F[(A when p)];";
+  const parsed = recognize(source);
+  assert.ok(parsed.accepted, parsed.message);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
+});
+
+test("type and case replace the inductive modifier without reserving its old spelling", () => {
+  for (const source of [
+    "pub type T { cases {} }",
+    "type T { cases { case\n# boundary\nC; } }",
+    "type T { type Nested { cases {} } }",
+    "static inductive = 1; static law = 2; static inductiveness = 3;",
+    'static text = inductive"text";',
+  ]) {
+    assert.ok(recognize(source).accepted, source);
+  }
+  for (const source of [
+    "inductive module M;",
+    "inductive type T;",
+    "inductive fn f() { 1 }",
+    "inductive inductive type T;",
+    "inductive pub type T;",
+    "static case = 1;",
+    'static text = case"text";',
+    "type Child <: Parent;",
+    "type Parent :> Child;",
+    "type T { law p -> P; }",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
+});
+
+test("explicit fields keep declaration, parameter and construction roles distinct", () => {
+  const parsed = recognize(
+    "type Box { pub field data: Int; field apply[A]: A -> A = x => x; fn keep(value: Int) -> Int { value } } static box = Box { data: 1 };",
+  );
+  assert.ok(parsed.accepted, parsed.message);
+  const fields = nodes(parsed.tree).filter((node) => node.n === "InstanceField");
+  assert.equal(fields.length, 2);
+  assert.deepEqual(
+    fields.map(
+      (node) =>
+        nodes(node)
+          .find((child) => child.n === "NameBinder")
+          .c.find((child) => child.n === "ident").t,
+    ),
+    ["data", "apply"],
+  );
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "DeclaredParam").length, 1);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "FieldInit").length, 1);
+  const membership = recognize("type Box { data: Int; }");
+  assert.ok(membership.accepted); // Unknown targets are rejected by static checking.
+  assert.equal(nodes(membership.tree).filter((node) => node.n === "InstanceField").length, 0);
+  assert.equal(nodes(membership.tree).filter((node) => node.n === "MembershipDecl").length, 1);
+});
+
+test("cases preserve explicit emptiness and nested case declarations", () => {
+  const tree = shape(
+    "type T { cases {} cases { pub case A: Kind.Left; case B { cases { case Leaf; } } } type Helper; }",
+  );
+  assert.equal(nodes(tree).filter((node) => node.n === "CasesBlock").length, 3);
+  assert.equal(nodes(tree).filter((node) => node.n === "TypeDecl").length, 2);
+  assert.equal(nodes(tree).filter((node) => node.n === "CaseDecl").length, 3);
+  assert.deepEqual(nodes(tree).find((node) => node.n === "CasesBlock").c, ["cases"]);
+  assert.notDeepEqual(shape("type T { cases { case A; } }"), shape("type T { type A; }"));
+  for (const source of [
+    "static sealed = 2;",
+    "type T { cases {} cases {} }",
+    "pub cases { case A; }",
+  ]) {
+    assert.ok(recognize(source).accepted, source); // Ownership and visibility are static checks.
+  }
+});
+
+test("branch headers preserve membership, relation direction and family indices", () => {
+  const source =
+    "type Vec[A: Type, n: Nat] { cases { case Nil <: Vec[A, Zero {}]; case Reused :> Existing; case Classified: Kind.Left; } } static next = 1;";
+  const tree = shape(source);
+  const branches = nodes(tree).find((node) => node.n === "CasesBlock");
+  assert.equal(nodes(branches).filter((node) => node.n === "CaseDecl").length, 3);
+  assert.equal(nodes(branches).filter((node) => node.n === "CaseRelation").length, 3);
+  assert.equal(nodes(tree).filter((node) => node.n === "StaticDecl").length, 1);
+  assert.notDeepEqual(
+    shape("type T { cases { case C <: Base; } }"),
+    shape("type T { cases { case C :> Base; } }"),
+  );
+  for (const declaration of [
+    "let C = Base;",
+    "static C = Base;",
+    "field x: Int;",
+    "module M;",
+    "fn f() { 1 }",
+    "type C = Base;",
+    "case C -> T;",
+  ]) {
+    assert.equal(recognize(`type T { cases { ${declaration} } }`).accepted, false, declaration);
+  }
+});
+
+test("cases are transparent to enclosing operator fixities", () => {
+  assert.ok(
+    shape(
+      'type T { cases { case A: X ++ Y; case B: X ++ Y { infixr:70 "++" => inner; } } infixl:60 "++" => outer; }',
+    ),
+  );
+  assert.throws(
+    () => shape('type T { cases { case A { infixl:60 "++" => inner; } case B: X ++ Y; } }'),
+    /undeclared operator/,
+  );
+});
+
+test("pattern bindings require let and nullary constructors retain braces", () => {
+  const parsed = recognize(
+    "static result = match input { let true => 0, let false => 1, let Name => 2, Name {} => 3, _ => 4 };",
+  );
+  assert.ok(parsed.accepted, parsed.message);
+  const bindings = nodes(parsed.tree).filter((node) => node.n === "Pattern_binding");
+  assert.deepEqual(
+    bindings.map((node) => nodes(node).find((child) => child.n === "ident").t),
+    ["true", "false", "Name"],
+  );
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "Pattern_wildcard").length, 1);
+  assert.equal(nodes(parsed.tree).filter((node) => node.n === "Pattern_record").length, 1);
+  for (const pattern of ["x", "true", "R { x }", "R { x: x }"]) {
+    assert.equal(recognize(`static result = match input { ${pattern} => 0 };`).accepted, false);
+  }
+});
+
+test("if conditions preserve ordered pattern bindings and Boolean conditions", () => {
+  const parsed = recognize(
+    "static result = if Option.Some { value: let x } = input, ready, let y = f(x) { y } else { fallback };",
+  );
+  assert.ok(parsed.accepted, parsed.message);
+  const conditions = nodes(
+    shape(
+      "static result = if Option.Some { value: let x } = input, ready, let y = f(x) { y } else { fallback };",
+    ),
+  ).filter((node) => node.n.startsWith("Condition_"));
+  assert.deepEqual(
+    conditions.map((node) => node.n),
+    ["Condition_match", "Condition_boolean", "Condition_match"],
+  );
+  for (const condition of ["x = input", "case let x = input", "ready,", ",ready"]) {
+    assert.equal(recognize(`static result = if ${condition} { 1 } else { 0 };`).accepted, false);
+  }
+});
+
+test("literal tokens preserve exponents, suffixes, whitespace and escapes", () => {
+  const source =
+    'static a = 1e-3em; static b = 1e - 3; static c = 1em2e3; static d = 0xFFu8; static text = sql"a  # b\n\\q";';
+  const parsed = recognize(source);
+  assert.ok(parsed.accepted, parsed.message);
+  assert.deepEqual(
+    nodes(parsed.tree)
+      .filter((node) => node.n === "numberLiteral")
+      .map((node) => node.t),
+    ["1e-3em", "1e", "3", "1em2e3", "0xFFu8"],
+  );
+  assert.equal(nodes(parsed.tree).find((node) => node.n === "stringLiteral").t, 'sql"a  # b\n\\q"');
+});
+
+test("prefix binding powers can be lower than infix binding powers", () => {
+  const declarations = 'prefix:70 "-" => negate; infixr:80 "**" => power;';
+  const weak = value(`${declarations} static x = -a ** b;`);
+  assert.equal(weak.n, "Prefix");
+  assert.equal(weak.c[1].n, "Infix");
+  const strong = value(`${declarations.replace("70", "90")} static x = -a ** b;`);
+  assert.equal(strong.n, "Infix");
+  assert.equal(strong.c[0].n, "Prefix");
+});
+
+test("prefix and infix registrations are independent", () => {
+  const tree = value('prefix:90 "++" => prepare; infixl:60 "++" => append; static x = a ++ ++ b;');
+  assert.equal(tree.n, "Infix");
+  assert.equal(tree.c[1].t, "++");
+  assert.equal(tree.c[2].n, "Prefix");
+  assert.throws(
+    () => shape('infixl:60 "++" => append; static x = ++ a;'),
+    /undeclared operator: prefix/,
+  );
+});
+
+test("fixities are collected per scope without leaking across containers", () => {
+  assert.ok(shape('static x = a ++ b; infixl:60 "++" => append;'));
+  assert.ok(shape('infixl:60 "++" => append; module M { static x = a ++ b; }'));
+  assert.throws(
+    () => shape('module M { infixl:60 "++" => append; } static x = a ++ b;'),
+    /undeclared operator/,
+  );
+  assert.throws(
+    () => shape('static x = { infixl:60 "++" => append; a ++ b }; static y = a ++ b;'),
+    /undeclared operator/,
+  );
+  assert.throws(() => shape('type T: A ++ B { infixl:60 "++" => append; }'), /undeclared operator/);
+});
+
+test("local fixities shadow outer declarations", () => {
+  for (const container of ["module inner", "type Inner", "impl A <: B"]) {
+    const end = container === "impl A <: B" ? ";" : "";
+    const tree = shape(
+      `infixl:60 "++" => append; ${container} { infixr:60 "++" => append; static x = a ++ b ++ c; }${end} static y = a ++ b ++ c;`,
+    );
+    const values = nodes(tree)
+      .filter((node) => node.n === "Initializer")
+      .map((node) => node.c[1]);
+    assert.equal(values[0].c[2].n, "Infix");
+    assert.equal(values[1].c[0].n, "Infix");
+  }
+  const tree = shape(
+    'infixl:60 "++" => append; fn f() { infixr:60 "++" => append; let x = a ++ b ++ c; x } static y = a ++ b ++ c;',
+  );
+  const values = nodes(tree)
+    .filter((node) => node.n === "Initializer")
+    .map((node) => node.c[1]);
+  assert.equal(values[0].c[2].n, "Infix");
+  assert.equal(values[1].c[0].n, "Infix");
+});
+
+test("fixed relations and duplicate registrations cannot be redefined", () => {
+  for (const op of ["==", "~=", "<:", ":>"]) {
+    const source = `infixl:90 "${op}" => custom;`;
+    assert.ok(recognize(source).accepted);
+    assert.throws(() => shape(source), /reserved operator/);
+  }
+  assert.throws(
+    () => shape('infixl:60 "++" => f; infixr:70 "++" => g;'),
+    /conflicting operator declarations/,
+  );
+});
+
+test("same-precedence conflicts require parentheses even through weak prefixes", () => {
+  for (const expr of [
+    "a ~= b ~= c",
+    "a == b == c",
+    "a == b ~= c",
+    "a <: b :> c",
+    "a ~= - b ~= c",
+  ]) {
+    const source = `prefix:10 "-" => negate; static x = ${expr};`;
+    assert.ok(recognize(source).accepted);
+    assert.throws(() => shape(source), /explicit parentheses/);
+  }
+  const declarations =
+    'prefix:10 "-" => negate; infixl:60 "++" => append; infixr:60 "**" => power;';
+  assert.throws(() => shape(`${declarations} static x = a ++ -b ** c;`), /explicit parentheses/);
+  assert.ok(shape(`${declarations} static x = a ++ (-b ** c);`));
+  assert.ok(shape(`${declarations} static x = a ++ b == c ** d;`));
+  assert.ok(shape("static x = (a ~= b) ~= c;"));
+});
+
+test("recognition preserves unresolved operator roles", () => {
+  const parsed = recognize("static x = a ++ ++ b;");
+  assert.ok(parsed.accepted);
+  const operators = nodes(parsed.tree).filter((node) => ["prefixOp", "infixOp"].includes(node.n));
+  assert.deepEqual(
+    operators.map((node) => [node.n, node.t]),
+    [
+      ["infixOp", "++"],
+      ["prefixOp", "++"],
+    ],
+  );
+  assert.throws(() => shape("static x = a ++ ++ b;"), /undeclared operator/);
+});
+
+test("operator priorities retain the full natural number", () => {
+  assert.ok(shape('prefix:999999999999999999999999999 "-" => negate; static x = -a + b;'));
+});
+
+test("membership references an existing item and keeps its body separate from constructors", () => {
+  const declaration =
+    "type F[A]; F: C { pub static obj = X => F[X]; pub fn id[A](x: A) -> A { x } }; [A] F[A]: D[A]; static value: C = C { obj: X => F[X] };";
+  const tree = shape(declaration);
+  assert.equal(nodes(tree).filter((node) => node.n === "MembershipDecl").length, 2);
+  assert.equal(nodes(tree).filter((node) => node.n === "MembershipHead").length, 2);
+  assert.equal(nodes(tree).filter((node) => node.n === "FieldInit").length, 1);
+  const heads = nodes(tree).filter((node) => node.n === "MembershipHead");
+  assert.equal(nodes(heads[0]).filter((node) => node.n === "NameBinder").length, 0);
+  for (const source of [
+    "F: C {}",
+    "F: ;",
+    "F: C { field x: Int; };",
+    "F: C { method m() {} };",
+    "F: C { law p -> P; };",
+    "F: C { cases {} };",
+  ]) {
+    assert.ok(!recognize(source).accepted, source);
+  }
+});
+
+test("parameter-owned telescopes and tuple types retain their separate structures", () => {
+  for (const source of [
+    "fn twice(f[X]: (x:X) -> X, n:Int, s:String) { (f[Int](n), f[String](s)) }",
+    "fn apply(f[X:Type]: X -> X) { f[Unit](()) }",
+    "static use = (f[X:Type]: X -> X) => f[Unit](());",
+    "static Pair = (:A, :B); static Singleton = (:A,);",
+    "static Dependent = (A:Type, value:A);",
+  ]) {
+    assert.ok(recognize(source).accepted, source);
+  }
+  for (const source of [
+    "fn bad(f[]: A) { f }",
+    "fn bad(f[_]: A) { f }",
+    "fn bad(f[X]) { f }",
+    "static T = (:A);",
+    "static T = (:A,,);",
+    "static T = (:);",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
+  assert.notDeepEqual(shape("static x = (:A,);"), shape("static x = (A,);"));
+  assert.notDeepEqual(shape("static x = (:A,:B);"), shape("static x = (A,B);"));
+  assert.ok(nodes(shape("fn apply(f[X]: X -> X) { f }")).some((n) => n.n === "PolymorphicParam"));
+});
+
+test("boundaries stay inside their owning dimension type through grouping", () => {
+  const tree = value("static P = @i -> (@j -> A@[j = 0 => p@i])@[i = 0 => left];");
+  assert.equal(tree.n, "DimType");
+  assert.equal(tree.c[1].n, "DimType");
+  assert.equal(tree.c[2].n, "Boundary");
+  assert.equal(tree.c[1].c[2].n, "Boundary");
+  assert.equal(nodes(tree.c[2]).filter((n) => n.n === "FaceArm").length, 1);
+  assert.equal(nodes(tree.c[1].c[2]).filter((n) => n.n === "FaceArm").length, 1);
+  assert.deepEqual(
+    nodes(tree.c[2])
+      .filter((n) => n.n === "ident")
+      .map((n) => n.t),
+    ["i", "left"],
+  );
+  assert.deepEqual(
+    nodes(tree.c[1].c[2])
+      .filter((n) => n.n === "ident")
+      .map((n) => n.t),
+    ["j", "p", "i"],
+  );
+  for (const expression of [
+    "T@[i = 0 => a]",
+    "(@i -> A)@[i = 0 => a]",
+    "@i -> @j -> A@[j = 0 => a]@[i = 0 => p]",
+  ])
+    assert.equal(recognize(`static P = ${expression};`).accepted, false, expression);
+  // Names and overlap are static obligations; recognition must not guess them.
+  assert.ok(recognize("static P = @i -> A@[j = 0 => a, i = 0 => b];").accepted);
+});
+
+test("level groups belong to references while implicit applications accept computed values", () => {
+  const expression = value("static x = (p@i).map@<u>[A](x);");
+  assert.equal(expression.n, "StructuralTrailer_call");
+  const levels = expression.c[0].c[0];
+  assert.equal(levels.n, "StructuralTrailer_levels");
+  assert.equal(levels.c[0].n, "StructuralTrailer_member");
+  assert.equal(levels.c[0].c.at(-1).t, "map");
+  for (const source of ["p@i[A](x)", "f@<u>[A](x)@i", "f # levels\n@<u>[A](x)"])
+    assert.ok(recognize(`static x = ${source};`).accepted, source);
+  for (const source of ["p@i@<u>", "f@<u>@<v>", "(f)@<u>", "f[A]@<u>", "f(x)@<u>", "x.0@<u>"])
+    assert.equal(recognize(`static x = ${source};`).accepted, false, source);
+});
+
+test("dimension and face grammars have fixed operators and distinct term boundaries", () => {
+  for (const source of ["p@(i | j & ~k)", "@(i,j) -> A@[i = 0 | j = 1 => a, (i & j) = 0 => b]"])
+    assert.ok(recognize(`static x = ${source};`).accepted, source);
+  for (const source of [
+    "p@2",
+    "p@0abc",
+    "p@1_",
+    "p@_",
+    "p@~i",
+    "p@()",
+    "p@(f(x))",
+    "p@(i /\\ j)",
+    "p@(i \\/ j)",
+    "@i -> A@[i = j => a]",
+  ])
+    assert.equal(recognize(`static x = ${source};`).accepted, false, source);
+  assert.deepEqual(shape("static x = p@(i | j & ~k);"), shape("static x = p@(i | (j & (~k)) );"));
+});
+
+test("endpoint token boundaries do not consume following whitespace or keywords", () => {
+  for (const endpoint of ["0", "1"]) {
+    assert.deepEqual(
+      shape(`static x = p@${endpoint} when P;`),
+      shape(`static x = (p@${endpoint}) when P;`),
+    );
+    assert.ok(recognize(`static x = p@${endpoint} # comment\n when P;`).accepted);
+    assert.equal(recognize(`static x = p@${endpoint}name;`).accepted, false);
+  }
+});

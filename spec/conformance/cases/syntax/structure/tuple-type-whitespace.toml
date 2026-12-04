@@ -1,0 +1,5 @@
+id = "syntax-tuple-type-whitespace"
+left = "tuple-type-whitespace-left.sp"
+right = "tuple-type-whitespace-right.sp"
+same = true
+rules = ["G-tuples"]

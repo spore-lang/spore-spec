@@ -1,0 +1,1 @@
+type X[A] { field v: A; cases { case L; case R; } } type Z: X[Int].L { pub static v: Int = 1; field data: Str; } static z: Z = Z { data: "hello" }; static left: X[Int].L = X[Int].L { v: 1 }; static item: X[Int].L = Z;

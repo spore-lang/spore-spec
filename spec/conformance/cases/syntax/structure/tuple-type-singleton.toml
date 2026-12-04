@@ -1,0 +1,5 @@
+id = "syntax-tuple-type-singleton"
+left = "tuple-type-singleton-left.sp"
+right = "tuple-type-singleton-right.sp"
+same = false
+rules = ["G-tuples"]

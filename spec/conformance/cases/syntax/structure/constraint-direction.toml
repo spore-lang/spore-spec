@@ -1,0 +1,4 @@
+id = "syntax-constraint-direction"
+sources = ["constraint-direction-left.sp", "constraint-direction-right.sp"]
+same = false
+rules = ["G-parameter-constraints"]

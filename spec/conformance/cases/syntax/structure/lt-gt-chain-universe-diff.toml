@@ -1,0 +1,5 @@
+id = "syntax-lt-gt-chain-universe-diff"
+left = "lt-gt-chain.sp"
+right = "lt-gt-chain-universe.sp"
+same = false
+rules = ["G-postfix"]

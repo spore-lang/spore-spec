@@ -1,0 +1,4 @@
+id = "syntax-else-if-nesting"
+sources = ["else-if-nesting-left.sp", "else-if-nesting-right.sp"]
+same = false
+rules = ["G-if-match-subject"]

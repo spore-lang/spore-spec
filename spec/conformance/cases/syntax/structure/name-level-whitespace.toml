@@ -1,0 +1,5 @@
+id = "syntax-name-level-whitespace"
+left = "name-level-whitespace-left.sp"
+right = "name-level-whitespace-right.sp"
+same = true
+rules = ["G-dimension", "G-postfix"]

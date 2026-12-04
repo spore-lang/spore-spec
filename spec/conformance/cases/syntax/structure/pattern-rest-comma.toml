@@ -1,0 +1,5 @@
+id = "syntax-pattern-rest-comma"
+left = "pattern-rest-comma-left.sp"
+right = "pattern-rest-comma-right.sp"
+same = true
+rules = ["G-patterns"]

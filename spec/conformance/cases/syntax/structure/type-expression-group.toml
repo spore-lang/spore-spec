@@ -1,0 +1,5 @@
+id = "syntax-type-expression-group"
+left = "type-expression-group-left.sp"
+right = "type-expression-group-right.sp"
+same = true
+rules = ["G-expression-contexts"]

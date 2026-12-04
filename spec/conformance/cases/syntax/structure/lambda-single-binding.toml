@@ -1,0 +1,5 @@
+id = "syntax-lambda-single-binding"
+left = "lambda-single-binding-left.sp"
+right = "lambda-single-binding-right.sp"
+same = true
+rules = ["G-tuples"]

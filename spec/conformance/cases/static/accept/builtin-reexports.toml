@@ -1,0 +1,1 @@
+rules = ["S-container-scope", "S-visibility", "S-eq", "S-eq-refl", "S-path", "S-associated-function"]

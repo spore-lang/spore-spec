@@ -1,0 +1,5 @@
+id = "syntax-empty-container-bodies"
+left = "empty-container-bodies-left.sp"
+right = "empty-container-bodies-right.sp"
+same = true
+rules = ["G-scope-declarations"]

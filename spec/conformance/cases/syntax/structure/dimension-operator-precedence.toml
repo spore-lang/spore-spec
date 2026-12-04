@@ -1,0 +1,5 @@
+id = "syntax-dimension-operator-precedence"
+left = "dimension-operator-precedence-left.sp"
+right = "dimension-operator-precedence-right.sp"
+same = true
+rules = ["G-dimension", "G-postfix"]

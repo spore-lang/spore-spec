@@ -1,0 +1,112 @@
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-added-large-files" },
+  { id = "check-case-conflict" },
+  { id = "check-executables-have-shebangs" },
+  { id = "check-symlinks" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "check-json" },
+  { id = "check-merge-conflict" },
+  { id = "detect-private-key" },
+  { id = "end-of-file-fixer", args = ["--check"] },
+  { id = "fix-byte-order-marker", args = ["--check"] },
+  { id = "mixed-line-ending", args = ["--fix=no"] },
+  { id = "trailing-whitespace", args = ["--check"] },
+]
+
+[[repos]]
+repo = "https://github.com/pre-commit/pre-commit-hooks"
+rev = "v6.0.0"
+hooks = [
+  { id = "check-shebang-scripts-are-executable" },
+  { id = "destroyed-symlinks" },
+  { id = "forbid-new-submodules" },
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.16.9"
+hooks = [
+  { id = "ruff-check" },
+  { id = "ruff-format", args = ["--check"] },
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ty-pre-commit"
+rev = "v0.0.84"
+hooks = [{ id = "ty" }]
+
+[[repos]]
+repo = "https://github.com/tombi-toml/tombi-pre-commit"
+rev = "v1.9.0"
+hooks = [
+  { id = "tombi-format", args = ["--offline", "--check"], exclude = "(^|/)uv\\.lock$" },
+  { id = "tombi-lint", args = ["--offline", "--error-on-warnings"], exclude = "(^|/)uv\\.lock$" },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "jactionlint",
+    name = "GitHub Actions correctness and security",
+    entry = "jactionlint --no-online --shellcheck=shellcheck --ruff=ruff",
+    language = "python",
+    additional_dependencies = ["jactionlint==2.3.0", "shellcheck-py==0.11.0.1", "ruff==0.16.9"],
+    pass_filenames = false,
+    files = '^(\.github/|(.*/)?action\.ya?ml$|prek\.toml$)',
+    stages = ["pre-commit"],
+  },
+]
+
+[[repos]]
+repo = "https://github.com/zizmorcore/zizmor-pre-commit"
+rev = "v1.31.1"
+hooks = [{ id = "zizmor", args = ["--offline", "--strict-collection", "--min-severity", "medium"] }]
+
+[[repos]]
+repo = "https://github.com/lycheeverse/lychee"
+rev = "lychee-v0.24.2"
+hooks = [
+  {
+    id = "lychee",
+    files = "\\.md$",
+    args = ["--offline", "--scheme", "file", "--no-progress"],
+  },
+]
+
+[[repos]]
+repo = "https://github.com/crate-ci/typos"
+rev = "v1.51.1"
+hooks = [
+  { id = "typos", args = ["--force-exclude"] },
+]
+
+[[repos]]
+repo = "https://github.com/zendev-lab/zendev"
+rev = "v0.4.0"
+hooks = [{ id = "zendev-message-check" }]
+
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "deptry", name = "Python dependency declarations", entry = "uv run --frozen --group dev deptry src", language = "system", pass_filenames = false, files = "(\\.py$|pyproject\\.toml$)" },
+  { id = "import-linter", name = "Python module boundaries", entry = "uv run --frozen --group dev lint-imports", language = "system", pass_filenames = false, files = "(\\.py$|pyproject\\.toml$)" },
+  { id = "syntax-lint", name = "Syntax package oxlint", entry = "npm run lint --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxlintrc\\.json$)" },
+  { id = "syntax-format", name = "Syntax package oxfmt", entry = "npm run format:check --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxfmtrc\\.json$)" },
+  { id = "syntax-deps", name = "Syntax package knip", entry = "npm run deps:check --prefix syntax", language = "system", pass_filenames = false, files = "^syntax/" },
+  { id = "rumdl", name = "Markdown structure", entry = "rumdl check", language = "python", additional_dependencies = ["rumdl==0.3.0"], types = ["markdown"] },
+  { id = "vale", name = "Project terminology", entry = "vale --config=.config/vale/vale.ini", language = "python", additional_dependencies = ["vale==3.25.1.0"], types = ["markdown"], require_serial = true },
+  { id = "ast-grep", name = "Conformance library process boundary", entry = "ast-grep scan -c .config/ast-grep/sgconfig.yml", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "(\\.py$|^\\.config/ast-grep/)" },
+  { id = "ast-grep-tests", name = "Structure rule controls", entry = "ast-grep test -c .config/ast-grep/sgconfig.yml --skip-snapshot-tests", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "^\\.config/ast-grep/" },
+  { id = "semgrep", name = "Source execution safety", entry = "semgrep scan --config .config/semgrep --metrics=off --error src .config/check_secrets.py", language = "python", language_version = "python3.13", additional_dependencies = ["semgrep==1.182.1"], pass_filenames = false, files = "(\\.py$|^\\.config/semgrep/)" },
+  { id = "semgrep-tests", name = "Security rule controls", entry = "semgrep --test --config .config/semgrep .config/semgrep --metrics=off", language = "python", language_version = "python3.13", additional_dependencies = ["semgrep==1.182.1"], pass_filenames = false, files = "^\\.config/semgrep/" },
+  { id = "renovate-schema", name = "Renovate schema", entry = "check-jsonschema --builtin-schema vendor.renovate", language = "python", additional_dependencies = ["check-jsonschema==0.39.0"], files = "^\\.github/renovate\\.json$" },
+]
+
+[[repos]]
+repo = "https://github.com/gitleaks/gitleaks"
+rev = "v8.30.1"
+hooks = [{ id = "gitleaks", entry = "python3 .config/check_secrets.py", pass_filenames = false }]

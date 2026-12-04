@@ -1,0 +1,5 @@
+id = "syntax-postfix-mul-same"
+left = "postfix-mul.sp"
+right = "postfix-mul-paren.sp"
+same = true
+rules = ["G-postfix"]

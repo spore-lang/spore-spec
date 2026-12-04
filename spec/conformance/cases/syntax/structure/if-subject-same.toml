@@ -1,0 +1,5 @@
+id = "syntax-if-subject-same"
+left = "if-subject.sp"
+right = "if-subject-paren.sp"
+same = true
+rules = ["G-if-match-subject"]

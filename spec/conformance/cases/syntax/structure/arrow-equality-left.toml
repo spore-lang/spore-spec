@@ -1,0 +1,5 @@
+id = "syntax-arrow-equality-left"
+left = "arrow-equality-left-left.sp"
+right = "arrow-equality-left-right.sp"
+same = true
+rules = ["G-lambda-arrow"]

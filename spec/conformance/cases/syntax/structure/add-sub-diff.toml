@@ -1,0 +1,5 @@
+id = "syntax-add-sub-diff"
+left = "add-sub.sp"
+right = "add-sub-right-paren.sp"
+same = false
+rules = ["G-precedence"]

@@ -1,0 +1,5 @@
+id = "syntax-function-single-domain"
+left = "function-single-domain-left.sp"
+right = "function-single-domain-right.sp"
+same = true
+rules = ["G-tuples"]

@@ -1,0 +1,5 @@
+id = "syntax-tuple-trailing-comma"
+left = "tuple-trailing-comma-left.sp"
+right = "tuple-trailing-comma-right.sp"
+same = true
+rules = ["G-tuples"]

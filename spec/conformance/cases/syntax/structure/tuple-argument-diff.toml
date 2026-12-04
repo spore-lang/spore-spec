@@ -1,0 +1,5 @@
+id = "syntax-tuple-argument-diff"
+left = "tuple-argument-diff-left.sp"
+right = "tuple-argument-diff-right.sp"
+same = false
+rules = ["G-tuples"]

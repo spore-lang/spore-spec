@@ -1,0 +1,5 @@
+id = "syntax-dimension-implicit-group"
+left = "dimension-implicit-group-left.sp"
+right = "dimension-implicit-group-right.sp"
+same = true
+rules = ["G-dimension", "G-postfix"]

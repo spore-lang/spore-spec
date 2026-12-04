@@ -1,0 +1,4 @@
+id = "syntax-branch-relation-direction"
+left = "branch-relation-direction-left.sp"
+right = "branch-relation-direction-right.sp"
+same = false

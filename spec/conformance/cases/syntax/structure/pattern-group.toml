@@ -1,0 +1,5 @@
+id = "syntax-pattern-group"
+left = "pattern-group-left.sp"
+right = "pattern-group-right.sp"
+same = true
+rules = ["G-patterns"]

@@ -1,0 +1,5 @@
+id = "syntax-op-plus-plus-mul-same"
+left = "op-plus-plus-mul.sp"
+right = "op-plus-plus-mul-paren.sp"
+same = true
+rules = ["G-precedence"]

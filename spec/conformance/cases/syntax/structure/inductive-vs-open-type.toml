@@ -1,0 +1,5 @@
+id = "syntax-inductive-vs-open-type"
+left = "inductive-vs-open-type-left.sp"
+right = "inductive-vs-open-type-right.sp"
+same = false
+rules = ["G-scope-declarations"]

@@ -1,0 +1,5 @@
+id = "syntax-add-mul-same"
+left = "add-mul.sp"
+right = "add-mul-paren.sp"
+same = true
+rules = ["G-precedence"]

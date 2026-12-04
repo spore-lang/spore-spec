@@ -1,0 +1,5 @@
+rules = ["S-static-no-inheritance", "S-open-self", "S-member-defaults", "S-member-lookup"]
+
+[[binding]]
+name = "retained"
+type = "Child"

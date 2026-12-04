@@ -1,0 +1,8 @@
+{
+  "ignorePatterns": [
+    "**/package-lock.json",
+    "**/node_modules/**",
+    "**/reports/**",
+    "**/.stryker-tmp/**"
+  ]
+}

@@ -1,0 +1,5 @@
+id = "syntax-type-arithmetic-group"
+left = "type-arithmetic-group-left.sp"
+right = "type-arithmetic-group-right.sp"
+same = true
+rules = ["G-expression-contexts"]

@@ -1,0 +1,4 @@
+id = "syntax-branch-membership-versus-subtyping"
+left = "branch-membership-versus-subtyping-left.sp"
+right = "branch-membership-versus-subtyping-right.sp"
+same = false

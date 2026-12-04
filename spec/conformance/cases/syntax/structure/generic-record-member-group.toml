@@ -1,0 +1,5 @@
+id = "syntax-generic-record-member-group"
+left = "generic-record-member-group-left.sp"
+right = "generic-record-member-group-right.sp"
+same = true
+rules = ["G-expression-contexts"]

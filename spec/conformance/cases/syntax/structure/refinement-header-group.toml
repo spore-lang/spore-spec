@@ -1,0 +1,5 @@
+id = "syntax-refinement-header-group"
+left = "refinement-header-group-left.sp"
+right = "refinement-header-group-right.sp"
+same = true
+rules = ["G-expression-contexts"]

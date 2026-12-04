@@ -1,0 +1,5 @@
+id = "syntax-list-grouped-trailing"
+left = "list-grouped-trailing-left.sp"
+right = "list-grouped-trailing-right.sp"
+same = true
+rules = ["G-list-literals", "G-postfix"]

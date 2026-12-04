@@ -1,0 +1,1 @@
+static next = value#next();

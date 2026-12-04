@@ -1,0 +1,5 @@
+id = "syntax-list-singleton-vs-element"
+left = "list-singleton-vs-element-left.sp"
+right = "list-singleton-vs-element-right.sp"
+same = false
+rules = ["G-list-literals", "G-postfix"]

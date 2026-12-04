@@ -1,0 +1,5 @@
+id = "syntax-level-binder-prefix"
+left = "level-binder-prefix-left.sp"
+right = "level-binder-prefix-right.sp"
+same = true
+rules = ["G-level"]

@@ -1,0 +1,16 @@
+rules = ["S-if", "D-if"]
+
+[[binding]]
+name = "found"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "absent"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "negative"
+type = "Int"
+value = "0"

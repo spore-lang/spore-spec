@@ -1,0 +1,1 @@
+type Packet[A] { field source: Str; cases { case Data { field sequence: Nat; cases { case Converted[B] { field payload: B; } } } case Closed; } } static p: Packet[Int].Data.Converted[Str] = Packet[Int].Data.Converted[Str] { source: "s", sequence: 1, payload: "ok" };

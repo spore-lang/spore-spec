@@ -1,0 +1,16 @@
+static inc: Int = 1 ++ 2;
+static dec: Int = 1 -- 2;
+static pm: Int = 1 +- 2;
+static zig: Int = 1 +-+ 2;
+static ratio: Int = 1 // 2;
+static rem: Int = 1 % 2;
+static pct: Int = 1 %% 2;
+static mix: Int = 1 ++ 2 * 3;
+static eq = 1 == 2;
+static neq: Bool = 1 != 2;
+static lt: Bool = 1 < 2;
+static le: Bool = 1 <= 2;
+static gt: Bool = 1 > 2;
+static ge: Bool = 1 >= 2;
+static chain: Bool = 1 < 2 < 3;
+static sum_eq = 1 + 2 == 3;

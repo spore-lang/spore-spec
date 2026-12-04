@@ -1,0 +1,6 @@
+rules = ["S-bind", "S-record-field", "D-record"]
+
+[[binding]]
+name = "shifted"
+type = "Point"
+value = "Point { x: 1, y: 2 }"

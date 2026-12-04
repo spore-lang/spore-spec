@@ -1,0 +1,5 @@
+id = "syntax-function-tuple-domain-diff"
+left = "function-tuple-domain-diff-left.sp"
+right = "function-tuple-domain-diff-right.sp"
+same = false
+rules = ["G-tuples"]

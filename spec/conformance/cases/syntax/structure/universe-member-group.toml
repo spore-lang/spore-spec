@@ -1,0 +1,5 @@
+id = "syntax-universe-member-group"
+left = "universe-member-group-left.sp"
+right = "universe-member-group-right.sp"
+same = true
+rules = ["G-postfix"]

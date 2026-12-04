@@ -1,0 +1,4 @@
+id = "syntax-branch-versus-helper"
+left = "branch-versus-helper-left.sp"
+right = "branch-versus-helper-right.sp"
+same = false

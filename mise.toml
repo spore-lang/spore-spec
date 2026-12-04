@@ -1,0 +1,93 @@
+min_version = "2026.1.0"
+
+[tools]
+node = "26"
+
+[tasks."setup:python"]
+hide = true
+run = "uv sync --frozen --all-groups"
+
+[tasks."setup:syntax"]
+hide = true
+dir = "syntax"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+[tasks.setup]
+alias = "install"
+description = "Install locked dependencies and Git hooks"
+depends = ["setup:python", "setup:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+run = 'if [ "${CI:-}" != "true" ]; then uvx --isolated prek install --prepare-hooks --hook-type pre-commit --hook-type commit-msg; fi'
+
+[tasks.build]
+description = "Build Python source and wheel distributions"
+usage = 'flag "-h --help" help="Show help"'
+run = "uv build --clear"
+
+[tasks.check]
+description = "Run read-only formatting, static analysis, and task validation gates"
+depends = ["setup:python", "setup:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+run = [
+  "mise tasks validate",
+  "git ls-files --cached --others --exclude-standard -z | xargs -0 uvx --isolated prek run --files",
+]
+
+[tasks.format]
+description = "Apply explicit Python, TOML, and Node formatting fixes"
+depends = ["setup:python", "setup:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+run = [
+  "uv run --frozen --group dev ruff format",
+  "git ls-files --cached --others --exclude-standard -z '*.toml' | xargs -0 uvx --from tombi==1.9.0 tombi format --offline",
+  "npm run format --prefix syntax",
+]
+
+[tasks."test:python"]
+description = "Run Python unit and property tests"
+depends = ["setup:python", "setup:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+run = "uv run --frozen pytest"
+
+[tasks."test:spec"]
+description = "Verify specification cases, CST goldens, guide modules, and conformance evidence"
+depends = ["setup:python", "setup:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+run = [
+  "uv run --frozen spore-spec check",
+  "uv run --frozen spore-conform check",
+]
+
+[tasks."test:syntax"]
+description = "Run Ohm CST and operator property tests"
+dir = "syntax"
+depends = ["setup:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+run = "npm test"
+
+[tasks.test]
+description = "Run all language, conformance suite, and CST tests"
+depends = ["test:python", "test:spec", "test:syntax"]
+usage = 'flag "-h --help" help="Show help"'
+
+[tasks.coverage]
+description = "Measure Python branch and Node test coverage"
+depends = ["setup:python", "setup:syntax"]
+env = { COVERAGE_FILE = ".artifacts/quality/.coverage" }
+usage = 'flag "-h --help" help="Show help"'
+run = [
+  "mkdir -p .artifacts/quality",
+  "uv run --frozen pytest --cov=spore_spec --cov-branch --cov-report=xml:.artifacts/quality/coverage.xml",
+  "node --test --experimental-test-coverage syntax/*.test.mjs",
+]
+
+[tasks.benchmark]
+description = "Record local verdict benchmark timing"
+depends = ["setup:python"]
+usage = 'flag "-h --help" help="Show help"'
+run = [
+  "mkdir -p .artifacts/quality",
+  "uv run --frozen --group quality pytest tests/benchmarks --benchmark-only --benchmark-storage=file://.artifacts/quality/benchmarks --benchmark-json=.artifacts/quality/benchmark.json",
+]

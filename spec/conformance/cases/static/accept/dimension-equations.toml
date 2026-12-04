@@ -1,0 +1,1 @@
+rules = ["S-dimension-apply", "S-dimension-intro", "S-eq-refl", "D-dimension"]

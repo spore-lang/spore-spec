@@ -1,0 +1,267 @@
+# 具体语法
+
+具体语法以 [`grammar/spore.ohm`](grammar/spore.ohm) 为准：文法名 `Spore`，默认入口 `Module = ModuleItem*`，完整消费输入。识别负责保留源码角色和结构；名字、可见性、类型、关联一致性和证明检查见[语义](semantics.md)。规则 ID 登记在 [rules.toml](rules.toml)。
+
+本文的运算符和 `if` 段落记录当前 Ohm 文法。下一次文法迁移采用 2026-11-29 已定的[相等记号](open-questions.md#eqpath-与单向命题化)与[分支形式](open-questions.md#条件匹配与重叠分支)。
+
+## 词法与字面量
+
+示例与工具的规范排版为 `x: A`：冒号前无空格、同行后一个空格；匿名元组保留逗号间隔 `(: A, : B)`。空白容忍度由文法决定，排版不改变合法性。
+
+注释从 `#` 到行末，视同空白。行结束包括 LF、CRLF、CR、U+2028、U+2029；CRLF 是一次换行。字符串内的空白、换行和 `#` 都是内容。
+
+硬关键字为 `type module cases case let static fn field method axiom primitive impl pub when if else match prefix infix infixl infixr`。`sealed`、`inductive`、`law`、`def`、`self`、`Self`、`Type`、`Prop`、`max`、`true`、`false` 是普通名字，绑定与上下文角色由后续检查决定。`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
+
+隐式 Self 不具备构造和静态成员能力，static/fn 不沿子类型关系继承，成员查找也不能更换接收者回退；这些约束见 [成员与类型项](semantics.md#成员与类型项)。识别 `Self { ... }` 或 `Child.member` 的表达式结构不表示通过这些静态检查。
+
+### G-literals
+
+普通数值字面量与层级／成员选择使用的自然数分开。普通数支持十进制、小数、带符号指数、`0x`／`0o`／`0b` 进制、下划线和字母开头的后缀。层级偏移、成员序号和运算符优先级仅用无后缀的十进制自然数。
+
+小数点两侧必须紧邻数字：`0.1`、`1.0e` 合法，`.1`、`1.` 不合法。数位之间及末尾可有下划线，进制前缀后也可有下划线。基数小数不接受。负号属于前缀运算，指数内部的正负号属于数值 token。
+
+读取十进制主体后，只有紧接 `e/E`、可选 `+/-`、数字时才进入指数；否则整个剩余字母串是后缀，不再从后缀中搜索指数。
+
+| 拼写 | 主体 | 指数 | 后缀 |
+| --- | --- | --- | --- |
+| `1e` | `1` | 无 | `e` |
+| `1em` | `1` | 无 | `em` |
+| `1e0` | `1` | `0` | 无 |
+| `1e-3` | `1` | `-3` | 无 |
+| `1e+3em` | `1` | `+3` | `em` |
+| `1.0e` | `1.0` | 无 | `e` |
+| `1e2e3` | `1` | `2` | `e3` |
+| `1em2e3` | `1` | 无 | `em2e3` |
+
+字符串是可选的非关键字字母前缀紧邻双引号，例如 `sql"text"`、`中文"内容"`。前缀不可含数字或下划线，也不能是硬关键字；`if"p" { a } else { b }` 从关键字 `if` 开始。字符串允许原始换行、任意字符转义和转义换行；词法规则不跳过内部空白或注释。CST 保留完整源码拼写，不解释前缀、后缀或转义。
+
+## G-scope-declarations
+
+每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。模块项可用 `import` 加点分路径和分号引入末段名字。此处的 `import` 是上下文关键字，在其他名字位置仍可作标识符。[模块作用域](semantics.md#s-container-scope)
+
+声明按直接所在的作用域识别。模块使用 `ModuleItem`，类型和关联补全体使用 `TypeItem`，结果块使用 `BlockItem`。`let` 只出现在函数体等可执行结果块中，文件顶层、嵌套模块体、类型体和关联补全体均不能直接声明 `let`。`field`、`method` 只出现在类型或关联补全体中，模块和结果块不能直接声明它们。文法在模块、类型、关联补全体和结果块中均识别带来源修饰符的签名。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
+
+这里的关联补全体指 `<:` / `:>` 的正文。`F: C { ... };` 是独立的归属补全形式，其正文只接受普通 `static`／`fn` 来补全定义，见 G-membership。
+
+嵌套声明重新确定作用域：函数里的嵌套模块也不能直接写 `let`；类型成员的函数体、字段默认值或 static 初值中的结果块则可写 `let`。结果块仍必须以结果表达式结束。
+
+| 表面形式 | 角色 |
+| --- | --- |
+| `import builtin.eq;` / `pub import builtin.eq.Eq;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
+| `module m { ... }` / `module m;` | 没有类型能力的嵌套容器，分号表示空体 |
+| `type T { ... }` / `type T;` | 新类型的容器侧绑定，分号表示空体 |
+| `type T { cases { ... } }` | 显式分支集合，无本体记录构造器 |
+| `cases { case A; case B { cases { case C; } } }` | 透明分支分组，可嵌套分支 |
+| `let x: T = e;` / `let x = e;` | 结果块中的局部词法绑定 |
+| `let x: T;` | 结果块中待补定义的词法声明 |
+| `let (let x, _) = pair;` | 结果块中必须带初值的模式绑定 |
+| `static x: T = e;` | 容器侧绑定 |
+| `fn f(x: A) -> B;` | 待补定义的 `static` 函数绑定语法糖 |
+| `field x: T;` / `field x: T = e;` | 实例字段要求 / 可覆盖的默认值 |
+| `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
+| `method f(x: A) -> B;` | 带隐式 self 的实例方法要求 |
+| `field p[X]: P;` | 实例必须提供的证明成员 |
+| `axiom static p[X]: P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
+| `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或其子模块中绑定到理论原语的签名 |
+
+`fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。`method` 支持带返回注解的声明、`= expression;` 定义和结果块定义。实例字段和方法支持默认实现；证明要求使用普通成员。`field p[X]: P;` 与 `field p[X]: () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
+
+`type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、类型项归属及分支索引；不产生待补类型体的义务。关系补全的 `impl A <: B;` 仍是另一种形式，须核验关联成立。
+
+普通类型定义为 `type T { ... }` 或 `type T: C { ... }`；冒号表示 T 作为项属于 C。一般子类型关系使用独立条目 `impl Child <: Parent;` 或 `impl Parent :> Child;`，普通 type 定义头不接受 `<:`／`:>`。
+
+每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。没有 cases 是普通记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
+
+cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在 case 声明上。所属、重复块及重复名字由静态规则检查，见 [S-inductive](semantics.md#s-inductive)。索引分支保留 `case Nil <: Vec[A, zero];` 的识别入口，用于既有的所属索引约束；它不是普通 type 头的通用继承入口，完整索引展开仍见待定设计。
+
+旧 `inductive type`、cases 内的 `type`、独立 `law` 及 `case C = Existing` 声明不再使用。`inductive`、`law` 和 `sealed` 现在可以作普通名字；case 是关键字。
+
+`type T = expression;` 已移除。类型值与其他值使用同一绑定语法：局部名字写 `let T = expression;`，容器侧名字写 `static T = expression;`。
+
+`type`、`module`、`static` 与其函数语法糖 `fn` 建立容器侧绑定，可递归嵌套。所有可标注可见性的声明默认私有，公开使用 `pub` 或 `pub(package.internal)`；`let` 只建立词法绑定，不接受 `pub`，不参与外部成员查找。可见性、定义完整性和继承默认值的合法性是静态义务。
+
+直接实例字段声明统一使用 `field NameBinder: Expr`，注解必需；类型和子类型关联补全体中都采用这一形式。裸 `name: T;` 不引入字段或新名字，而是对已有项的归属检查。函数参数、泛型参数、模式字段和构造体里的 `name: value` 不加 `field`；`data` 仍是普通名字。
+
+## G-membership
+
+`F: C;` 或 `F: C { ... };` 引用既有项 F 并检查、补全其结构归属。补全体只接受可带可见性的 static/fn 声明，沿用普通定义写法；不接受 field、method、type、case、cases 或局部 let。末尾分号必需，与 `impl A <: B { ... };` 一致。补全不产生 NameBinder；左侧的调用、路径及参数是否指向合法目标由静态规则检查。
+
+允许层级和泛型前缀，例如 `[A: Type] F[A]: C[A] { ... };`。前缀绑定参数，左侧 F[A] 引用应用后的项；`F: C { ... };` 则引用族本身。`type F[A]: C` 的冒号只约束逐个 F[A]，不约束 F。右侧使用 HeaderExpr，括号可包含完整类型表达式。
+
+该形式与 `static F: C = expression;` 的新绑定、`C { member: value }` 的构造表达式分别解析；名字必须已存在、成员不能重复定义及归属必须完整等要求见 [S-membership-completion](semantics.md#s-membership-completion)。
+
+## G-axiom
+
+`axiom` 和 `primitive` 是互斥的来源修饰符。可见性写在最前面，如 `pub axiom fn f(x: A) -> B;`。来源后必须接 `fn` 或 `static`。`fn` 要求带约束的参数和显式返回类型，`static` 要求显式类型。两者均以分号结束，只能有签名。类型注解接受完整 Expr，包括用于计算类型的结果块。层级参数在 `fn`／`static` 后、名字前，泛型参数在名字后。
+
+`axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
+
+函数声明头允许一个类型族限定名，如 `fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
+
+## G-primitive
+
+`primitive fn` 与 `primitive static` 沿用带来源修饰符的签名和可见性写法。`builtin.eq` 用 `pub primitive static` 声明 `Eq`，用 `pub primitive fn` 声明 `refl` 和 `recursor`。`builtin.path` 用 `pub primitive fn` 声明桥接 `to_eq`。`eq.transport` 使用带定义体的 `pub fn`。语法树保留来源、限定名和签名种类。静态检查再核对声明是否归属标准库的 `builtin` 模块或其子模块，以及签名是否匹配理论登记项。[G-axiom](#g-axiom)、[S-primitive](semantics.md#s-primitive) 和[标准库源码](stdlib/README.md#相等与路径)
+
+## G-parameter-constraints
+
+`NameBinder = LevelParams? ident GenericParams?` 统一可选层级前缀、名称与隐式参数组。文法中的 `GenericParams` 就是名字后的非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数。类型与值都可以放在显式或隐式参数组中。
+
+隐式参数、普通参数、箭头参数和 lambda 参数都可带约束。`x: A` 是项参数，`B <: A` 是有上界的类型参数，`B :> A` 是有下界的类型参数。普通函数参数必须有约束，隐式参数和 lambda 参数可省略约束。
+
+`fn f[B <: A](C :> B, _: (B <: A), x: B) -> B { x }` 中，`B`、`C` 是新绑定，匿名参数则提供已有关系命题的证据。参数约束不登记全局实现关系。
+
+参数也可以拥有自己的隐式参数组，例如 `f[X]: (x: X) -> X`，写全约束为 `f[X: Type]: (x: X) -> X`。X 绑定在 f 自己的 telescope 与类型中，同级参数及外层函数体看不到 X。调用 `f[Int](n)` 按位置补传 X，调用 `f(n)` 则由 [S-generic-inference](semantics.md#s-generic-inference) 检查能否推断。
+
+## G-relations
+
+新类型由 `type T { ... }` 引入；类型项的结构归属写作 `type T: Structure { ... }`。普通类型头不携带 `<:`／`:>`，子类型关系使用独立条目。关系和归属不混为一层。
+
+给既有端点补关联写 `impl A <: B { ... };` 或 `impl B :> A { ... };`，在关键字后可带 `@<u>[T <: X]` 参数。关联声明总要以分号结束；没有补全体的 `impl A <: B;` 也只是检查义务，不是公理。结果块 `{ A <: B }` 保留关系表达式，不被吞成声明。两个方向在静态层统一为实现到抽象，原始 CST 保留书写方向。
+
+`impl` 是硬关键字；旧的无关键字独立关联声明不再接受。`<:`／`:>` 在参数约束、关系命题和 case 所属索引中保持原义，不加 impl；归属补全 `F: C { ... };` 也保持原写法。两种 impl 都受 [S-orphan-relations](semantics.md#s-orphan-relations)、完整性与路径一致性约束。
+
+```spore
+type Display { method render() -> Str; }
+type Label { field text: Str; }
+impl Label <: Display {
+    method render() -> Str { self.text }
+};
+
+type Ready { method render() -> Str { "ready" } }
+impl Ready <: Display;
+```
+
+## 结构解释
+
+原始 Ohm CST 不执行 fixity 消解。`syntax/cst.mjs --shape` 是结构比较工具：去掉分组和纯转发层，展开文法中的分隔列表辅助规则，将容器的分号空体与 `{}` 归为相同结构；保留 cases 块（包括空块）、元组、列表字面量、参数元数、约束角色与结构尾随，再按作用域登记结合运算符。原始 CST 仍保留空体的两种拼写，不规定公开 AST 协议。
+
+### G-expression-contexts
+
+类型注解、绑定初值、泛型实参与项共享 `Expr`。`static X = n + 1;` 是普通容器侧绑定，名字大写不表示其结果是类型。`F[n + 1]`、`F["x"]`、`F[R { x: 1 }.x]` 可以直接组合。
+
+`Base when predicate` 是表达式层的精化形式，例如 `static Positive = Int when self > 0;`，也可放入注解、泛型实参或括号。`when` 低于箭头和中缀，作用于此前的完整表达式；要只精化返回类型，写 `A -> (B when predicate)`。声明头中的谓词继续使用受限表达式边界，复杂谓词用括号包裹。
+
+声明体前的表达式使用 `HeaderExpr`，外层不消费裸记录、块或控制表达式；括号、调用和泛型实参内部恢复完整 `Expr`。例如 `fn f() -> (if p { A } else { B }) { x }`。层级仍使用封闭文法。
+
+### G-tuples
+
+`(x)` 是分组，`()`、`(x,)`、`(x, y)` 是不同元数的元组表达式。元组和参数列表允许尾逗号；`(,)`、`(x,,)` 拒绝。不能仅凭出现在注解中或多套一层括号，就把元组表达式断言为元组类型；元组类型使用 `(: A, : B)`，单元素类型使用 `(: A,)`；冒号标出字段类型，单元素保留尾逗号。依赖字段可以命名，如 `(A: Type, value: A)`。空元组的类型为内置 `Unit`，`(): Unit`；`()` 本身仍是项。
+
+紧邻箭头的括号按参数列表解释：`() -> R` 零参，`(A, B) -> R` 两参，`(pair: (: A, : B)) -> R` 单个元组参数。`((A, B)) -> R` 在 CST 中仍保留一个参数及其内部元组表达式，是否为合法域由静态检查判断。`f()`、`f(())`、`f((a,b))` 不自动拆包或打包。内置 `Unit` 与用户另行声明的同名 nominal 记录保持身份区别。
+
+### G-list-literals
+
+表达式位置的 `[]`、`[e]`、`[e1, e2]` 构造列表，元素使用完整 `Expr`，允许尾逗号、换行和注释。`[,]`、`[e,,]`、缺少分隔逗号和未闭合的方括号均拒绝。这里不包含重复、区间、展开或推导式语法。
+
+```spore
+static empty: List[Str] = [];
+static words = ["run", "my repo",];
+static nested = [[], ["run"]];
+```
+
+列表字面量是独立的原子表达式。跟在表达式后的非空 `[arg, ...]` 仍按 G-postfix 解析为泛型实参：`List[Str]` 是类型应用，`f([a, b])` 传入一个列表，`F[[a, b]]` 的一个泛型实参是列表，`F[a, b]` 则有两个泛型实参。`f[]` 仍拒绝；`xs[0]` 不因此获得索引含义。
+
+原始 CST 和结构比较都保留 `ListLiteral` 节点及元素顺序、数量和嵌套；`[x]` 不折叠为 `x`，`[]` 不等同于 `()`。分组和尾逗号不改变结构。结构比较不执行列表的类型推断或构造器展开。
+
+构造目标、元素类型推断和展开见 [S-list-literals](semantics.md#s-list-literals) 与 [D-list-literals](semantics.md#d-list-literals)。本规则只增加表达式写法；列表模式仍须另行规定。
+
+### G-holes
+
+`_` 是由上下文求解的推断占位；`@{}` 是显式未完成项，可以出现在普通表达式位置，包括类型、参数和被调用者：
+
+```spore
+fn choose(repository: Repository) -> Result[FilePath] {
+    @{}(repository)
+}
+static pending: @{} = @{};
+```
+
+当前只接受连续的 `@{}` 词法单元。花括号内部的语法留待后续设计；`@{name}`、`@{expression}`、`@{ }` 和 `@ {}` 均不在当前语法内。每次出现都是独立 hole，不参与名字解析或跨位置共享一个解。CST 保留 `explicitHole` 节点，不将它降为普通块、标识符或 `_`。
+
+旧 `?` 与 `?name` 不再是 Hole。单独的 `?` 继续保留，`??`、`?+` 等完整符号仍可作为自定义运算符。模式 `_` 仍是通配符；本规则不把 `@{}` 加入模式、维度或层级语法。未完成项的静态边界见 [S-holes](semantics.md#s-holes)。
+
+### G-operator-tokens
+
+普通符号字符为 `+ - * / % = < > ! : & | ^ ? $`，连续字符最长匹配。精确保留 `->`、`=>`、`=`、`:`、`==`、`<:`、`:>`、`?`；扩展 `->>`、`==>`、`::`、`:=`、`<:>`、`:>>` 是完整自定义符号。`~` 不在字符集中，因此专用 `~=` 不可扩展，`~==` 拒绝。
+
+`a+-b` 是 `a`、`+-`、`b`；`a + -b` 是中缀 `+` 和前缀 `-`。`a=-1` 中的 `=-` 不是定义等号与负号，定义应写 `static a = -1;`。空白分隔 token，不决定同一 token 的角色。层级结束符 `>` 单独作为分隔符：`F@<u>>x` 仍等同于 `F@<u> > x`。
+
+### G-precedence
+
+期待操作数时符号是前缀，读到操作数后是中缀；没有符号后缀。`a ++ ++ b` 是中缀 `++` 后接前缀 `++`，两种角色分别登记。原始 `OperatorChain`、`PrefixOperand` 仅保存角色，不预设所有前缀都比中缀强。
+
+```spore
+prefix: 70 "-" => negate;
+infixr: 80 "**" => power;
+static value = -a ** b; # 即 -(a ** b)
+```
+
+登记形式为 `prefix/infix/infixl/infixr: 自然数 "符号" => expression;`。同一作用域内以“拼写、角色”为键，重复登记冲突；内层作用域继承外层登记并可局部遮蔽，不能泄漏到兄弟或外层作用域。登记对整个当前作用域生效，不由操作数类型反向决定优先级。
+
+结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`==` 固定表示 Eq，`~=` 固定表示 Path；二者及 `<:`／`:>` 都不可重定义。
+
+| 中缀 | 优先级 | 结合性 |
+| --- | ---: | --- |
+| `* / %` | 70 | 左结合 |
+| `+ -` | 60 | 左结合 |
+| `!= < > <= >=` | 50 | 左结合 |
+| `<: :>` | 40 | 非结合，固定 |
+| `== ~=` | 30 | 非结合，固定 |
+
+同级非结合链与左右结合冲突需要显式括号；弱前缀不能绕过这个要求。优先级只作用于单个运算符链，不跨越括号、箭头或结构尾随边界。未知符号、登记冲突和结合冲突可以通过 Ohm 识别，但结构消解须失败。
+
+### G-postfix
+
+`()` 显式调用、非空 `[arg, ...]` 按位置补传隐式实参、`@` 维度应用、`.name`／`.0` 成员选择以及 `{ name: value }` 构造体是固定的结构尾随，从左到右结合。这些尾随的解释由文法给定，不能用运算符声明重定义。隐式实参可以应用到计算结果，例如 `p@i[A](x)`。独立的 `[...]` 按 G-list-literals 构造列表。层级组 `@<...>` 只属于名字引用或具名成员，不能直接应用到计算结果。`@[...]` 只属于维度类型，见下文。
+
+`NameBinder` 也用于字段初始化；没有声明关键字时，层级组直接置于名字前，可写 `T { @<u> f[A: Type@<u>]: x => x }`。上述归属不要求字符紧贴，组之间允许空白、注释和换行。
+
+### G-lambda-arrow
+
+`->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。lambda 体继续向右延伸。lambda 参数支持名字、匿名参数和约束，完整模式参数仍未提供。
+
+### G-if-match-subject
+
+控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块可以包含作用域声明，但必须留下最后的结果表达式；`{}` 不表示空元组，需写 `{ () }`。
+
+if 条件列表用逗号分隔，每项是普通 Bool 条件或 `P = e` 模式条件，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留条件顺序及两类条件的区别：
+
+```spore
+fn value_or(input: Option[Int], fallback: Int) -> Int {
+    if Option.Some { value: let x } = input, x > 0 { x } else { fallback }
+}
+```
+
+绑定的成功作用域和短路见 S-if／D-if；`match e` 的臂仍写 `P => result`。guard、assert 和循环的退出及运行边界尚未确定，不因本次 if 条件迁移而加入文法。
+
+### G-patterns
+
+模式支持记录、元组、分组、数字、通配符和显式名字绑定 `let x`。构造头引用已有定义，命名的零字段构造器必须写 `Flag.On {}`；`_` 不绑定。记录字段写 `value: let x`，不能用旧 `{ x }` 简写或 `value: x` 隐式绑定。
+
+```spore
+fn first(pair: (: Int, : Int)) -> Int {
+    match pair { (let x, _) => x }
+}
+```
+
+记录模式的 `...` 忽略其余公开字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式；表达 Bool 条件使用 if。模式中的已有值比较、替代模式、guard 以及普通 let 解构的完整静态约束仍见待定设计。
+
+### G-level
+
+层级包括名字、洞 `_`、十进制自然数、`+` 自然数偏移、合层 `\/` 和分组。声明与引用都允许普通名字 `max`，合层不再使用单词 `max`。`+` 高于 `\/`；`@<u + 1 \/ v>` 与 `@<(u + 1) \/ v>` 同构。层级不是运行时数值，不接受后缀、科学记数法、函数调用或变量偏移。层级和泛型列表均非空，允许尾逗号。
+
+声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`impl@<u>[T <: A] A <: B;`。`fn`、`type`、`case`、`field`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`；`impl` 后先写层级组，再写泛型参数和端点；归属条目仍把层级组置于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
+
+### G-dimension
+
+`@i => e`、`@(i, j) => e` 抽象维度；`@i -> A`、`@(i, j) -> A` 是维度类型。单原子应用写 `p@i`、`p@0`、`p@1`；多个维度或复合维度表达式写 `p@(i, j)`、`p@(~i)`、`p@(i & j)`。运算优先级 `~` > `&` > `|`，端点只有 0／1。`p@2`、`p@_`、`p@~i`、`p@(f(x))` 语法拒绝。
+
+边界属于整个维度类型：`@i -> A@[i = 0 => a, i = 1 => b]`。需要分组时写 `(@i -> A@[...])`；拒绝 `(@i -> A)@[...]`、`T@[...]` 及未分组的相邻边界子句。边界条件是独立 face 文法：端点等式、`&`、`|`、分组及空面 0／全体 1；复杂维度等式的左侧需分组，例如 `(i & j) = 0`。不接受 `i = j`、face 否定或普通调用。逗号分隔边界分支。规范排版在 `@[` 前不留空格，但解析仍允许空白、注释和换行；`when` 精化与维度边界是独立构造。
+
+`@<0>` 永远是层级实参，`@0` 永远是维度端点。允许 `X@<0>@1`、`(p@i).map@<u>[A]`；拒绝 `X@<0>@<1>`、`p@i@<u>` 和 `(X)@<u>`。`_` 可以是匿名维度 binder，不能是维度实参。名字绑定、内外层边界归属与多维部分应用见[结构维度规范](dimensions.md)。
+
+## 回归与验证边界
+
+`spec/conformance/cases/syntax/accept` 的源码与同名 `.cst.json` 保存去空白后的原始 CST；`ident`、字面量和运算符叶子保留源码文本。金树和结构对是仓库内部回归材料，不是实现必须提交的 AST。运行、更新与审阅见[贡献指南](../CONTRIBUTING.md#修改规范与案例)。
+
+官方 Ohm 识别成功不证明类型、可见性、关系路径、orphan rules 或证明义务成立。TextMate 是[高亮约定](../../hypha/docs/highlighting.md)的容错实现，不是语言识别权威。

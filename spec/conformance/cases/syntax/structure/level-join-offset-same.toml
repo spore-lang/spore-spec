@@ -1,0 +1,5 @@
+id = "syntax-level-join-offset-same"
+left = "level-join-offset.sp"
+right = "level-join-offset-paren.sp"
+same = true
+rules = ["G-level"]

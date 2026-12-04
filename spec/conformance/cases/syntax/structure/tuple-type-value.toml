@@ -1,0 +1,5 @@
+id = "syntax-tuple-type-value"
+left = "tuple-type-value-left.sp"
+right = "tuple-type-value-right.sp"
+same = false
+rules = ["G-tuples"]

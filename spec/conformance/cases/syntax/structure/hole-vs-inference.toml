@@ -1,0 +1,5 @@
+id = "syntax-hole-vs-inference"
+left = "hole-vs-inference-left.sp"
+right = "hole-vs-inference-right.sp"
+same = false
+rules = ["G-holes"]

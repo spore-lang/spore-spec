@@ -1,0 +1,5 @@
+id = "syntax-dimension-boundary-owner"
+left = "dimension-boundary-owner-left.sp"
+right = "dimension-boundary-owner-right.sp"
+same = false
+rules = ["G-dimension", "G-postfix"]

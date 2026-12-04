@@ -1,0 +1,5 @@
+id = "syntax-add-mul-diff"
+left = "add-mul.sp"
+right = "add-mul-left-paren.sp"
+same = false
+rules = ["G-precedence"]

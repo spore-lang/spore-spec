@@ -1,0 +1,5 @@
+id = "syntax-arrow-right-associativity"
+left = "arrow-right-associativity-left.sp"
+right = "arrow-right-associativity-right.sp"
+same = true
+rules = ["G-lambda-arrow"]

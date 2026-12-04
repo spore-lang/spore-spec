@@ -1,0 +1,1 @@
+rules = ["S-eq-recursor", "S-eq-transport", "S-generic-inference"]

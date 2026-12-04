@@ -1,0 +1,80 @@
+{
+  "n": "Module",
+  "c": [
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "TypeDecl",
+                  "c": [
+                    {
+                      "n": "typeKw",
+                      "c": [
+                        "type",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NameBinder",
+                      "c": [
+                        {
+                          "n": "LevelParams",
+                          "c": [
+                            {
+                              "n": "levelOpen",
+                              "t": "@<"
+                            },
+                            {
+                              "n": "NonemptyTrailingList",
+                              "c": [
+                                {
+                                  "n": "NonemptyListOf",
+                                  "c": [
+                                    {
+                                      "n": "ident",
+                                      "t": "max"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            ">"
+                          ]
+                        },
+                        {
+                          "n": "ident",
+                          "t": "T"
+                        }
+                      ]
+                    },
+                    {
+                      "n": "ContainerBody",
+                      "c": [
+                        {
+                          "n": "ScopeBody",
+                          "c": [
+                            "{",
+                            "}"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

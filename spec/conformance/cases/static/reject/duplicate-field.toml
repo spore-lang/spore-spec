@@ -1,0 +1,5 @@
+rules = ["S-field-unique", "C-diag-text"]
+choice = "C-diag-text"
+allowed = ["unspecified"]
+consistency = "per-implementation"
+requirement = "implementation-defined"

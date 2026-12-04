@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from spore_spec.catalog import inspect_cases, load_cases
+from spore_spec.models import CaseLoadError, CaseSpec
+from spore_spec.paths import ROOT, example_files
+from spore_spec.syntax import (
+    check_spec_grammar,
+    guide_sources,
+    iter_case_items,
+    iter_example_items,
+    iter_guide_items,
+    iter_shape_items,
+)
+
+
+def test_cases_are_well_formed() -> None:
+    specs, problems = inspect_cases()
+    assert problems == [], problems
+    assert specs
+
+
+def test_grammar_accepts_and_rejects_as_cases_require() -> None:
+    _, specs = iter_shape_items()
+    for spec, item in zip(specs, iter_case_items(specs), strict=True):
+        assert item.status == "pass", f"{item.name}: {item.detail}"
+        if spec.stop == "syntax/structure":
+            assert item.word == ("same" if spec.same else "diff"), item.name
+
+
+def test_accept_cst_golden_roundtrip(tmp_path: Path) -> None:
+    source = tmp_path / "tiny.sp"
+    source.write_text("static value = 1;\n", encoding="utf-8")
+    spec = CaseSpec(id="tiny", stop="syntax/accept", sources=(source,))
+    missing = check_spec_grammar(spec)
+    assert missing.status == "fail"
+    assert "missing CST golden" in missing.detail
+    wrote = check_spec_grammar(spec, write=True)
+    assert wrote.status == "pass"
+    assert (tmp_path / "tiny.cst.json").is_file()
+    matched = check_spec_grammar(spec)
+    assert matched.status == "pass"
+    assert matched.word == "cst"
+    (tmp_path / "tiny.cst.json").write_text('{"n": "not-the-tree"}\n', encoding="utf-8")
+    mismatch = check_spec_grammar(spec)
+    assert mismatch.status == "fail"
+
+
+def test_orphan_cst_golden_is_rejected(tmp_path: Path) -> None:
+    accept = tmp_path / "syntax" / "accept"
+    accept.mkdir(parents=True)
+    (accept / "gone.cst.json").write_text("{}\n", encoding="utf-8")
+    _, problems = inspect_cases(tmp_path)
+    assert any("orphan CST golden" in detail for _, detail in problems)
+
+
+def test_external_examples_are_checked_with_the_spec_grammar(tmp_path: Path) -> None:
+    (tmp_path / "valid.sp").write_text("static value = 1;\n", encoding="utf-8")
+    (tmp_path / "invalid.sp").write_text("static value = ;\n", encoding="utf-8")
+    items = {item.name: item for item in iter_example_items(example_files(tmp_path))}
+    assert items["valid.sp"].status == "pass"
+    assert items["invalid.sp"].status == "fail"
+    assert items["invalid.sp"].detail
+
+
+def test_guide_modules_are_accepted_by_the_grammar() -> None:
+    sources = guide_sources(ROOT / "spec/guide.md")
+    assert sources
+    failures = [item for item in iter_guide_items(sources) if item.status == "fail"]
+    assert failures == []
+
+
+def test_guide_check_reports_invalid_source_and_ignores_notation(tmp_path: Path) -> None:
+    guide = tmp_path / "guide.md"
+    guide.write_text(
+        "```text\nΓ ⊢ t: A\n```\n```spore\nstatic x: Int = 1;\n```\n```spore\nstatic x = ;\n```\n",
+        encoding="utf-8",
+    )
+    valid, invalid = iter_guide_items(guide_sources(guide))
+    assert valid.status == "pass"
+    assert invalid.status == "fail"
+    assert invalid.name == "guide-2.sp"
+    assert invalid.detail
+
+
+def test_unknown_rule_id_is_rejected(tmp_path: Path) -> None:
+    static = tmp_path / "static" / "reject"
+    static.mkdir(parents=True)
+    (static / "broken.toml").write_text('rules = ["S-nope"]\n', encoding="utf-8")
+    (static / "broken.sp").write_text("static value: Int = 1;\n", encoding="utf-8")
+    _, problems = inspect_cases(tmp_path)
+    assert problems
+    assert "S-nope" in problems[0][1]
+    try:
+        load_cases(tmp_path)
+    except CaseLoadError as error:
+        assert "S-nope" in str(error)
+    else:
+        raise AssertionError("expected CaseLoadError")

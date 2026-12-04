@@ -1,0 +1,446 @@
+{
+  "n": "Module",
+  "c": [
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "ImportDecl",
+          "c": [
+            {
+              "n": "importKw",
+              "c": [
+                "import",
+                {
+                  "n": "keywordBoundary",
+                  "c": []
+                }
+              ]
+            },
+            {
+              "n": "ScopePath",
+              "c": [
+                {
+                  "n": "ident",
+                  "t": "builtin"
+                },
+                {
+                  "n": "ScopePathStep",
+                  "c": [
+                    ".",
+                    {
+                      "n": "ident",
+                      "t": "eq"
+                    }
+                  ]
+                }
+              ]
+            },
+            ";"
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "ImportDecl",
+          "c": [
+            {
+              "n": "Visibility",
+              "c": [
+                {
+                  "n": "pubKw",
+                  "c": [
+                    "pub",
+                    {
+                      "n": "keywordBoundary",
+                      "c": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "n": "importKw",
+              "c": [
+                "import",
+                {
+                  "n": "keywordBoundary",
+                  "c": []
+                }
+              ]
+            },
+            {
+              "n": "ScopePath",
+              "c": [
+                {
+                  "n": "ident",
+                  "t": "builtin"
+                },
+                {
+                  "n": "ScopePathStep",
+                  "c": [
+                    ".",
+                    {
+                      "n": "ident",
+                      "t": "eq"
+                    }
+                  ]
+                },
+                {
+                  "n": "ScopePathStep",
+                  "c": [
+                    ".",
+                    {
+                      "n": "ident",
+                      "t": "Eq"
+                    }
+                  ]
+                }
+              ]
+            },
+            ";"
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "ModuleDecl",
+                  "c": [
+                    {
+                      "n": "moduleKw",
+                      "c": [
+                        "module",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "ident",
+                      "t": "paths"
+                    },
+                    {
+                      "n": "ContainerBody",
+                      "c": [
+                        {
+                          "n": "ScopeBody",
+                          "c": [
+                            "{",
+                            {
+                              "n": "ModuleItem",
+                              "c": [
+                                {
+                                  "n": "ImportDecl",
+                                  "c": [
+                                    {
+                                      "n": "Visibility",
+                                      "c": [
+                                        {
+                                          "n": "pubKw",
+                                          "c": [
+                                            "pub",
+                                            {
+                                              "n": "keywordBoundary",
+                                              "c": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "importKw",
+                                      "c": [
+                                        "import",
+                                        {
+                                          "n": "keywordBoundary",
+                                          "c": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "ScopePath",
+                                      "c": [
+                                        {
+                                          "n": "ident",
+                                          "t": "builtin"
+                                        },
+                                        {
+                                          "n": "ScopePathStep",
+                                          "c": [
+                                            ".",
+                                            {
+                                              "n": "ident",
+                                              "t": "path"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "n": "ScopePathStep",
+                                          "c": [
+                                            ".",
+                                            {
+                                              "n": "ident",
+                                              "t": "Path"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    ";"
+                                  ]
+                                }
+                              ]
+                            },
+                            "}"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "NameBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "import"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_number",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "numberLiteral",
+                                                                      "t": "1"
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "NameBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "use_import"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_name",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "NameReference",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "ident",
+                                                                          "t": "import"
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

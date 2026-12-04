@@ -1,0 +1,5 @@
+id = "syntax-list-generic-argument"
+left = "list-generic-argument-left.sp"
+right = "list-generic-argument-right.sp"
+same = false
+rules = ["G-list-literals", "G-postfix"]

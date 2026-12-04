@@ -1,0 +1,5 @@
+id = "syntax-lambda-arrow-diff"
+left = "lambda-arrow.sp"
+right = "lambda-arrow-left-paren.sp"
+same = false
+rules = ["G-lambda-arrow"]

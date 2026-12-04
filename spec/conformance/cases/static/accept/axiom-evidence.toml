@@ -1,0 +1,5 @@
+rules = ["S-axiom", "S-app"]
+
+[[binding]]
+name = "proof"
+type = "(1 ~= 1)"

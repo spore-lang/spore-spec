@@ -1,0 +1,5 @@
+id = "syntax-nested-tuple-diff"
+left = "nested-tuple-diff-left.sp"
+right = "nested-tuple-diff-right.sp"
+same = false
+rules = ["G-tuples"]

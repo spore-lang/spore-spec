@@ -1,0 +1,5 @@
+rules = ["S-universe-cumulativity", "C-uncovered"]
+choice = "C-uncovered"
+allowed = ["unknown"]
+consistency = "per-implementation"
+requirement = "implementation-defined"

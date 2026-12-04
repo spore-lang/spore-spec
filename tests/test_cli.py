@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import json
+import subprocess
+
+from typer.testing import CliRunner
+
+from spore_spec import paths
+from spore_spec.catalog import digest_files, grammar_digest, load_cases
+from spore_spec.cli import spec as spec_cli
+from spore_spec.cli.conform import app as conform_app
+from spore_spec.cli.spec import app as spec_app
+from spore_spec.ohm import node_command, parse_file
+
+runner = CliRunner()
+
+
+def test_spec_check_missing_ohm_is_usage_error(monkeypatch) -> None:
+    monkeypatch.setenv("NODE_BIN", "/nonexistent/node")
+    result = runner.invoke(spec_app, ["check"])
+    assert result.exit_code == 2
+
+
+def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
+    monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
+    monkeypatch.chdir(tmp_path)
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    (examples / "valid.sp").write_text("static value = 1;\n")
+    result = runner.invoke(spec_app, ["check", "--examples", "examples"])
+    assert result.exit_code == 0, result.stdout
+    assert "valid.sp" in result.stdout
+    (examples / "invalid.sp").write_text("static value = ;\n")
+    rejected = runner.invoke(spec_app, ["check", "--examples", "examples"])
+    assert rejected.exit_code == 1
+    assert "invalid.sp" in rejected.stdout
+    default = runner.invoke(spec_app, ["check"])
+    assert default.exit_code == 0
+    assert "invalid.sp" not in default.stdout
+
+
+def test_spec_check_rejects_empty_external_example_directory(tmp_path) -> None:
+    result = runner.invoke(spec_app, ["check", "--examples", str(tmp_path)])
+    assert result.exit_code == 2
+    assert "no .sp examples" in result.stdout
+
+
+def test_conform_check_missing_file_is_usage_error() -> None:
+    result = runner.invoke(conform_app, ["check", "no-such-evidence.json"])
+    assert result.exit_code == 2
+
+
+def test_conform_check_contradiction_fails(tmp_path, monkeypatch) -> None:
+    impls = tmp_path / "impls"
+    impls.mkdir()
+    (impls / "tester.toml").write_text(
+        'name = "tester"\nversion = "0.0.1"\n[choices]\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(paths, "IMPLEMENTATIONS_DIR", impls)
+    spec = next(item for item in load_cases() if item.id == "equals-as-operator")
+    payload = {
+        "observations": [
+            {
+                "subject": {
+                    "case": spec.id,
+                    "source_sha256": digest_files(spec.sources),
+                    "grammar_sha256": grammar_digest(),
+                },
+                "claim": {"layer": "syntax", "kind": "accept", "binding": None},
+                "result": {
+                    "status": "ok",
+                    "observed": {"accepted": True},
+                    "rules": [],
+                },
+                "checker": {"name": "tester", "revision": "0.0.1"},
+            }
+        ]
+    }
+    evidence = tmp_path / "bad.json"
+    evidence.write_text(json.dumps(payload), encoding="utf-8")
+    result = runner.invoke(conform_app, ["check", str(evidence)])
+    assert result.exit_code == 1
+
+
+def test_conform_list_json() -> None:
+    result = runner.invoke(conform_app, ["list", "--json"])
+    assert result.exit_code == 0
+    catalog = json.loads(result.stdout)
+    assert catalog["cases"]
+    assert catalog["grammar_sha256"]
+    first = catalog["cases"][0]
+    assert {"id", "stop", "sources", "claims", "source_sha256", "grammar_sha256"} <= set(first)
+
+
+def test_resources_resolve_outside_the_checkout(tmp_path, monkeypatch) -> None:
+    before = runner.invoke(conform_app, ["list", "--json"])
+    assert before.exit_code == 0
+    monkeypatch.chdir(tmp_path)
+    after = runner.invoke(conform_app, ["list", "--json"])
+    assert after.exit_code == 0
+    assert json.loads(after.stdout) == json.loads(before.stdout)
+    source = paths.CASES_DIR / "dynamic/ok/inc-int.sp"
+    parsed = parse_file(source)
+    assert parsed.accepted
+    direct = subprocess.run(
+        [*node_command(), str(paths.CST_SCRIPT), str(source)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert direct.returncode == 0, direct.stderr
+    assert json.loads(direct.stdout) == parsed.tree

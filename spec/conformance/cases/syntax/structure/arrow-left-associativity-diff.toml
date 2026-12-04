@@ -1,0 +1,5 @@
+id = "syntax-arrow-left-associativity-diff"
+left = "arrow-left-associativity-diff-left.sp"
+right = "arrow-left-associativity-diff-right.sp"
+same = false
+rules = ["G-lambda-arrow"]

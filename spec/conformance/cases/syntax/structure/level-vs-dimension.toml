@@ -1,0 +1,5 @@
+id = "syntax-level-vs-dimension"
+left = "level-vs-dimension-left.sp"
+right = "level-vs-dimension-right.sp"
+same = false
+rules = ["G-level", "G-dimension"]

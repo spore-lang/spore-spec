@@ -1,0 +1,706 @@
+{
+  "n": "Module",
+  "c": [
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "NameBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "value"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_name",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "NameReference",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "ident",
+                                                                          "t": "a"
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "n": "InfixStep",
+                                                  "c": [
+                                                    {
+                                                      "n": "infixOp",
+                                                      "t": "->>"
+                                                    },
+                                                    {
+                                                      "n": "PrefixOperand",
+                                                      "c": [
+                                                        {
+                                                          "n": "TrailedExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "PrimaryExpr",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "Atom_name",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "NameReference",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "ident",
+                                                                              "t": "b"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "n": "InfixStep",
+                                                  "c": [
+                                                    {
+                                                      "n": "infixOp",
+                                                      "t": "==>"
+                                                    },
+                                                    {
+                                                      "n": "PrefixOperand",
+                                                      "c": [
+                                                        {
+                                                          "n": "TrailedExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "PrimaryExpr",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "Atom_name",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "NameReference",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "ident",
+                                                                              "t": "c"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "n": "InfixStep",
+                                                  "c": [
+                                                    {
+                                                      "n": "infixOp",
+                                                      "t": "+->"
+                                                    },
+                                                    {
+                                                      "n": "PrefixOperand",
+                                                      "c": [
+                                                        {
+                                                          "n": "TrailedExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "PrimaryExpr",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "Atom_name",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "NameReference",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "ident",
+                                                                              "t": "d"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "n": "InfixStep",
+                                                  "c": [
+                                                    {
+                                                      "n": "infixOp",
+                                                      "t": "=>>"
+                                                    },
+                                                    {
+                                                      "n": "PrefixOperand",
+                                                      "c": [
+                                                        {
+                                                          "n": "TrailedExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "PrimaryExpr",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "Atom_name",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "NameReference",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "ident",
+                                                                              "t": "e"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "NameBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "adjacent"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_name",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "NameReference",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "ident",
+                                                                          "t": "F"
+                                                                        },
+                                                                        {
+                                                                          "n": "LevelArgs",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "levelOpen",
+                                                                              "t": "@<"
+                                                                            },
+                                                                            {
+                                                                              "n": "NonemptyTrailingList",
+                                                                              "c": [
+                                                                                {
+                                                                                  "n": "NonemptyListOf",
+                                                                                  "c": [
+                                                                                    {
+                                                                                      "n": "LevelExpr",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "LevelJoin",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "LevelOffset",
+                                                                                              "c": [
+                                                                                                {
+                                                                                                  "n": "LevelAtom",
+                                                                                                  "c": [
+                                                                                                    {
+                                                                                                      "n": "LevelAtom_variable",
+                                                                                                      "c": [
+                                                                                                        {
+                                                                                                          "n": "ident",
+                                                                                                          "t": "u"
+                                                                                                        }
+                                                                                                      ]
+                                                                                                    }
+                                                                                                  ]
+                                                                                                }
+                                                                                              ]
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            ">"
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "n": "InfixStep",
+                                                  "c": [
+                                                    {
+                                                      "n": "infixOp",
+                                                      "t": ">"
+                                                    },
+                                                    {
+                                                      "n": "PrefixOperand",
+                                                      "c": [
+                                                        {
+                                                          "n": "TrailedExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "PrimaryExpr",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "Atom_name",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "NameReference",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "ident",
+                                                                              "t": "x"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "NameBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "equal"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_name",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "NameReference",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "ident",
+                                                                          "t": "F"
+                                                                        },
+                                                                        {
+                                                                          "n": "LevelArgs",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "levelOpen",
+                                                                              "t": "@<"
+                                                                            },
+                                                                            {
+                                                                              "n": "NonemptyTrailingList",
+                                                                              "c": [
+                                                                                {
+                                                                                  "n": "NonemptyListOf",
+                                                                                  "c": [
+                                                                                    {
+                                                                                      "n": "LevelExpr",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "LevelJoin",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "LevelOffset",
+                                                                                              "c": [
+                                                                                                {
+                                                                                                  "n": "LevelAtom",
+                                                                                                  "c": [
+                                                                                                    {
+                                                                                                      "n": "LevelAtom_variable",
+                                                                                                      "c": [
+                                                                                                        {
+                                                                                                          "n": "ident",
+                                                                                                          "t": "u"
+                                                                                                        }
+                                                                                                      ]
+                                                                                                    }
+                                                                                                  ]
+                                                                                                }
+                                                                                              ]
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            ">"
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "n": "InfixStep",
+                                                  "c": [
+                                                    {
+                                                      "n": "infixOp",
+                                                      "t": "=="
+                                                    },
+                                                    {
+                                                      "n": "PrefixOperand",
+                                                      "c": [
+                                                        {
+                                                          "n": "TrailedExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "PrimaryExpr",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "Atom_name",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "NameReference",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "ident",
+                                                                              "t": "x"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

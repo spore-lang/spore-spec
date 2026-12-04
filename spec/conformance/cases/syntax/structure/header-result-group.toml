@@ -1,0 +1,5 @@
+id = "syntax-header-result-group"
+left = "header-result-group-left.sp"
+right = "header-result-group-right.sp"
+same = true
+rules = ["G-expression-contexts"]

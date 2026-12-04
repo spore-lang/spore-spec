@@ -1,0 +1,21 @@
+rules = ["S-list-literals", "D-list-literals", "D-record", "D-app", "D-lit"]
+
+[[binding]]
+name = "empty"
+type = "List[Str]"
+value = "List[Str].Empty {}"
+
+[[binding]]
+name = "words"
+type = "List[Str]"
+value = 'List[Str].Item { value: "run", rest: List[Str].Item { value: "my repo", rest: List[Str].Empty {} } }'
+
+[[binding]]
+name = "nested"
+type = "List[List[Int]]"
+value = "List[List[Int]].Item { value: List[Int].Empty {}, rest: List[List[Int]].Item { value: List[Int].Item { value: 1, rest: List[Int].Empty {} }, rest: List[List[Int]].Empty {} } }"
+
+[[binding]]
+name = "numbers"
+type = "List[Int]"
+value = "List[Int].Item { value: 1, rest: List[Int].Item { value: 2, rest: List[Int].Empty {} } }"

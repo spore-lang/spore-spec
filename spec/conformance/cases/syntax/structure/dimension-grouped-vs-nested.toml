@@ -1,0 +1,5 @@
+id = "syntax-dimension-grouped-vs-nested"
+left = "dimension-grouped-vs-nested-left.sp"
+right = "dimension-grouped-vs-nested-right.sp"
+same = false
+rules = ["G-dimension", "G-postfix"]

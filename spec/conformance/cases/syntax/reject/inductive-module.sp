@@ -1,0 +1,1 @@
+inductive module M;

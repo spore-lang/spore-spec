@@ -1,0 +1,5 @@
+rules = ["S-axiom", "S-case-ctor"]
+
+[[binding]]
+name = "value"
+type = "Assumptions"

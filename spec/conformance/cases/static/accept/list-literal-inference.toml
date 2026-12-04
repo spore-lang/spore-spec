@@ -1,0 +1,37 @@
+rules = ["S-list-literals", "S-bind", "S-app", "S-case-ctor"]
+
+[[binding]]
+name = "words"
+type = "List[Str]"
+
+[[binding]]
+name = "empty"
+type = "List[Str]"
+
+[[binding]]
+name = "one"
+type = "List[Int]"
+
+[[binding]]
+name = "nested"
+type = "List[List[Str]]"
+
+[[binding]]
+name = "reversed"
+type = "List[List[Str]]"
+
+[[binding]]
+name = "aliases"
+type = "List[Str]"
+
+[[binding]]
+name = "argument"
+type = "List[Str]"
+
+[[binding]]
+name = "returned"
+type = "List[Str]"
+
+[[binding]]
+name = "args"
+type = "Args"

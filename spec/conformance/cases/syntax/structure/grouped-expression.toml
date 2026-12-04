@@ -1,0 +1,5 @@
+id = "syntax-grouped-expression"
+left = "grouped-expression-left.sp"
+right = "grouped-expression-right.sp"
+same = true
+rules = ["G-tuples"]

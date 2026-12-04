@@ -1,0 +1,5 @@
+id = "syntax-pattern-empty-singleton-diff"
+left = "pattern-empty-singleton-diff-left.sp"
+right = "pattern-empty-singleton-diff-right.sp"
+same = false
+rules = ["G-patterns"]

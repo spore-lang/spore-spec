@@ -1,0 +1,4 @@
+id = "syntax-infix-right-associativity"
+sources = ["infix-right-associativity-left.sp", "infix-right-associativity-right.sp"]
+same = true
+rules = ["G-precedence"]

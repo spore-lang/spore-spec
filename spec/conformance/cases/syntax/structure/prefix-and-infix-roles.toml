@@ -1,0 +1,4 @@
+id = "syntax-prefix-and-infix-roles"
+sources = ["prefix-and-infix-roles-left.sp", "prefix-and-infix-roles-right.sp"]
+same = true
+rules = ["G-precedence"]

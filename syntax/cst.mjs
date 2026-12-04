@@ -1,0 +1,465 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { sourceView } from "./source-tree.mjs";
+
+const ohm = await import("ohm-js").catch((error) => {
+  process.stderr.write(`ohm-js not found; run npm ci --prefix syntax (${error.message})\n`);
+  process.exit(2);
+});
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SKIP = new Set(["space", "comment"]);
+const LEXICAL = new Set([
+  "ident",
+  "underscore",
+  "explicitHole",
+  "naturalLiteral",
+  "numberLiteral",
+  "stringLiteral",
+  "prefixOp",
+  "infixOp",
+  "operatorLiteral",
+  "levelOpen",
+]);
+const GROUPING = new Set([
+  "Atom_group",
+  "Pattern_group",
+  "LevelAtom_group",
+  "DimAtom_group",
+  "FaceAtom_group",
+  "FaceDimension_group",
+]);
+const LISTS = new Set([
+  "NonemptyListOf",
+  "nonemptyListOf",
+  "ListOf",
+  "listOf",
+  "TrailingList",
+  "NonemptyTrailingList",
+]);
+const KEEP = new Set([
+  "Module",
+  "ScopeBody",
+  "BlockExpr",
+  "LetDecl",
+  "StaticDecl",
+  "NamedBinding",
+  "PatternBinding",
+  "NameBinder",
+  "AssociatedNameBinder",
+  "TypeDecl",
+  "ModuleDecl",
+  "FnDecl",
+  "MethodDecl",
+  "CaseDecl",
+  "ModifiedDecl_function",
+  "ModifiedDecl_value",
+  "SourceModifier",
+  "CasesBlock",
+  "InstanceField",
+  "RelationDecl",
+  "RelationHead",
+  "MembershipDecl",
+  "MembershipHead",
+  "OperatorDecl",
+  "OperatorChain",
+  "PrefixOperand",
+  "InfixStep",
+  "Visibility",
+  "FieldInit",
+  "Lambda",
+  "LambdaParams",
+  "LambdaParam",
+  "FunctionType",
+  "TupleType",
+  "TupleTypeField",
+  "PolymorphicParam",
+  "Parameters",
+  "DeclaredParam",
+  "TypedParams",
+  "Tuple",
+  "ListLiteral",
+  "PatternTuple",
+  "Pattern_binding",
+  "Pattern_wildcard",
+  "Atom_hole",
+  "LevelAtom_hole",
+  "IfExpr",
+  "MatchExpr",
+  "MatchArm",
+  "CtorBody",
+  "TypeMembership",
+  "CaseRelation",
+  "Condition_match",
+  "Condition_boolean",
+  "Refinement",
+  "ResultAnnotation",
+  "LevelParams",
+  "LevelArgs",
+  "DimType",
+  "DimLambda",
+  "DimBind",
+  "DimProjection",
+  "Boundary",
+  "FaceArm",
+  "GenericParams",
+  "GenericParam",
+  ...LEXICAL,
+]);
+const PUNCT = /^[()[\]{},:;]+$/;
+const SCOPES = new Set(["Module", "ScopeBody", "BlockExpr"]);
+const FIXED = new Set(["==", "~=", "<:", ":>"]);
+const PRELUDE = new Map([
+  ...["*", "/", "%"].map((op) => [`infix:${op}`, { precedence: 70n, fixity: "infixl" }]),
+  ...["+", "-"].map((op) => [`infix:${op}`, { precedence: 60n, fixity: "infixl" }]),
+  ...["!=", "<", ">", "<=", ">="].map((op) => [
+    `infix:${op}`,
+    { precedence: 50n, fixity: "infixl" },
+  ]),
+  ...["<:", ":>"].map((op) => [`infix:${op}`, { precedence: 40n, fixity: "infix" }]),
+  ["infix:~=", { precedence: 30n, fixity: "infix" }],
+  ["infix:==", { precedence: 30n, fixity: "infix" }],
+]);
+
+function keepName(name) {
+  return (
+    KEEP.has(name) ||
+    /_(call|generic|levels|dim|boundary|member|record|fields|named|rest|subtyping|membership|upperBound|lowerBound)$/.test(
+      name,
+    )
+  );
+}
+
+function parseArgs(argv) {
+  const args = {
+    batch: false,
+    shape: false,
+    grammar: join(HERE, "../spec/grammar/spore.ohm"),
+    grammarName: "Spore",
+    input: null,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--batch") {
+      args.batch = true;
+      continue;
+    }
+    if (arg === "--shape") {
+      args.shape = true;
+      continue;
+    }
+    if (arg === "-f" || arg === "--grammarFile") {
+      args.grammar = argv[i + 1];
+      i += 1;
+      continue;
+    }
+    if (arg === "-g" || arg === "--grammarName") {
+      args.grammarName = argv[i + 1];
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      throw new Error(`unknown option ${arg}`);
+    }
+    args.input = arg;
+  }
+  if (args.batch && (args.input || args.shape))
+    throw new Error("--batch reads requests from stdin");
+  if (!args.batch && !args.input) {
+    throw new Error("usage: cst.mjs <file.sp> [-f grammar.ohm] [-g Spore] [--shape]");
+  }
+  return args;
+}
+
+function flatten(value) {
+  if (value == null || value === "") {
+    return [];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(flatten);
+  }
+  return [value];
+}
+
+function isNode(value) {
+  return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+function operatorDeclarations(node) {
+  if (node.n === "OperatorDecl") return [node];
+  if (
+    !["ModuleItem", "TypeItem", "BlockItem", "VisibleDecl", "ContainerDecl", "TypeMember"].includes(
+      node.n,
+    )
+  )
+    return [];
+  return node.c.flatMap(operatorDeclarations);
+}
+
+function scopeOperators(node, inherited) {
+  const operators = new Map(inherited);
+  const local = new Set();
+  for (const declaration of node.c.flatMap(operatorDeclarations)) {
+    const [fixity, priority, literal] = declaration.c;
+    const spelling = JSON.parse(literal.t);
+    const role = fixity === "prefix" ? "prefix" : "infix";
+    const key = `${role}:${spelling}`;
+    if (FIXED.has(spelling)) throw new Error(`reserved operator ${spelling}`);
+    if (local.has(key)) throw new Error(`conflicting operator declarations: ${key}`);
+    const precedence = BigInt(priority.t);
+    local.add(key);
+    operators.set(key, { precedence, fixity });
+  }
+  return operators;
+}
+
+function combineChain(children, operators) {
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- This traversal is private to chain normalization.
+  function tokens(node) {
+    return ["PrefixOperand", "InfixStep"].includes(node.n) ? node.c.flatMap(tokens) : [node];
+  }
+  const sequence = children.flatMap(tokens);
+  let index = 0;
+  function entry(op) {
+    const role = op.n === "prefixOp" ? "prefix" : "infix";
+    const key = `${role}:${op.t}`;
+    const result = operators.get(key);
+    if (!result) throw new Error(`undeclared operator: ${key}`);
+    return result;
+  }
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- This check belongs to the local precedence algorithm.
+  function compatible(a, b) {
+    if (
+      a &&
+      a.precedence === b.precedence &&
+      (a.fixity === "infix" || b.fixity === "infix" || a.fixity !== b.fixity)
+    ) {
+      throw new Error("operators at the same precedence require explicit parentheses");
+    }
+  }
+  const priorities = [];
+  for (const op of sequence.filter((token) => token.n === "infixOp")) {
+    const infix = entry(op);
+    while (priorities.length && priorities.at(-1).precedence > infix.precedence) priorities.pop();
+    compatible(priorities.at(-1), infix);
+    priorities.push(infix);
+  }
+  function parseOperand(minimum) {
+    let left = sequence[index++];
+    if (left.n === "prefixOp") {
+      const prefix = entry(left);
+      left = { n: "Prefix", c: [left, parseOperand(prefix.precedence + 1n)] };
+    }
+    while (index < sequence.length) {
+      const op = sequence[index];
+      const infix = entry(op);
+      if (infix.precedence < minimum) break;
+      index += 1;
+      const right = parseOperand(infix.precedence + (infix.fixity === "infixr" ? 0n : 1n));
+      left = { n: "Infix", c: [left, op, right] };
+    }
+    return left;
+  }
+  return parseOperand(0n);
+}
+
+function combine(node, inherited = PRELUDE) {
+  if (node == null || typeof node === "string") return node;
+  const operators = SCOPES.has(node.n) ? scopeOperators(node, inherited) : inherited;
+  const kids = flatten((node.c ?? []).map((child) => combine(child, operators)));
+  if (node.n === "OperatorChain") return combineChain(kids, operators);
+  return { ...node, c: kids };
+}
+
+function peel(node) {
+  if (typeof node === "string") {
+    return PUNCT.test(node) ? null : node;
+  }
+  if (["colon", "keywordBoundary"].includes(node.n)) return null;
+  const kids = flatten((node.c ?? []).map(peel));
+  if (LISTS.has(node.n)) {
+    return kids;
+  }
+  if (GROUPING.has(node.n) || node.n === "FunctionType") {
+    return kids[0];
+  }
+  switch (node.n) {
+    case "NameReference":
+      return kids.length === 1 ? kids[0] : { n: "StructuralTrailer_levels", c: kids };
+    case "MemberSelector":
+    case "MemberSelector_named":
+      return kids;
+    case "DimForm_arrow":
+      return { n: "DimType", c: [kids[0], kids[2], ...(kids[3] ? [kids[3]] : [])] };
+    case "DimForm_lambda":
+      return { n: "DimLambda", c: [kids[0], kids[2]] };
+    case "ContainerBody":
+      return kids[0] ?? { n: "ScopeBody", c: [] };
+    case "Expr":
+    case "HeaderExpr":
+      return kids.length === 1 ? kids[0] : { n: "RefinedExpr", c: kids };
+    case "Atom_tuple":
+    case "Atom_emptyTuple":
+      return { n: "Tuple", c: kids };
+    case "Pattern_tuple":
+    case "Pattern_emptyTuple":
+      return { n: "PatternTuple", c: kids };
+    case "ArrowParams":
+      return { n: "Parameters", c: kids };
+    case "FunctionType_parameterList":
+      return { n: "FunctionType", c: [kids[0], kids[2]] };
+    case "FunctionType_domainExpr":
+      return { n: "FunctionType", c: [{ n: "Parameters", c: [kids[0]] }, kids[2]] };
+    case "LambdaBind_params":
+      return { n: "LambdaParams", c: kids };
+    case "LambdaBind_single":
+      return { n: "LambdaParams", c: [{ n: "LambdaParam", c: kids }] };
+    case "TrailedExpr":
+    case "RestrictedTrailedExpr":
+      return kids.slice(1).reduce((head, suffix) => {
+        if (suffix.n === "StructuralTrailer_member" && suffix.c.at(-1)?.n === "LevelArgs") {
+          return {
+            n: "StructuralTrailer_levels",
+            c: [{ n: suffix.n, c: [head, ...suffix.c.slice(0, -1)] }, suffix.c.at(-1)],
+          };
+        }
+        return {
+          n: suffix.n === "CtorBody" ? "RecordExpr" : suffix.n,
+          c: [head, ...(suffix.n === "CtorBody" ? [suffix] : suffix.c)],
+        };
+      }, kids[0]);
+  }
+  let current = { n: node.n, c: kids };
+  if (node.t != null) {
+    current.t = node.t;
+  }
+  while (isNode(current)) {
+    const remaining = current.c ?? [];
+    if (remaining.length === 1 && !keepName(current.n)) {
+      current = remaining[0];
+      continue;
+    }
+    break;
+  }
+  return current;
+}
+
+const rawView = {
+  leaf(ctx) {
+    return ctx.isTerminal() ? ctx.sourceString : { n: ctx.ctorName, t: ctx.sourceString };
+  },
+  branch(ctx, children) {
+    return { n: ctx.ctorName, c: children };
+  },
+};
+
+function buildSemantics(grammar) {
+  return grammar.createSemantics().addOperation("project(view)", {
+    _nonterminal(...children) {
+      const { view } = this.args;
+      if (SKIP.has(this.ctorName)) return [];
+      if (LEXICAL.has(this.ctorName)) return view.leaf(this);
+      view.enter?.();
+      const contents = children.flatMap((child) => child.project(view));
+      return view.branch(this, contents, LISTS.has(this.ctorName));
+    },
+    _terminal() {
+      return this.sourceString.trim() === "" ? [] : this.args.view.leaf(this);
+    },
+    _iter(...children) {
+      return children.flatMap((child) => child.project(this.args.view));
+    },
+  });
+}
+
+// Includes every module that can change an observation from this parser.
+export function parserRevision() {
+  const hash = createHash("sha256");
+  for (const name of ["cst.mjs", "source-tree.mjs", "package-lock.json"]) {
+    hash.update(readFileSync(new URL(name, import.meta.url))).update("\0");
+  }
+  return hash.digest("hex");
+}
+
+// A single compiled grammar serves any number of independent source documents.
+export function createParser(grammarSource, grammarName = "Spore") {
+  const grammar = ohm.grammars(grammarSource)[grammarName];
+  if (!grammar) throw new Error(`grammar ${grammarName} not found`);
+  const semantics = buildSemantics(grammar);
+  return {
+    engine: `ohm-js@${ohm.version}`,
+    grammarSha256: createHash("sha256").update(grammarSource).digest("hex"),
+    match(source, startRule = grammar.defaultStartRule) {
+      const result = grammar.match(source, startRule);
+      if (result.failed()) {
+        const end = Buffer.byteLength(
+          source.slice(0, result.getRightmostFailurePosition()),
+          "utf8",
+        );
+        return { accepted: false, diagnostic: { message: result.message, start: end, end } };
+      }
+      const root = semantics(result);
+      return {
+        accepted: true,
+        cst: () => root.project(rawView),
+        shape: () => combine(peel(root.project(rawView))),
+        sourceTree: (limits) => root.project(sourceView(source, limits)),
+      };
+    },
+  };
+}
+
+function projectResult(parser, source, mode) {
+  const match = parser.match(source);
+  if (!match.accepted) return { accepted: false, message: match.diagnostic.message, tree: null };
+  const tree = mode === "recognize" ? null : match[mode]();
+  return { accepted: true, message: "", tree };
+}
+
+export function parse(source, grammarSource, grammarName = "Spore", shape = false) {
+  return projectResult(createParser(grammarSource, grammarName), source, shape ? "shape" : "cst");
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const parser = createParser(readFileSync(args.grammar, "utf8"), args.grammarName);
+  if (args.batch) {
+    const request = JSON.parse(readFileSync(0, "utf8"));
+    if (request.version !== 1 || !Array.isArray(request.inputs))
+      throw new Error("invalid syntax batch");
+    const results = request.inputs.map(({ path, source, mode }) => {
+      if (!["recognize", "cst", "shape"].includes(mode))
+        throw new Error("unknown syntax projection");
+      if (typeof path === "string" && source === undefined)
+        return projectResult(parser, readFileSync(path, "utf8"), mode);
+      if (typeof source === "string" && path === undefined)
+        return projectResult(parser, source, mode);
+      throw new Error("expected one source or path per syntax request");
+    });
+    process.stdout.write(JSON.stringify({ version: 1, results }) + "\n");
+    return;
+  }
+  const result = projectResult(
+    parser,
+    readFileSync(args.input, "utf8"),
+    args.shape ? "shape" : "cst",
+  );
+  if (!result.accepted) {
+    process.stderr.write(result.message + "\n");
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(JSON.stringify(result.tree, null, 2) + "\n");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(error.message + "\n");
+    process.exitCode = 2;
+  }
+}

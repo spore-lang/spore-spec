@@ -1,0 +1,45 @@
+{
+  "n": "Module",
+  "c": [
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "ModuleDecl",
+                  "c": [
+                    {
+                      "n": "moduleKw",
+                      "c": [
+                        "module",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "ident",
+                      "t": "M"
+                    },
+                    {
+                      "n": "ContainerBody",
+                      "c": [
+                        ";"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

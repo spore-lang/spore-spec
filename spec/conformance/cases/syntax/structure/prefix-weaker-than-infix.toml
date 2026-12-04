@@ -1,0 +1,4 @@
+id = "syntax-prefix-weaker-than-infix"
+sources = ["prefix-weaker-than-infix-left.sp", "prefix-weaker-than-infix-right.sp"]
+same = true
+rules = ["G-precedence"]

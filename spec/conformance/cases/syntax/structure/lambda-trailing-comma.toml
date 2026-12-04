@@ -1,0 +1,5 @@
+id = "syntax-lambda-trailing-comma"
+left = "lambda-trailing-comma-left.sp"
+right = "lambda-trailing-comma-right.sp"
+same = true
+rules = ["G-tuples"]

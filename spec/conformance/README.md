@@ -1,0 +1,44 @@
+# 符合性套件
+
+套件把[规范规则](../README.md)对应到案例，接收实现观察并进行判定。要求强度与允许的实现差异见[符合性正文](../conformance.md)，文件字段见[接入协议](protocol.md)。
+
+## 内容与职责
+
+| 目录 | 内容 |
+| --- | --- |
+| [cases/](cases/) | 给实现运行的规范性案例；目录是管线停层 |
+| [implementations/](implementations/) | 实现名字、版本与 `C-*` 选择 |
+| [evidence/](evidence/) | 与预期一致的观察记录 |
+| [progress/](progress/) | 各实现对设计示例的四层进度基线 |
+
+`spore-spec check` 验证案例形状、文法、CST 金树、结构对和示例语法；`spore-conform` 列出案例、判定观察、录入证据及比较进度。测试套件自身的代码放在仓库根目录的 `tests/`。
+
+## 接入一个实现
+
+检出明确版本的 spore-spec，并在该 checkout 内运行工具。环境准备见[贡献指南](../../CONTRIBUTING.md#准备-checkout)。Rust 编译器尚未实现本规范，当前没有已录入的实现声明或观察证据。
+
+1. 在 `implementations/<name>.toml` 声明实现名字、版本和每个 `C-*` 选择。
+2. 运行 `uv run --frozen spore-conform list --json`，按输出清单运行实现。`sources` 相对 spore-spec 仓库根目录解析，源码读取与哈希计算必须使用清单对应的版本。
+3. 按协议生成观察 JSON，用 `uv run --frozen spore-conform check <files>` 检查；路径参数可为文件或目录。
+4. 用 `uv run --frozen spore-conform record <files>` 录入与预期一致的观察，审阅生成文件后提交 PR。
+5. 在实现自己的 CI 中生成完整示例进度报告，先运行 `uv run --frozen spore-conform progress report.json --examples ../spore-lab/examples` 比较已有基线，再用 `--write` 更新。首次没有基线时直接使用 `--write` 建立。
+
+从其他工作目录调用时可以使用 checkout 中的 `.venv/bin/spore-conform`；规范资源仍定位到该 checkout，输入文件路径按调用者工作目录解析。工具不自动启动或下载语言实现。
+
+## 证据与分诊
+
+预期由人写在 `cases/`，观察由实现提供。源码或文法改变后，旧观察可能成为 `stale`；套件报告它们，但不把未覆盖判为失败。
+
+与预期矛盾的证据一律不入库，按以下路径分诊：
+
+- 确认为实现问题：保持预期与规范，向实现仓库报告。含矛盾观察的整份提交被拒绝，提交方剔除后重提；本仓库不记录该实现的失败状态。
+- 确认为案例或规范问题：修改对应内容并说明规则 ID，重新运行实现，得到一致观察后入库。
+- 尚未完成分诊：暂不入库或合并。
+
+`record` 会先检查全部输入，存在失败判定时不写入证据；没有失败时只录入通过的观察。去重与确认版本的规则见[协议](protocol.md#证据记录)。
+
+## 持续集成
+
+本仓库的阻断项是案例形状错误、文法或金树或结构对与案例及示例不一致，以及已录入证据与当前案例矛盾。未覆盖、`stale`、被测编译器自己的失败和示例语义进度不阻断本仓库。
+
+实现仓库的 CI 另阻断该实现的示例进度倒退。`progress --write` 同样先检查倒退，通过后才写入；新增和移除示例按 `--examples` 指定的目录更新，不改变仍存在示例的比较标准。

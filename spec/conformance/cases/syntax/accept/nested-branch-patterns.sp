@@ -1,0 +1,1 @@
+fn first[A](x: Option[Option[A]]) -> Bool { match x { Option[_].Some { value: Option[_].Some { value: _ } } => true, Option[_].Some { value: Option[_].None {} } => false, Option[_].None {} => false } }

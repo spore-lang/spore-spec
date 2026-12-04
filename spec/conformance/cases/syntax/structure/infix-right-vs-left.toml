@@ -1,0 +1,4 @@
+id = "syntax-infix-right-vs-left"
+sources = ["infix-right-vs-left-left.sp", "infix-right-vs-left-right.sp"]
+same = false
+rules = ["G-precedence"]

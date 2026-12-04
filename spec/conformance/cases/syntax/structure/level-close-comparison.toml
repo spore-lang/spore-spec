@@ -1,0 +1,5 @@
+id = "syntax-level-close-comparison"
+left = "level-close-comparison-left.sp"
+right = "level-close-comparison-right.sp"
+same = true
+rules = ["G-operator-tokens"]

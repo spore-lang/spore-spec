@@ -1,0 +1,11 @@
+rules = ["S-bind", "S-app", "S-match", "S-case-ctor", "D-nat-match", "D-app", "D-record"]
+
+[[binding]]
+name = "two"
+type = "Nat"
+value = "Nat.Succ { previous: Nat.Succ { previous: Nat.Zero {} } }"
+
+[[binding]]
+name = "zero"
+type = "Nat"
+value = "Nat.Zero {}"

@@ -1,0 +1,29 @@
+static from_unit: Int = builtin.Unit.ind(u => Int, 7, ());
+static from_pair: Int = builtin.Sigma.ind[Int, x => Int](s => Int, (x, y) => x - y, (9, 5));
+static from_false: Int = builtin.Bool.ind(b => Int, 3, 8, builtin.false);
+static from_true: Int = builtin.Bool.ind(b => Int, 3, 8, builtin.true);
+static from_right: Int = builtin.Either.ind[Int, Int](
+    s => Int, x => x, y => y + 1, builtin.Either[Int, Int].Right { value: 10 }
+);
+
+static two: builtin.Nat = builtin.Nat.Succ {
+    previous: builtin.Nat.Succ { previous: builtin.Nat.Zero {} }
+};
+static from_nat: Int = builtin.Nat.ind(n => Int, 2, (n, ih) => ih + 3, two);
+
+fn Arity(label: builtin.Bool) -> Type@<0> {
+    builtin.Bool.ind(b => Type@<0>, builtin.Empty, builtin.Unit, label)
+}
+static leaf: builtin.W[builtin.Bool, Arity] = builtin.W[builtin.Bool, Arity].Sup {
+    label: builtin.false, children: e => match e {}
+};
+static root: builtin.W[builtin.Bool, Arity] = builtin.W[builtin.Bool, Arity].Sup {
+    label: builtin.true, children: u => leaf
+};
+fn count_step(
+    label: builtin.Bool, children: Arity(label) -> builtin.W[builtin.Bool, Arity],
+    ih: Arity(label) -> Int
+) -> Int {
+    builtin.Bool.ind(b => (Arity(b) -> Int) -> Int, f => 1, f => 1 + f(()), label)(ih)
+}
+static from_tree: Int = builtin.W.ind[builtin.Bool, Arity](t => Int, count_step, root);

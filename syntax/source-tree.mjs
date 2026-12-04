@@ -1,0 +1,95 @@
+const SOURCE_NODES = new Set([
+  "Module",
+  "ScopeBody",
+  "BlockExpr",
+  "NameBinder",
+  "AssociatedNameBinder",
+  "TypeDecl",
+  "ModuleDecl",
+  "StaticDecl",
+  "NamedBinding",
+  "LetDecl",
+  "FnDecl",
+  "MethodDecl",
+  "CaseDecl",
+  "SourceModifier",
+  "InstanceField",
+  "CasesBlock",
+  "RelationDecl",
+  "MembershipDecl",
+  "LevelParams",
+  "LevelArgs",
+  "GenericParams",
+  "GenericParam",
+  "TypedParams",
+  "DeclaredParam",
+  "ArrowParams",
+  "Lambda",
+  "LambdaParam",
+  "FieldInit",
+  "CtorBody",
+  "MatchExpr",
+  "MatchArm",
+  "IfExpr",
+  "Visibility",
+  "OperatorDecl",
+  "OperatorChain",
+  "PrefixOperand",
+  "InfixStep",
+  "FunctionType",
+  "ResultAnnotation",
+  "TypeMembership",
+  "CaseRelation",
+  "Pattern_binding",
+  "Condition_match",
+  "Condition_boolean",
+]);
+
+function byteOffsets(source) {
+  const offsets = new Int32Array(source.length + 1).fill(-1);
+  let index = 0;
+  let bytes = 0;
+  offsets[0] = 0;
+  for (const scalar of source) {
+    index += scalar.length;
+    bytes += Buffer.byteLength(scalar, "utf8");
+    offsets[index] = bytes;
+  }
+  return offsets;
+}
+
+// Compact source tree v1. The Proof bridge supplies its node and depth budgets.
+export function sourceView(source, { maxNodes = Infinity, maxDepth = Infinity } = {}) {
+  const offsets = byteOffsets(source);
+  let nodes = 0;
+  let depth = 0;
+  function node(ctx, children, text, kind = ctx.isTerminal() ? "token" : ctx.ctorName) {
+    const start = offsets[ctx.source.startIdx];
+    const end = offsets[ctx.source.endIdx];
+    if (start < 0 || end < 0) throw new Error("parser interval splits a Unicode scalar");
+    if (++nodes > maxNodes) throw new RangeError("syntax tree exceeds node budget");
+    return { kind, start, end, ...(text === undefined ? { children } : { text }) };
+  }
+  return {
+    enter() {
+      if (++depth > maxDepth) throw new RangeError("syntax tree exceeds depth budget");
+    },
+    leaf(ctx) {
+      return node(ctx, undefined, ctx.sourceString);
+    },
+    branch(ctx, children, isList) {
+      depth -= 1;
+      if (isList) return children;
+      if (ctx.ctorName === "ModifiedDecl_function" || ctx.ctorName === "ModifiedDecl_value") {
+        // The v1 Proof interface identifies assumptions by their semantic declaration and signature.
+        const origin = children[0].children[0].kind === "axiomKw" ? "Axiom" : "Primitive";
+        const form = ctx.ctorName === "ModifiedDecl_function" ? "function" : "value";
+        const signature = children.at(-2);
+        signature.kind = origin + "Signature_" + form;
+        return node(ctx, children, undefined, origin + "Decl");
+      }
+      if (children.length === 1 && !SOURCE_NODES.has(ctx.ctorName)) return children[0];
+      return node(ctx, children);
+    },
+  };
+}

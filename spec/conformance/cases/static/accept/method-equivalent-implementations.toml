@@ -1,0 +1,1 @@
+rules = ["S-equality", "S-eq-refl", "S-member-defaults"]

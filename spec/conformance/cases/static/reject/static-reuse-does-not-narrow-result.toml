@@ -1,0 +1,1 @@
+rules = ["S-bind", "S-static-no-inheritance"]

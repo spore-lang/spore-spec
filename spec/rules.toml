@@ -1,0 +1,434 @@
+[[rule]]
+id = "G-expression-contexts"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-tuples"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-list-literals"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-operator-tokens"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-patterns"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-precedence"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-postfix"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-lambda-arrow"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-if-match-subject"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-level"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-dimension"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-bind"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-list-literals"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-field-unique"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-case-ctor"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-inductive"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-match"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-app"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-record-field"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-static-unique"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-member-lookup"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-static-no-inheritance"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-generic-placement"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-index"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-nested-ctor"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-sibling-path"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-path-shadow"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-open-self"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-static-capture"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-type-item-membership"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-applied-family"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-data-not-structure"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-family-obj"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-hom-not-fn"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-explicit-adapter"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-structure-not-data-eq"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-eq-refl"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-universe"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-universe-cumulativity"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-lit"
+layer = "dynamic"
+status = "checked"
+
+[[rule]]
+id = "D-list-literals"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-app"
+layer = "dynamic"
+status = "checked"
+
+[[rule]]
+id = "D-record"
+layer = "dynamic"
+status = "checked"
+
+[[rule]]
+id = "D-nat-match"
+layer = "dynamic"
+status = "checked"
+
+[[rule]]
+id = "C-div-zero"
+layer = "contract"
+status = "checked"
+
+[[rule]]
+id = "C-diag-text"
+layer = "contract"
+status = "checked"
+
+[[rule]]
+id = "C-uncovered"
+layer = "contract"
+status = "checked"
+
+[[rule]]
+id = "G-literals"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-scope-declarations"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-parameter-constraints"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "G-relations"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-container-scope"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-visibility"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-definition-completeness"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-member-defaults"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-parameter-constraints"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-relation-completeness"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-path-coherence"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-orphan-relations"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "G-axiom"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-axiom"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "G-primitive"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-primitive"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "G-membership"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-membership-completion"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-generic-inference"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-equality"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-view-elimination"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-proof-irrelevance"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-refinement"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-path"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-eq"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-eq-recursor"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-eq-transport"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-associated-function"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-builtin-mltt"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-builtin-mltt"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "S-if"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-if"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "S-dimension-context"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-boundary-scope"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-boundary-compatible"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-dimension-intro"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-dimension-apply"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-dimension"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "G-holes"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-holes"
+layer = "static"
+status = "documented"

@@ -1,0 +1,39 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+.cursor/
+*.swp
+*.swo
+*~
+
+# Local agent state
+.agents/
+
+# Node
+node_modules/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+.pytest_cache/
+.tycache/
+
+# Quality outputs
+.artifacts/
+.hypothesis/
+.coverage*
+coverage.xml
+htmlcov/
+mutants/
+.import_linter_cache/
+.benchmarks/
+dist/
+**/.stryker-tmp/
+**/reports/

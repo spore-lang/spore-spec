@@ -1,0 +1,5 @@
+rules = ["C-div-zero"]
+choice = "C-div-zero"
+allowed = ["runtime-failure", "static-reject"]
+consistency = "per-implementation"
+requirement = "implementation-defined"

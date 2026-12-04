@@ -1,0 +1,1 @@
+static value = fn"text";

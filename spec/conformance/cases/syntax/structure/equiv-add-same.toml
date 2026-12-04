@@ -1,0 +1,5 @@
+id = "syntax-equiv-add-same"
+left = "equiv-add.sp"
+right = "equiv-add-paren.sp"
+same = true
+rules = ["G-precedence"]

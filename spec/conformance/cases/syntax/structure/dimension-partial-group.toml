@@ -1,0 +1,5 @@
+id = "syntax-dimension-partial-group"
+left = "dimension-partial-group-left.sp"
+right = "dimension-partial-group-right.sp"
+same = true
+rules = ["G-dimension", "G-postfix"]

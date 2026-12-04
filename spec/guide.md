@@ -1,0 +1,373 @@
+# 读懂与使用 Spore：语言和演算导览
+
+Spore Lang 用来写程序、类型和性质；Spore Calculus 用来把“这个项为什么有这个类型”“这两个项为什么算作相同”写成明确的判断。Spore Lab 是运行演算实验、查看推导和复核产物的工具。
+
+导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准，演算的可执行能力以 [Lab 能力契约](../../spore-lab/docs/type-features.md)为准。完整语言实现、Prop 与完整立方计算仍有[待定边界](open-questions.md)；设计说明与当前工具的执行能力分别标明。
+
+## 1. 先读一个小程序
+
+```spore
+fn@<u> identity[A: Type@<u>](value: A) -> A { value }
+
+static answer: Int = identity[Int](42);
+```
+
+identity 有宇宙层级参数 u、隐式类型参数 A 和显式输入 value。value 的类型是 A，函数体直接返回 value。
+
+第二行定义的 answer 具有 Int 类型。`identity[Int](42)` 按位置给出 A 再输入 42。写成 `identity(42)` 或 `identity[_](42)` 时，调用处从 42 的类型推断 A 为 Int。层级实参单独推断，未解层级不会默认为 0。必要时可写 `identity@<1>[Int](42)`。
+
+三个箭头与冒号先记住：
+
+| 记号 | 读法 | 例子 |
+| --- | --- | --- |
+| `x: A` | x 具有类型 A | `answer: Int` |
+| `A -> B` | 输入 A，返回 B 的函数类型 | `Int -> Int` |
+| `x => body` | 接收 x、计算 body 的函数值 | `x => x` |
+| `=` | 定义或填入值 | `static answer = 42;` |
+
+类型和值都能出现在表达式中，但角色由类型检查区分。`Int` 是类型，`42` 是该类型的值；名字大写本身不构成类型判断。统一排版为 `x: A`，冒号前没有空格、后有一个空格；匿名元组保留逗号后的间隔，例如 `(: A, : B)`。
+
+完整、自包含的初学示例在 [00-first-steps.sp](../../spore-lab/examples/00-first-steps.sp)。其他编号示例不会自动导入这个文件的名字。
+
+## 2. 声明放在哪里，名字属于谁
+
+每个文件本身就是模块；`module` 可以再组织嵌套名字。模块与类型中的值用 `static`，函数用 `fn`；函数体里的临时名字用 `let`。结果块最后一个表达式就是返回值。
+
+```spore
+module arithmetic {
+    pub fn add(left: Int, right: Int) -> Int { left + right }
+}
+
+fn twice(value: Int) -> Int {
+    let result: Int = arithmetic.add(value, value);
+    result
+}
+
+static answer: Int = twice(21);
+```
+
+声明默认私有。这里 arithmetic 内的 add 用 `pub`，因此外部可以选择 `arithmetic.add`。`pub(package.internal)` 可以限定公开范围；模块导入系统的完整设计仍未完成。
+
+`fn` 是容器侧函数绑定的语法糖，没有隐式 self。`fn f(x: A) -> B;` 等待同一作用域内的函数体。要明确引入公设，在 `fn` 或 `static` 前写 `axiom`。
+
+```spore
+pub axiom fn test(x: Bool) -> Bool;
+axiom static witness: (1 == 1);
+```
+
+只有标准库的 `builtin` 模块及其子模块可以声明原语。`builtin.Eq` 形成相等命题，`builtin.eq.refl(x)` 直接给出 x 与自身相等的证明。`builtin.eq.recursor(base, h)` 从反身基例推出一般情形的命题。由它定义的 `builtin.eq.transport(h, pa)` 沿相等证明 h，将 `pa: P(a)` 搬到 `P(b)`。需要指定 P 时写 `builtin.eq.transport[A, a, b, P](h, pa)`。[Eq 模块源码](stdlib/builtin/eq.sp)
+
+```spore
+import builtin.eq;
+
+fn@<u> same[A: Type@<u>](x: A) -> builtin.Eq@<u>[A, x, x] {
+    eq.refl@<u>[A](x)
+}
+```
+
+## 3. 数据、成员与分支
+
+```spore
+type Point {
+    pub field x: Int;
+    pub field y: Int;
+    pub method sum() -> Int { self.x + self.y }
+    pub fn origin() -> Point { Point { x: 0, y: 0 } }
+}
+
+static p: Point = Point { x: 20, y: 22 };
+static total: Int = p.sum();
+static origin: Point = Point.origin();
+```
+
+- `field` 是实例应提供的成员；构造时用 `x: 20` 填值，可以有经过检查的默认值。
+- `method` 使用当前实例 self。`p.sum` 是已经绑定接收者的函数值，`p.sum()` 才调用它。
+- `fn origin` 属于类型项 Point，调用写 `Point.origin()`。`p.origin()` 不会自动改查 Point。
+- `Point` 是类型项，`Point { ... }` 是 Point 的实例。相同拼写中的花括号承担构造，不是函数调用。
+
+`Self` 表示实例方法的完整接收者类型，可以用于返回已有的 self。它不提供构造器或静态成员；`Self { ... }`、`Self.origin()` 不能靠继承获得合法性。
+
+封闭的数据分支用 `type` 内的显式 cases：
+
+```spore
+type Option[A: Type] {
+    cases {
+        pub case None;
+        pub case Some { pub field value: A; }
+    }
+}
+
+fn value_or[A: Type](option: Option[A], fallback: A) -> A {
+    match option {
+        Option[A].None {} => fallback,
+        Option[A].Some { value: let value } => value
+    }
+}
+
+static sample: Option[Int] = Option[Int].Some { value: 42 };
+static recovered: Int = value_or[Int](sample, 0);
+```
+
+cases 不增加一层名字，因此写 `Option[Int].Some`。构造时必须选分支，不能写 `Option[Int] {}`。普通 `type Empty;` 是空记录类型；`type Never { cases {} }` 没有分支，是无值类型。
+
+模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定；布尔分支用 `if condition { yes } else { no }`。匹配只能观察静态类型公开的分支和成员，不能从父类型恢复隐藏子类型。
+
+## 4. 元组与函数参数组
+
+```spore
+fn add(left: Int, right: Int) -> Int { left + right }
+fn sum_pair(pair: (: Int, : Int)) -> Int { add(pair.0, pair.1) }
+fn ready() -> Unit { () }
+
+static pair: (: Int, : Int) = (20, 22);
+static singleton: (: Int,) = (42,);
+static total: Int = sum_pair(pair);
+```
+
+| 写法 | 含义 |
+| --- | --- |
+| `(x)` | 分组，仍是 x |
+| `(x,)` / `(: A,)` | 单元素元组值 / 类型，尾逗号不能省略 |
+| `(x, y)` / `(: A, : B)` | 二元素元组值 / 类型 |
+| `(A: Type, value: A)` | 后一个字段类型依赖前一个字段的元组类型 |
+| `()` / `Unit` | 零元素元组值 / 内置类型 |
+| `pair.0` / `pair.1` | 从零开始取元组字段 |
+| `(A, B) -> C` | 两个普通参数的函数类型 |
+| `(pair: (: A, : B)) -> C` | 一个元组参数的函数类型 |
+
+`add(20, 22)` 与 `sum_pair((20, 22))` 使用不同的参数组。语言不自动拆包或柯里化；`ready()`、`f(())`、`f((x, y))` 也不同。写 `type EmptyRecord;` 会得到独立名义记录，`EmptyRecord {}` 不自动等于内置 `()`。教程不依赖未定义的 Tuple 类型别名。
+
+## 5. 三种“参数”要分清
+
+| 类别 | 声明或绑定 | 使用 | 放的内容 |
+| --- | --- | --- | --- |
+| 宇宙层级 | `fn@<u> f` | `f@<u>` | 层级大小，不是普通整数值 |
+| 普通类型／项参数 | `[A: Type@<u>, n: Nat]`、`(x: A)` | `f[A, n](x)` | 类型、值索引、普通输入 |
+| 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字、端点及维度运算 |
+
+`[]` 绑定隐式参数，`()` 绑定显式参数。两组都可以传类型和值。调用处可从实参的类型、接收者或期望类型推断省略的参数。例如，若 x 的类型能确定 A，而 n 需要调用者选择，可以写 `f[_, size](x)`，让检查器推断 A，并用调用者给出的 size 作为 n。推断不会按名字搜索实例。
+
+源语言统一使用 `Type@<u>` 与 `Prop@<u>`，省略层级时推断，不把它们定义为单一 Universe 的固定层级别名。层级可用 `u + 1` 取后继、`u \/ v` 合层；完整 Prop 形成与消去仍在设计中。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
+
+维度只属于结构环境，不能写成普通 `let i = ...` 的值，也不能传给 `f(i)` 或 `f[i]`。路径本身则是普通值，可以存入字段、返回或绑定。
+
+## 6. 归属、子类型、相等分别在说什么
+
+`x: A` 是归属；`Child <: Parent` 是已经核验的可替代关系；`static x = e` 是定义。它们不能互相推出。
+
+```spore
+type HasOrigin {
+    pub field origin: Int;
+}
+
+type Counter: HasOrigin {
+    pub static origin: Int = 0;
+    pub field value: Int;
+}
+
+type TaggedCounter  {
+    pub field tag: Int;
+}
+impl TaggedCounter <: Counter;
+
+static type_origin: Int = Counter.origin;
+static counter: Counter = TaggedCounter { value: 3, tag: 7 };
+```
+
+`Counter: HasOrigin` 说的是类型项 Counter 提供了结构要求 origin。`counter: Counter` 说的是数据实例；它不会因此获得 counter.origin。`TaggedCounter <: Counter` 保留父实例的使用能力，却不继承 Counter 的 static/fn；`TaggedCounter.origin` 不能回退到 `Counter.origin`。
+
+既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
+
+源码的三个相等相关记号：
+
+| 写法 | 结果或角色 |
+| --- | --- |
+| `static x = e;` | 建立定义 |
+| `x == y` | Prop 中的 Eq 相等命题，不是 Bool 判定 |
+| `x ~= y` | Type 中的 Path，保留具体路径 |
+| `p.to_eq()` | 显式把 Path 命题化为 Eq，不能一般地反转 |
+
+比较类型决定可观察的字段和绑定方法。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。Prop 证据字段不参与数据相等，但仍须提供并检查证据；Type 中的 Path 见证参与数据相等。
+
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`eq.refl(a)` 给出反身 Eq 证据，`path.refl[A, a]` 给出常值 Path。已有具体路径 p 时可以显式调用桥接原语 `p.to_eq()`。
+
+带条件的数据类型写作 `A when P`。例如 `Int when self > 0` 表示携带基础整数与正数证据的精化类型；构造时仍须提供证据，通过 `.value` 取基础值。这不会自动登记它与 Int 的全局子类型关系，完整构造见[正数例子](../../spore-lab/examples/03-positive.sp)。
+
+## 7. 路径与边界：读懂已确定的立方表面
+
+```spore
+static@<u> Path[A: Type@<u>, a: A, b: A] =
+    @i -> A@[i = 0 => a, i = 1 => b];
+
+fn@<u> reverse[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
+    @i => p@(~i)
+}
+```
+
+Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。反转路径把 i 换成 `~i`，交换两端。
+
+`@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
+
+边界条件只引用当前类型绑定的维度；边界右侧可以引用外层维度。多条边界同时成立，在重叠面上必须定义相等，顺序没有优先级。相容边界并不保证能构造填充项。
+
+二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。维度满足 De Morgan 规则，通常不成立 `i | ~i = 1`。完整例子和图式见 [12-dimensions.sp](../../spore-lab/examples/12-dimensions.sp)与[维度规范](dimensions.md)。
+
+这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。独立 Rust 的[立方结构入口](../../spore-lab/docs/cubical-core.md)已能检查和计算显式 JSON 中的维度、Path 与边界；它还没有接入这里的源码表达式。完整 Kan、Glue 和宇宙计算仍待确定并实现，这部分源码展示语言设计。
+
+## 8. 从程序切换到演算
+
+演算明确写出“在什么前提下，判断什么”。最常用的一行是：
+
+```text
+Γ ⊢ t: A
+```
+
+读作“在上下文 Γ 下，项 t 具有类型 A”。Γ 是按顺序列出的名字与类型，例如 `A: Type<0>, a: A`；`⊢` 叫判断符。它不属于 Spore 程序的源码文法。
+
+| 演算记号 | 读法 |
+| --- | --- |
+| `Π(x: A). B` | 依赖函数类型，结果类型 B 可以使用输入 x |
+| `λ(x: A). t` | 接收 x 的函数，体为 t |
+| `Σ(x: A). B` | 依赖数据对，第二项类型可以使用第一项 |
+| `t ≡ u: A` | 在共同承载类型 A 下定义相等 |
+| `t ↦ u` | 一步计算得到 u |
+| `B[a/x]` | 把 B 中自由的 x 换为 a，避免变量被错误捕获 |
+| `e ⇒ A` / `e ⇐ A` | 合成 e 的类型 / 按已知期望 A 检查 e |
+
+Π 的“依赖”体现在结果类型可以提到输入；普通 `A -> B` 是 B 不依赖输入的特例。Σ 的两个分量分别用 `fst`、`snd` 取出；源码元组在当前演算中展开为以 Unit 结束的 Σ 链，不能把原始二元 Σ 与任意元组直接混同。
+
+一条应用规则读法如下：
+
+```text
+Γ ⊢ f: Π(x: A). B       Γ ⊢ a: A
+───────────────────────────────── Π-E
+Γ ⊢ f(a): B[a/x]
+```
+
+横线上是前提，下面是结论，右侧是规则名。先知道 f 的类型，再检查实参 a，结果类型就是把 a 代入 B。类型检查不是比较字符串；绑定重命名、代入和上下文都参与解释。
+
+## 9. 实际运行一份演算实验
+
+在相邻的 spore-lab checkout 根目录：
+
+```sh
+uv sync --frozen
+uv run --frozen spore-lab run --case tutorial-identity
+```
+
+这个内置案例与下面的完整 JSON 相同。也可以把 JSON 保存为 identity.json，再运行 `uv run --frozen spore-lab run identity.json`。网页里选择“规范化与定义等价”，导入同一实验文件即可；网页启动见下一节。
+
+```json
+{
+  "format": "spore-lab/experiment/2",
+  "kind": "normalize",
+  "name": "入门：恒等函数的计算",
+  "calculus": {
+    "rules": "spore-calculus/type/1",
+    "features": {
+      "data": false,
+      "eta": false,
+      "universe_polymorphism": false,
+      "nominal_records": false
+    }
+  },
+  "context": "axiom A: Type<0>\naxiom a: A\nstatic id: A -> A = x => x",
+  "left": "id(a)",
+  "right": "a",
+  "type": "A",
+  "max_steps": 50000
+}
+```
+
+JSON 的 `context` 使用该版本 Lab 演算专用的输入格式。源码中对应的公设写作 `axiom static A: Type@<0>;` 和 `axiom static a: A;`。上面的三行分别声明一个类型 A、一个值 a、一个透明恒等函数 id。这里 axiom 明确表示实验前提，并没有凭空证明 A 有元素。实验会先检查上下文和两端类型，再展开 id 并应用函数，得到 `status: "equal"`、`rechecked: true` 和共同核心 certificate。
+
+运算名称与实际发生的事：
+
+| 规则 | 例子 | 意思 |
+| --- | --- | --- |
+| β | `(λ(x: A). x)(a) ↦ a` | 应用函数，代入实参 |
+| δ | `id(a) ↦ (λ(x: A). x)(a)` | 展开已检查的透明定义 |
+| ζ | `let x = a; x ↦ a` | 消去局部定义 |
+| Π-η | `f ≡ λ(x: A). f(x): A -> B` | 在 x 新鲜且两端有类型时比较函数；需要 eta 开关 |
+| Σ / 元组 η | `p ≡ (p.0, p.1)` | 在同一个二元组类型下保留所有字段；需要 data 和 eta |
+
+`Type<0>: Type<1>`，并且 `a: Type<0>` 不自动得到 `a: Type<1>`。共同 Type 演算没有 Prop；它的 Type 层级是自身的 Sort 编码，不能直接拿这个 JSON 当作源语言 Universe 的证明。
+
+四个开关分别拥有清楚的范围：data 启用 Σ/Unit/元组，eta 启用相应有类型 η，universe_polymorphism 启用符号层级与显式实例化，nominal_records 启用有限名义记录。记录依赖 data；当前支持满足依赖的 12 个组合。所有四个开关都须明确给出。编码中的 `/2` 或 `/3` 表示文件结构版本，不表示按 v1/v2 划分语言内核。
+
+## 10. 再做三个实验
+
+```sh
+uv run --frozen spore-lab run --case tutorial-tuple
+uv run --frozen spore-lab run --case eta-disabled
+uv run --frozen spore-lab run --case tutorial-hole
+```
+
+1. **tutorial-tuple**：上下文是 `axiom p: (A: Type<0>, : A)`，比较 p 与 `(p.0, p.1)`，开启 data/eta 后得到 equal。第一个字段本身是类型，第二个字段的类型取决于它。
+2. **eta-disabled**：比较 f 与 `λ(x: A). f(x)`，关闭 eta 后得到 not_equal。把 eta 改为 true 后得到 equal；这说明规则选择会影响定义相等。not_equal 不等于得到 `f ~= g` 的否定证明。
+3. **tutorial-hole**：上下文只有 `axiom A: Type<0>`，输入 `?value`，期望类型 A，得到 pending。知道一个洞的类型，并不意味着已经找到了它的值；未解洞不会成为公设或成功证书。
+
+精化工作台接收表面项与可选期望类型，把省略的信息变成约束。例如期望 `A -> A` 可以指导 `x => x` 的参数类型。要观察类型洞的求解，另用下面这份上下文；poly_id 显式接收类型参数，与前面的单态 id 不同：
+
+```text
+axiom A: Type<0>
+axiom a: A
+static poly_id: Π[X: Type<0>]. X -> X = λ[X: Type<0>]. λ(x: X). x
+```
+
+输入 `poly_id[_](a)`、期望类型 A，会从 a 的类型把洞解为 A，得到 elaborated 与 rechecked。完整案例可以运行：
+
+```sh
+uv run --frozen spore-lab run --case tutorial-inference
+```
+
+演算中的方括号应用是显式应用形式，当前录入器不会因为省略 `[]` 自动插入源语言的隐式参数。
+
+原子判断工作台另有有限闭包规则，输入如 `x: A`、`A <: B`，可以推出 `x: B`。这里的用户前提是明确假设，不能当作已通过完整语言类型检查的事实。它使用自己的原子实验格式；data/eta 等开关不适用。
+
+| 结果 | 应该怎样理解 |
+| --- | --- |
+| equal / elaborated / checked | 对应入口在所列规则与前提下成功；查看具体产物及 assumptions |
+| not_equal | 该配置下不定义相等，不是路径不等的证明 |
+| pending | 仍有洞或约束 |
+| unsupported | 构造不在该实现的支持范围 |
+| invalid | 输入格式、作用域或已支持的类型规则不成立 |
+| undetermined | 预算等限制使检查未完成 |
+| 原子 complete / not_derivable | 有限闭包已完成 / 目标不在该闭包内，不是全理论的不可证结论 |
+
+## 11. 用哪条入口，检查到哪一步
+
+| 任务 | 入口与能力 |
+| --- | --- |
+| 识别 Spore `.sp` 语法 | Spec 的 Ohm/CST；不做完整类型或证明检查 |
+| 判断、规范化与精化实验 | Lab CLI、HTTP、网页共享 Python 实现，使用演算输入 |
+| 复核共同 Type 证书 | Python 与独立 Rust Proof，分别重检显式项和前提 |
+| 声明、成员、Self 与归属研究 | 独立 Rust elaboration JSON AST；不读取完整 `.sp`，产物还不是内核证书 |
+| 旧源码桥接 | 使用当前文法识别，受限展开仍调用旧 Eq/Prop 内核；不证明当前 Path 语义 |
+| 格式化 | Rust syntax 原型只覆盖已有 Calculus 片段，不是完整语言 formatter |
+| 程序 reduction | 独立研究设计：缩小保留指定现象的程序，尚无实验入口；不同于上面的 β/δ 计算 |
+
+安装、开发启动和静态构建统一见 [Lab 启动说明](../../spore-lab/README.md#启动)。独立 `lab-workbench` 前端使用 `http://127.0.0.1:8765/`；Lab 与 Calculus 分别提供计算 API，网页由本地装配入口托管。
+
+语言示例位于相邻 Lab 的 `examples/`。在 Spec 根调用文法检查：
+
+```sh
+uv sync --frozen --all-groups
+npm ci --prefix syntax
+node syntax/cst.mjs ../spore-lab/examples/00-first-steps.sp
+uv run --frozen spore-spec check --examples ../spore-lab/examples
+```
+
+第一条源码命令输出语法树；不执行程序。完整套件同时检查本导览的 spore 代码块，语法通过仍不证明 sample 或 recovered 已经求值。
+
+在 Lab 根核对本导览的演算 JSON 和共同核心：
+
+```sh
+just examples-check
+just guide-check
+just common-check
+```
+
+`examples-check` 使用 Spec 文法检查 Lab 的全部语言示例；`guide-check` 核对导览中的演算实验。两者都是显式的相邻仓库集成检查，不是安装 Lab 的运行依赖。`common-check` 在两套独立 CLI 中重放共享证书。Python/Rust 的一致结果是实现证据；Lean 工程验证自己的明确片段，不能由此声称整个 Spore 已经证明健全。
+
+继续阅读时，按问题选择：[语言速查](quick-reference.md)、[完整语言案例](../../spore-lab/examples/README.md)、[演算数学表示](../../spore-lab/docs/calculus-notation.md)、[演算能力与证书](../../spore-lab/docs/type-features.md)、[两仓一致性记录](../../spore-lab/docs/verification/2026-10-21-design-consistency.md)。

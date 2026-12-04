@@ -1,0 +1,6 @@
+rules = ["S-match", "D-nat-match"]
+
+[[binding]]
+name = "result"
+type = "Int"
+value = "10"

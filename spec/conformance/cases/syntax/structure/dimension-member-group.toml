@@ -1,0 +1,5 @@
+id = "syntax-dimension-member-group"
+left = "dimension-member-group-left.sp"
+right = "dimension-member-group-right.sp"
+same = true
+rules = ["G-dimension", "G-postfix"]

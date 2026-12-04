@@ -1,0 +1,5 @@
+id = "syntax-universe-args-same"
+left = "universe-args.sp"
+right = "universe-args-spaces.sp"
+same = true
+rules = ["G-postfix"]

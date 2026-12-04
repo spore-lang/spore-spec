@@ -1,0 +1,5 @@
+id = "syntax-eq-add-diff"
+left = "eq-add.sp"
+right = "eq-add-left-paren.sp"
+same = false
+rules = ["G-precedence"]

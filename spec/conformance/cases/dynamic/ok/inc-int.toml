@@ -1,0 +1,6 @@
+rules = ["S-bind", "S-app", "D-app", "D-lit"]
+
+[[binding]]
+name = "answer"
+type = "Int"
+value = "42"

@@ -1,0 +1,5 @@
+id = "syntax-op-plus-plus-diff"
+left = "op-plus-plus.sp"
+right = "op-plus-plus-right-paren.sp"
+same = false
+rules = ["G-precedence"]

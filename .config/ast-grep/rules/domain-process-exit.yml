@@ -1,0 +1,14 @@
+id: domain-process-exit
+language: Python
+severity: error
+message: Conformance models and verdicts return results; process exit belongs to CLI adapters (CONTRIBUTING.md).
+files:
+  - src/spore_spec/models.py
+  - src/spore_spec/conformance/verdict.py
+rule:
+  any:
+    - pattern: raise SystemExit($$$ARGS)
+    - pattern: raise SystemExit
+    - pattern: sys.exit($$$ARGS)
+    - pattern: raise typer.Exit($$$ARGS)
+    - pattern: raise typer.Exit

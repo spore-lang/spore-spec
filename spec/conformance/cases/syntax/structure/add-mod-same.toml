@@ -1,0 +1,5 @@
+id = "syntax-add-mod-same"
+left = "add-mod.sp"
+right = "add-mod-paren.sp"
+same = true
+rules = ["G-precedence"]

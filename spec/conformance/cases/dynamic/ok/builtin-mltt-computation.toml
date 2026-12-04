@@ -1,0 +1,36 @@
+rules = ["S-builtin-mltt", "D-builtin-mltt"]
+
+[[binding]]
+name = "from_unit"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "from_pair"
+type = "Int"
+value = "4"
+
+[[binding]]
+name = "from_false"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "from_true"
+type = "Int"
+value = "8"
+
+[[binding]]
+name = "from_right"
+type = "Int"
+value = "11"
+
+[[binding]]
+name = "from_nat"
+type = "Int"
+value = "8"
+
+[[binding]]
+name = "from_tree"
+type = "Int"
+value = "2"

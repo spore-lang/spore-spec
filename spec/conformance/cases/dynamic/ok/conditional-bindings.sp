@@ -1,0 +1,1 @@
+type Choice { cases { pub case Some { pub field value: Int; } pub case None; } } fn read(value: Choice) -> Int { if Choice.Some { value: let x } = value, x > 0 { x } else { 0 } } static found: Int = read(Choice.Some { value: 7 }); static absent: Int = read(Choice.None {}); static negative: Int = read(Choice.Some { value: -1 });
