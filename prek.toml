@@ -49,16 +49,7 @@ hooks = [
 [[repos]]
 repo = "local"
 hooks = [
-  {
-    id = "jactionlint",
-    name = "GitHub Actions correctness and security",
-    entry = "jactionlint --no-online --shellcheck=shellcheck --ruff=ruff",
-    language = "python",
-    additional_dependencies = ["jactionlint==2.3.0", "shellcheck-py==0.11.0.1", "ruff==0.16.9"],
-    pass_filenames = false,
-    files = '^(\.github/|(.*/)?action\.ya?ml$|prek\.toml$)',
-    stages = ["pre-commit"],
-  },
+  { id = "jactionlint", name = "GitHub Actions correctness and security", entry = "jactionlint --no-online --shellcheck=shellcheck --ruff=ruff", language = "python", additional_dependencies = ["jactionlint==2.3.0", "shellcheck-py==0.11.0.1", "ruff==0.16.9"], pass_filenames = false, files = '^(\.github/|(.*/)?action\.ya?ml$|prek\.toml$)', stages = ["pre-commit"] },
 ]
 
 [[repos]]
@@ -70,11 +61,7 @@ hooks = [{ id = "zizmor", args = ["--offline", "--strict-collection", "--min-sev
 repo = "https://github.com/lycheeverse/lychee"
 rev = "lychee-v0.24.2"
 hooks = [
-  {
-    id = "lychee",
-    files = "\\.md$",
-    args = ["--offline", "--scheme", "file", "--no-progress"],
-  },
+  { id = "lychee", files = "\\.md$", args = ["--offline", "--scheme", "file", "--no-progress"] },
 ]
 
 [[repos]]
