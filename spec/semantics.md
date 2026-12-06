@@ -12,7 +12,7 @@
 
 基础子集的文件级具名值使用 `static` 绑定，函数体和表达式块中的局部值使用 `let`。该子集不含宇宙多态、`Self` / `method`、类型侧结构补全、证明成员 / `axiom`、`~=` / `builtin.refl`、精化、泛型索引或嵌套模块系统。与其中部分构造相关的静态规则已作为 `documented` 登记，并在下文按概念归类；实现可以报告 `unknown`，不能将其判为符合或拒绝。
 
-基础子集与已登记规则之外的设计目标仍可写在 [Lab 的设计示例](../../spore-lab/examples/README.md)。Ohm 只判定它们的语法，语义覆盖由实现观察；[规则状态](README.md#规则状态与验证边界)不等于形式化程度，不划分新的语言 profile。
+基础子集与已登记规则之外的构造，Ohm 只判定语法，语义覆盖由实现观察；[规则状态](README.md#规则状态与验证边界)不等于形式化程度，不划分新的语言 profile。
 
 ## 公共语义对象
 
@@ -386,7 +386,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 推断只使用局部约束，不按名字或导入顺序搜索结构，也不假设能从 `F.obj(A)` 反推出 F 或 A。隐式的值参数可用于计算，参数分组本身不决定擦除。显式选择操作的结构值也可作为普通参数，如 `app_zip(F)(x,y)`。普通参数没有自动柯里化，这里第一步必须确实返回函数。
 
-推断方向参考 [Lean 的隐式参数与函数应用](https://lean-lang.org/doc/reference/latest/Terms/Function-Application/)和 [Rust 的推断类型](https://doc.rust-lang.org/reference/types/inferred.html)：让实际参数与期望类型共同提供约束，保留显式补充方式。它们是设计参考，不导入其 typeclass、trait 或默认值规则。依赖匹配、统一算法和泛化边界见[后续目标](proof-goals.md)。
+推断让实际参数与期望类型共同提供约束，并保留显式补充方式；不导入 typeclass、trait 或默认值规则。依赖匹配、统一算法和泛化边界见[后续目标](proof-goals.md)。
 
 #### S-index
 
@@ -458,7 +458,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-refinement
 
-若 P 是 `A -> Type@<v>` 的谓词族，`A when P` 就是 `Refined[A, P]` 的透明写法。也可直接写以 self 引用基础值的条件，此时展开为 `Refined[A, value => predicate]`，其中 self 被 value 替换；布尔条件 b 转成路径类型 `b ~= true`。Refined 的数据成员为 `value: A`，证据要求为 `field valid: () -> P(value)`，见[精化示例](../../spore-lab/examples/03-positive.sp)。使用显式 value 投影取得基础值；此语法本身不登记全局 `<:` 关系或弱化规则。
+若 P 是 `A -> Type@<v>` 的谓词族，`A when P` 就是 `Refined[A, P]` 的透明写法。也可直接写以 self 引用基础值的条件，此时展开为 `Refined[A, value => predicate]`，其中 self 被 value 替换；布尔条件 b 转成路径类型 `b ~= true`。Refined 的数据成员为 `value: A`，证据要求为 `field valid: () -> P(value)`。使用显式 value 投影取得基础值；此语法本身不登记全局 `<:` 关系或弱化规则。
 
 固定 A/P 时，构造仍须提供有效证据；缺少证据、错误证明或未解洞不能完成实例。由于不再存在定义级忽略证据的 `Prop` 宇宙，两个 `value` 相等但 `valid` 项不同的精化值不自动定义相等。若能给出 `builtin.UniquePath` 证据，使这些证据项所在的类型满足路径唯一性，则可由该证据与函数外延性构造两个精化值之间的 `Path`。改变基础值的转换不是保值的精化弱化。
 

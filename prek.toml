@@ -42,8 +42,8 @@ hooks = [{ id = "ty" }]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
 rev = "v1.9.0"
 hooks = [
-  { id = "tombi-format", args = ["--offline", "--check"], exclude = "(^|/)uv\\.lock$" },
-  { id = "tombi-lint", args = ["--offline", "--error-on-warnings"], exclude = "(^|/)uv\\.lock$" },
+  { id = "tombi-format", args = ["--check"], exclude = "(^|/)uv\\.lock$" },
+  { id = "tombi-lint", args = ["--error-on-warnings"], exclude = "(^|/)uv\\.lock$" },
 ]
 
 [[repos]]
@@ -86,7 +86,7 @@ hooks = [
 
 [[repos]]
 repo = "https://github.com/zendev-lab/zendev"
-rev = "v0.4.0"
+rev = "66d020624b6d3e318c3e5c26acab29458998b74d"  # frozen: v0.6.0
 hooks = [{ id = "zendev-message-check" }]
 
 [[repos]]

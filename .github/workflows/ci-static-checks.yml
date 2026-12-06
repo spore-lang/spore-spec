@@ -30,7 +30,8 @@ jobs:
         with:
           version: "2026.11.12"
       - run: |
-          mise run setup:python setup:syntax
+          mise run setup:python
+          mise run setup:syntax
           mise tasks validate
       - uses: j178/prek-action@4e14d07f9231acabce116ccfca13b13dd9755ece # v3.0.0
       - run: uvx --with shellcheck-py==0.11.0.1 --with ruff==0.16.9 jactionlint==2.3.0 --online=strict --strict-exit

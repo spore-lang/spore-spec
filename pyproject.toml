@@ -113,5 +113,8 @@ extend-ignore-re = [
 [tool.uv]
 default-groups = ["test"]
 
-[tool.zendev.commit]
+[tool.zendev]
+version = 1
+
+[tool.zendev.message]
 profile = "zendev"

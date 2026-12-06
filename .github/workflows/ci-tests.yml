@@ -34,5 +34,6 @@ jobs:
 
       - name: Run tests
         run: |
-          mise run test:syntax test:spec
+          mise run test:syntax
+          mise run test:spec
           uv run --frozen pytest --cov=spore_spec --cov-branch --cov-report=xml:coverage.xml

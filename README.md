@@ -10,8 +10,6 @@
 | 快速理解关键语法及分类 | [语法速览](spec/quick-reference.md) |
 | 阅读语言定义，确认规则的权威与覆盖范围 | [规范入口](spec/README.md) |
 | 让实现运行案例并提交观察 | [符合性套件](spec/conformance/README.md)与[接入协议](spec/conformance/protocol.md) |
-| 理解完整设计目标 | [示例导读](../spore-lab/examples/README.md) |
-| 维护编辑器高亮 | [高亮约定](../hypha/docs/highlighting.md)（由 Hypha 维护） |
 | 修改规范、维护案例或验证工具 | [贡献指南](CONTRIBUTING.md) |
 
 ## 仓库分工

@@ -268,4 +268,4 @@ fn first(pair: (: Int, : Int)) -> Int {
 
 `spec/conformance/cases/syntax/accept` 的源码与同名 `.cst.json` 保存去空白后的原始 CST；`ident`、字面量和运算符叶子保留源码文本。金树和结构对是仓库内部回归材料，不是实现必须提交的 AST。运行、更新与审阅见[贡献指南](../CONTRIBUTING.md#修改规范与案例)。
 
-官方 Ohm 识别成功不证明类型、可见性、关系路径一致性、变型或证明义务成立。TextMate 是[高亮约定](../../hypha/docs/highlighting.md)的容错实现，不是语言识别权威。
+官方 Ohm 识别成功不证明类型、可见性、关系路径一致性、变型或证明义务成立。TextMate 高亮是容错呈现，不是语言识别权威。

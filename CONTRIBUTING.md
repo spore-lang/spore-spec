@@ -1,6 +1,6 @@
 # 贡献指南
 
-修改前先读[规范入口](spec/README.md)，确定改动属于语言规则、案例还是实现接入协议。提案与设计历史由 spore-evolution 保存，编辑器与高亮资产由 [Hypha](../hypha/docs/highlighting.md) 维护。
+修改前先读[规范入口](spec/README.md)，确定改动属于语言规则、案例还是实现接入协议。提案与设计历史由 spore-evolution 保存，编辑器与高亮资产由 Hypha 维护。
 
 ## 准备 checkout
 
