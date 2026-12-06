@@ -12,10 +12,9 @@ type Maybe {
         let value: Maybe = self;
         match value { Maybe.None {} => false, Maybe.Some { value: _ } => true }
     }
-
 }
 
-type WrongNone { pub method is_some() -> Bool { true } }
-impl WrongNone <: Maybe.None;
+type WrongNone <: Maybe.None { pub method is_some() -> Bool { true } }
+
 static changed: Maybe = WrongNone {};
-static invalid: (Maybe.rebuild(changed) == changed) = builtin.path.refl[Maybe, changed].to_eq();
+static invalid: (Maybe.rebuild(changed) ~= changed) = builtin.refl[Maybe, changed];

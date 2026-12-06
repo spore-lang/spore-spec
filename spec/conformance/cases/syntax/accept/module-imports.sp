@@ -1,7 +1,7 @@
-import builtin.eq;
-pub import builtin.eq.Eq;
+import builtin;
+pub import builtin.Path;
 module paths {
-    pub import builtin.path.Path;
+    pub import builtin.refl;
 }
 static import = 1;
 static use_import = import;

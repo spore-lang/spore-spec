@@ -289,7 +289,7 @@ layer = "static"
 status = "documented"
 
 [[rule]]
-id = "S-orphan-relations"
+id = "S-variance"
 layer = "static"
 status = "documented"
 
@@ -339,32 +339,12 @@ layer = "static"
 status = "documented"
 
 [[rule]]
-id = "S-proof-irrelevance"
-layer = "static"
-status = "documented"
-
-[[rule]]
 id = "S-refinement"
 layer = "static"
 status = "documented"
 
 [[rule]]
 id = "S-path"
-layer = "static"
-status = "documented"
-
-[[rule]]
-id = "S-eq"
-layer = "static"
-status = "documented"
-
-[[rule]]
-id = "S-eq-recursor"
-layer = "static"
-status = "documented"
-
-[[rule]]
-id = "S-eq-transport"
 layer = "static"
 status = "documented"
 

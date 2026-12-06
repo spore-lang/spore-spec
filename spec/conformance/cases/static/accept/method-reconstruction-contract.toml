@@ -1,1 +1,1 @@
-rules = ["S-member-defaults", "S-equality", "S-eq-refl", "S-eq"]
+rules = ["S-member-defaults", "S-equality", "S-eq-refl", "S-path"]

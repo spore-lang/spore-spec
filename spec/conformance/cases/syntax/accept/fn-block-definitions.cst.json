@@ -1245,31 +1245,6 @@
                                                                   "c": [
                                                                     {
                                                                       "n": "ident",
-                                                                      "t": "path"
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "n": "StructuralTrailer",
-                                                      "c": [
-                                                        {
-                                                          "n": "StructuralTrailer_member",
-                                                          "c": [
-                                                            ".",
-                                                            {
-                                                              "n": "MemberSelector",
-                                                              "c": [
-                                                                {
-                                                                  "n": "MemberSelector_named",
-                                                                  "c": [
-                                                                    {
-                                                                      "n": "ident",
                                                                       "t": "refl"
                                                                     }
                                                                   ]
@@ -2363,7 +2338,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",

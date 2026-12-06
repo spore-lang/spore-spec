@@ -989,7 +989,7 @@
                                               "n": "MethodTail",
                                               "c": [
                                                 {
-                                                  "n": "MethodTail_annotated",
+                                                  "n": "MethodTail_block",
                                                   "c": [
                                                     {
                                                       "n": "ResultAnnotation",
@@ -1000,6 +1000,56 @@
                                                             "->"
                                                           ]
                                                         },
+                                                        {
+                                                          "n": "HeaderExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Expression",
+                                                              "c": [
+                                                                {
+                                                                  "n": "OperatorChain",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "PrefixOperand",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "RestrictedTrailedExpr",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "Atom",
+                                                                              "c": [
+                                                                                {
+                                                                                  "n": "Atom_name",
+                                                                                  "c": [
+                                                                                    {
+                                                                                      "n": "NameReference",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "ident",
+                                                                                          "t": "Int"
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "n": "BlockExpr",
+                                                      "c": [
+                                                        "{",
                                                         {
                                                           "n": "Expr",
                                                           "c": [
@@ -1022,16 +1072,11 @@
                                                                                   "n": "Atom",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "Atom_name",
+                                                                                      "n": "Atom_number",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "NameReference",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "ident",
-                                                                                              "t": "Int"
-                                                                                            }
-                                                                                          ]
+                                                                                          "n": "numberLiteral",
+                                                                                          "t": "0"
                                                                                         }
                                                                                       ]
                                                                                     }
@@ -1048,10 +1093,10 @@
                                                               ]
                                                             }
                                                           ]
-                                                        }
+                                                        },
+                                                        "}"
                                                       ]
-                                                    },
-                                                    ";"
+                                                    }
                                                   ]
                                                 }
                                               ]
@@ -1110,7 +1155,7 @@
                                               "n": "MethodTail",
                                               "c": [
                                                 {
-                                                  "n": "MethodTail_inferred",
+                                                  "n": "MethodTail_expression",
                                                   "c": [
                                                     {
                                                       "n": "Initializer",
@@ -1226,7 +1271,7 @@
                                               "n": "MethodTail",
                                               "c": [
                                                 {
-                                                  "n": "MethodTail_annotated",
+                                                  "n": "MethodTail_expression",
                                                   "c": [
                                                     {
                                                       "n": "ResultAnnotation",

@@ -1,5 +1,6 @@
+static Zero = (:);
 static Pair = (:A, :B);
 static One = (:A,);
 static Dependent = (A:Type, value:A);
-static unit: Unit = ();
+static unit: (:) = ();
 static one: (:Unit,) = ((),);

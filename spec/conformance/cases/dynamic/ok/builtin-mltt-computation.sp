@@ -1,5 +1,6 @@
+fn pair_diff(s: (x: Int, : Int)) -> Int { s.0 - s.1 }
 static from_unit: Int = builtin.Unit.ind(u => Int, 7, ());
-static from_pair: Int = builtin.Sigma.ind[Int, x => Int](s => Int, (x, y) => x - y, (9, 5));
+static from_pair: Int = pair_diff((9, 5));
 static from_false: Int = builtin.Bool.ind(b => Int, 3, 8, builtin.false);
 static from_true: Int = builtin.Bool.ind(b => Int, 3, 8, builtin.true);
 static from_right: Int = builtin.Either.ind[Int, Int](

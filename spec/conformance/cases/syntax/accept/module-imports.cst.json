@@ -23,16 +23,6 @@
                 {
                   "n": "ident",
                   "t": "builtin"
-                },
-                {
-                  "n": "ScopePathStep",
-                  "c": [
-                    ".",
-                    {
-                      "n": "ident",
-                      "t": "eq"
-                    }
-                  ]
                 }
               ]
             },
@@ -85,17 +75,7 @@
                     ".",
                     {
                       "n": "ident",
-                      "t": "eq"
-                    }
-                  ]
-                },
-                {
-                  "n": "ScopePathStep",
-                  "c": [
-                    ".",
-                    {
-                      "n": "ident",
-                      "t": "Eq"
+                      "t": "Path"
                     }
                   ]
                 }
@@ -183,17 +163,7 @@
                                             ".",
                                             {
                                               "n": "ident",
-                                              "t": "path"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "n": "ScopePathStep",
-                                          "c": [
-                                            ".",
-                                            {
-                                              "n": "ident",
-                                              "t": "Path"
+                                              "t": "refl"
                                             }
                                           ]
                                         }
@@ -243,7 +213,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -353,7 +323,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",

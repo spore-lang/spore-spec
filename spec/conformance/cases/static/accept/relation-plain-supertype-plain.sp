@@ -1,2 +1,2 @@
-type Child { field id: Int; } type Base { field id: Int; }
-impl Base :> Child;
+type Child { field id: Int; }
+type Base :> Child { field id: Int; }

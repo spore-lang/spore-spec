@@ -1,1 +1,1 @@
-impl A <: B { value: Int; };
+type A <: B { value: Int; }

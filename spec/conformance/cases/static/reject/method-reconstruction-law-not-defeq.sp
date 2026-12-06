@@ -12,9 +12,8 @@ type Maybe {
         let value: Maybe = self;
         match value { Maybe.None {} => false, Maybe.Some { value: _ } => true }
     }
-
 }
 
-fn wrong(value: Maybe, proof: Maybe.rebuild(value) == value) -> (Maybe.rebuild(value) ~= value) {
-    builtin.path.refl
+fn wrong(value: Maybe, proof: Maybe.rebuild(value) ~= value) -> (Maybe.rebuild(value) ~= value) {
+    builtin.refl
 }

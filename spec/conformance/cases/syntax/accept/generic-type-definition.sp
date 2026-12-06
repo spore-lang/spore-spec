@@ -1,1 +1,1 @@
-static Hom[X: Type,Y: Type] = X -> Y;
+static Hom = [X: Type, Y: Type] => X -> Y;

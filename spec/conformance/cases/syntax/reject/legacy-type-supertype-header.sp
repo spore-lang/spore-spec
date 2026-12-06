@@ -1,1 +1,0 @@
-type Parent :> Child;

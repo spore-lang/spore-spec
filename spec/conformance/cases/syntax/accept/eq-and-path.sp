@@ -1,1 +1,1 @@
-static path: (1 ~= 1) = builtin.path.refl; static proof: (1 == 1) = path.to_eq();
+static path: (1 ~= 1) = builtin.refl; static same: Bool = 1 == 1;

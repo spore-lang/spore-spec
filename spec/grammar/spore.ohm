@@ -22,7 +22,6 @@ Spore {
   methodKw = "method" keywordBoundary
   axiomKw = "axiom" keywordBoundary
   primitiveKw = "primitive" keywordBoundary
-  implKw = "impl" keywordBoundary
   pubKw = "pub" keywordBoundary
   whenKw = "when" keywordBoundary
   ifKw = "if" keywordBoundary
@@ -35,7 +34,7 @@ Spore {
 
   keywordBoundary = ~identPart
   keyword = typeKw | moduleKw | casesKw | caseKw | letKw | staticKw
-          | fnKw | fieldKw | methodKw | axiomKw | primitiveKw | implKw | pubKw | whenKw
+          | fnKw | fieldKw | methodKw | axiomKw | primitiveKw | pubKw | whenKw
           | ifKw | elseKw | matchKw
           | prefixKw | infixKw | infixlKw | infixrKw
 
@@ -47,7 +46,7 @@ Spore {
     = ~keyword ~underscore ~stringStart identStart identPart*
   paramIdent = ident --named
              | underscore --anonymous
-  // self, Self, Type, and Prop remain ordinary names. Binding checks are later.
+  // self, Self, and Type remain ordinary names. Binding checks are later.
 
   // 03. Structural tokens and symbolic operators.
   levelOpen = "@<"
@@ -57,15 +56,14 @@ Spore {
   defineSign = "=" ~opChar
   colon = ":" ~opChar
   equivalence = "~=" ~opChar
-  equality = "==" ~opChar
   subtype = "<:" ~opChar
   supertype = ":>" ~opChar
   relationOp = subtype | supertype
   reservedQuestion = "?" ~opChar
 
   reservedOp = arrow | lambdaArrow | defineSign | colon
-             | equivalence | equality | subtype | supertype | reservedQuestion
-  builtinInfixOp = equivalence | equality | relationOp
+             | equivalence | subtype | supertype | reservedQuestion
+  builtinInfixOp = equivalence | relationOp
   customOp = ~reservedOp opChar+
   prefixOp = customOp
   infixOp = builtinInfixOp | customOp
@@ -127,12 +125,7 @@ Spore {
             | underscore --hole
             | naturalLiteral --literal
             | "(" LevelExpr ")" --group
-  DimExpr = DimJoin
-  DimJoin = DimMeet ("|" DimMeet)*
-  DimMeet = DimNeg ("&" DimNeg)*
-  DimNeg = "~" ~"=" DimNeg --neg
-         | DimAtom --atom
-  DimAtom = ident --var
+  DimExpr = ident --var
           | dimZero --zero
           | dimOne --one
           | "(" DimExpr ")" --group
@@ -148,11 +141,9 @@ Spore {
   FaceExpr = FaceJoin
   FaceJoin = FaceMeet ("|" FaceMeet)*
   FaceMeet = FaceAtom ("&" FaceAtom)*
-  FaceAtom = FaceDimension defineSign DimConstant --equation
+  FaceAtom = ident defineSign DimConstant --equation
            | DimConstant --constant
            | "(" FaceExpr ")" --group
-  FaceDimension = DimEndpoint --atom
-                | "(" DimExpr ")" --group
   dimZero = "0" ~identPart
   dimOne = "1" ~identPart
   DimConstant = dimZero --zero
@@ -160,6 +151,7 @@ Spore {
 
   // 07. Binders and constraints. <: and :> do not mean ordinary membership.
   NameBinder = LevelParams? ident GenericParams?
+  ValueBinder = LevelParams? ident
   AssociatedNameBinder = LevelParams? ident "." ident GenericParams?
   GenericParams = "[" NonemptyTrailingList<GenericParam> "]"
   GenericParam = ident ParamConstraint?
@@ -176,7 +168,7 @@ Spore {
   BlockItem = LetDecl | ~ImportDecl ModuleItem
   VisibleDecl<decl> = Visibility? decl
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
-                | FnDecl | ModifiedDecl | OperatorDecl | RelationDecl | MembershipDecl
+                | FnDecl | ModifiedDecl | OperatorDecl | MembershipDecl
   TypeMember = InstanceField | MethodDecl | ContainerDecl
   ScopeBody<item> = "{" item* "}"
   Visibility = pubKw ("(" ScopePath ")")?
@@ -190,23 +182,16 @@ Spore {
   // 09. Types, modules, cases, and relationships between existing types.
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
-  TypeDecl = typeKw NameBinder TypeMembership? ContainerBody<TypeItem>
-  TypeMembership = colon HeaderExpr
+  TypeDecl = typeKw NameBinder TypeHeaderClause* ContainerBody<TypeItem>
   CasesBlock = casesKw "{" VisibleDecl<CaseDecl>* "}"
-  CaseDecl = caseKw NameBinder CaseRelation? ContainerBody<TypeItem>
-  CaseRelation = colon HeaderExpr --membership
-               | relationOp NonemptyTrailingList<HeaderExpr> --relation
+  CaseDecl = caseKw NameBinder TypeHeaderClause* ContainerBody<TypeItem>
+  // Repeated clauses stay on the definition. A target stops before another <: or :>.
+  TypeHeaderClause = colon NonemptyTrailingList<HeaderTargetExpr> --membership
+                   | relationOp NonemptyTrailingList<HeaderTargetExpr> --relation
   // A semicolon supplies an empty body; it is not a forward declaration.
   // cases is a transparent group of branch declarations, not another scope.
   // Presence of one cases block selects the inductive form, including cases {}.
   // Ownership and duplicate blocks/names are static checks.
-
-  // An impl introduces no new type name. Its final ';' is required even after
-  // a completion body; relation expressions and parameter bounds stay separate.
-  RelationDecl = implKw LevelParams? GenericParams? RelationHead ScopeBody<TypeItem>? ";"
-  RelationHead = RestrictedTrailedExpr relationOp RestrictedTrailedExpr
-  // A <: B and B :> A normalize to one direction A -> B. The body completes
-  // evidence/members; an impl without a body is an obligation, never an axiom.
 
   // Membership completes an existing item; it never binds the left-hand name.
   // Its body adds container-side definitions, not instance requirements.
@@ -219,12 +204,12 @@ Spore {
   LetDecl = letKw Binding
   StaticDecl = staticKw NamedBinding
   ModifiedDecl = SourceModifier fnKw (AssociatedNameBinder | NameBinder) FunctionSignature ";" --function
-               | SourceModifier staticKw NameBinder ValueSignature ";"  --value
+               | SourceModifier staticKw ValueBinder ValueSignature ";"  --value
   SourceModifier = axiomKw | primitiveKw
   FunctionSignature = TypedParams ResultAnnotation<Expr>
   ValueSignature = colon Expr
   Binding = NamedBinding | PatternBinding
-  NamedBinding = NameBinder BindingTail
+  NamedBinding = ValueBinder BindingTail
   BindingTail = colon Expr Initializer? ";" --annotated
               | Initializer ";" --inferred
   PatternBinding = Pattern (colon Expr)? Initializer ";"
@@ -236,12 +221,11 @@ Spore {
   FnTail = ResultAnnotation<Expr> ";" --declaration
          | ResultAnnotation<HeaderExpr>? BlockExpr --block
   MethodDecl = methodKw NameBinder TypedParams MethodTail
-  MethodTail = ResultAnnotation<Expr> Initializer? ";" --annotated
-             | Initializer ";" --inferred
+  MethodTail = ResultAnnotation<Expr>? Initializer ";" --expression
              | ResultAnnotation<HeaderExpr>? BlockExpr --block
   ResultAnnotation<result> = arrow result
   InstanceField = fieldKw NameBinder colon Expr Initializer? ";"
-  // fn uses a result block to define a static function; method has implicit self.
+  // fn uses a result block to define a static function. method has implicit self and a body.
   // field marks instance members, including function/type/proof-valued members.
   // Source modifiers select an assumption or theory primitive on a signed fn/static.
   // Defaults are inherited only after checking types, compatibility, and evidence.
@@ -254,8 +238,11 @@ Spore {
   // The same custom spelling may have one prefix entry and one infix entry.
 
   // 13. Expressions and fixed, right-associative arrows.
-  Expr = Expression<OperatorChain<TrailedExpr>> Refinement<Expr>?
-  HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr>> Refinement<HeaderExpr>?
+  // Header targets stop before <: and :> so definition clauses stay separate.
+  Expr = Expression<OperatorChain<TrailedExpr, infixOp>> Refinement<Expr>?
+  HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<HeaderExpr>?
+  HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<HeaderTargetExpr>?
+  headerInfixOp = ~relationOp infixOp
   Refinement<value> = whenKw value
   Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda
@@ -264,7 +251,8 @@ Spore {
   // Nested boundary clauses require grouping before the outer clause.
   Lambda<chain> = LambdaBind lambdaArrow Expression<chain>
   FunctionType<chain> = ArrowParams arrow Expression<chain> --parameterList
-                     | chain arrow Expression<chain> --domainExpr
+                     | GenericParams arrow Expression<chain> --implicitList
+                     | ~("[" "]") chain arrow Expression<chain> --domainExpr
 
   // Preserve source-level parameter-list structure before removing grouping.
   // A bare (A, B) is a tuple expression; in (A, B) -> C it is a parameter list.
@@ -272,14 +260,15 @@ Spore {
   ArrowParam = DeclaredParam --declared
              | Expr --bare
   LambdaBind = "(" TrailingList<LambdaParam> ")" --params
+             | GenericParams --implicit
              | paramIdent --single
   LambdaParam = (PolymorphicParam | paramIdent) ParamConstraint?
   // TODO: full pattern lambda parameters. No speculative pattern desugaring here.
 
   // 14. Unresolved operator chains. These are not final precedence trees.
-  OperatorChain<atom> = PrefixOperand<atom> InfixStep<atom>*
+  OperatorChain<atom, op> = PrefixOperand<atom> InfixStep<atom, op>*
   PrefixOperand<atom> = prefixOp* atom
-  InfixStep<atom> = infixOp PrefixOperand<atom>
+  InfixStep<atom, op> = op PrefixOperand<atom>
   // Expecting an operand: prefix. After an operand: infix. No postfix role exists.
   // A later resolver flattens the chain and applies prefix/infix binding powers.
   // PrefixOperand does not force all prefixes to bind tighter than every infix.
@@ -302,7 +291,7 @@ Spore {
   // Parentheses and trailer arguments re-enter full Expr.
 
   // 16. Control flow and value-producing blocks.
-  ControlExpr = OperatorChain<RestrictedTrailedExpr>
+  ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
   IfExpr = ifKw NonemptyListOf<Condition, ","> BlockExpr elseKw ElseBranch
   Condition = Pattern defineSign ControlExpr --match
             | ControlExpr --boolean
@@ -325,7 +314,8 @@ Spore {
        | NameReference --name
 
   ListLiteral = "[" TrailingList<Expr> "]"
-  TupleType = "(" TupleTypeField "," TrailingList<TupleTypeField> ")"
+  TupleType = "(" colon ")" --empty
+            | "(" TupleTypeField "," TrailingList<TupleTypeField> ")" --nonempty
   TupleTypeField = paramIdent? colon Expr
 
   // 18. Patterns. Each new name uses let; nullary constructors require braces.

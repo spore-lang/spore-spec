@@ -1,25 +1,27 @@
-import builtin.eq;
-import builtin.path;
-import builtin.Eq;
-import builtin.Path;
+import builtin;
+pub import builtin.Path;
+pub import builtin.refl;
 
-static constant_path: Path[Int, 1, 1] = path.refl[Int, 1];
-static reflexive_proof: Eq[Int, 1, 1] = eq.refl(1);
-
-fn@<u> finish_proof[A: Type@<u>, a: A, b: A, c: A](
-    h: eq.Eq[A, a, b], p: Path[A, b, c]
-) -> Eq[A, a, c] {
-    eq.compose(h, p.to_eq())
-}
+static constant_path: Path[Int, 1, 1] = refl[Int, 1];
 
 fn@<u> join_paths[A: Type@<u>, a: A, b: A, c: A](
-    p: Path[A, a, b], q: path.Path[A, b, c]
+    p: Path[A, a, b], q: builtin.Path[A, b, c]
 ) -> builtin.Path[A, a, c] {
-    path.compose(p, q)
+    builtin.compose(p, q)
+}
+
+fn@<u> merge_paths[A: Type@<u>, a: A, b: A](
+    unique_a: builtin.UniquePath[A], p: Path[A, a, b], q: builtin.Path[A, a, b]
+) -> (p ~= q) {
+    builtin.squash(unique_a, p, q)
+}
+
+fn@<u> reverse_path[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> builtin.Path[A, b, a] {
+    builtin.symm(p)
 }
 
 fn@<u, v> carry_value[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
 ) -> F(b) {
-    path.transport(F, p, value)
+    builtin.transport(F, p, value)
 }

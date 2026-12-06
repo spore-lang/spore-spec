@@ -272,10 +272,10 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "CaseRelation",
+                                                          "n": "TypeHeaderClause",
                                                           "c": [
                                                             {
-                                                              "n": "CaseRelation_relation",
+                                                              "n": "TypeHeaderClause_relation",
                                                               "c": [
                                                                 {
                                                                   "n": "relationOp",
@@ -295,7 +295,7 @@
                                                                       "n": "NonemptyListOf",
                                                                       "c": [
                                                                         {
-                                                                          "n": "HeaderExpr",
+                                                                          "n": "HeaderTargetExpr",
                                                                           "c": [
                                                                             {
                                                                               "n": "Expression",
@@ -645,10 +645,10 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "CaseRelation",
+                                                          "n": "TypeHeaderClause",
                                                           "c": [
                                                             {
-                                                              "n": "CaseRelation_relation",
+                                                              "n": "TypeHeaderClause_relation",
                                                               "c": [
                                                                 {
                                                                   "n": "relationOp",
@@ -668,7 +668,7 @@
                                                                       "n": "NonemptyListOf",
                                                                       "c": [
                                                                         {
-                                                                          "n": "HeaderExpr",
+                                                                          "n": "HeaderTargetExpr",
                                                                           "c": [
                                                                             {
                                                                               "n": "Expression",
@@ -1333,7 +1333,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",

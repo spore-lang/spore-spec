@@ -1,1 +1,1 @@
-fn f() { law proof -> (1 ~= 1) { builtin.path.refl } 1 }
+fn f() { law proof -> (1 ~= 1) { builtin.refl } 1 }

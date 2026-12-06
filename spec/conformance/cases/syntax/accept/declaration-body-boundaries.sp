@@ -1,4 +1,4 @@
 type Empty: Base {}
-type Child {}
-impl Child <: Parent;
+type Child <: Parent {}
+
 fn f() -> (if p { A } else { B }) { () }

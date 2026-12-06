@@ -1,6 +1,6 @@
 # 待定设计边界
 
-本文记录尚未确定的一般规则，以及已选定设计的同步状态。下文明确区分“已确定”与“仍须确定”；迁移记录不表示当前解析器或实现已经支持新设计。视图相容的消去、绑定方法参与相等及实际父方法槽的保留已经确定；其形式化与内核实现属于[证明系统目标](proof-goals.md)。
+本文记录尚未确定的一般规则，以及已选定设计的同步状态。下文明确区分“已确定”与“仍须确定”；迁移记录不表示当前解析器或实现已经支持新设计。视图相容的消去、定义头子类型和 coercion 展开已经确定；其形式化与内核实现属于[证明系统目标](proof-goals.md)。
 
 ## 类型族与结构字段的对应
 
@@ -14,7 +14,7 @@ S-membership-completion 当前允许具名容器侧项，但普通 `static x: C 
 
 2026-11-22 的讨论确认参考 Agda 统一类型参数和值参数，以显式／隐式区分传参方式；隐式表示允许省略并尝试推断，不保证每次都能解出。2026-11-24 进一步确认显式参数使用 `()`，隐式参数沿用 `[]`，位置补传 `f[T]` 保留。省略与 `_` 请求自动求解，`@{}` 保留独立的交互目标。具体参数组、命名补传、函数类型／lambda、记录构造边界，以及 id、Vec、add_assoc 的完整设计例子见 [统一参数与交互式 Hole 草案](../../spore-evolution/drafts/implicit-parameters-and-interactive-holes.md)。
 
-[S-generic-inference](semantics.md#s-generic-inference) 已将推断义务放在调用处。声明合法性与省略后能否推断分别检查。位置补传沿用 [G-postfix](syntax.md#g-postfix)，实例搜索与运行时擦除各有独立的语义。命名补传 `f[A = T]`、独立隐式函数类型 `[A: Type] -> T` 与对应 lambda、交错参数组仍只在草案中讨论。
+[S-generic-inference](semantics.md#s-generic-inference) 已将推断义务放在调用处。声明合法性与省略后能否推断分别检查。位置补传沿用 [G-postfix](syntax.md#g-postfix)，实例搜索与运行时擦除各有独立的语义。独立隐式函数类型 `[A: Type] -> T`／`[A] -> T` 与隐式 lambda `[A] => e` 已合入具体语法；命名补传 `f[A = T]` 与交错参数组仍只在草案中讨论。
 
 局部约束、期望类型引导和显式参数已经确定。仍须形式化整条应用链的约束收集、隐式实参插入、透明展开与统一策略。同一未展开头下为 `F.obj(?A)` 与 `F.obj(A)` 寻找代换，不等于假设 obj 单射；常值映射展开后若没有剩余约束，则须显式参数。例子 10 的 counting 用于检验这一边界。
 
@@ -22,118 +22,45 @@ S-membership-completion 当前允许具名容器侧项，但普通 `static x: C 
 
 ## 示例的模块依赖
 
-2026-11-29 确定用包组织依赖与声明归属，用库公开可复用的模块接口。源文件各自是模块，编号只表示阅读顺序。标准库在 `builtin.eq`、`builtin.path` 中分别声明 `Eq` 和 `Path`，由 `builtin` 再导出两个类型族。所有带 `primitive` 的声明都属于标准库的 `builtin` 模块或其子模块，其他模块可调用公开的原语。单个名字的导入和再导出写作 `import` 和 `pub import`。包名、清单和一般的默认导入集合仍待确定。当前示例声明所需上下文，跨包解析与可见性仍待验证。[包、库与模块](stdlib/README.md#包库与模块)
+2026-12-05 确定移除 `Prop` 宇宙与 `builtin.eq` 后，标准库只保留单文件模块 `builtin`（提供 MLTT 基础、立方路径 `Path` 与相关操作）和 `os`，不再拆分 `builtin/` 子目录。所有带 `primitive` 的声明都属于标准库的 `builtin` 模块，其他模块可调用公开的原语。单个名字的导入和再导出写作 `import` 和 `pub import`。包名、清单和一般的默认导入集合仍待确定。当前示例声明所需上下文，跨包解析与可见性仍待验证。[包、库与模块](stdlib/README.md#包库与模块)
 
 列表字面量已固定到标准库的同一个 List 声明；仍须供应该标准库的包与预导入装配，不能按各模块的同名类型替换。此实现缺口不重新开放字面量的构造目标。
 
 2026-11-15 确定 `os` 是标准库模块，CLI 属于 platform；Unix 路径与目录访问的首个切片见 [标准库规约](stdlib/README.md)。平台和应用引用同一个 `os.Path`，不各自定义同名路径类型。模块归属已确定，包位置、导入入口与实际宿主绑定仍是装配义务；当前不引入没有具体运行时职责的 `sys`。
 
-## 分层宇宙的源码拼写
+## 宇宙层级的源码拼写
 
-2026-11-14 的设计讨论确定：源码中的分层宇宙统一写作 `Prop@<u>` 与 `Type@<u>`。显式层级实例化沿用 [G-level](syntax.md#g-level) 的 `@<...>`，不使用裸 `Prop<u>` 或 `Type<u>` 表示实例化，避免与比较表达式混淆。省略整个层级实参组时按既有规则推断，不默认填 0。`p@i` 仍是维度应用，与层级实例化分别解析。
+2026-11-15 确定声明层级使用 `@<...>` 并置于关键字后、名字前：`fn@<u> keep[A: Type@<u>](x: A) -> A { x }`、`type@<u> T`、`field@<u> f`。没有关键字的字段初始化以 `@<u> f[...]` 开头；归属补全条目以 `@<u>[...]` 开头。层级组属于独立层级上下文，不与 `[]`、`()` 项参数合并。调用处保持 `keep@<u>[A](x)`。省略整个层级实参组时按既有规则推断，不默认填 0。`p@i` 仍是维度应用，与层级实例化分别解析。边界排版采用 `@i -> A@[...]`，解析允许空白；`when` 与 `@[...]` 保持分开。
 
-2026-11-15 进一步确定声明也用 `@<...>`，并置于关键字后、名字前：`fn@<u> keep[A: Type@<u>](x: A) -> A { x }`、`type@<u> T`、`field@<u> f`。没有关键字的字段初始化以 `@<u> f[...]` 开头；独立关系与归属条目以 `@<u>[...]` 开头。层级组属于独立层级上下文，不与 `[]`、`()` 项参数合并。调用处保持 `keep@<u>[A](x)`。边界排版采用 `@i -> A@[...]`，解析允许空白；`when` 与 `@[...]` 保持分开。
+2026-12-05 进一步确定彻底移除独立 `Prop@<u>` 宇宙，全语言统一使用单一分层宇宙 `Type@<u>` 容纳数据、类型族、命题与证明证据，不再维护双宇宙或跨宇宙消去限制。运行时擦除作为独立于宇宙的机制留待后续设计（类似显式擦除模态），不再通过拆分 `Prop` 表达。
 
-这一决定确定两类宇宙的源码入口与层级拼写；Prop 的形成、证明无关所参与的转换及消去规则仍须决定。S-universe、源码示例及高亮已改用两类分层宇宙；旧 `Prop = Universe@<0>`、`Type = Universe@<1>` 不再是当前源码约定。版本化实验核心仍保留其原有层级和规则，须由显式适配说明差异；此次迁移不表示完整分层 Prop 已实现。
+## 单宇宙与 Path
 
-## Eq、Path 与单向命题化
+2026-12-05 确定移除 `Prop` 宇宙、`builtin.eq`（`Eq`）以及 `p.to_eq()` 桥接，全语言统一采用 `Type@<u>` 中的立方路径 `Path` 作为唯一相等类型族：
 
-2026-11-29 确定以下源码记号。对于 `A: Type@<u>` 和 `a, b: A`，`a ~= b` 表示 `Eq@<u>[A, a, b]`，属于 `Prop@<u>`。`a ~~ b` 表示 `Path@<u>[A, a, b]`，属于 `Type@<u>`。具名形式可以显式写出载体与层级。`a == b` 调用普通中缀运算符，操作数和结果类型由该运算符的声明决定。
+- 对于 `A: Type@<u>` 与 `a, b: A`，`a ~= b` 固定表示 `builtin.Path@<u>[A, a, b]: Type@<u>`，属于非结合保留中缀（优先级 30）。
+- `a == b` 退回普通中缀运算符（prelude 优先级 50、左结合，允许在局部作用域重定义），不再固定表示相等类型。
+- 路径操作全部扁平收归 `builtin` 顶层：`builtin.Path`、`builtin.refl`、`builtin.Subsingleton`、`builtin.UniquePath`、`builtin.squash`、`builtin.symm`、`builtin.congr_arg`、`builtin.funext`、`builtin.transport`、`builtin.transport_refl`、`builtin.compose`、`builtin.J` 与 `builtin.J_refl`。[builtin 模块源码](stdlib/builtin.sp)与[标准库接口](stdlib/README.md#路径与相等)
 
-在 Type 中用 Path 表达同一性。库中的 `path.J` 已写出依赖运输的定义，从反身情形的 `d: C(a, path.refl)` 和路径 `p: a ~~ b` 构造 `path.J(C, d, p): C(b, p)`。当前设计只向用户提供 Path，独立 Id 退出本轮设计。路径归纳的反身计算以能构造 `path.J(C, d, path.refl) ~~ d` 为目标。是否还需要内核将左端直接归约为 `d`，留待出现依赖这条严格计算规则的程序或证明时决定。
+函数外延性直接由维度抽象实现为普通库函数 `builtin.funext(h) = @i => (x: A) => h(x)@i`，不需要额外 `funext` 公设。`builtin.compose` 基于 `builtin.transport` 定义。`builtin.transport` 直接支持运输任意 `Type@<v>` 依赖族（包括 `Vec[T, n]` 等数据族）。`builtin.J` 与 `builtin.J_refl` 是原语，不从连接运算派生。
 
-Eq 独立形成 Prop 中的相等命题。子模块 `builtin.path` 中的临时桥接原语接受一条具体路径，给出相同载体和端点上的 Eq 证据。
+### Cartesian-Minimal
 
-```text
-Path@<u>[A, a, b] -> Eq@<u>[A, a, b]
-```
+2026-12-06 确定立方基线为 Cartesian-Minimal：
 
-2026-11-15 确定源码显式调用命题化操作。2026-11-29 选定的接收者写法是 `p.to_eq()`，对应的函数全名是 `builtin.path.to_eq`。在反身情形，`eq.refl(a)` 直接给出 Eq 证明，`path.refl[A, a]` 给出常值路径。调用处显式使用桥接，Path 与 Eq 各自保留自己的类型。[转换语义](semantics.md#s-eq)和[标准库接口](stdlib/README.md#相等与路径)
+- 维度表达式只有 0、1 和维度名字。表面 `@[...]` 是端点面格。内核 cofibration 另含对角等式 `r = s`，不开放到源码面条件。
+- Kan 契约是 `coe`、`hcom` 与宇宙上的 `fhcom`。不包含 `V`／`Glue`，因此没有单价性。
+- 不设全局路径填充原语。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级谓词。同端点的两条路径不自动定义相等；给出 `UniquePath` 证据后可通过库函数 `builtin.squash` 构造它们之间的路径。[路径规则](semantics.md#s-path)
+- `builtin.transport`、`builtin.transport_refl`、`builtin.J` 与 `builtin.J_refl` 是原语。`builtin.symm` 由 `transport` 定义。`refl`、`congr_arg`、`funext`、`compose` 与 `squash` 保持库定义。
+- 同端点退化 `coe A r r a ≡ a` 属于 Kan 规则。常值类型族上的 `transport(F, refl, v) ≡ v` 不进入全局转换；`transport_refl` 给出一条路径。
 
-此转换一般不可逆，不提供适用于任意 A 的 `Eq@<u>[A, a, b] -> Path@<u>[A, a, b]`，也不能从 Eq 恢复原路径。Eq 的证明无关性不使 Type 中的所有 Path 相同。若某个受限情形可以另行构造路径，须依靠该情形的规则或额外证据，不能视作通用逆转换。
+### 擦除（待定）
 
-2026-11-29 确定首版 Eq 的三个登记项为 `builtin.eq.Eq`、`builtin.eq.refl` 和 `builtin.eq.recursor`。`eq.recursor(base, h)` 为命题值动机提供固定起点的 J，结果可以依赖终点及相等证据。`eq.transport(h, pa)` 用它定义。两者的隐式参数组分别为 `[A, a, b, C]` 和 `[A, a, b, P]`。Eq 的这些定义可以先于 Path 声明并独立检查。分支中的相等判定仍由程序提供可匹配的结果。若成功分支需要相等证据，判定结果的契约须提供该证据。[首版赋型](semantics.md#s-eq)与[命题消去规则](semantics.md#s-eq-recursor)
-
-当前文法、源码案例与编辑器沿用 2026-11-14 的 `==`（Eq）和 `~=`（Path）。迁移时须按表达式原来的含义改写，包含类型注解、精化和证明目标中的出现位置。维度取反 `~i` 属于维度表达式，连续取反与新的项层中缀 `~~` 应分别验证。
-
-### transport 与 compose
-
-2026-11-29 确定 Eq 与 Path 共用的两个操作名。`transport` 沿一份相等证据把依赖于起点的值或证明搬到终点。`compose` 将首尾相接的两份同类证据拼成一份。`path.compose(p, q)` 先走 `p` 再走 `q`，命题证明用 `eq.compose` 拼接。两个函数分别定义在各自的子模块。[标准库接口与规约源码](stdlib/README.md#相等与路径)
-
-| 操作 | 输入 | 结果 |
-| --- | --- | --- |
-| `eq.transport(h, pa)` | `h: a ~= b`，`pa: P(a)`，隐式 `P: A -> Prop` | `P(b)` 的证明，由 `eq.recursor[A, a, b, (x, _) => P(x)](pa, h)` 给出 |
-| `path.transport(F, p, v)` | `p: a ~~ b`，`F: A -> Type`，`v: F(a)` | `F(b)` 的值，依待选的 Path 运输规则 |
-| `eq.compose(h, k)` | `h: a ~= b`，`k: b ~= c` | `a ~= c` 的证明，由 Eq 的 `transport` 导出 |
-| `path.compose(p, q)` | `p: a ~~ b`，`q: b ~~ c` | 一条 `a ~~ c` 的路径，库中的构造依赖 Path 运输 |
-
-组合的两段须在同一载体上，中间端点须能通过类型检查器的转换检查。若有 `p: a ~~ b` 和 `k: b ~= c` 而目标是 Eq，显式写 `eq.compose(p.to_eq(), k)`。当 Path 运输可用时，取类型族 `x => a ~~ x`，则 `path.transport(x => a ~~ x, q, p)` 给出一条从 `a` 到 `c` 的路径，可用于定义 `path.compose(p, q)`。
-
-### Eq 的命题替换
-
-假设 `Even(n)` 表示“n 是偶数”。有了 `h: n ~= m` 和 `en: Even(n)`，写 `let em: Even(m) = eq.transport(h, en);`，实参和期望结果共同约束谓词为 Even。以下是给定谓词时的 [Eq 命题运输规则](semantics.md#s-eq-transport)。
-
-```text
-A : Type@<u>       a, b : A       P : A -> Prop@<v>
-h : a ~= b         pa : P(a)
----------------------------------------------------
-eq.transport[A, a, b, P](h, pa) : P(b)
-```
-
-从 `h` 的类型取得载体与左右端点后，检查器用 `pa` 的类型和期望结果推断 P。约束不足时，调用者可以注明结果类型或在第四个隐式位置给出 P。检查器须确认对任意 `x: A`，`P(x)` 都是命题，并按 `P(a)` 检查 `pa`。`a ~= b` 给出命题本身，实参 `h` 须是它的证明。若普通运算符 `==` 返回 Bool，仅有它的布尔结果还缺相等证据。
-
-谓词的结果有自己的层级 `v`，形成 `P` 所需的层级约束仍须成立。若载体是父视图，谓词只能使用该视图允许的观察。运输的结果类型 `P(b)` 只依赖新端点和谓词捕获的固定参数。若结论还要提到证据 h，用 `eq.recursor(base, h)`。基例 `base: C(a, eq.refl(a))` 和期望的命题 `C(b, h)` 一起约束动机，也可以写 `eq.recursor[A, a, b, C](base, h)` 直接指定。
-
-#### 替换哪些位置
-
-设 `R` 是二元谓词，已知 `r: R(a, a)` 和 `h: a ~= b`。没有期望结果时，单凭这两个实参无法确定要替换哪个位置。补传谓词后，每个由 x 绑定的位置都随端点变化。
-
-| 显式调用 | 结果的类型 |
-| --- | --- |
-| `eq.transport[_, _, _, x => R(x, a)](h, r)` | `R(b, a)` |
-| `eq.transport[_, _, _, x => R(a, x)](h, r)` | `R(a, b)` |
-| `eq.transport[_, _, _, x => R(x, x)](h, r)` | `R(b, b)` |
-
-每次调用只构造一个新的证明。若待证目标为 `P(b)`，选用 `eq.transport(h, …)` 后还须给出 `P(a)` 的证明。若手上已有 `pb: P(b)` 而要得到 `P(a)`，用 `eq.transport(eq.symm(h), pb)`。
-
-对称、证据组合与函数合同在库中都有证明体。设 `c: A`、`k: b ~= c`、`B: Type@<w>`，并取可用于命题的函数 `f: A -> B`。[Eq 模块源码](stdlib/builtin/eq.sp)
-
-| 要证明的命题 | 证明项 |
-| --- | --- |
-| `b ~= a`（`eq.symm(h)`） | `eq.transport[A, a, b, x => x ~= a](h, eq.refl(a))` |
-| `a ~= c`（`eq.compose(h, k)`） | `eq.transport[A, b, c, x => a ~= x](k, h)` |
-| `f(a) ~= f(b)`（`eq.congr_arg(f, h)`） | `eq.transport[A, a, b, x => f(a) ~= f(x)](h, eq.refl(f(a)))` |
-
-#### 命题与数据的边界
-
-在精化类型的例子里，给定 `s: Refined[A, P]`、`b: A` 和 `h: s.value ~= b`，可以显式构造以 `b` 为值的新记录。`value` 填 `b`，`valid` 填 `() => eq.transport(h, s.valid())`。这里替换的是“这个值满足 P”的证明，记录的数据已经由调用者提供。[精化示例](../../spore-lab/examples/03-positive.sp)
-
-对于 `h: n ~= m` 和 `xs: Vec[T, n]`，调用 `eq.transport[_, _, _, x => Vec[T, x]](h, xs)` 应在检查谓词时被拒绝，因为 `Vec[T, x]` 属于 Type。若有一条 `p: n ~~ m`，Path 运输的目标写作 `path.transport(x => Vec[T, x], p, xs): Vec[T, m]`。若将来有 Nat 专用的定理能由 `h` 构造这条路径，就可先用该定理再运输向量。[带长度的向量示例](../../spore-lab/examples/08-fin-vec.sp)
-
-对 Eq 证据的同一个返回宇宙检查也会拒绝 `x => a ~~ x`。若允许这个族，就能用 `eq.transport[A, a, b, x => a ~~ x](h, path.refl[A, a])` 从任意 `h: a ~= b` 构造一条 `a ~~ b`，得到通用的 Eq 到 Path 转换。上下文中引入 `h` 也不使端点在类型检查器中定义相等。
-
-#### 反身证明怎样计算
-
-反身情形的 `eq.recursor[A, a, a, C](base, eq.refl(a))` 与 `base` 都是 `C(a, eq.refl(a))` 的证明。是否把下列第一行登记为严格的内核计算规则仍待定。一旦采纳，展开库函数 `eq.transport` 并作普通函数 β 归约就得到第二行。
-
-```text
-eq.recursor[A, a, a, C](base, eq.refl(a))  ↦ base
-eq.transport[A, a, a, P](eq.refl(a), pa)  ↦* pa
-```
-
-桥接得到的 `path.refl[A, a].to_eq()` 也证明 `Eq[A, a, a]`。是否把桥接的这一实例归约为 `eq.refl(a)` 是另一项决定。证明无关保证证据选择不影响观察。每条拟议归约仍须核验保型及与代入、转换的相容性。`path.J` 在常值路径上的计算遵循 Path 自己的规则。
-
-#### 用 Path 替换原语
-
-可以先只替换桥接原语。若未来的 Path 接口支持沿路径运输命题族，取 `P(x) = Eq[A, a, x]`，沿 `p: Path[A, a, b]` 运输 `eq.refl(a)` 即得到 `p.to_eq()` 所需的证明。现有 `path.transport` 接受返回 Type 的族，尚须给出沿路径运输 Prop 族的规则。
-
-另一种候选实现把 `Eq[A, a, b]` 解释为命题截断 `‖Path[A, a, b]‖`，其中 `‖X‖` 只保留 X 有见证这一命题。此时 `eq.refl(a)` 取常值路径的截断，`p.to_eq()` 取 p 的截断。实现 `eq.recursor[A, a, b, C](base, h)` 还须对 h 作依赖的命题截断消去，再对具体路径 p 用命题值动机 `(x, p) => C(x, |p|)` 作路径归纳。这里 `|p|` 表示 p 引入的截断证据。[命题截断的消去原则，见《同伦类型论》§3.7](https://homotopytypetheory.org/wp-content/uploads/2013/03/hott-online-323-g28e4374.pdf)
-
-采用截断方案前，须给出同层级的命题截断以及到独立层级 `Prop@<v>` 的依赖消去，核验反身基例与届时选定的计算规则。验证项包括三个 Eq 接口、桥接的签名及派生运输的正反例。动机须覆盖证据相关的 `C(x, e)` 和只依赖端点的 `P(x)`。
+证明成员与辅助参数的编译期擦除需要独立的擦除模态／数量标注机制，不能仅靠“属于哪一个宇宙”决定。`UniquePath` 证据在 elaborator 中的传播也尚未规定。
 
 ## 完整立方计算
 
-[结构维度](dimensions.md)已确定 De Morgan 维度与端点面格、固定边界形状、结构参数隔离、多维部分应用和 β／η／边界方程。下一项选择是以广义运输和同质组合作为 Kan 原语，还是以异质组合作为原语。这里的立方组合以底面及相容的侧面为输入，源码中的 `path.compose(p, q)` 以两条首尾相接的路径为输入。各类型构造、Glue 与宇宙上的计算规则及其保赋型、代入相容性仍须给出。两种候选的接口与验收例见 [Lab 计算规则比较](../../spore-lab/docs/plans/2026-10-16-cubical-computation-options.md)。
+[结构维度](dimensions.md)已确定 Cartesian 维度、端点面格、固定边界形状、结构参数隔离、多维部分应用和 β／η／边界方程。内核对角等式用于同端点 Kan 退化，不改变表面面条件。仍须给出 `Pi`、`Sigma`、名义记录、归纳类型、`W`、`Path` 与 `Type@<u>` 上的 `coe`、`hcom`、`fhcom` 规则，并验证保赋型、代入相容性与 Canonicity。2026-10-16 的 [Lab 计算规则比较](../../spore-lab/docs/plans/2026-10-16-cubical-computation-options.md)保留为当时的候选记录，不覆盖本次选型。
 
 ## 字面量扩展与解码（后续讨论）
 
@@ -145,15 +72,15 @@ eq.transport[A, a, a, P](eq.refl(a), pa)  ↦* pa
 
 S-inductive、文法和案例已统一为 type／case，重复 cases 块改为拒绝。已确定保留显式子类型关系：空类型的无值性不自动建立到所有类型的子类型关系，显式关系仍须通过既有检查；空消去与子类型关系分别定义。嵌套 case 的正文继续允许 cases；索引分支暂沿用已有的 `case C <: Family[...]` 识别入口表达所属实例，最终索引展开仍须形式化。既有的分支类型身份、注入、公共实例要求和静态视图观察边界保持。声明拼写统一本身不新增正性算法、归纳原理或记录重建等式。
 
-## 类型项归属与独立关系声明的迁移
+## 类型项归属与定义头关系声明
 
 2026-11-14 的设计讨论确定：类型定义统一采用 `type SubMessage: C { ... }` 的形态。C 表示 SubMessage 作为项所归属的类型，类型定义中的 static 提供满足 C 要求的实际 field 值；该位置不表示宇宙层级，宇宙层级由推断得到。SubMessage 自己的数据实例字段与这份类型项结构的字段值分别检查；`SubMessage: C` 不推出 `SubMessage <: C`，也不推出 SubMessage 的数据实例属于 C。
 
-`Message1 <: Message` 是两个既有类型之间的独立条目，类型定义头不再兼任子类型关系声明。关系仍须核验完整性、所有权及路径一致性，不能以裸声明充当公设，也不能为既有实例补加存储字段。此次决定没有改变 cases 的所属注入，也未决定反向 `:>` 入口、泛型参数界限及关系证据参数的去留。
+2026-11-15 曾把 `Message1 <: Message` 写成既有类型之间的独立 `impl` 条目。2026-12-06 取代该写法：`:`、`<:` 与 `:>` 都写在 `type`／`case` 定义头，可重复并用逗号列出多个目标；`impl` 恢复为普通名字。关系仍须在定义点核验完整性与路径一致性，不能以裸声明充当公设。`Child <: Parent` 在定义 Child 时并入父 field；`Parent :> Existing` 不能给已有类型补加必填 field。cases 的所属注入与泛型参数界限继续保留。
 
-正文、文法及案例已把普通 type 定义头的 `<:`／`:>` 移为独立关系条目；类型的宇宙层级由推断检查，额外结构归属保留在冒号后。宇宙层级推断仍须满足层级约束；本次决定不等于取消宇宙检查或将所有类型放在同一层级。
+类型的宇宙层级由推断检查；额外结构归属保留在冒号后。宇宙层级推断仍须满足层级约束；本次决定不等于取消宇宙检查或将所有类型放在同一层级。
 
-类型位置按表达式本身的宇宙归属检查：`x: A` 中的 A 须是类型或命题，例如具有 `A: Type`（层级由推断确定）或 `A: Prop`。是否直接由 type 声明引入、经别名引用、由函数返回或从字段取得，不另设准入条件。只有 `A: C` 且 C 属于某个宇宙，不足以推出 A 本身属于该宇宙；结构归属与宇宙归属分别核验。
+类型位置按表达式本身的宇宙归属检查：`x: A` 中的 A 须是类型，例如具有 `A: Type`（层级由推断确定）。是否直接由 type 声明引入、经别名引用、由函数返回或从字段取得，不另设准入条件。只有 `A: C` 且 C 属于某个宇宙，不足以推出 A 本身属于该宇宙；结构归属与宇宙归属分别核验。
 
 `static info: MessageInfo = MessageInfo { name: "文本消息" };` 与 `type Message1: MessageInfo { static name: String = "文本消息"; field content: String; }` 是独立定义。前者构造 MessageInfo 的普通项，后者定义 Message1 类型及其结构归属，字段同值不建立两者的类型身份关系。若 `info.target` 本身是类型，`static n: info.target = 42;` 按该类型检查初值即可；普通字段选择不需要另行引入载体转换，也不把 `n: info` 自动解释成 `n: info.target`。是否可用 info 本身作注解，仍只由 info 本身的宇宙归属判断。
 
@@ -195,14 +122,14 @@ S-inductive、文法和案例已统一为 type／case，重复 cases 块改为�
 
 ## Property、method 与证明成员的迁移
 
-已确定保留 `method` 作为返回绑定函数的计算 property 的语法糖：`obj.f` 绑定接收者并产生函数，`obj.f(x)` 才执行方法体。展开须将方法体留在返回的 lambda 中，保留参数、泛型、依赖结果以及实际成员槽和接收者，不能在选择成员时提前执行方法体或换回父默认实现；普通函数字段不因此额外注入 self。
+2026-12-06 确定 `method` 不占实例槽、不可覆盖、不参与对象相等，并且必须有方法体。它在所属类型的 field 与分支布局封闭后检查，展开为关联函数：普通签名的接收者类型是定义该方法的类型，签名使用 `Self` 时展开为 `[Self <: T](self: Self, ...)`。`obj.f` 绑定接收者且不提前执行方法体，`obj.f(x)` 才执行。子类型只继承点号调用。随实例变化的行为使用函数 field，证明义务使用依赖 field。
 
-已确定移除独立 `law` 声明形式，以普通证明类型的成员表达相应义务。迁移须保留无实现时的证据要求、已有证明体、继承与覆盖后的重新检查、证明无关及相等合同性，不能通过删除 law 丢弃约束，也不能把缺失证据变成公设。独立证明仍可使用 fn／static，局部证明仍可使用 let。证明作为 field 或计算 property 时的声明与检查方式须随成员规则落实。
+已确定移除独立 `law` 声明形式。无实现的证据要求由 field 表达；带方法体、且需要在类型布局封闭后引用 `self` 的证明使用 `method`。不能通过删除 law 丢弃约束，也不能把缺失证据变成公设。独立证明仍可使用 fn／static，局部证明仍可使用 let。
 
-property 的具体声明拼写、可覆盖性、缓存、展开和效果规则仍须确定；不能把字段缺省初值与访问时计算混为一体。即使计算属性纯且接收者不可变，可覆盖默认体也不自动成为所有实例的归约方程；不能把 `valid: P(value)` 的旧证据无条件用于修改后的 value。method 的展开边界及以普通证明成员替代 law 已同步正文、文法、案例及高亮；独立 property 形式仍未加入文法。
+property 的独立声明拼写、缓存、展开和效果规则仍须确定；不能把字段缺省初值与访问时计算混为一体。字段默认值仍可在构造或子类型中改写，改写后须重新核验依赖证明。独立 property 形式仍未加入文法。
 
-## 关联声明关键字
+## 定义头子类型
 
-2026-11-15 确定独立关联统一写为 `impl A <: B;` 或 `impl A <: B { ... };`，参数紧随关键字：`impl@<u>[T: Type@<u>] F[T] <: G[T];`。无正文检查已有实现，有正文只补齐缺失成员与证明；两种形式共同遵守完整性、孤儿规则、分支覆盖和路径一致性，不允许冲突重定义或给既有实例补加必填存储字段。
+2026-11-15 曾把子类型写成独立的 `impl A <: B;`。2026-12-06 取代该决定：关系只写在 `type` 或 `case` 的定义头，`impl` 恢复为普通名字。`:`、`<:` 和 `:>` 都可以重复，并用逗号列出多个目标。`Child <: Parent` 在定义 Child 时并入父 field；`Parent :> Existing` 不能给已有类型补加必填 field。
 
-本次保留反向 `impl B :> A;`、参数界限、关系命题和 case 索引；后面三者仍使用 `<:`／`:>`，不加 impl。归属补全 `F: C { ... };` 维持现状。文法、高亮和案例已同步，静态规则仍是 documented，不据此宣称已实现所有权或类型检查器。
+内核采用 coercive elaboration。源类型和期望类型都确定且定义不相等时插入 `coerce_{S <: T}`，统一只求解相等。变型由 field 与分支中的出现位置推断，包括递归归纳容器；递归 coercion 只有命题级 η。参数界限、关系命题和 case 索引仍使用 `<:`／`:>`。归属补全 `F: C { ... };` 维持现状，但不能补子类型。文法、正文和案例已同步，静态规则仍是 documented，不据此宣称已经实现类型检查器。

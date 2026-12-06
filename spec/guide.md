@@ -2,7 +2,7 @@
 
 Spore Lang 用来写程序、类型和性质；Spore Calculus 用来把“这个项为什么有这个类型”“这两个项为什么算作相同”写成明确的判断。Spore Lab 是运行演算实验、查看推导和复核产物的工具。
 
-导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准，演算的可执行能力以 [Lab 能力契约](../../spore-lab/docs/type-features.md)为准。完整语言实现、Prop 与完整立方计算仍有[待定边界](open-questions.md)；设计说明与当前工具的执行能力分别标明。
+导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准，演算的可执行能力以 [Lab 能力契约](../../spore-lab/docs/type-features.md)为准。完整语言实现与 Cartesian Kan 计算仍有[待定边界](open-questions.md)；设计说明与当前工具的执行能力分别标明。
 
 ## 1. 先读一个小程序
 
@@ -52,16 +52,16 @@ static answer: Int = twice(21);
 
 ```spore
 pub axiom fn test(x: Bool) -> Bool;
-axiom static witness: (1 == 1);
+axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 模块及其子模块可以声明原语。`builtin.Eq` 形成相等命题，`builtin.eq.refl(x)` 直接给出 x 与自身相等的证明。`builtin.eq.recursor(base, h)` 从反身基例推出一般情形的命题。由它定义的 `builtin.eq.transport(h, pa)` 沿相等证明 h，将 `pa: P(a)` 搬到 `P(b)`。需要指定 P 时写 `builtin.eq.transport[A, a, b, P](h, pa)`。[Eq 模块源码](stdlib/builtin/eq.sp)
+只有标准库的 `builtin` 模块可以声明原语。`builtin.Path` 是全语言唯一的相等类型族（中缀写作 `x ~= y`），`builtin.refl[A, a]` 构造常值路径，`builtin.funext` 直接由维度抽象导出函数外延性。`builtin.UniquePath` 是库级谓词，配合 `builtin.squash` 构造同端点路径之间的路径，不把同端点路径变成定义相等。[builtin 模块源码](stdlib/builtin.sp)
 
 ```spore
-import builtin.eq;
+import builtin;
 
-fn@<u> same[A: Type@<u>](x: A) -> builtin.Eq@<u>[A, x, x] {
-    eq.refl@<u>[A](x)
+fn@<u> same[A: Type@<u>](x: A) -> builtin.Path@<u>[A, x, x] {
+    builtin.refl@<u>[A, x]
 }
 ```
 
@@ -81,7 +81,7 @@ static origin: Point = Point.origin();
 ```
 
 - `field` 是实例应提供的成员；构造时用 `x: 20` 填值，可以有经过检查的默认值。
-- `method` 使用当前实例 self。`p.sum` 是已经绑定接收者的函数值，`p.sum()` 才调用它。
+- `method` 使用当前实例 self，并且必须有方法体。它不占实例槽，也不能被子类型覆盖。`p.sum` 是已经绑定接收者的函数值，`p.sum()` 才调用它。
 - `fn origin` 属于类型项 Point，调用写 `Point.origin()`。`p.origin()` 不会自动改查 Point。
 - `Point` 是类型项，`Point { ... }` 是 Point 的实例。相同拼写中的花括号承担构造，不是函数调用。
 
@@ -143,11 +143,11 @@ static total: Int = sum_pair(pair);
 | --- | --- | --- | --- |
 | 宇宙层级 | `fn@<u> f` | `f@<u>` | 层级大小，不是普通整数值 |
 | 普通类型／项参数 | `[A: Type@<u>, n: Nat]`、`(x: A)` | `f[A, n](x)` | 类型、值索引、普通输入 |
-| 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字、端点及维度运算 |
+| 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
 `[]` 绑定隐式参数，`()` 绑定显式参数。两组都可以传类型和值。调用处可从实参的类型、接收者或期望类型推断省略的参数。例如，若 x 的类型能确定 A，而 n 需要调用者选择，可以写 `f[_, size](x)`，让检查器推断 A，并用调用者给出的 size 作为 n。推断不会按名字搜索实例。
 
-源语言统一使用 `Type@<u>` 与 `Prop@<u>`，省略层级时推断，不把它们定义为单一 Universe 的固定层级别名。层级可用 `u + 1` 取后继、`u \/ v` 合层；完整 Prop 形成与消去仍在设计中。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
+源语言统一使用单一分层宇宙 `Type@<u>`，省略层级时推断，不再维护独立的 `Prop` 宇宙。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 
 维度只属于结构环境，不能写成普通 `let i = ...` 的值，也不能传给 `f(i)` 或 `f[i]`。路径本身则是普通值，可以存入字段、返回或绑定。
 
@@ -165,16 +165,15 @@ type Counter: HasOrigin {
     pub field value: Int;
 }
 
-type TaggedCounter  {
+type TaggedCounter <: Counter {
     pub field tag: Int;
 }
-impl TaggedCounter <: Counter;
 
 static type_origin: Int = Counter.origin;
 static counter: Counter = TaggedCounter { value: 3, tag: 7 };
 ```
 
-`Counter: HasOrigin` 说的是类型项 Counter 提供了结构要求 origin。`counter: Counter` 说的是数据实例；它不会因此获得 counter.origin。`TaggedCounter <: Counter` 保留父实例的使用能力，却不继承 Counter 的 static/fn；`TaggedCounter.origin` 不能回退到 `Counter.origin`。
+`Counter: HasOrigin` 说的是类型项 Counter 提供了结构要求 origin。`counter: Counter` 说的是数据实例；它不会因此获得 counter.origin。`TaggedCounter <: Counter` 写在 TaggedCounter 的定义头上，保留父实例的使用能力，却不继承 Counter 的 static/fn；`TaggedCounter.origin` 不能回退到 `Counter.origin`。
 
 既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
 
@@ -183,36 +182,35 @@ static counter: Counter = TaggedCounter { value: 3, tag: 7 };
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x == y` | Prop 中的 Eq 相等命题，不是 Bool 判定 |
-| `x ~= y` | Type 中的 Path，保留具体路径 |
-| `p.to_eq()` | 显式把 Path 命题化为 Eq，不能一般地反转 |
+| `x ~= y` | `Type` 中唯一的相等类型 `builtin.Path`，保留具体路径，不是 `Bool` 判定 |
+| `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
-比较类型决定可观察的字段和绑定方法。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。Prop 证据字段不参与数据相等，但仍须提供并检查证据；Type 中的 Path 见证参与数据相等。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`method` 不参与对象相等。证明与路径同属于 `Type@<u>`。同一对端点的两条路径不自动定义相等；只有给出 `builtin.UniquePath` 证据时，才能通过 `builtin.squash` 构造它们之间的路径。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`eq.refl(a)` 给出反身 Eq 证据，`path.refl[A, a]` 给出常值 Path。已有具体路径 p 时可以显式调用桥接原语 `p.to_eq()`。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
 
-带条件的数据类型写作 `A when P`。例如 `Int when self > 0` 表示携带基础整数与正数证据的精化类型；构造时仍须提供证据，通过 `.value` 取基础值。这不会自动登记它与 Int 的全局子类型关系，完整构造见[正数例子](../../spore-lab/examples/03-positive.sp)。
+带条件的数据类型写作 `A when P`（其中 `P: A -> Type@<v>`）。例如 `Int when self > 0` 表示携带基础整数与 `(self > 0) ~= true` 证据的精化类型；构造时仍须提供证据，通过 `.value` 取基础值。这不会自动登记它与 Int 的全局子类型关系，完整构造见[正数例子](../../spore-lab/examples/03-positive.sp)。
 
 ## 7. 路径与边界：读懂已确定的立方表面
 
 ```spore
-static@<u> Path[A: Type@<u>, a: A, b: A] =
-    @i -> A@[i = 0 => a, i = 1 => b];
+static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
+    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
 
-fn@<u> reverse[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
-    @i => p@(~i)
+fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
+    p@1
 }
 ```
 
-Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。反转路径把 i 换成 `~i`，交换两端。
+Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `builtin.symm` 经 `transport` 给出，不在维度里写对径。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 
 边界条件只引用当前类型绑定的维度；边界右侧可以引用外层维度。多条边界同时成立，在重叠面上必须定义相等，顺序没有优先级。相容边界并不保证能构造填充项。
 
-二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。维度满足 De Morgan 规则，通常不成立 `i | ~i = 1`。完整例子和图式见 [12-dimensions.sp](../../spore-lab/examples/12-dimensions.sp)与[维度规范](dimensions.md)。
+二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。表面面条件只有端点等式。完整例子和图式见 [12-dimensions.sp](../../spore-lab/examples/12-dimensions.sp)与[维度规范](dimensions.md)。
 
-这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。独立 Rust 的[立方结构入口](../../spore-lab/docs/cubical-core.md)已能检查和计算显式 JSON 中的维度、Path 与边界；它还没有接入这里的源码表达式。完整 Kan、Glue 和宇宙计算仍待确定并实现，这部分源码展示语言设计。
+这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。独立 Rust 的[立方结构入口](../../spore-lab/docs/cubical-core.md)仍是迁移前的 De Morgan 结构层，还没有接入这里的源码表达式，也不实现本次选定的 Cartesian Kan。`coe`、`hcom` 与 `fhcom` 的类型构造规则仍待实现，这部分源码展示语言设计。
 
 ## 8. 从程序切换到演算
 
@@ -291,7 +289,7 @@ JSON 的 `context` 使用该版本 Lab 演算专用的输入格式。源码中�
 | Π-η | `f ≡ λ(x: A). f(x): A -> B` | 在 x 新鲜且两端有类型时比较函数；需要 eta 开关 |
 | Σ / 元组 η | `p ≡ (p.0, p.1)` | 在同一个二元组类型下保留所有字段；需要 data 和 eta |
 
-`Type<0>: Type<1>`，并且 `a: Type<0>` 不自动得到 `a: Type<1>`。共同 Type 演算没有 Prop；它的 Type 层级是自身的 Sort 编码，不能直接拿这个 JSON 当作源语言 Universe 的证明。
+`Type<0>: Type<1>`，并且 `a: Type<0>` 不自动得到 `a: Type<1>`。共同 Type 演算的 Type 层级是自身的 Sort 编码，不能直接拿这个 JSON 当作完整源语言宇宙的证明。
 
 四个开关分别拥有清楚的范围：data 启用 Σ/Unit/元组，eta 启用相应有类型 η，universe_polymorphism 启用符号层级与显式实例化，nominal_records 启用有限名义记录。记录依赖 data；当前支持满足依赖的 12 个组合。所有四个开关都须明确给出。编码中的 `/2` 或 `/3` 表示文件结构版本，不表示按 v1/v2 划分语言内核。
 

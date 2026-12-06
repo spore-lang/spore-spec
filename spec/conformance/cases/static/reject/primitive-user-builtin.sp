@@ -1,2 +1,4 @@
-# 用户包的 builtin/eq.sp，模块路径和签名都与标准库相同。
-pub primitive static@<u> Eq[A: Type@<u>, a: A, b: A]: Prop@<u>;
+# 用户包的 builtin.sp，模块路径和签名都与标准库相同。
+pub primitive fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
+) -> F(b);

@@ -1,2 +1,2 @@
-static id[A: Type] = (x: A) => x;
+static id = [A: Type] => (x: A) => x;
 static bad = @i => id[i];

@@ -179,6 +179,81 @@
                       ]
                     },
                     {
+                      "n": "TypeHeaderClause",
+                      "c": [
+                        {
+                          "n": "TypeHeaderClause_relation",
+                          "c": [
+                            {
+                              "n": "relationOp",
+                              "c": [
+                                {
+                                  "n": "subtype",
+                                  "c": [
+                                    "<:"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "n": "NonemptyTrailingList",
+                              "c": [
+                                {
+                                  "n": "NonemptyListOf",
+                                  "c": [
+                                    {
+                                      "n": "HeaderTargetExpr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "RestrictedTrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "Atom",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom_name",
+                                                              "c": [
+                                                                {
+                                                                  "n": "NameReference",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "ident",
+                                                                      "t": "Parent"
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
                       "n": "ContainerBody",
                       "c": [
                         {
@@ -285,101 +360,6 @@
                         }
                       ]
                     }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "n": "ModuleItem",
-      "c": [
-        {
-          "n": "VisibleDecl",
-          "c": [
-            {
-              "n": "ContainerDecl",
-              "c": [
-                {
-                  "n": "RelationDecl",
-                  "c": [
-                    {
-                      "n": "implKw",
-                      "c": [
-                        "impl",
-                        {
-                          "n": "keywordBoundary",
-                          "c": []
-                        }
-                      ]
-                    },
-                    {
-                      "n": "RelationHead",
-                      "c": [
-                        {
-                          "n": "RestrictedTrailedExpr",
-                          "c": [
-                            {
-                              "n": "Atom",
-                              "c": [
-                                {
-                                  "n": "Atom_name",
-                                  "c": [
-                                    {
-                                      "n": "NameReference",
-                                      "c": [
-                                        {
-                                          "n": "ident",
-                                          "t": "Child"
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "n": "relationOp",
-                          "c": [
-                            {
-                              "n": "subtype",
-                              "c": [
-                                "<:"
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "n": "RestrictedTrailedExpr",
-                          "c": [
-                            {
-                              "n": "Atom",
-                              "c": [
-                                {
-                                  "n": "Atom_name",
-                                  "c": [
-                                    {
-                                      "n": "NameReference",
-                                      "c": [
-                                        {
-                                          "n": "ident",
-                                          "t": "Parent"
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    ";"
                   ]
                 }
               ]

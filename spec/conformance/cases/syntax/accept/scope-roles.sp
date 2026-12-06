@@ -15,15 +15,13 @@ module values {
 }
 type Choice {
     cases {
-        case Some {
-            field value: Int;
-            method get() { let result = self.value; result }
+        case Some <: values.Box;
+        case Extra {
+            field label: Str;
+            method read() -> Str { self.label }
         }
     }
 }
-impl Choice.Some <: values.Box {
-    method get() { let result = self.value; result }
-};
 fn local_scope() {
     let Alias = Int;
     let pair = (1, 2);

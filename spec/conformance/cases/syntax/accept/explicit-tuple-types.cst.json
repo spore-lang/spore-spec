@@ -27,7 +27,131 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "Zero"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_tupleType",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "TupleType",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "TupleType_empty",
+                                                                          "c": [
+                                                                            "(",
+                                                                            {
+                                                                              "n": "colon",
+                                                                              "c": [
+                                                                                ":"
+                                                                              ]
+                                                                            },
+                                                                            ")"
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -77,46 +201,51 @@
                                                                     {
                                                                       "n": "TupleType",
                                                                       "c": [
-                                                                        "(",
                                                                         {
-                                                                          "n": "TupleTypeField",
+                                                                          "n": "TupleType_nonempty",
                                                                           "c": [
+                                                                            "(",
                                                                             {
-                                                                              "n": "colon",
-                                                                              "c": [
-                                                                                ":"
-                                                                              ]
-                                                                            },
-                                                                            {
-                                                                              "n": "Expr",
+                                                                              "n": "TupleTypeField",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "Expression",
+                                                                                  "n": "colon",
+                                                                                  "c": [
+                                                                                    ":"
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "n": "Expr",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "OperatorChain",
+                                                                                      "n": "Expression",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "PrefixOperand",
+                                                                                          "n": "OperatorChain",
                                                                                           "c": [
                                                                                             {
-                                                                                              "n": "TrailedExpr",
+                                                                                              "n": "PrefixOperand",
                                                                                               "c": [
                                                                                                 {
-                                                                                                  "n": "PrimaryExpr",
+                                                                                                  "n": "TrailedExpr",
                                                                                                   "c": [
                                                                                                     {
-                                                                                                      "n": "Atom",
+                                                                                                      "n": "PrimaryExpr",
                                                                                                       "c": [
                                                                                                         {
-                                                                                                          "n": "Atom_name",
+                                                                                                          "n": "Atom",
                                                                                                           "c": [
                                                                                                             {
-                                                                                                              "n": "NameReference",
+                                                                                                              "n": "Atom_name",
                                                                                                               "c": [
                                                                                                                 {
-                                                                                                                  "n": "ident",
-                                                                                                                  "t": "A"
+                                                                                                                  "n": "NameReference",
+                                                                                                                  "c": [
+                                                                                                                    {
+                                                                                                                      "n": "ident",
+                                                                                                                      "t": "A"
+                                                                                                                    }
+                                                                                                                  ]
                                                                                                                 }
                                                                                                               ]
                                                                                                             }
@@ -135,58 +264,58 @@
                                                                                   ]
                                                                                 }
                                                                               ]
-                                                                            }
-                                                                          ]
-                                                                        },
-                                                                        ",",
-                                                                        {
-                                                                          "n": "TrailingList",
-                                                                          "c": [
+                                                                            },
+                                                                            ",",
                                                                             {
-                                                                              "n": "NonemptyTrailingList",
+                                                                              "n": "TrailingList",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "NonemptyListOf",
+                                                                                  "n": "NonemptyTrailingList",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "TupleTypeField",
+                                                                                      "n": "NonemptyListOf",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "colon",
-                                                                                          "c": [
-                                                                                            ":"
-                                                                                          ]
-                                                                                        },
-                                                                                        {
-                                                                                          "n": "Expr",
+                                                                                          "n": "TupleTypeField",
                                                                                           "c": [
                                                                                             {
-                                                                                              "n": "Expression",
+                                                                                              "n": "colon",
+                                                                                              "c": [
+                                                                                                ":"
+                                                                                              ]
+                                                                                            },
+                                                                                            {
+                                                                                              "n": "Expr",
                                                                                               "c": [
                                                                                                 {
-                                                                                                  "n": "OperatorChain",
+                                                                                                  "n": "Expression",
                                                                                                   "c": [
                                                                                                     {
-                                                                                                      "n": "PrefixOperand",
+                                                                                                      "n": "OperatorChain",
                                                                                                       "c": [
                                                                                                         {
-                                                                                                          "n": "TrailedExpr",
+                                                                                                          "n": "PrefixOperand",
                                                                                                           "c": [
                                                                                                             {
-                                                                                                              "n": "PrimaryExpr",
+                                                                                                              "n": "TrailedExpr",
                                                                                                               "c": [
                                                                                                                 {
-                                                                                                                  "n": "Atom",
+                                                                                                                  "n": "PrimaryExpr",
                                                                                                                   "c": [
                                                                                                                     {
-                                                                                                                      "n": "Atom_name",
+                                                                                                                      "n": "Atom",
                                                                                                                       "c": [
                                                                                                                         {
-                                                                                                                          "n": "NameReference",
+                                                                                                                          "n": "Atom_name",
                                                                                                                           "c": [
                                                                                                                             {
-                                                                                                                              "n": "ident",
-                                                                                                                              "t": "B"
+                                                                                                                              "n": "NameReference",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "ident",
+                                                                                                                                  "t": "B"
+                                                                                                                                }
+                                                                                                                              ]
                                                                                                                             }
                                                                                                                           ]
                                                                                                                         }
@@ -211,10 +340,10 @@
                                                                                   ]
                                                                                 }
                                                                               ]
-                                                                            }
+                                                                            },
+                                                                            ")"
                                                                           ]
-                                                                        },
-                                                                        ")"
+                                                                        }
                                                                       ]
                                                                     }
                                                                   ]
@@ -276,7 +405,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -326,46 +455,51 @@
                                                                     {
                                                                       "n": "TupleType",
                                                                       "c": [
-                                                                        "(",
                                                                         {
-                                                                          "n": "TupleTypeField",
+                                                                          "n": "TupleType_nonempty",
                                                                           "c": [
+                                                                            "(",
                                                                             {
-                                                                              "n": "colon",
-                                                                              "c": [
-                                                                                ":"
-                                                                              ]
-                                                                            },
-                                                                            {
-                                                                              "n": "Expr",
+                                                                              "n": "TupleTypeField",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "Expression",
+                                                                                  "n": "colon",
+                                                                                  "c": [
+                                                                                    ":"
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "n": "Expr",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "OperatorChain",
+                                                                                      "n": "Expression",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "PrefixOperand",
+                                                                                          "n": "OperatorChain",
                                                                                           "c": [
                                                                                             {
-                                                                                              "n": "TrailedExpr",
+                                                                                              "n": "PrefixOperand",
                                                                                               "c": [
                                                                                                 {
-                                                                                                  "n": "PrimaryExpr",
+                                                                                                  "n": "TrailedExpr",
                                                                                                   "c": [
                                                                                                     {
-                                                                                                      "n": "Atom",
+                                                                                                      "n": "PrimaryExpr",
                                                                                                       "c": [
                                                                                                         {
-                                                                                                          "n": "Atom_name",
+                                                                                                          "n": "Atom",
                                                                                                           "c": [
                                                                                                             {
-                                                                                                              "n": "NameReference",
+                                                                                                              "n": "Atom_name",
                                                                                                               "c": [
                                                                                                                 {
-                                                                                                                  "n": "ident",
-                                                                                                                  "t": "A"
+                                                                                                                  "n": "NameReference",
+                                                                                                                  "c": [
+                                                                                                                    {
+                                                                                                                      "n": "ident",
+                                                                                                                      "t": "A"
+                                                                                                                    }
+                                                                                                                  ]
                                                                                                                 }
                                                                                                               ]
                                                                                                             }
@@ -384,15 +518,15 @@
                                                                                   ]
                                                                                 }
                                                                               ]
-                                                                            }
+                                                                            },
+                                                                            ",",
+                                                                            {
+                                                                              "n": "TrailingList",
+                                                                              "c": []
+                                                                            },
+                                                                            ")"
                                                                           ]
-                                                                        },
-                                                                        ",",
-                                                                        {
-                                                                          "n": "TrailingList",
-                                                                          "c": []
-                                                                        },
-                                                                        ")"
+                                                                        }
                                                                       ]
                                                                     }
                                                                   ]
@@ -454,7 +588,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -504,60 +638,65 @@
                                                                     {
                                                                       "n": "TupleType",
                                                                       "c": [
-                                                                        "(",
                                                                         {
-                                                                          "n": "TupleTypeField",
+                                                                          "n": "TupleType_nonempty",
                                                                           "c": [
+                                                                            "(",
                                                                             {
-                                                                              "n": "paramIdent",
+                                                                              "n": "TupleTypeField",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "paramIdent_named",
+                                                                                  "n": "paramIdent",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "ident",
-                                                                                      "t": "A"
-                                                                                    }
-                                                                                  ]
-                                                                                }
-                                                                              ]
-                                                                            },
-                                                                            {
-                                                                              "n": "colon",
-                                                                              "c": [
-                                                                                ":"
-                                                                              ]
-                                                                            },
-                                                                            {
-                                                                              "n": "Expr",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "Expression",
-                                                                                  "c": [
-                                                                                    {
-                                                                                      "n": "OperatorChain",
+                                                                                      "n": "paramIdent_named",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "PrefixOperand",
+                                                                                          "n": "ident",
+                                                                                          "t": "A"
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "n": "colon",
+                                                                                  "c": [
+                                                                                    ":"
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "n": "Expr",
+                                                                                  "c": [
+                                                                                    {
+                                                                                      "n": "Expression",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "OperatorChain",
                                                                                           "c": [
                                                                                             {
-                                                                                              "n": "TrailedExpr",
+                                                                                              "n": "PrefixOperand",
                                                                                               "c": [
                                                                                                 {
-                                                                                                  "n": "PrimaryExpr",
+                                                                                                  "n": "TrailedExpr",
                                                                                                   "c": [
                                                                                                     {
-                                                                                                      "n": "Atom",
+                                                                                                      "n": "PrimaryExpr",
                                                                                                       "c": [
                                                                                                         {
-                                                                                                          "n": "Atom_name",
+                                                                                                          "n": "Atom",
                                                                                                           "c": [
                                                                                                             {
-                                                                                                              "n": "NameReference",
+                                                                                                              "n": "Atom_name",
                                                                                                               "c": [
                                                                                                                 {
-                                                                                                                  "n": "ident",
-                                                                                                                  "t": "Type"
+                                                                                                                  "n": "NameReference",
+                                                                                                                  "c": [
+                                                                                                                    {
+                                                                                                                      "n": "ident",
+                                                                                                                      "t": "Type"
+                                                                                                                    }
+                                                                                                                  ]
                                                                                                                 }
                                                                                                               ]
                                                                                                             }
@@ -576,72 +715,72 @@
                                                                                   ]
                                                                                 }
                                                                               ]
-                                                                            }
-                                                                          ]
-                                                                        },
-                                                                        ",",
-                                                                        {
-                                                                          "n": "TrailingList",
-                                                                          "c": [
+                                                                            },
+                                                                            ",",
                                                                             {
-                                                                              "n": "NonemptyTrailingList",
+                                                                              "n": "TrailingList",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "NonemptyListOf",
+                                                                                  "n": "NonemptyTrailingList",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "TupleTypeField",
+                                                                                      "n": "NonemptyListOf",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "paramIdent",
+                                                                                          "n": "TupleTypeField",
                                                                                           "c": [
                                                                                             {
-                                                                                              "n": "paramIdent_named",
+                                                                                              "n": "paramIdent",
                                                                                               "c": [
                                                                                                 {
-                                                                                                  "n": "ident",
-                                                                                                  "t": "value"
-                                                                                                }
-                                                                                              ]
-                                                                                            }
-                                                                                          ]
-                                                                                        },
-                                                                                        {
-                                                                                          "n": "colon",
-                                                                                          "c": [
-                                                                                            ":"
-                                                                                          ]
-                                                                                        },
-                                                                                        {
-                                                                                          "n": "Expr",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "Expression",
-                                                                                              "c": [
-                                                                                                {
-                                                                                                  "n": "OperatorChain",
+                                                                                                  "n": "paramIdent_named",
                                                                                                   "c": [
                                                                                                     {
-                                                                                                      "n": "PrefixOperand",
+                                                                                                      "n": "ident",
+                                                                                                      "t": "value"
+                                                                                                    }
+                                                                                                  ]
+                                                                                                }
+                                                                                              ]
+                                                                                            },
+                                                                                            {
+                                                                                              "n": "colon",
+                                                                                              "c": [
+                                                                                                ":"
+                                                                                              ]
+                                                                                            },
+                                                                                            {
+                                                                                              "n": "Expr",
+                                                                                              "c": [
+                                                                                                {
+                                                                                                  "n": "Expression",
+                                                                                                  "c": [
+                                                                                                    {
+                                                                                                      "n": "OperatorChain",
                                                                                                       "c": [
                                                                                                         {
-                                                                                                          "n": "TrailedExpr",
+                                                                                                          "n": "PrefixOperand",
                                                                                                           "c": [
                                                                                                             {
-                                                                                                              "n": "PrimaryExpr",
+                                                                                                              "n": "TrailedExpr",
                                                                                                               "c": [
                                                                                                                 {
-                                                                                                                  "n": "Atom",
+                                                                                                                  "n": "PrimaryExpr",
                                                                                                                   "c": [
                                                                                                                     {
-                                                                                                                      "n": "Atom_name",
+                                                                                                                      "n": "Atom",
                                                                                                                       "c": [
                                                                                                                         {
-                                                                                                                          "n": "NameReference",
+                                                                                                                          "n": "Atom_name",
                                                                                                                           "c": [
                                                                                                                             {
-                                                                                                                              "n": "ident",
-                                                                                                                              "t": "A"
+                                                                                                                              "n": "NameReference",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "ident",
+                                                                                                                                  "t": "A"
+                                                                                                                                }
+                                                                                                                              ]
                                                                                                                             }
                                                                                                                           ]
                                                                                                                         }
@@ -666,10 +805,10 @@
                                                                                   ]
                                                                                 }
                                                                               ]
-                                                                            }
+                                                                            },
+                                                                            ")"
                                                                           ]
-                                                                        },
-                                                                        ")"
+                                                                        }
                                                                       ]
                                                                     }
                                                                   ]
@@ -731,7 +870,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -773,14 +912,23 @@
                                                           "n": "Atom",
                                                           "c": [
                                                             {
-                                                              "n": "Atom_name",
+                                                              "n": "Atom_tupleType",
                                                               "c": [
                                                                 {
-                                                                  "n": "NameReference",
+                                                                  "n": "TupleType",
                                                                   "c": [
                                                                     {
-                                                                      "n": "ident",
-                                                                      "t": "Unit"
+                                                                      "n": "TupleType_empty",
+                                                                      "c": [
+                                                                        "(",
+                                                                        {
+                                                                          "n": "colon",
+                                                                          "c": [
+                                                                            ":"
+                                                                          ]
+                                                                        },
+                                                                        ")"
+                                                                      ]
                                                                     }
                                                                   ]
                                                                 }
@@ -894,7 +1042,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -941,46 +1089,51 @@
                                                                 {
                                                                   "n": "TupleType",
                                                                   "c": [
-                                                                    "(",
                                                                     {
-                                                                      "n": "TupleTypeField",
+                                                                      "n": "TupleType_nonempty",
                                                                       "c": [
+                                                                        "(",
                                                                         {
-                                                                          "n": "colon",
-                                                                          "c": [
-                                                                            ":"
-                                                                          ]
-                                                                        },
-                                                                        {
-                                                                          "n": "Expr",
+                                                                          "n": "TupleTypeField",
                                                                           "c": [
                                                                             {
-                                                                              "n": "Expression",
+                                                                              "n": "colon",
+                                                                              "c": [
+                                                                                ":"
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "n": "Expr",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "OperatorChain",
+                                                                                  "n": "Expression",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "PrefixOperand",
+                                                                                      "n": "OperatorChain",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "TrailedExpr",
+                                                                                          "n": "PrefixOperand",
                                                                                           "c": [
                                                                                             {
-                                                                                              "n": "PrimaryExpr",
+                                                                                              "n": "TrailedExpr",
                                                                                               "c": [
                                                                                                 {
-                                                                                                  "n": "Atom",
+                                                                                                  "n": "PrimaryExpr",
                                                                                                   "c": [
                                                                                                     {
-                                                                                                      "n": "Atom_name",
+                                                                                                      "n": "Atom",
                                                                                                       "c": [
                                                                                                         {
-                                                                                                          "n": "NameReference",
+                                                                                                          "n": "Atom_name",
                                                                                                           "c": [
                                                                                                             {
-                                                                                                              "n": "ident",
-                                                                                                              "t": "Unit"
+                                                                                                              "n": "NameReference",
+                                                                                                              "c": [
+                                                                                                                {
+                                                                                                                  "n": "ident",
+                                                                                                                  "t": "Unit"
+                                                                                                                }
+                                                                                                              ]
                                                                                                             }
                                                                                                           ]
                                                                                                         }
@@ -999,15 +1152,15 @@
                                                                               ]
                                                                             }
                                                                           ]
-                                                                        }
+                                                                        },
+                                                                        ",",
+                                                                        {
+                                                                          "n": "TrailingList",
+                                                                          "c": []
+                                                                        },
+                                                                        ")"
                                                                       ]
-                                                                    },
-                                                                    ",",
-                                                                    {
-                                                                      "n": "TrailingList",
-                                                                      "c": []
-                                                                    },
-                                                                    ")"
+                                                                    }
                                                                   ]
                                                                 }
                                                               ]

@@ -1,1 +1,1 @@
-type Contract { law same -> (1 == 1); }
+type Contract { law same -> (1 ~= 1); }

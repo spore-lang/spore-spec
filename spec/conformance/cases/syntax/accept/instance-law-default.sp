@@ -1,1 +1,1 @@
-type Box { method same() -> (1 ~= 1) { builtin.path.refl } }
+type Box { method same() -> (1 ~= 1) { builtin.refl } }

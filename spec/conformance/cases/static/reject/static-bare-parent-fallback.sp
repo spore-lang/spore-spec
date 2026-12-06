@@ -1,5 +1,4 @@
 type Parent { pub static step: Int = 1; }
-type Child {
+type Child <: Parent {
     fn wrong() -> Int { step }
 }
-impl Child <: Parent;

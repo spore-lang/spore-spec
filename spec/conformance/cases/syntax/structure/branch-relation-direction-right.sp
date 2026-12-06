@@ -1,2 +1,1 @@
-type T { cases { case C ; }
-impl C :> B; }
+type T { cases { case C :> B; } }

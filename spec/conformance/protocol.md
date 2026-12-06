@@ -94,9 +94,9 @@ checker.revision          产生观察的实现版本
 
 列表案例使用 [S-list-literals](../semantics.md#s-list-literals) 指定的标准库 List 上下文，不在每份程序内重新声明同名类型。类型打印为 `List[A]`，动态预期使用 `List[A].Empty {}` 与嵌套的 `List[A].Item { value: ..., rest: ... }`。尚未供应标准库或推断实现时应报告 `unknown`，不能把语法识别当作相应静态或动态观察。
 
-原语归属案例由实现装配包和模块上下文。`eq-recursor-proposition` 在用户模块中调用标准库原语 `eq.recursor(base, h)`，由基例和期望结果约束动机。`eq-transport-proposition` 对派生的 `eq.transport` 分别检查省略谓词与按位置补传谓词的调用。`primitive-outside-builtin` 作为标准库的 `os.sp`，`primitive-user-builtin` 作为用户包的 `builtin/eq.sp`，分别验证模块和包归属错误时必须拒绝声明。`primitive-annotation-must-be-type` 替换标准库的 `builtin/eq.sp` 来检查错误注解。实现尚不能供应所需上下文时报告 `unknown`。[S-primitive](../semantics.md#s-primitive)
+原语归属案例由实现装配包和模块上下文。`path-isset` 在用户模块中调用标准库的 `builtin.UniquePath`、`builtin.squash`、`builtin.symm`、`builtin.funext` 与原语 `builtin.transport`。`primitive-outside-builtin` 作为标准库的 `os.sp`，`primitive-user-builtin` 作为用户包的 `builtin.sp`，分别验证模块和包归属错误时必须拒绝声明。`primitive-annotation-must-be-type` 替换标准库的 `builtin.sp` 来检查错误注解。实现尚不能供应所需上下文时报告 `unknown`。[S-primitive](../semantics.md#s-primitive)
 
-`builtin-reexports` 使用标准库原文件，混用根入口与子模块中的类型族，并通过两个模块分别构造反身证据与拼接证据。`builtin-refl-not-exported` 和 `refl-not-in-scope` 分别要求拒绝对根模块成员 `builtin.refl` 的访问，以及只导入两个子模块后对裸名 `refl` 的引用。`builtin-path-private-import` 检查桥接签名私下引入的 Eq 的可见域。[标准库公共入口](../stdlib/builtin.sp)
+`builtin-reexports` 使用标准库原文件，验证按需导入与再导出保留 `builtin` 中 `Path`、`refl` 与原语的原始身份。`refl-not-in-scope` 要求拒绝只导入模块 `builtin` 后对裸名 `refl` 的引用。[标准库公共入口](../stdlib/builtin.sp)
 
 `unknown` 表示未覆盖；`crashed` 是实现失败，不能充当规范规定的 `failure`。源码或文法哈希过期时，该记录记为 `stale` 并报告为未覆盖，不阻断。
 

@@ -1,2 +1,1 @@
-type T { type C ;
-impl C <: T; }
+type T { type C <: T; }

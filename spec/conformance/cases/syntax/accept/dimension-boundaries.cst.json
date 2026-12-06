@@ -27,7 +27,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -231,28 +231,8 @@
                                                                                                                                   "n": "FaceAtom_equation",
                                                                                                                                   "c": [
                                                                                                                                     {
-                                                                                                                                      "n": "FaceDimension",
-                                                                                                                                      "c": [
-                                                                                                                                        {
-                                                                                                                                          "n": "FaceDimension_atom",
-                                                                                                                                          "c": [
-                                                                                                                                            {
-                                                                                                                                              "n": "DimEndpoint",
-                                                                                                                                              "c": [
-                                                                                                                                                {
-                                                                                                                                                  "n": "DimEndpoint_var",
-                                                                                                                                                  "c": [
-                                                                                                                                                    {
-                                                                                                                                                      "n": "ident",
-                                                                                                                                                      "t": "j"
-                                                                                                                                                    }
-                                                                                                                                                  ]
-                                                                                                                                                }
-                                                                                                                                              ]
-                                                                                                                                            }
-                                                                                                                                          ]
-                                                                                                                                        }
-                                                                                                                                      ]
+                                                                                                                                      "n": "ident",
+                                                                                                                                      "t": "j"
                                                                                                                                     },
                                                                                                                                     {
                                                                                                                                       "n": "defineSign",
@@ -437,28 +417,8 @@
                                                                                       "n": "FaceAtom_equation",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "FaceDimension",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "FaceDimension_atom",
-                                                                                              "c": [
-                                                                                                {
-                                                                                                  "n": "DimEndpoint",
-                                                                                                  "c": [
-                                                                                                    {
-                                                                                                      "n": "DimEndpoint_var",
-                                                                                                      "c": [
-                                                                                                        {
-                                                                                                          "n": "ident",
-                                                                                                          "t": "i"
-                                                                                                        }
-                                                                                                      ]
-                                                                                                    }
-                                                                                                  ]
-                                                                                                }
-                                                                                              ]
-                                                                                            }
-                                                                                          ]
+                                                                                          "n": "ident",
+                                                                                          "t": "i"
                                                                                         },
                                                                                         {
                                                                                           "n": "defineSign",
@@ -607,7 +567,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -772,91 +732,8 @@
                                                                                       "n": "FaceAtom_equation",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "FaceDimension",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "FaceDimension_group",
-                                                                                              "c": [
-                                                                                                "(",
-                                                                                                {
-                                                                                                  "n": "DimExpr",
-                                                                                                  "c": [
-                                                                                                    {
-                                                                                                      "n": "DimJoin",
-                                                                                                      "c": [
-                                                                                                        {
-                                                                                                          "n": "DimMeet",
-                                                                                                          "c": [
-                                                                                                            {
-                                                                                                              "n": "DimNeg",
-                                                                                                              "c": [
-                                                                                                                {
-                                                                                                                  "n": "DimNeg_atom",
-                                                                                                                  "c": [
-                                                                                                                    {
-                                                                                                                      "n": "DimAtom",
-                                                                                                                      "c": [
-                                                                                                                        {
-                                                                                                                          "n": "DimAtom_var",
-                                                                                                                          "c": [
-                                                                                                                            {
-                                                                                                                              "n": "ident",
-                                                                                                                              "t": "i"
-                                                                                                                            }
-                                                                                                                          ]
-                                                                                                                        }
-                                                                                                                      ]
-                                                                                                                    }
-                                                                                                                  ]
-                                                                                                                }
-                                                                                                              ]
-                                                                                                            },
-                                                                                                            "&",
-                                                                                                            {
-                                                                                                              "n": "DimNeg",
-                                                                                                              "c": [
-                                                                                                                {
-                                                                                                                  "n": "DimNeg_neg",
-                                                                                                                  "c": [
-                                                                                                                    "~",
-                                                                                                                    {
-                                                                                                                      "n": "DimNeg",
-                                                                                                                      "c": [
-                                                                                                                        {
-                                                                                                                          "n": "DimNeg_atom",
-                                                                                                                          "c": [
-                                                                                                                            {
-                                                                                                                              "n": "DimAtom",
-                                                                                                                              "c": [
-                                                                                                                                {
-                                                                                                                                  "n": "DimAtom_var",
-                                                                                                                                  "c": [
-                                                                                                                                    {
-                                                                                                                                      "n": "ident",
-                                                                                                                                      "t": "j"
-                                                                                                                                    }
-                                                                                                                                  ]
-                                                                                                                                }
-                                                                                                                              ]
-                                                                                                                            }
-                                                                                                                          ]
-                                                                                                                        }
-                                                                                                                      ]
-                                                                                                                    }
-                                                                                                                  ]
-                                                                                                                }
-                                                                                                              ]
-                                                                                                            }
-                                                                                                          ]
-                                                                                                        }
-                                                                                                      ]
-                                                                                                    }
-                                                                                                  ]
-                                                                                                },
-                                                                                                ")"
-                                                                                              ]
-                                                                                            }
-                                                                                          ]
+                                                                                          "n": "ident",
+                                                                                          "t": "i"
                                                                                         },
                                                                                         {
                                                                                           "n": "defineSign",
@@ -897,28 +774,8 @@
                                                                                       "n": "FaceAtom_equation",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "FaceDimension",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "FaceDimension_atom",
-                                                                                              "c": [
-                                                                                                {
-                                                                                                  "n": "DimEndpoint",
-                                                                                                  "c": [
-                                                                                                    {
-                                                                                                      "n": "DimEndpoint_var",
-                                                                                                      "c": [
-                                                                                                        {
-                                                                                                          "n": "ident",
-                                                                                                          "t": "i"
-                                                                                                        }
-                                                                                                      ]
-                                                                                                    }
-                                                                                                  ]
-                                                                                                }
-                                                                                              ]
-                                                                                            }
-                                                                                          ]
+                                                                                          "n": "ident",
+                                                                                          "t": "i"
                                                                                         },
                                                                                         {
                                                                                           "n": "defineSign",
@@ -954,28 +811,8 @@
                                                                                       "n": "FaceAtom_equation",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "FaceDimension",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "FaceDimension_atom",
-                                                                                              "c": [
-                                                                                                {
-                                                                                                  "n": "DimEndpoint",
-                                                                                                  "c": [
-                                                                                                    {
-                                                                                                      "n": "DimEndpoint_var",
-                                                                                                      "c": [
-                                                                                                        {
-                                                                                                          "n": "ident",
-                                                                                                          "t": "j"
-                                                                                                        }
-                                                                                                      ]
-                                                                                                    }
-                                                                                                  ]
-                                                                                                }
-                                                                                              ]
-                                                                                            }
-                                                                                          ]
+                                                                                          "n": "ident",
+                                                                                          "t": "j"
                                                                                         },
                                                                                         {
                                                                                           "n": "defineSign",
@@ -1328,7 +1165,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -1625,7 +1462,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -2038,7 +1875,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -2202,28 +2039,8 @@
                                                                                                                       "n": "FaceAtom_equation",
                                                                                                                       "c": [
                                                                                                                         {
-                                                                                                                          "n": "FaceDimension",
-                                                                                                                          "c": [
-                                                                                                                            {
-                                                                                                                              "n": "FaceDimension_atom",
-                                                                                                                              "c": [
-                                                                                                                                {
-                                                                                                                                  "n": "DimEndpoint",
-                                                                                                                                  "c": [
-                                                                                                                                    {
-                                                                                                                                      "n": "DimEndpoint_var",
-                                                                                                                                      "c": [
-                                                                                                                                        {
-                                                                                                                                          "n": "ident",
-                                                                                                                                          "t": "i"
-                                                                                                                                        }
-                                                                                                                                      ]
-                                                                                                                                    }
-                                                                                                                                  ]
-                                                                                                                                }
-                                                                                                                              ]
-                                                                                                                            }
-                                                                                                                          ]
+                                                                                                                          "n": "ident",
+                                                                                                                          "t": "i"
                                                                                                                         },
                                                                                                                         {
                                                                                                                           "n": "defineSign",
@@ -2389,7 +2206,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",

@@ -1,6 +1,6 @@
 type Operations { pub field run: Int -> Int; }
-type RefinedOperations ;
-impl RefinedOperations <: Operations;
+type RefinedOperations <: Operations;
+
 type Carrier: RefinedOperations {
     pub fn run(value: Int) -> Int { value + 1 }
 }

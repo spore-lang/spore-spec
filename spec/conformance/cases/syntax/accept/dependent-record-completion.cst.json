@@ -27,7 +27,7 @@
                       "n": "NamedBinding",
                       "c": [
                         {
-                          "n": "NameBinder",
+                          "n": "ValueBinder",
                           "c": [
                             {
                               "n": "ident",
@@ -1774,31 +1774,6 @@
                                                                                                                                                                       "c": [
                                                                                                                                                                         {
                                                                                                                                                                           "n": "ident",
-                                                                                                                                                                          "t": "path"
-                                                                                                                                                                        }
-                                                                                                                                                                      ]
-                                                                                                                                                                    }
-                                                                                                                                                                  ]
-                                                                                                                                                                }
-                                                                                                                                                              ]
-                                                                                                                                                            }
-                                                                                                                                                          ]
-                                                                                                                                                        },
-                                                                                                                                                        {
-                                                                                                                                                          "n": "StructuralTrailer",
-                                                                                                                                                          "c": [
-                                                                                                                                                            {
-                                                                                                                                                              "n": "StructuralTrailer_member",
-                                                                                                                                                              "c": [
-                                                                                                                                                                ".",
-                                                                                                                                                                {
-                                                                                                                                                                  "n": "MemberSelector",
-                                                                                                                                                                  "c": [
-                                                                                                                                                                    {
-                                                                                                                                                                      "n": "MemberSelector_named",
-                                                                                                                                                                      "c": [
-                                                                                                                                                                        {
-                                                                                                                                                                          "n": "ident",
                                                                                                                                                                           "t": "refl"
                                                                                                                                                                         }
                                                                                                                                                                       ]
@@ -2191,31 +2166,6 @@
                                                                                                                                                                         {
                                                                                                                                                                           "n": "ident",
                                                                                                                                                                           "t": "builtin"
-                                                                                                                                                                        }
-                                                                                                                                                                      ]
-                                                                                                                                                                    }
-                                                                                                                                                                  ]
-                                                                                                                                                                }
-                                                                                                                                                              ]
-                                                                                                                                                            }
-                                                                                                                                                          ]
-                                                                                                                                                        },
-                                                                                                                                                        {
-                                                                                                                                                          "n": "StructuralTrailer",
-                                                                                                                                                          "c": [
-                                                                                                                                                            {
-                                                                                                                                                              "n": "StructuralTrailer_member",
-                                                                                                                                                              "c": [
-                                                                                                                                                                ".",
-                                                                                                                                                                {
-                                                                                                                                                                  "n": "MemberSelector",
-                                                                                                                                                                  "c": [
-                                                                                                                                                                    {
-                                                                                                                                                                      "n": "MemberSelector_named",
-                                                                                                                                                                      "c": [
-                                                                                                                                                                        {
-                                                                                                                                                                          "n": "ident",
-                                                                                                                                                                          "t": "path"
                                                                                                                                                                         }
                                                                                                                                                                       ]
                                                                                                                                                                     }
@@ -2844,31 +2794,6 @@
                                                                                                                                                                         {
                                                                                                                                                                           "n": "ident",
                                                                                                                                                                           "t": "builtin"
-                                                                                                                                                                        }
-                                                                                                                                                                      ]
-                                                                                                                                                                    }
-                                                                                                                                                                  ]
-                                                                                                                                                                }
-                                                                                                                                                              ]
-                                                                                                                                                            }
-                                                                                                                                                          ]
-                                                                                                                                                        },
-                                                                                                                                                        {
-                                                                                                                                                          "n": "StructuralTrailer",
-                                                                                                                                                          "c": [
-                                                                                                                                                            {
-                                                                                                                                                              "n": "StructuralTrailer_member",
-                                                                                                                                                              "c": [
-                                                                                                                                                                ".",
-                                                                                                                                                                {
-                                                                                                                                                                  "n": "MemberSelector",
-                                                                                                                                                                  "c": [
-                                                                                                                                                                    {
-                                                                                                                                                                      "n": "MemberSelector_named",
-                                                                                                                                                                      "c": [
-                                                                                                                                                                        {
-                                                                                                                                                                          "n": "ident",
-                                                                                                                                                                          "t": "path"
                                                                                                                                                                         }
                                                                                                                                                                       ]
                                                                                                                                                                     }

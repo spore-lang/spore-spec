@@ -1,11 +1,10 @@
 type Choice {
-    cases { pub case Some { pub field value: Int; } }
-    pub method read() -> Int { 0 }
+    cases { pub case Some { pub field value: Int; pub field read: () -> Int; } }
 }
-type TaggedSome {
+type TaggedSome <: Choice.Some {
     pub field tag: Str;
-    pub method read() -> Int { 1 }
 }
-impl TaggedSome <: Choice.Some;
-static original: Choice.Some = TaggedSome { value: 1, tag: "keep" };
-fn reconstruction() -> (Choice.Some { value: original.value } ~= original) { builtin.path.refl }
+static original: Choice.Some = TaggedSome { value: 1, tag: "keep", read: () => 1 };
+fn reconstruction() -> (
+    Choice.Some { value: original.value, read: () => 0 } ~= original
+) { builtin.refl }

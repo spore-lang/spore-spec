@@ -12,12 +12,11 @@ type Maybe {
         let value: Maybe = self;
         match value { Maybe.None {} => false, Maybe.Some { value: _ } => true }
     }
-
 }
 
-fn rebuild_identity(value: Maybe, witness: Maybe.rebuild(value) ~= value) -> (Maybe.rebuild(value) == value) {
-    witness.to_eq()
+fn rebuild_identity(value: Maybe, witness: Maybe.rebuild(value) ~= value) -> (Maybe.rebuild(value) ~= value) {
+    witness
 }
 static concrete: Maybe = Maybe.Some { value: 1 };
-static witness: (Maybe.rebuild(concrete) ~= concrete) = builtin.path.refl;
-static verified: (Maybe.rebuild(concrete) == concrete) = rebuild_identity(concrete, witness);
+static witness: (Maybe.rebuild(concrete) ~= concrete) = builtin.refl;
+static verified: (Maybe.rebuild(concrete) ~= concrete) = rebuild_identity(concrete, witness);

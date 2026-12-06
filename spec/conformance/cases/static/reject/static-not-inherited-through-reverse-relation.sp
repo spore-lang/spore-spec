@@ -1,4 +1,3 @@
 type Child;
-type Parent { pub static step: Int = 1; }
-impl Parent :> Child;
+type Parent :> Child { pub static step: Int = 1; }
 static wrong = Child.step;

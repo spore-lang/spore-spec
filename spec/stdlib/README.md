@@ -4,38 +4,34 @@
 
 ## 包、库与模块
 
-每个源文件构成一个模块。`builtin.sp` 定义 MLTT 的共同基础，并公开子模块 `builtin.eq`、`builtin.path`。两个子模块分别声明类型族 `Eq`、`Path`，根模块用 `pub import` 将原声明导出为 `builtin.Eq` 和 `builtin.Path`。命题相等的反身证明写作 `eq.refl(a)`，常值路径写作 `path.refl[A, a]`。文件系统路径仍由 `os.Path` 定义。[公共入口](builtin.sp)、[命题相等](builtin/eq.sp)与[立方路径](builtin/path.sp)
+每个源文件构成一个模块。`builtin.sp` 直接定义 MLTT 的基础类型、立方路径 `Path` 以及全部路径操作，不再拆分 `builtin/` 子目录。常值路径写作 `builtin.refl[A, a]`，路径唯一性谓词与截断函数写作 `builtin.UniquePath[A]` 与 `builtin.squash`。文件系统路径仍由 `os.Path` 定义。[公共入口](builtin.sp)
 
-调用方写 `import builtin.eq;` 和 `import builtin.path;` 后，可用 `eq.transport`、`path.transport` 或 `eq.compose`、`path.compose` 选择对应的模块函数。`builtin.path` 在本文件导入 `builtin.eq.Eq` 以声明桥接函数，`builtin.eq` 可以独立于路径检查。只有标准库的 `builtin` 模块及其子模块可以声明与理论登记项匹配的 `primitive fn` 或 `primitive static`。普通声明有定义时按定义检查，只有签名时保留实现义务。[关联函数与接收者](../semantics.md#s-associated-function)与[原语规则](../semantics.md#s-primitive)
+调用方写 `import builtin;` 或按需写 `import builtin.Path;`、`import builtin.refl;` 后，即可直接使用相应的路径类型与操作（如 `builtin.transport`、`builtin.compose`、`builtin.funext`、`builtin.UniquePath`、`builtin.squash`）。只有标准库的 `builtin` 模块可以声明与理论登记项匹配的 `primitive fn` 或 `primitive static`。普通声明有定义时按定义检查，只有签名时保留实现义务。[关联函数](../semantics.md#s-associated-function)与[原语规则](../semantics.md#s-primitive)
 
 ## MLTT 基础
 
-下表给出 Spore 采用的 Martin-Löf 类型论基础接口。判断在良构上下文中进行，变量从上下文取得类型，依赖类型和项使用避免捕获的代入。若两个已检查类型定义相等，项可按转换规则用于期望类型。宇宙规则、函数的绑定与应用、元组构造与投影由语法和类型规则解释。库用这些形式给出具名定义与依赖消去器。形成、构造、消去与计算的写法可对照《同伦类型论》附录 A。[builtin 模块源码](builtin.sp)、[共同 Type 核心](../../../spore-lab/docs/type-core.md)与[HoTT Book](https://homotopytypetheory.org/book/)
+下表给出 Spore 采用的 Martin-Löf 类型论基础接口。判断在良构上下文中进行，变量从上下文取得类型，依赖类型和项使用避免捕获的代入。若两个已检查类型定义相等，项可按转换规则用于期望类型。宇宙 `Type@<u>`、显式／隐式函数的绑定与应用、零元组类型 `(:)` 与元组构造／投影由语法和类型规则直接解释；库给出具名定义与依赖消去器。形成、构造、消去与计算的写法可对照《同伦类型论》附录 A。[builtin 模块源码](builtin.sp)、[共同 Type 核心](../../../spore-lab/docs/type-core.md)与[HoTT Book](https://homotopytypetheory.org/book/)
 
 | 类型及其形成 | 构造 | 消去与计算 |
 | --- | --- | --- |
-| `Type@<u> : Type@<u + 1>` | 第 `u` 层良构类型的项 | 类型项可用作参数或类型族的值。层级实行非累积政策。 |
-| `Pi[A, B]`，其中 `A : Type@<u>`、`B : A -> Type@<v>` | `x => t`，在 `x : A` 下检查 `t : B(x)` | `f(a) : B(a)`。应用抽象时以 `a` 代入 `x`。在已知函数类型下使用函数 η。 |
-| `Sigma[A, B]`，参数同上 | `(a, b)`，其中 `b : B(a)` | 对 `s` 投影得 `s.0 : A`、`s.1 : B(s.0)`，在构造对上分别计算为两个分量。`Sigma.ind(C, at_pair, (a, b))` 给出 `at_pair(a, b)`。重建使用元组 η。 |
-| `Unit`、`Empty` 均在 `Type@<0>` | `()` 是 Unit 的唯一项，Empty 的构造子集合为空 | `Unit.ind(C, d, ())` 给出 `d`。对 `x : Empty` 的 `match x {}` 给出 `C(x)`，没有构造子计算分支。 |
+| `Type@<u> : Type@<u + 1>` | 第 `u` 层良构类型的项 | 语言内建宇宙形成构造，不通过 `builtin.sp` 原语声明。层级实行非累积政策。 |
+| `(x: A) -> B(x)`／`[x: A] -> B(x)`，其中 `A : Type@<u>`、`B : A -> Type@<v>` | `x => t`／`[x] => t`，在 `x : A` 下检查 `t : B(x)` | `f(a) : B(a)` 或 `f[a] : B(a)`。应用抽象时以 `a` 代入 `x`。在已知函数类型下使用函数 η。 |
+| `(x: A, : B(x))`，参数同上 | `(a, b)`，其中 `b : B(a)` | 对 `s` 投影得 `s.0 : A`、`s.1 : B(s.0)`，在构造对上分别计算为两个分量。重建使用元组 η。 |
+| `(:)`（别名 `Unit`）、`Empty` 均在 `Type@<0>` | `()` 是 `(:)`／`Unit` 的唯一项，`Empty` 的构造子集合为空 | `Unit.ind(C, d, ())` 给出 `d`。对 `x : Empty` 的 `match x {}` 给出 `C(x)`，没有构造子计算分支。 |
 | `Either[A, B] : Type@<u \/ v>` | `Left` 携带 A，`Right` 携带 B | `Either.ind` 选中对应分支，用其中的值调用该分支函数。 |
 | `Bool`、`Nat` 均在 `Type@<0>` | Bool 的两支给出 `false`、`true`。Nat 用 `Zero` 和 `Succ` | `Bool.ind` 分别返回两端的证明或值。`Nat.ind(C, z, s, Zero)` 给出 `z`，在 `Succ(k)` 上给出 `s(k, Nat.ind(C, z, s, k))`。 |
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.ind(C, step, Sup(a, f))` 给出 `step(a, f, i => W.ind(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
-| `Path[A, a, b] : Type@<u>` 承担 Type 中的同一性 | `path.refl[A, a]` 是常值路径，更一般的路径由满足端点的维度抽象给出 | `path.J(C, base, p) : C(b, p)`。反身计算由 `path.J_refl` 给出同一类型中的路径，严格的 J-β 仍待实际用例决定。 |
+| `Path[A, a, b] : Type@<u>` 承担全语言唯一的同一性 | `builtin.refl[A, a]` 是常值路径，一般路径由满足端点的维度抽象给出 | `builtin.J(C, base, p) : C(b, p)`。反身计算由 `builtin.J_refl` 给出路径。同端点路径的唯一性要求 `builtin.UniquePath[A]` 并由 `builtin.squash` 给出路径，不进入定义相等。 |
 
-源码用 `primitive static` 把 `Type` 和 `Unit` 绑定到宇宙和零元组的核心规则。Π、Σ 的结果层级均为 `u \/ v`。非依赖函数与二元积取常值族即可。`Sigma` 采用带依赖字段的二元组，现有核心的元组编码以 Unit 结束。标准环境中的 Bool、false、true 对应本模块的公开定义，布尔分支使用 `match`。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。分层 Prop 的一般闭包与消去另行规定。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
+`Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。源码仅用 `primitive fn` 登记 `transport`、`transport_refl`、`J` 与 `J_refl`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 Bool、false、true 对应本模块的公开定义，布尔分支使用 `match`。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
 
-## 相等与路径
+## 路径与相等
 
-命题相等（propositional equality）的类型族写作 `Eq`。三个 Eq 原语分别用于形成、引入和消去。给定 `a, b : A`，`Eq[A, a, b]` 形成命题，`eq.refl(a)` 证明 `Eq[A, a, a]`。给定反身基例 `base: C(a, eq.refl(a))` 和 `h: Eq[A, a, b]`，`eq.recursor(base, h)` 给出 `C(b, h)`。隐式动机 C 可以依赖终点和相等证据，结果落在 `Prop@<v>`。要指定动机，写 `eq.recursor[A, a, b, C](base, h)`。[完整签名](builtin/eq.sp)与[命题消去规则](../semantics.md#s-eq-recursor)
+全语言统一使用 `builtin.Path`（中缀写作 `a ~= b`）作为唯一的相等类型族，不再保留独立的 `Prop` 宇宙或 `Eq` 类型族；`==` 作为普通中缀运算符解析。[单宇宙与 Path](../open-questions.md#单宇宙与-path)
 
-公开名字用全称 `eq.recursor`。*Recursor* 指消去器，这里是固定起点、只消去到 Prop 的 J。短名 `rec` 留给递归绑定。在 Lab 的 `rec { ... }` 中，它读作 *recursive*，整组称为 *recursive bindings*，组内定义可以相互引用。该绑定语法目前由 Lab 实验支持，正式文法仍将 `rec` 识别为普通标识符。[Lab 的双节点环](../../../spore-lab/examples/recursive-values/rec-ring.sp)与[正式文法](../grammar/spore.ohm)
+`builtin.refl[A, a]` 构造常值路径。`builtin.symm` 没有对径可代入，而是用 `builtin.transport` 把 `refl` 沿原路径运到另一端。`builtin.congr_arg` 沿函数映射路径，`builtin.funext` 直接由维度抽象 `@i => (x: A) => h(x)@i` 给出函数外延性。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级截断谓词；给出 `UniquePath[A]` 后，可通过 `builtin.squash(unique, p, q)` 构造同端点两条路径之间的路径，但这不是内核定义相等。[路径规则](../semantics.md#s-path)
 
-对隐式命题族 `P: A -> Prop@<v>`，`eq.transport(h, pa)` 将 `pa: P(a)` 搬到 `P(b)`。库定义为 `eq.recursor[A, a, b, (x, _) => P(x)](pa, h)`。调用者可以写 `eq.transport[A, a, b, P](h, pa)` 指定替换位置。对称、组合与函数合同分别由 `eq.symm`、`eq.compose`、`eq.congr_arg` 提供。[命题替换与各个证明](../open-questions.md#eq-的命题替换)
-
-`path.to_eq` 单独登记为临时桥接原语。它把 `p: Path[A, a, b]` 显式送到 `Eq[A, a, b]`，接收者写法为 `p.to_eq()`。目标记号 `a ~= b` 和 `a ~~ b` 分别指向 `builtin.Eq` 和 `builtin.Path`，`==` 按普通运算符解析。[Eq 的赋型规则](../semantics.md#s-eq)与[桥接和截断的候选实现](../open-questions.md#用-path-替换原语)
-
-`path.J` 的函数体在依赖对 `(x, q)` 上运输，`q` 的类型是 `Path[A, a, x]`。给定 `p`，维度 `i` 对应 `(p@i, @j => p@(i & j))`，从 `(a, path.refl)` 走到 `(b, p)`。当 `p = path.refl` 时这是常值路径，因此在该对上应用 `path.transport_refl` 就得到 `path.J_refl`。完整的立方计算还须实现两项契约，即 Type 族上的 `path.transport` 及其反身运输的路径证明 `path.transport_refl`。两项目前只有签名。[路径操作的定义](builtin/path.sp)、[结构维度的计算规则](../dimensions.md)与[Kan 规则的选择](../open-questions.md#完整立方计算)
+`builtin.compose(p, q)` 通过在族 `x => Path[A, a, x]` 上沿 `q` 运输 `p` 定义。`builtin.J` 与 `builtin.J_refl` 是原语：Cartesian 维度不能用连接写出收缩，而 `refl` 上的收缩与常值路径只有路径相等，没有定义相等，不能据此把 `J` 的反身计算定义成归约。`builtin.transport` 与 `builtin.transport_refl` 同样是原语，对应内核的 `coe`、`hcom` 与宇宙上的 `fhcom`；表面不暴露任意端点的 `coe`，也不包含 `V`／`Glue`。[builtin 模块源码](builtin.sp)、[结构维度的计算规则](../dimensions.md)与[完整立方计算](../open-questions.md#完整立方计算)
 
 ## Unix 路径与目录访问
 

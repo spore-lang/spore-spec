@@ -1,1 +1,1 @@
-fn f() { import builtin.eq; 0 }
+fn f() { import builtin; 0 }

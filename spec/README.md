@@ -6,7 +6,7 @@
 
 初次接触先读[语言与演算导览](guide.md)，其中程序、数学记号和可执行实验分开标注。
 
-2026-11-29 已确定[相等记号与 Path 的职责](open-questions.md#eqpath-与单向命题化)，以及[首版只提供 `match` 的分支设计](open-questions.md#条件匹配与重叠分支)。下列语法、案例和工具仍使用迁移前的相等记号与 `if` 规则。
+2026-12-05 已确定移除独立 `Prop` 宇宙与 `Eq`，统一采用单一分层宇宙 `Type@<u>` 与立方路径 `Path`（`~=`），`==` 退回普通中缀运算符；详见[单宇宙与 Path](open-questions.md#单宇宙与-path)。首版只提供 `match` 的分支设计见[条件匹配与重叠分支](open-questions.md#条件匹配与重叠分支)，当前文法与案例暂保留旧 `if` 规则。
 
 再用[语法速览](quick-reference.md)查看关键写法及其用途，再按下表查完整规则。
 
@@ -36,7 +36,7 @@
 
 ## 与其他内容的边界
 
-- 标准库的 `builtin` 模块直接提供 MLTT 基础定义、`Eq` 和 `Path`。`os` 模块提供 Unix 路径与目录访问接口，CLI 归 platform。库实现与导入装配的进度独立于语言文法。[标准库规约](stdlib/README.md)
+- 标准库的 `builtin` 模块直接提供 MLTT 基础定义与立方路径 `Path`。`os` 模块提供 Unix 路径与目录访问接口，CLI 归 platform。库实现与导入装配的进度独立于语言文法。[标准库规约](stdlib/README.md)
 - [接入协议](conformance/protocol.md)规定案例清单与观察的文件格式，[套件指南](conformance/README.md)说明如何接入实现。
 - [设计示例](../../spore-lab/examples/README.md)展示完整目标。未登记约定及待验证背景假设不会因示例被文法接受而成为已验证语义。
 - [证明系统设计目标](proof-goals.md)记录后续内核、推断及归约能力，与当前套件能验证的内容分开。

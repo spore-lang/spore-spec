@@ -28,9 +28,8 @@ const GROUPING = new Set([
   "Atom_group",
   "Pattern_group",
   "LevelAtom_group",
-  "DimAtom_group",
+  "DimExpr_group",
   "FaceAtom_group",
-  "FaceDimension_group",
 ]);
 const LISTS = new Set([
   "NonemptyListOf",
@@ -49,6 +48,7 @@ const KEEP = new Set([
   "NamedBinding",
   "PatternBinding",
   "NameBinder",
+  "ValueBinder",
   "AssociatedNameBinder",
   "TypeDecl",
   "ModuleDecl",
@@ -60,8 +60,9 @@ const KEEP = new Set([
   "SourceModifier",
   "CasesBlock",
   "InstanceField",
-  "RelationDecl",
-  "RelationHead",
+  "TypeHeaderClause",
+  "TypeHeaderClause_membership",
+  "TypeHeaderClause_relation",
   "MembershipDecl",
   "MembershipHead",
   "OperatorDecl",
@@ -72,8 +73,10 @@ const KEEP = new Set([
   "FieldInit",
   "Lambda",
   "LambdaParams",
+  "ImplicitLambdaParams",
   "LambdaParam",
   "FunctionType",
+  "ImplicitFunctionType",
   "TupleType",
   "TupleTypeField",
   "PolymorphicParam",
@@ -91,8 +94,7 @@ const KEEP = new Set([
   "MatchExpr",
   "MatchArm",
   "CtorBody",
-  "TypeMembership",
-  "CaseRelation",
+  "HeaderTargetExpr",
   "Condition_match",
   "Condition_boolean",
   "Refinement",
@@ -111,23 +113,22 @@ const KEEP = new Set([
 ]);
 const PUNCT = /^[()[\]{},:;]+$/;
 const SCOPES = new Set(["Module", "ScopeBody", "BlockExpr"]);
-const FIXED = new Set(["==", "~=", "<:", ":>"]);
+const FIXED = new Set(["~=", "<:", ":>"]);
 const PRELUDE = new Map([
   ...["*", "/", "%"].map((op) => [`infix:${op}`, { precedence: 70n, fixity: "infixl" }]),
   ...["+", "-"].map((op) => [`infix:${op}`, { precedence: 60n, fixity: "infixl" }]),
-  ...["!=", "<", ">", "<=", ">="].map((op) => [
+  ...["==", "!=", "<", ">", "<=", ">="].map((op) => [
     `infix:${op}`,
     { precedence: 50n, fixity: "infixl" },
   ]),
   ...["<:", ":>"].map((op) => [`infix:${op}`, { precedence: 40n, fixity: "infix" }]),
   ["infix:~=", { precedence: 30n, fixity: "infix" }],
-  ["infix:==", { precedence: 30n, fixity: "infix" }],
 ]);
 
 function keepName(name) {
   return (
     KEEP.has(name) ||
-    /_(call|generic|levels|dim|boundary|member|record|fields|named|rest|subtyping|membership|upperBound|lowerBound)$/.test(
+    /_(call|generic|levels|dim|boundary|member|record|fields|named|rest|subtyping|membership|relation|upperBound|lowerBound)$/.test(
       name,
     )
   );
@@ -283,7 +284,7 @@ function peel(node) {
   if (LISTS.has(node.n)) {
     return kids;
   }
-  if (GROUPING.has(node.n) || node.n === "FunctionType") {
+  if (GROUPING.has(node.n) || node.n === "FunctionType" || node.n === "TupleType") {
     return kids[0];
   }
   switch (node.n) {
@@ -300,10 +301,14 @@ function peel(node) {
       return kids[0] ?? { n: "ScopeBody", c: [] };
     case "Expr":
     case "HeaderExpr":
+    case "HeaderTargetExpr":
       return kids.length === 1 ? kids[0] : { n: "RefinedExpr", c: kids };
     case "Atom_tuple":
     case "Atom_emptyTuple":
       return { n: "Tuple", c: kids };
+    case "TupleType_empty":
+    case "TupleType_nonempty":
+      return { n: "TupleType", c: kids };
     case "Pattern_tuple":
     case "Pattern_emptyTuple":
       return { n: "PatternTuple", c: kids };
@@ -311,10 +316,14 @@ function peel(node) {
       return { n: "Parameters", c: kids };
     case "FunctionType_parameterList":
       return { n: "FunctionType", c: [kids[0], kids[2]] };
+    case "FunctionType_implicitList":
+      return { n: "ImplicitFunctionType", c: [kids[0], kids[2]] };
     case "FunctionType_domainExpr":
       return { n: "FunctionType", c: [{ n: "Parameters", c: [kids[0]] }, kids[2]] };
     case "LambdaBind_params":
       return { n: "LambdaParams", c: kids };
+    case "LambdaBind_implicit":
+      return { n: "ImplicitLambdaParams", c: kids };
     case "LambdaBind_single":
       return { n: "LambdaParams", c: [{ n: "LambdaParam", c: kids }] };
     case "TrailedExpr":

@@ -1,1 +1,1 @@
-proof same() -> (1 ~= 1) { builtin.path.refl }
+proof same() -> (1 ~= 1) { builtin.refl }
