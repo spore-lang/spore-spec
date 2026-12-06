@@ -1,0 +1,3 @@
+# Offline checks stay inside this repository instead of loading Schemastore documents.
+[schema]
+enabled = false
