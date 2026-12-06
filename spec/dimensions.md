@@ -116,8 +116,8 @@ p@0 ≡ a; p@1 ≡ b                         p: Path[A, a, b]
 
 对任意完整应用，在代入后的面成立时结果等于相应代入后的边界值。这里没有承诺 `coe`、`hcom`、`fhcom` 在每个类型构造上的计算规则，也不包含 `V`／`Glue` 或全局 UIP，详见[证明目标](proof-goals.md)。
 
-## 参考与实现边界
+## 实现边界
 
-维度与对角 Kan 的依据是 [ABCFHL](https://arxiv.org/abs/1904.08562)。该演算的规范化见 [Sterling 与 Angiuli](https://arxiv.org/abs/2101.11479)。本规范采用其中不含 `V` 类型的部分：表面只有 Cartesian 维度和端点面，内核保留对角等式以支持同端点退化，宇宙填充使用 `fhcom` 而不是单价性。固定形状的 Extension 与依赖环境面的开放子类型需要区分，见 [Cubical Type Theory: A Tutorial §3](https://arxiv.org/pdf/2210.08232) 与 [Extension types](https://ecavallo.net/equivariant-cartesian/type-former.extension.html)。本设计选定这一结构层及表面规则，尚不构成完整理论的健全性证明。
+本规范的表面只有 Cartesian 维度和端点面，内核保留对角等式以支持同端点退化，宇宙填充使用 `fhcom` 而不是单价性，不包含 `V` 类型。固定形状的 Extension 与依赖环境面的开放子类型需要区分。本设计选定这一结构层及表面规则，尚不构成完整理论的健全性证明。
 
 文法、CST 和高亮可核对拼写与结构；名字所属上下文、边界相容、部分应用类型、β／η／面计算需由声明覆盖这些规则的实现报告观察。未覆盖的实现必须报告 unknown／unsupported，不能把识别成功当作静态或计算通过。源码不保留旧维度拼写的兼容解析；历史证据中的原文和结果保持原义。

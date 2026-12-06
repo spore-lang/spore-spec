@@ -2,7 +2,7 @@
 
 Spore Lang 用来写程序、类型和性质；Spore Calculus 用来把“这个项为什么有这个类型”“这两个项为什么算作相同”写成明确的判断。Spore Lab 是运行演算实验、查看推导和复核产物的工具。
 
-导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准，演算的可执行能力以 [Lab 能力契约](../../spore-lab/docs/type-features.md)为准。完整语言实现与 Cartesian Kan 计算仍有[待定边界](open-questions.md)；设计说明与当前工具的执行能力分别标明。
+导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准。完整语言实现与 Cartesian Kan 计算仍有[待定边界](open-questions.md)；设计说明与当前工具的执行能力分别标明。
 
 ## 1. 先读一个小程序
 
@@ -26,8 +26,6 @@ identity 有宇宙层级参数 u、隐式类型参数 A 和显式输入 value。
 | `=` | 定义或填入值 | `static answer = 42;` |
 
 类型和值都能出现在表达式中，但角色由类型检查区分。`Int` 是类型，`42` 是该类型的值；名字大写本身不构成类型判断。统一排版为 `x: A`，冒号前没有空格、后有一个空格；匿名元组保留逗号后的间隔，例如 `(: A, : B)`。
-
-完整、自包含的初学示例在 [00-first-steps.sp](../../spore-lab/examples/00-first-steps.sp)。其他编号示例不会自动导入这个文件的名字。
 
 ## 2. 声明放在哪里，名字属于谁
 
@@ -189,7 +187,7 @@ static counter: Counter = TaggedCounter { value: 3, tag: 7 };
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
 
-带条件的数据类型写作 `A when P`（其中 `P: A -> Type@<v>`）。例如 `Int when self > 0` 表示携带基础整数与 `(self > 0) ~= true` 证据的精化类型；构造时仍须提供证据，通过 `.value` 取基础值。这不会自动登记它与 Int 的全局子类型关系，完整构造见[正数例子](../../spore-lab/examples/03-positive.sp)。
+带条件的数据类型写作 `A when P`（其中 `P: A -> Type@<v>`）。例如 `Int when self > 0` 表示携带基础整数与 `(self > 0) ~= true` 证据的精化类型；构造时仍须提供证据，通过 `.value` 取基础值。这不会自动登记它与 Int 的全局子类型关系。
 
 ## 7. 路径与边界：读懂已确定的立方表面
 
@@ -208,9 +206,9 @@ Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端�
 
 边界条件只引用当前类型绑定的维度；边界右侧可以引用外层维度。多条边界同时成立，在重叠面上必须定义相等，顺序没有优先级。相容边界并不保证能构造填充项。
 
-二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。表面面条件只有端点等式。完整例子和图式见 [12-dimensions.sp](../../spore-lab/examples/12-dimensions.sp)与[维度规范](dimensions.md)。
+二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。表面面条件只有端点等式。图式见[维度规范](dimensions.md)。
 
-这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。独立 Rust 的[立方结构入口](../../spore-lab/docs/cubical-core.md)仍是迁移前的 De Morgan 结构层，还没有接入这里的源码表达式，也不实现本次选定的 Cartesian Kan。`coe`、`hcom` 与 `fhcom` 的类型构造规则仍待实现，这部分源码展示语言设计。
+这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。迁移前的 De Morgan 结构层还没有接入这里的源码表达式，也不实现本次选定的 Cartesian Kan。`coe`、`hcom` 与 `fhcom` 的类型构造规则仍待实现，这部分源码展示语言设计。
 
 ## 8. 从程序切换到演算
 
@@ -345,7 +343,7 @@ uv run --frozen spore-lab run --case tutorial-inference
 | 格式化 | Rust syntax 原型只覆盖已有 Calculus 片段，不是完整语言 formatter |
 | 程序 reduction | 独立研究设计：缩小保留指定现象的程序，尚无实验入口；不同于上面的 β/δ 计算 |
 
-安装、开发启动和静态构建统一见 [Lab 启动说明](../../spore-lab/README.md#启动)。独立 `lab-workbench` 前端使用 `http://127.0.0.1:8765/`；Lab 与 Calculus 分别提供计算 API，网页由本地装配入口托管。
+独立 `lab-workbench` 前端使用 `http://127.0.0.1:8765/`；Lab 与 Calculus 分别提供计算 API，网页由本地装配入口托管。
 
 语言示例位于相邻 Lab 的 `examples/`。在 Spec 根调用文法检查：
 
@@ -368,4 +366,4 @@ just common-check
 
 `examples-check` 使用 Spec 文法检查 Lab 的全部语言示例；`guide-check` 核对导览中的演算实验。两者都是显式的相邻仓库集成检查，不是安装 Lab 的运行依赖。`common-check` 在两套独立 CLI 中重放共享证书。Python/Rust 的一致结果是实现证据；Lean 工程验证自己的明确片段，不能由此声称整个 Spore 已经证明健全。
 
-继续阅读时，按问题选择：[语言速查](quick-reference.md)、[完整语言案例](../../spore-lab/examples/README.md)、[演算数学表示](../../spore-lab/docs/calculus-notation.md)、[演算能力与证书](../../spore-lab/docs/type-features.md)、[两仓一致性记录](../../spore-lab/docs/verification/2026-10-21-design-consistency.md)。
+继续阅读：[语言速查](quick-reference.md)、[规范入口](README.md)、[维度规范](dimensions.md)。

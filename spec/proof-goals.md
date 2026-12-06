@@ -42,7 +42,7 @@
 - 形式化 `type F[A]: C` 的逐实例化归属与 `F: C` 的族级补全；检查参数作用域、不可覆盖的成员合并及部分应用的一致性。
 - 形式化 `[]` 隐式参数在调用处的插入与位置补传。即使签名未约束某个参数，声明及正确补传仍须接受，只有省略或用 `_` 请求推断而约束不足的调用需要报错。
 - 采用局部约束求解与期望类型引导；歧义要求显式参数，不引入隐式结构搜索或对任意类型映射求逆。
-- 明确未解变量、层级泛化、部分应用及索引统一的接受条件。参考 [Lean 函数应用](https://lean-lang.org/doc/reference/latest/Terms/Function-Application/)与 [Rust 推断类型](https://doc.rust-lang.org/reference/types/inferred.html)，不把它们的语言特性整体导入 Spore。
+- 明确未解变量、层级泛化、部分应用及索引统一的接受条件。不导入 typeclass、trait 或默认值规则。
 
 ## 验证出口
 

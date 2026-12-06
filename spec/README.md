@@ -38,8 +38,8 @@
 
 - 标准库的 `builtin` 模块直接提供 MLTT 基础定义与立方路径 `Path`。`os` 模块提供 Unix 路径与目录访问接口，CLI 归 platform。库实现与导入装配的进度独立于语言文法。[标准库规约](stdlib/README.md)
 - [接入协议](conformance/protocol.md)规定案例清单与观察的文件格式，[套件指南](conformance/README.md)说明如何接入实现。
-- [设计示例](../../spore-lab/examples/README.md)展示完整目标。未登记约定及待验证背景假设不会因示例被文法接受而成为已验证语义。
+- 未登记约定及待验证背景假设不会因示例被文法接受而成为已验证语义。
 - [证明系统设计目标](proof-goals.md)记录后续内核、推断及归约能力，与当前套件能验证的内容分开。
 - [待定设计边界](open-questions.md)集中记录类型族对应、普通值补全、推断与模块依赖尚未敲定的部分，已确定的视图及方法相等规则不再列为待决方案。
-- [高亮约定](../../hypha/docs/highlighting.md)规定呈现角色，由 Hypha 维护，不参与语言符合性判定。
+- 编辑器呈现与高亮不参与语言符合性判定。
 - [贡献指南](../CONTRIBUTING.md)说明规范、文法、案例和工具的维护方式。提案与设计历史由 spore-evolution 保存。
