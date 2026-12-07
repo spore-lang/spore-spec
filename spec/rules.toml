@@ -49,6 +49,11 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
+id = "G-refinement-condition"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
 id = "G-level"
 layer = "syntax"
 status = "checked"
@@ -350,6 +355,21 @@ status = "documented"
 
 [[rule]]
 id = "S-refinement"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-refinement-intro"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-refinement-pattern"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-refinement-coverage"
 layer = "static"
 status = "documented"
 

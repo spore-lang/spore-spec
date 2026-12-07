@@ -55,6 +55,17 @@ const SOURCE_NODES = new Set([
   "Condition_default",
 ]);
 
+// Strip grouping and the single-operand wrappers of a source expression.
+export function ungroup(node) {
+  while (
+    node?.kind === "Atom_group" ||
+    (["OperatorChain", "PrefixOperand"].includes(node?.kind) && node.children.length === 1)
+  ) {
+    node = node.kind === "Atom_group" ? node.children[1] : node.children[0];
+  }
+  return node;
+}
+
 function byteOffsets(source) {
   const offsets = new Int32Array(source.length + 1).fill(-1);
   let index = 0;

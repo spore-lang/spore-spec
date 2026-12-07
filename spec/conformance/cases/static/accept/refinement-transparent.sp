@@ -1,6 +1,6 @@
-type Refined[A, P: A -> Type] { pub field value: A; pub field valid: () -> (P(value)); }
 static Positive = Int when self > 0;
-static predicate: Int -> Type = value => (value > 0) ~= true;
-static explicit: Refined[Int, predicate] = Refined[Int, predicate] { value: 1, valid: () => builtin.refl[Bool, true] };
+static predicate: Int -> Type = x => match x > 0 { Bool.True {} => Unit, _ => Empty };
+static explicit: Refined[Int, predicate] = Refined[Int, predicate] { value: 1, valid: () };
 static short: Positive = explicit;
-static named: Int when predicate = explicit;
+static named: Int when (Bool.True {} = self > 0) = explicit;
+static base: Int = short.value;

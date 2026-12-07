@@ -258,7 +258,10 @@ Spore {
   HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<HeaderExpr>?
   HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<HeaderTargetExpr>?
   headerInfixOp = ~relationOp infixOp
-  Refinement<value> = whenKw value
+  // A naked "=" after a type annotation always starts its initializer.
+  // Only the explicit pattern form enters a fresh expression boundary.
+  Refinement<value> = whenKw (RefinementMatch | Condition_default<value>)
+  RefinementMatch = "(" Condition_match<Expr> ")"
   Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda
                  | DimBind arrow Expression<chain> Boundary? ~"@[" --arrow
@@ -309,9 +312,10 @@ Spore {
   ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
   // Binary match and if share a condition list. A match with arms always
   // inspects its original subject, without a default match lookup.
-  IfExpr = (ifKw | matchKw) NonemptyListOf<Condition, ","> BlockExpr elseKw ElseBranch
-  Condition = Pattern defineSign ControlExpr --match
-            | ControlExpr --default
+  IfExpr = (ifKw | matchKw) NonemptyListOf<Condition<ControlExpr>, ","> BlockExpr elseKw ElseBranch
+  Condition<subject> = Condition_match<subject> | Condition_default<subject>
+  Condition_match<subject> = Pattern defineSign subject
+  Condition_default<subject> = subject
   ElseBranch = IfExpr | BlockExpr
   MatchExpr = matchKw ControlExpr "{" TrailingList<MatchArm> "}"
   MatchArm = Pattern lambdaArrow Expr

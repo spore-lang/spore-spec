@@ -1,0 +1,16 @@
+rules = ["S-refinement", "S-refinement-intro", "S-refinement-pattern", "S-match", "S-if", "D-if"]
+
+[[binding]]
+name = "slash"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "other"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "outside"
+type = "Int"
+value = "0"

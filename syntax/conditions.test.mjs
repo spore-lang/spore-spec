@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createParser } from "./cst.mjs";
-import { defaultMatch, lowerConditional } from "./conditions.mjs";
+import {
+  defaultMatch,
+  lowerConditional,
+  lowerPattern,
+  lowerRefinement,
+  lowerRefinementGap,
+} from "./conditions.mjs";
 
 const read = (file) => readFileSync(new URL("../spec/" + file, import.meta.url), "utf8");
 const parser = createParser(read("grammar/spore.ohm"));
@@ -20,12 +26,292 @@ function find(node, kind) {
   }
 }
 const textOf = (source, node) => Buffer.from(source).subarray(node.start, node.end).toString();
-const typeName = (type) => find(find(type, "TypeBinder"), "ident").text;
 const builtin = read("stdlib/builtin.sp");
-const bool = parse(builtin)
+const builtinTypes = parse(builtin)
   .sourceTree()
   .children.map((item) => find(item, "TypeDecl"))
-  .find((item) => item && typeName(item) === "Bool");
+  .filter(Boolean);
+const builtinType = (name) =>
+  builtinTypes.find((item) =>
+    find(item, "TypeBinder").children.some((part) => part.kind === "ident" && part.text === name),
+  );
+const bool = builtinType("Bool");
+
+test("Refined stores a direct dependent witness, including data and explicitly delayed families", () => {
+  const fields = find(builtinType("Refined"), "ScopeBody")
+    .children.map((part) => find(part, "InstanceField"))
+    .filter(Boolean);
+  assert.deepEqual(
+    fields.map((field) => find(field, "ident").text),
+    ["value", "valid"],
+  );
+  const witness = fields[1].children.at(-2);
+  assert.equal(find(witness, "FunctionType"), undefined);
+  assert.equal(find(witness, "ident").text, "P");
+  assert.equal(find(find(witness, "StructuralTrailer_call"), "ident").text, "value");
+  const data = parse(example("static/accept/refinement-family")).sourceTree();
+  const delayed = parse(example("static/accept/refinement-delayed-family")).sourceTree();
+  assert.equal(find(data.children.at(-1), "StructuralTrailer_call"), undefined);
+  assert.ok(find(delayed.children.at(-1), "StructuralTrailer_call"));
+});
+
+test("when rejects bindings in its pattern, not in expressions or ordinary control flow", () => {
+  for (const file of ["refinement-binds", "refinement-binds-nested"]) {
+    const source = example("static/reject/" + file);
+    const parsed = parse(source);
+    const [issue] = parsed.headers().diagnostics;
+    assert.equal(issue.code, "E_REFINEMENT_BINDING");
+    assert.equal(textOf(source, issue), "let n");
+    const expr = find(parsed.sourceTree(), "Expr");
+    assert.throws(() => lowerRefinement(expr, new Map()), { code: issue.code });
+  }
+  const nested = parse(`static T = Int when (0 = match self { let n => n });
+    fn f(x: Int) { if let y = x { y } else { 0 } }`);
+  assert.deepEqual(nested.headers().diagnostics, []);
+  const expr = find(nested.sourceTree(), "Expr");
+  const subject = find(expr, "Condition_match").children.at(-1);
+  const refined = lowerRefinement(expr, new Map([[subject, { pure: true, total: true }]]));
+  assert.equal(refined.predicate.subject, subject);
+});
+
+test("a residual case can be closed only by eliminating its own Empty witness", () => {
+  const tree = parse(example("static/accept/refinement-coverage")).sourceTree();
+  const expr = find(tree, "Expr");
+  const [item, , subject] = find(expr, "Condition_match").children;
+  const facts = new Map([
+    [subject, { pure: true, total: true }],
+    [item.children[0], { pure: true, total: true }],
+  ]);
+  const nonEmpty = lowerRefinement(expr, facts);
+  const [yes, no] = nonEmpty.predicate.arms;
+  const end = find(
+    parse("fn f(xs: List[Int]) { match xs { List[Int].End {} => 0 } }").sourceTree(),
+    "Pattern_record",
+  );
+  // After splitting on End the Item pattern fails, so P(End) reduces to Empty.
+  facts.set(end, { expected: nonEmpty, validType: no.body });
+  const arm = lowerRefinementGap(end, facts);
+  assert.equal(arm.pattern.fields.value, end);
+  assert.equal(arm.body.subject.binder, arm.pattern.fields.valid);
+  assert.equal(arm.body.kind, "Match");
+  assert.deepEqual(arm.body.arms, []);
+  for (const validType of [
+    yes.body,
+    nonEmpty.predicate,
+    { kind: "TypeDecl", name: "Empty" },
+    undefined,
+  ]) {
+    facts.set(item, { expected: nonEmpty, validType });
+    assert.throws(() => lowerRefinementGap(item, facts), { code: "E_MATCH_COVERAGE" });
+  }
+  facts.set(end, { expected: nonEmpty.base, validType: no.body });
+  assert.throws(() => lowerRefinementGap(end, facts), { code: "E_MATCH_COVERAGE" });
+});
+
+test("os.Byte uses the library Bool rule and lifts only the Item.value pattern", () => {
+  const source = read("stdlib/os.sp");
+  const tree = parse(source).sourceTree();
+  const expr = find(tree, "Expr");
+  const [subject] = find(expr, "Condition_default").children;
+  const facts = new Map([[subject, { type: bool, pure: true, total: true }]]);
+  const byte = lowerRefinement(expr, facts);
+  assert.equal(textOf(source, byte.base), "Int");
+  assert.equal(textOf(source, byte.predicate.subject), "byte_range(self)");
+  const [yes, no] = byte.predicate.arms;
+  assert.equal(yes.owner, bool);
+  assert.equal(textOf(builtin, yes.pattern), "Bool.True {}");
+  assert.deepEqual(yes.body, { kind: "Builtin", name: "Unit" });
+  assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
+
+  const item = find(tree, "MatchArm").children[0];
+  const literal = find(item, "numberLiteral");
+  assert.equal(literal.text, "47");
+  facts.set(literal, { expected: byte });
+  const lifted = lowerPattern(item, facts);
+  const view = find(lifted, "RecordPattern");
+  assert.equal(view.type, byte);
+  assert.equal(view.fields.value, literal);
+  assert.equal(view.fields.valid.kind, "Pattern_wildcard");
+  assert.equal(lifted.children[0], item.children[0]);
+  assert.equal(find(lifted, "underscore"), find(item, "underscore"));
+  assert.equal(find(item, "RecordPattern"), undefined);
+});
+
+test("when and if share projections but only type formation requires a total original subject", () => {
+  const source = `type Status { pub field code: Int; match 0 = self.code; }
+    static Ok = Status when self;
+    fn check(s: Status) -> Int { if s { 1 } else { 0 } }`;
+  const [status, alias, fn] = parse(source).sourceTree().children;
+  const expr = find(alias, "Expr");
+  const [input] = find(expr, "Condition_default").children;
+  const [runtime] = find(fn, "Condition_default").children;
+  const projection = defaultMatch(status).expression;
+  const facts = new Map([
+    [input, { type: status, pure: true, total: true }],
+    [runtime, { type: status, pure: false, total: false }],
+    [projection, { pure: true, total: true }],
+  ]);
+  const refined = lowerRefinement(expr, facts);
+  const conditional = lowerConditional(find(fn, "IfExpr"), facts);
+  assert.equal(refined.predicate.arms[0].pattern, conditional.arms[0].pattern);
+  assert.equal(refined.predicate.subject.body, conditional.subject.body);
+  assert.equal(refined.predicate.subject.value, input);
+  assert.equal(refined.predicate.subject.binder, status);
+  assert.equal(refined.binder, find(expr, "Refinement"));
+  assert.equal(conditional.subject.value, runtime);
+  facts.set(projection, { pure: true, total: false });
+  assert.throws(() => lowerRefinement(expr, facts), { code: "E_MATCH_TOTAL" });
+});
+
+test("explicit when bypasses defaults and requires purity and termination even with a pattern", () => {
+  const expr = find(parse("static Slash = Byte when (47 = self);").sourceTree(), "Expr");
+  const [pattern, , subject] = find(expr, "Condition_match").children;
+  const byte = { kind: "Refined", base: { kind: "Int" } };
+  const facts = new Map([
+    [pattern, { expected: byte }],
+    [expr.children[0], { denotes: byte }],
+  ]);
+  for (const bad of [undefined, { pure: false, total: true }, { pure: true, total: false }]) {
+    facts.set(subject, bad);
+    assert.throws(() => lowerRefinement(expr, facts), { code: "E_REFINEMENT_TOTAL" });
+  }
+  facts.set(subject, { pure: true, total: true });
+  const result = lowerRefinement(expr, facts);
+  assert.equal(result.base, byte);
+  assert.equal(result.predicate.subject, subject);
+  assert.equal(result.predicate.arms[0].pattern.fields.value, pattern);
+  assert.equal(result.predicate.arms[0].pattern.type, byte);
+});
+
+test("computed constructor heads need their own purity and termination judgments", () => {
+  for (const head of ["pick()", "Tag[choose(self)]", "(match self { let v => tag(v) })"]) {
+    const source = `static R = Box when (Box { nested: (${head} {}) } = self);`;
+    const parsed = parse(source);
+    assert.equal(parsed.headers().status, "ok");
+    const expr = find(parsed.sourceTree(), "Expr");
+    const [pattern, , subject] = find(expr, "Condition_match").children;
+    const computed = find(find(pattern, "PatternField"), "Pattern_record").children[0];
+    const facts = new Map([[subject, { pure: true, total: true }]]);
+    for (const bad of [undefined, { pure: false, total: true }, { pure: true, total: false }]) {
+      facts.set(computed, bad);
+      assert.throws(() => lowerRefinement(expr, facts), {
+        code: "E_REFINEMENT_TOTAL",
+        start: computed.start,
+        end: computed.end,
+      });
+    }
+    facts.set(computed, { pure: true, total: true });
+    assert.equal(lowerRefinement(expr, facts).predicate.subject, subject);
+  }
+  const tree = parse(
+    "type T { match tag() {}; } fn f(t: T) { if t { 1 } else { 0 } }",
+  ).sourceTree();
+  const [type, fn] = tree.children;
+  const [input] = find(fn, "Condition_default").children;
+  const head = defaultMatch(type).pattern.children[0];
+  const facts = new Map([[input, { type }]]);
+  assert.throws(() => lowerConditional(find(fn, "IfExpr"), facts), { code: "E_MATCH_TOTAL" });
+  facts.set(head, { pure: true, total: true });
+  assert.equal(lowerConditional(find(fn, "IfExpr"), facts).subject, input);
+});
+
+test("nested refinement patterns preserve bindings, wildcards and explicit record heads", () => {
+  const tree = parse(example("static/accept/refinement-nested")).sourceTree();
+  const byte = { kind: "Refined", base: { kind: "Int" } };
+  const slash = { kind: "Refined", base: byte };
+  const inspect = tree.children.find(
+    (node) => find(node, "NameBinder")?.children[0].text === "inspect",
+  );
+  const explicit = find(inspect, "IfExpr");
+  const literal = find(explicit, "Condition_match").children[0];
+  const facts = new Map([[literal, { expected: slash }]]);
+  const lifted = lowerConditional(explicit, facts).arms[0].pattern;
+  assert.equal(lifted.type, slash);
+  assert.equal(lifted.fields.value.type, byte);
+  assert.equal(lifted.fields.value.fields.value, literal);
+  const record = find(tree, "Pattern_record");
+  for (const pattern of [find(tree, "Pattern_binding"), find(record, "underscore"), record]) {
+    facts.set(pattern, { expected: slash, head: pattern === record ? slash : undefined });
+    assert.equal(lowerPattern(pattern, facts), pattern);
+  }
+  const inner = find(
+    parse("fn f(x: Slash) { match x { Byte { ... } => 1 } }").sourceTree(),
+    "Pattern_record",
+  );
+  facts.set(inner, { expected: slash, head: byte });
+  assert.equal(lowerPattern(inner, facts).fields.value, inner);
+  facts.set(record, { expected: slash });
+  assert.throws(() => lowerPattern(record, facts), { code: "E_MATCH_HEAD" });
+});
+
+test("grouping a pattern preserves the expected refinement at each observation", () => {
+  const byte = { kind: "Refined", base: { kind: "Int" } };
+  const field = (pattern) =>
+    find(
+      parse(`fn f(box: Box) { match box { Box { value: ${pattern} } => 1, _ => 0 } }`).sourceTree(),
+      "PatternField",
+    ).children.at(-1);
+  const group = field("((47))");
+  const literal = find(group, "numberLiteral");
+  for (const location of [group, group.children[1], literal]) {
+    const lifted = lowerPattern(group, new Map([[location, { expected: byte }]]));
+    assert.equal(lifted.type, byte);
+    assert.equal(lifted.fields.value, literal);
+  }
+  const record = field("(Byte { ... })");
+  const head = find(record, "Pattern_record");
+  assert.equal(
+    lowerPattern(
+      record,
+      new Map([
+        [record, { expected: byte }],
+        [head, { head: byte }],
+      ]),
+    ),
+    head,
+  );
+  const binding = field("(let x)");
+  assert.equal(
+    lowerPattern(binding, new Map([[binding, { expected: byte }]])),
+    find(binding, "Pattern_binding"),
+  );
+});
+
+test("a refined or builtin condition without a rule reports the offending use", () => {
+  const source = example("static/reject/refinement-default-inheritance");
+  const tree = parse(source).sourceTree();
+  const expr = find(tree, "Expr");
+  const subject = find(expr, "Condition_match").children.at(-1);
+  const facts = new Map([
+    [subject, { pure: true, total: true }],
+    [expr.children[0], { denotes: bool }],
+  ]);
+  const refined = lowerRefinement(expr, facts);
+  const binary = find(tree, "IfExpr");
+  const [input] = find(binary, "Condition_default").children;
+  for (const type of [
+    refined,
+    { kind: "Builtin", name: "Int" },
+    parse("type T;").sourceTree().children[0],
+  ]) {
+    facts.set(input, { type });
+    assert.throws(() => lowerConditional(binary, facts), {
+      code: "E_MATCH_MISSING",
+      start: input.start,
+      end: input.end,
+    });
+  }
+  const wrapper = parse("type Wrap { field flag: Affirmative; match = self.flag; }").sourceTree()
+    .children[0];
+  const projection = defaultMatch(wrapper).expression;
+  facts.set(input, { type: wrapper });
+  facts.set(projection, { type: refined, pure: true, total: true });
+  assert.throws(() => lowerConditional(binary, facts), {
+    code: "E_MATCH_MISSING",
+    start: projection.start,
+    end: projection.end,
+  });
+});
 
 test("only type and case bodies introduce a rule, without a visibility modifier", () => {
   for (const source of [
@@ -71,6 +357,22 @@ test("local declaration checks reject duplicate, binding and cyclic rules before
     parse(wrap + "type T { match = Wrapper { item: self }; }").headers().diagnostics[0].code,
     "E_MATCH_CYCLE",
   );
+});
+
+test("parentheses on the receiver or constructor cannot hide a local delegation error", () => {
+  const source = "type A { field b: B; match = ((self)).b; }";
+  for (const [declaration, code] of [
+    ["type B;", "E_MATCH_MISSING"],
+    ["type B { match = (A) { b: self }; }", "E_MATCH_CYCLE"],
+  ]) {
+    assert.deepEqual(
+      parse(source + declaration)
+        .headers()
+        .diagnostics.map((d) => d.code),
+      [code],
+    );
+  }
+  assert.equal(parse(source + "type B { match B {}; }").headers().status, "ok");
 });
 
 test("Session delegates through a pure comparison to the actual library Bool pattern", () => {

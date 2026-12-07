@@ -27,6 +27,8 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[贡献指南](../../CONTRIBUTING.md#修改套件与质量验证)。
 
+对[精化条件](../semantics.md#s-refinement)，检查器会拒绝显式模式中的 `let` 绑定，包括元组和记录中的嵌套绑定。`when` 主语内部的普通匹配可以绑定名字。`spore-spec check-headers spec/conformance/cases/static/reject/refinement-binds-nested.sp` 给出绑定位置。
+
 `ok` 只表示通过上述检查。检查器不推断省略的实参，不验证函数体、初值、证明或完整的宇宙形成条件。外部目标、需要计算的索引和无法判定的关系会报告 `unknown`。诊断中的 `[start, end)` 为从零开始的 UTF-8 字节区间。退出码 `0` 表示通过，`1` 表示语法或声明头被拒绝，`2` 表示参数或工具错误，`3` 表示 `unknown`。
 
 ## 接入一个实现

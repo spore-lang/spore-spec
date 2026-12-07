@@ -10,6 +10,11 @@ pub fn@<v> Empty.ind(C: Empty -> Type@<v>, x: Empty) -> C(x) {
     match x {}
 }
 
+pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
+    pub field value: A;
+    pub field valid: P(value);
+}
+
 pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     cases {
         pub case Left { pub field value: A; }

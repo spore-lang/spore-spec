@@ -118,6 +118,8 @@ test("standard library modules own their primitives and expose builtin path decl
   assert.equal(root.imports.size, 0);
   for (const name of [
     "Unit",
+    "Empty",
+    "Refined",
     "Path",
     "refl",
     "Subsingleton",
@@ -628,6 +630,55 @@ test("refinement expressions preserve grouping, precedence and declaration bound
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
+});
+
+test("when uses one condition and preserves the outer initializer and header body", () => {
+  const source = `static x: Int when (47 = self) = 47;
+    type T: Choice when (Choice.Some { ... } = self) { field n: Int; }
+    fn f(x: Int when positive(self)) -> Int when (0 = self) { 0 }
+    static pair = F[Int when p(self), Int when q(self)];`;
+  const parsed = recognize(source);
+  assert.ok(parsed.accepted, parsed.message);
+  const count = (kind) => nodes(parsed.tree).filter((node) => node.n === kind).length;
+  assert.equal(count("Condition_match"), 3);
+  assert.equal(count("Condition_default"), 3);
+  assert.equal(count("Initializer"), 2);
+  assert.equal(count("InstanceField"), 1);
+  assert.equal(count("BlockExpr"), 1);
+  const ungrouped = shape("static x: Int when Flag.On {} = 47;");
+  assert.deepEqual(ungrouped, shape("static x: (Int when Flag.On {}) = 47;"));
+  assert.ok(nodes(ungrouped).some((node) => node.n === "Condition_default"));
+  assert.ok(nodes(ungrouped).some((node) => node.n === "Initializer"));
+  assert.deepEqual(
+    shape("static T = A when (47 = self);"),
+    shape("static T = (A when (47 = self));"),
+  );
+  assert.notDeepEqual(shape("static T = A when 47;"), shape("static T = A when (47 = self);"));
+  assert.equal(recognize("static T = A when p, q;").accepted, false);
+});
+
+test("when keeps the arm arrow and lambda arrow distinct from a pattern condition", () => {
+  for (const source of [
+    "static x: Int when 47 = self = 47;",
+    "static T = Int when 47 = self;",
+    "static T = Int when (47 => self);",
+    "static T = Int when (47 = );",
+  ])
+    assert.equal(recognize(source).accepted, false, source);
+
+  const source = `static T = Int when (0 = match self { 47 => 0, _ => 1 });
+    static U = Int when (_ => true);
+    static V = Int when (self) > 0;
+    static W = Int when ((0, _) = pair(self));
+    fn choose(x: Int) { match 47 = x { 1 } else { 0 } }`;
+  const parsed = recognize(source);
+  assert.ok(parsed.accepted, parsed.message);
+  const count = (kind) => nodes(parsed.tree).filter((node) => node.n === kind).length;
+  assert.equal(count("RefinementMatch"), 2);
+  assert.equal(count("Condition_match"), 3);
+  assert.equal(count("Condition_default"), 2);
+  assert.equal(count("MatchArm"), 2);
+  assert.equal(count("Lambda"), 1);
 });
 
 test("type and case replace the inductive modifier without reserving its old spelling", () => {

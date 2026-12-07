@@ -1,4 +1,5 @@
-import { defaultMatch } from "./conditions.mjs";
+import { defaultMatch, refinementCondition } from "./conditions.mjs";
+import { ungroup } from "./source-tree.mjs";
 
 // Local declaration checks on the source tree. Keep binder identity and byte ranges,
 // including when two scopes use the same spelling.
@@ -10,16 +11,6 @@ const levelArgs = (head) => {
   const levels = child(head, "LevelArgs");
   return levels ? argumentsOf(levels).slice(1) : []; // Skip @<.
 };
-
-function ungroup(node) {
-  while (
-    node?.kind === "Atom_group" ||
-    (["OperatorChain", "PrefixOperand"].includes(node?.kind) && node.children.length === 1)
-  ) {
-    node = node.kind === "Atom_group" ? node.children[1] : node.children[0];
-  }
-  return node;
-}
 
 function simpleLevel(node) {
   if (node.kind === "LevelAtom_group") return simpleLevel(node.children[1]);
@@ -228,6 +219,7 @@ function collect(root, reject) {
       }
       return;
     }
+    if (node.kind === "Refinement") refinementCondition(node, reject);
     if (node.kind === "WhereSubject") return;
     if (["FnDecl", "MethodDecl", "Lambda"].includes(node.kind)) {
       env = new Map(env);
@@ -547,7 +539,8 @@ function delegationTarget(owner, expression) {
   const subject = ungroup(expression);
   if (subject.kind === "ident" && subject.text === "self") return owner;
   if (subject.kind !== "TrailedExpr" || subject.children.length !== 2) return;
-  const [head, trailer] = subject.children;
+  const [receiver, trailer] = subject.children;
+  const head = ungroup(receiver);
   if (head.kind !== "ident") return;
   let name;
   if (head.text === "self" && trailer.kind === "StructuralTrailer_member") {
