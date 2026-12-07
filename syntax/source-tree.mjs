@@ -19,6 +19,7 @@ const SOURCE_NODES = new Set([
   "TypeHeaderClause",
   "TypeHeaderClause_membership",
   "TypeHeaderClause_relation",
+  "WhereSubject",
   "MembershipDecl",
   "LevelParams",
   "LevelArgs",

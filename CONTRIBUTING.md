@@ -56,7 +56,9 @@ uv run --frozen spore-spec check
 
 Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"inputs":[{"source":"type T;","mode":"recognize"}]}`，也可用 `path` 指定源码文件。`results` 按输入顺序返回每份源码的 `accepted`、`message` 和 `tree`。`recognize` 跳过树投影，`cst` 和 `shape` 分别用于金树与结构对。语法拒绝是一项结果，工具故障使整个批次失败。
 
-Python 的 `catalog` 加载规则和案例，`syntax` 负责语法检查，`conformance` 判定与保存实现观察；CLI 组织参数和报告。Node CST 桥接器位于 `syntax/`，自定义静态分析与变异测试配置位于 `.config/`。
+`match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。修改 `where` 判断时，为相应静态案例登记 `S-where`，并用 `spore-spec check-headers FILE` 核对预期的诊断。检查边界见[套件指南](spec/conformance/README.md#声明头检查)。
+
+Python 的 `catalog` 加载规则和案例，`syntax` 组织语法与声明头检查，`conformance` 判定与保存实现观察。CLI 组织参数和报告。Node CST 桥接器与声明头检查器位于 `syntax/`，自定义静态分析与变异测试配置位于 `.config/`。
 
 工具行为改动应有对应的回归测试，尤其是观察判定和进度写入；测试应检查结果与文件状态。文档导航使用离线链接检查，避免用测试固定标题措辞或章节顺序。
 

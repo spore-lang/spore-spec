@@ -182,12 +182,16 @@ Spore {
   // 09. Types, modules, cases, and relationships between existing types.
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
-  TypeDecl = typeKw NameBinder TypeHeaderClause* ContainerBody<TypeItem>
+  TypeDecl = typeKw NameBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   CasesBlock = casesKw "{" VisibleDecl<CaseDecl>* "}"
-  CaseDecl = caseKw NameBinder TypeHeaderClause* ContainerBody<TypeItem>
-  // Repeated clauses stay on the definition. A target stops before another <: or :>.
-  TypeHeaderClause = colon NonemptyTrailingList<HeaderTargetExpr> --membership
-                   | relationOp NonemptyTrailingList<HeaderTargetExpr> --relation
+  CaseDecl = caseKw NameBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  // One shorthand judgment may follow the binder. Every where entry names its subject.
+  TypeHeaderClause = colon HeaderTargetExpr --membership
+                   | relationOp HeaderTargetExpr --relation
+  WhereClause = whereKw NonemptyTrailingList<WhereJudgment>
+  whereKw = "where" keywordBoundary  // Contextual in type and case headers.
+  WhereJudgment = WhereSubject TypeHeaderClause
+  WhereSubject = NameReference ("[" NonemptyTrailingList<Expr> "]")?
   // A semicolon supplies an empty body; it is not a forward declaration.
   // cases is a transparent group of branch declarations, not another scope.
   // Presence of one cases block selects the inductive form, including cases {}.
@@ -238,7 +242,7 @@ Spore {
   // The same custom spelling may have one prefix entry and one infix entry.
 
   // 13. Expressions and fixed, right-associative arrows.
-  // Header targets stop before <: and :> so definition clauses stay separate.
+  // A relation inside a header target needs grouping, so A: B <: C cannot chain.
   Expr = Expression<OperatorChain<TrailedExpr, infixOp>> Refinement<Expr>?
   HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<HeaderExpr>?
   HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<HeaderTargetExpr>?

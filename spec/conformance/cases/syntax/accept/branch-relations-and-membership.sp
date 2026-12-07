@@ -13,6 +13,6 @@ type Wider :> Parent {
 }
 type Items { cases { case A: Kind.Left; case B: Kind.Right { cases { case Leaf; } } } }
 type Family: Nat -> Type {
-    cases { case C[n: Nat] <: Family[Succ { previous: n }] <: Other[n]; }
+    cases { case C[n: Nat] where C[n] <: Family[Succ { previous: n }], C[n] <: Other[n]; }
 }
 static following = 1;

@@ -196,42 +196,32 @@
                               ]
                             },
                             {
-                              "n": "NonemptyTrailingList",
+                              "n": "HeaderTargetExpr",
                               "c": [
                                 {
-                                  "n": "NonemptyListOf",
+                                  "n": "Expression",
                                   "c": [
                                     {
-                                      "n": "HeaderTargetExpr",
+                                      "n": "OperatorChain",
                                       "c": [
                                         {
-                                          "n": "Expression",
+                                          "n": "PrefixOperand",
                                           "c": [
                                             {
-                                              "n": "OperatorChain",
+                                              "n": "RestrictedTrailedExpr",
                                               "c": [
                                                 {
-                                                  "n": "PrefixOperand",
+                                                  "n": "Atom",
                                                   "c": [
                                                     {
-                                                      "n": "RestrictedTrailedExpr",
+                                                      "n": "Atom_name",
                                                       "c": [
                                                         {
-                                                          "n": "Atom",
+                                                          "n": "NameReference",
                                                           "c": [
                                                             {
-                                                              "n": "Atom_name",
-                                                              "c": [
-                                                                {
-                                                                  "n": "NameReference",
-                                                                  "c": [
-                                                                    {
-                                                                      "n": "ident",
-                                                                      "t": "Parent"
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              ]
+                                                              "n": "ident",
+                                                              "t": "Parent"
                                                             }
                                                           ]
                                                         }

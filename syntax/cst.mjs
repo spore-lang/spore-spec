@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { sourceView } from "./source-tree.mjs";
+import { checkHeaders } from "./headers.mjs";
 
 const ohm = await import("ohm-js").catch((error) => {
   process.stderr.write(`ohm-js not found; run npm ci --prefix syntax (${error.message})\n`);
@@ -63,6 +64,7 @@ const KEEP = new Set([
   "TypeHeaderClause",
   "TypeHeaderClause_membership",
   "TypeHeaderClause_relation",
+  "WhereSubject",
   "MembershipDecl",
   "MembershipHead",
   "OperatorDecl",
@@ -387,7 +389,7 @@ function buildSemantics(grammar) {
 // Includes every module that can change an observation from this parser.
 export function parserRevision() {
   const hash = createHash("sha256");
-  for (const name of ["cst.mjs", "source-tree.mjs", "package-lock.json"]) {
+  for (const name of ["cst.mjs", "source-tree.mjs", "headers.mjs", "package-lock.json"]) {
     hash.update(readFileSync(new URL(name, import.meta.url))).update("\0");
   }
   return hash.digest("hex");
@@ -416,6 +418,7 @@ export function createParser(grammarSource, grammarName = "Spore") {
         cst: () => root.project(rawView),
         shape: () => combine(peel(root.project(rawView))),
         sourceTree: (limits) => root.project(sourceView(source, limits)),
+        headers: () => checkHeaders(root.project(sourceView(source))),
       };
     },
   };
@@ -440,7 +443,7 @@ function main() {
     if (request.version !== 1 || !Array.isArray(request.inputs))
       throw new Error("invalid syntax batch");
     const results = request.inputs.map(({ path, source, mode }) => {
-      if (!["recognize", "cst", "shape"].includes(mode))
+      if (!["recognize", "cst", "shape", "headers"].includes(mode))
         throw new Error("unknown syntax projection");
       if (typeof path === "string" && source === undefined)
         return projectResult(parser, readFileSync(path, "utf8"), mode);

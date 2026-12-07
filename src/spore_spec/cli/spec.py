@@ -16,6 +16,7 @@ from spore_spec.syntax import (
     iter_case_items,
     iter_example_items,
     iter_guide_items,
+    iter_header_items,
     iter_shape_items,
 )
 
@@ -34,9 +35,15 @@ def _root() -> None:
 def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     started = time.perf_counter()
     shape, specs = iter_shape_items()
+    headers = [
+        (spec.sources[0], "rejected" if spec.stop == "static/reject" else "ok")
+        for spec in specs
+        if spec.layer == "static" and "S-where" in spec.rules
+    ]
     sources = example_files(examples) if examples is not None else []
     guide = guide_sources(ROOT / "spec/guide.md")
-    reporter = Reporter("spec session starts", len(shape) + len(specs) + len(sources) + len(guide))
+    total = len(shape) + len(specs) + len(headers) + len(sources) + len(guide)
+    reporter = Reporter("spec session starts", total)
     try:
         if shape:
             reporter.start_group("shape", detail=True)
@@ -57,9 +64,14 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
                 detail=item.detail,
                 word=item.word,
             )
-        if sources:
-            reporter.start_group("examples", detail=True)
-            for item in iter_example_items(sources):
+        for group, items in (
+            ("headers", iter_header_items(headers)),
+            ("examples", iter_example_items(sources)),
+            ("guide", iter_guide_items(guide)),
+        ):
+            for index, item in enumerate(items):
+                if index == 0:
+                    reporter.start_group(group, detail=True)
                 reporter.current(item.name)
                 reporter.outcome(
                     item.status,
@@ -68,16 +80,6 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
                     detail=item.detail,
                     word=item.word,
                 )
-        reporter.start_group("guide", detail=True)
-        for item in iter_guide_items(guide):
-            reporter.current(item.name)
-            reporter.outcome(
-                item.status,
-                nodeid=item.name,
-                name=item.name,
-                detail=item.detail,
-                word=item.word,
-            )
         reporter.finish(elapsed=time.perf_counter() - started)
         return 1 if reporter.failures else 0
     except Exception:
@@ -101,11 +103,24 @@ def check(
         ),
     ] = None,
 ) -> None:
-    """verify cases, grammar, guide modules, and optional external examples"""
+    """verify cases, grammar, declaration headers, guide modules, and optional examples"""
     try:
         raise typer.Exit(run_spec_check(write=write, examples=examples))
     except (CaseLoadError, OhmError, OSError, ValueError) as error:
         usage_error(error)
+
+
+@app.command()
+def check_headers(source: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
+    """Check local type and case headers in one Spore source file."""
+    try:
+        item = next(iter_header_items([(source, "ok")]))
+    except (OhmError, OSError) as error:
+        usage_error(error)
+    typer.echo(f"{source}: {item.word}")
+    if item.status == "fail":
+        typer.echo(item.detail)
+        raise typer.Exit(3 if item.word == "unknown" else 1)
 
 
 def main() -> None:

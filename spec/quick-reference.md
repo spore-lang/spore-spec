@@ -59,6 +59,9 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 | --- | --- |
 | `x: A` | 项 x 具有类型 A；A 本身须有宇宙归属 |
 | `type T: C { static member: A = value; }` | 类型项 T 属于 C，自身 static 提供 C 的 field 值 |
+| `type A where A: B, A <: C { ... }` | A 自身属于 B，A 的实例可按 C 使用 |
+| `type A: Type@<1> where A: B { ... }` | 显式检查 A 的宇宙层级和结构归属 |
+| `type F[T] where T <: Base, F[T]: C { ... }` | T 的上界限制实参，F[T] 的归属由定义满足 |
 | `type F[A]: C` | 每个应用后的类型项 F[A] 属于 C |
 | `F: C { ... };` | 补全既有项／类型族 F 的归属，只补缺少的 static/fn |
 | `type Child <: Parent { ... }` / `type Parent :> Child { ... }` | 定义时声明的同向关系，由 coercion 展开 |
@@ -72,7 +75,7 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 
 `type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型子句把父 field 并入新布局；超类型子句不能给已有子类型补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。变型由 field 和分支中的出现位置推断，见 [S-variance](semantics.md#s-variance)。
 
-类型头可以同时写 `: Type@<u>` 这样的归属子句。`type T: C` 不用 C 指定层级。`T: C`、`T <: C`、`x: T` 是不同关系；T 的实例 field 不替代其类型项结构所需的 static。
+`type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 
 `static info: MessageInfo = MessageInfo { name: "文本消息" };` 与一个同字段值的类型声明没有类型身份关系。`info.target` 若本身属于 `Type`，就可作为 `x: info.target` 的注解；不把 `x: info` 自动解释成该字段。
 

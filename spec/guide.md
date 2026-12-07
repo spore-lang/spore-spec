@@ -173,6 +173,26 @@ static counter: Counter = TaggedCounter { value: 3, tag: 7 };
 
 `Counter: HasOrigin` 说的是类型项 Counter 提供了结构要求 origin。`counter: Counter` 说的是数据实例；它不会因此获得 counter.origin。`TaggedCounter <: Counter` 写在 TaggedCounter 的定义头上，保留父实例的使用能力，却不继承 Counter 的 static/fn；`TaggedCounter.origin` 不能回退到 `Counter.origin`。
 
+要让同一个类型同时承担这两种关系，可以用 `where` 逐条写出完整判断。
+
+```spore
+type Named { pub field name: Str; }
+type HasId { pub field id: Int; }
+
+type User
+where
+    User: Named,
+    User <: HasId,
+{
+    pub static name: Str = "User";
+}
+
+static metadata: Named = User;
+static identified: HasId = User { id: 42 };
+```
+
+第一条判断让 `metadata` 可以接收类型项 `User`，第二条让 `identified` 可以接收 `User` 的实例。两条判断都以 `User` 为主语。若还要指定宇宙，可以把 `: Type@<u>` 写在类型名后，或在列表里写 `User: Type@<u>`。具体写法见 [G-relations](syntax.md#g-relations)。
+
 既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
 
 源码的三个相等相关记号：

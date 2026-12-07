@@ -214,29 +214,69 @@ test("explicit holes remain distinct from blocks, names and inference holes", ()
   assert.ok(recognize('prefix: 70 "??" => f; static x = ??value;').accepted);
 });
 
-test("type and case headers keep membership and relation clauses on the definition", () => {
-  const tree = nodes(
-    shape(`
-    type@<u> Box[T: Type@<u>]
-        : Type@<u>
-        : Named, Versioned
-        <: Container[T], Display
-    {
-        pub static name: Str = "Box";
-        pub method render() -> Str { self.name }
-    }
-    type Parent :> Child, Other;
-    type Vec[A, n: Nat] { cases { case Nil <: Vec[A, zero] :> Empty; } }
-  `),
+test("where keeps each subject and judgment separate from the shorthand and body", () => {
+  const source = `type@<u> Box[T]: Type@<u>
+    where T: Type@<u>, T <: Base, Box[T]: Named, Box[T] <: View[T],
+    { field value: T; }`;
+  const match = createParser(grammar).match(source);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  const box = match.shape().c[0];
+  assert.deepEqual(
+    box.c.slice(1).map((node) => node.n),
+    ["NameBinder", "TypeHeaderClause", "WhereClause", "ScopeBody"],
   );
-  const box = tree.find((node) => node.n === "TypeDecl");
-  assert.equal(nodes(box).filter((node) => node.n === "TypeHeaderClause").length, 3);
-  assert.equal(nodes(box).filter((node) => node.n === "TypeHeaderClause_membership").length, 2);
-  assert.equal(nodes(box).filter((node) => node.n === "TypeHeaderClause_relation").length, 1);
-  assert.equal(nodes(box).filter((node) => node.n === "MethodDecl").length, 1);
-  assert.equal(nodes(tree).filter((node) => node.n === "RelationDecl").length, 0);
+  const judgments = box.c[3].c.slice(1);
+  assert.deepEqual(
+    judgments.map((judgment) => identifiers(nodes(judgment.c[0]))),
+    [["T"], ["T"], ["Box", "T"], ["Box", "T"]],
+  );
+  const spans = (node) =>
+    node.kind === "WhereJudgment"
+      ? [source.slice(node.start, node.end)]
+      : (node.children ?? []).flatMap(spans);
+  assert.deepEqual(spans(match.sourceTree()), [
+    "T: Type@<u>",
+    "T <: Base",
+    "Box[T]: Named",
+    "Box[T] <: View[T]",
+  ]);
   assert.notDeepEqual(shape("type A <: B;"), shape("type A :> B;"));
-  assert.notDeepEqual(shape("type A : Named, Versioned;"), shape("type A : Named : Versioned;"));
+  assert.notDeepEqual(shape("type A where A <: B;"), shape("type A where A :> B;"));
+  assert.notDeepEqual(shape("type A[T] where T: B;"), shape("type A[T] where A[T]: B;"));
+});
+
+test("where is contextual and every entry requires one complete judgment", () => {
+  assert.deepEqual(
+    shape("type A: Type@<1> where A: B, A <: C, {}"),
+    shape("type A: Type@<1>\nwhere # relations\n A: B,\n A <: C;"),
+  );
+  for (const source of [
+    "static where = 1; type where[T] where where[T]: C;",
+    "type A where A: Type@<1>, A: B, A <: C, A <: D {}",
+    "type F[T, U] where T: Type, U: Type, F[T, U]: Named, F[T, U] <: C[T];",
+    "type@<u> F[T] where F@<u>[T]: (A <: B);",
+    "type A: B when p where A <: C;",
+    "type Family { cases { case C[n: Nat] where C[n] <: Family, C[n] :> Other; } }",
+  ])
+    assert.ok(recognize(source).accepted, source);
+  for (const source of [
+    "type A: B <: C;",
+    "type A: B\n: C;",
+    "type A <: B :> C;",
+    "type A: B, C;",
+    "type A where;",
+    "type A where : B;",
+    "type A where A: B, C;",
+    "type A where A: B A <: C;",
+    "type A where A: B, A <: C :> D;",
+    "type A where A: B where A <: C;",
+    "type A where A: B,, A <: C;",
+    "type A whereElse A: B;",
+    "type A where f(): B;",
+    "type T { cases { case A <: B <: C; } }",
+    "type T { cases { case A where A: B, :> C; } }",
+  ])
+    assert.equal(recognize(source).accepted, false, source);
 });
 
 test("impl is an ordinary name and relations are not separate declarations", () => {
@@ -268,8 +308,8 @@ test("impl is an ordinary name and relations are not separate declarations", () 
   const wrapped = nodes(shape("type A : (B <: C);"));
   assert.equal(wrapped.filter((node) => node.n === "TypeHeaderClause").length, 1);
   assert.equal(wrapped.filter((node) => node.n === "TypeHeaderClause_relation").length, 0);
-  const split = nodes(shape("type A : B <: C;"));
-  assert.equal(split.filter((node) => node.n === "TypeHeaderClause").length, 2);
+  const split = nodes(shape("type A where A: B, A <: C;"));
+  assert.equal(split.filter((node) => node.n === "WhereJudgment").length, 2);
 });
 
 test("level binders precede names while level arguments remain on references", () => {

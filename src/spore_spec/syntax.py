@@ -9,7 +9,7 @@ from pathlib import Path
 
 from spore_spec.catalog import inspect_cases
 from spore_spec.models import CaseSpec, VerdictStatus
-from spore_spec.ohm import OhmResult, ParseMode, parse_batch
+from spore_spec.ohm import OhmError, OhmResult, ParseMode, parse_batch
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +59,30 @@ def iter_shape_items() -> tuple[list[CheckItem], list[CaseSpec]]:
     specs, problems = inspect_cases()
     items = [CheckItem(name, "fail", detail, "fail") for name, detail in problems]
     return items, specs
+
+
+def iter_header_items(sources: list[tuple[Path, str]]) -> Iterator[CheckItem]:
+    """Check declaration judgments separately from grammar and implementation observations."""
+    parsed = parse_batch((path, "headers") for path, _ in sources)
+    for (path, expected), result in zip(sources, parsed, strict=True):
+        if not result.accepted:
+            yield CheckItem(path.name, "fail", result.stderr.strip(), "syntax error")
+            continue
+        try:
+            status = result.tree["status"]
+            if status not in ("ok", "rejected", "unknown"):
+                raise ValueError(f"unexpected header status {status!r}")
+            messages = [
+                f"{d['code']} [{d['start']}, {d['end']}) {d['message']}"
+                for d in result.tree["diagnostics"]
+            ]
+        except (KeyError, TypeError, ValueError) as error:
+            raise OhmError(f"invalid header result for {path}: {error}") from error
+        if status == expected:
+            yield CheckItem(path.name, "pass", word=status)
+        else:
+            detail = "\n".join(messages) or f"expected {expected}, got {status}"
+            yield CheckItem(path.name, "fail", detail, status)
 
 
 def iter_example_items(paths: list[Path]) -> Iterator[CheckItem]:

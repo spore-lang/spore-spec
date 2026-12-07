@@ -68,7 +68,7 @@
 
 `type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
-普通类型定义为 `type T { ... }`，定义头在名字和正文之间接受零个或多个子句。`:` 表示类型项归属，`<:` 表示子类型，`:>` 表示超类型。每个子句可以用逗号列出多个目标，归属子句和关系子句都可以重复，例如 `type@<u> Box[T: Type@<u>] : Type@<u> : Named, Versioned <: Container[T], Display { ... }`。`case` 使用同一类子句。目标表达式在顶层不消费 `<:`／`:>`，因此 `: Named, Versioned <: Display` 分成两个子句；需要把关系命题当作一个目标时加括号，写 `: (A <: B)`。
+`type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: B` 表示类型项归属，`type A <: C` 表示子类型，`type A :> D` 表示超类型。多条判断写作 `type A where A: B, A <: C, A :> D { ... }`。分支也可以写 `case K where K: Kind, K <: Base;`。详见 [G-relations](#g-relations)。
 
 每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。没有 cases 是普通记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
 
@@ -116,7 +116,24 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-relations
 
-新类型由 `type T { ... }` 引入。类型项归属、子类型和超类型都写在这个定义头上，不另起声明。`:`、`<:` 和 `:>` 可以按任意顺序重复；每个子句的目标列表允许尾逗号。结果块 `{ A <: B }` 仍是关系表达式，不是类型头。两个关系方向在静态层统一为实现到抽象，原始 CST 保留书写方向。
+`where` 是 `type`／`case` 定义头中的上下文关键字，其他位置仍可用作名字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:`／`<:`／`:>` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A: B, A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A: B, A <: C {}`。
+
+主语是名字引用，可带层级实参与一组隐式实参。`where` 引用已有绑定，主语的归属和作用域见 [S-where](semantics.md#s-where)。下例中 `T` 是参数，`Box[T]` 是当前定义的类型项。
+
+```spore
+type@<u> Box[T]: Type@<u>
+where
+    T: Type@<u>,
+    T <: Comparable,
+    Box[T]: Named,
+    Box[T] <: Container[T],
+{
+    pub static name: Str = "Box";
+    pub field value: T;
+}
+```
+
+简写和列表条目的目标都使用 `HeaderTargetExpr`。顶层的 `<:` 和 `:>` 只能引入一次判断，关系命题作为目标时需加括号，如 `type A: (B <: C);`。文法拒绝 `type A: B <: C;`、`type A: B, C;` 和 `type A where A: B, <: C;`。结果块 `{ A <: B }` 中仍可直接写关系表达式。原始 CST 保留每条判断的主语和书写方向。
 
 `impl` 是普通名字。`impl A <: B;` 不再是声明。`<:`／`:>` 在参数约束和关系命题中保持原义。归属补全 `F: C { ... };` 也保持原写法，但不能补子类型。定义头关系受 [S-relation-completeness](semantics.md#s-relation-completeness)、[S-path-coherence](semantics.md#s-path-coherence) 与 [S-variance](semantics.md#s-variance) 约束。
 
@@ -145,7 +162,7 @@ type Ready <: Display {
 
 `Base when predicate` 是表达式层的精化形式，例如 `static Positive = Int when self > 0;`，也可放入注解、泛型实参或括号。`when` 低于箭头和中缀，作用于此前的完整表达式；要只精化返回类型，写 `A -> (B when predicate)`。声明头中的谓词继续使用受限表达式边界，复杂谓词用括号包裹。
 
-声明体前的表达式使用 `HeaderExpr`，外层不消费裸记录、块或控制表达式；括号、调用和泛型实参内部恢复完整 `Expr`。例如 `fn f() -> (if p { A } else { B }) { x }`。层级仍使用封闭文法。
+声明体前的 `HeaderExpr` 与定义头判断的 `HeaderTargetExpr` 在外层都不消费裸记录、块或控制表达式。后者另有限制，见 [G-relations](#g-relations)。括号、调用和泛型实参内部恢复完整 `Expr`，例如 `fn f() -> (if p { A } else { B }) { x }`。层级仍使用封闭文法。
 
 ### G-tuples
 

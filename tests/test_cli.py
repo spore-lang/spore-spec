@@ -10,6 +10,7 @@ from spore_spec.catalog import digest_files, grammar_digest, load_cases
 from spore_spec.cli import spec as spec_cli
 from spore_spec.cli.conform import app as conform_app
 from spore_spec.cli.spec import app as spec_app
+from spore_spec.models import CaseSpec
 from spore_spec.ohm import node_command, parse_file
 
 runner = CliRunner()
@@ -19,6 +20,38 @@ def test_spec_check_missing_ohm_is_usage_error(monkeypatch) -> None:
     monkeypatch.setenv("NODE_BIN", "/nonexistent/node")
     result = runner.invoke(spec_app, ["check"])
     assert result.exit_code == 2
+
+
+def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) -> None:
+    path = tmp_path / "module.sp"
+    for source, code, detail in [
+        ("type A where A: Type;", 0, "ok"),
+        ("type A: B <: C;", 1, "syntax error"),
+        ("type A where B <: A;", 1, "E_WHERE_SUBJECT [13, 14)"),
+        ("type A where A: External;", 3, "E_HEADER_UNKNOWN"),
+    ]:
+        path.write_text(source, encoding="utf-8")
+        result = runner.invoke(spec_app, ["check-headers", str(path)])
+        assert result.exit_code == code, result.output
+        assert detail in result.output
+
+
+def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "bad.sp"
+    spec = CaseSpec(id="bad", stop="static/reject", sources=(path,), rules=("S-where",))
+    monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], [spec]))
+    monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
+    for source, code, detail in [
+        ("type A where Other <: A;", 0, "rejected"),
+        ("type A where A: Type;", 1, "expected rejected, got ok"),
+        ("type A where A: External;", 1, "E_HEADER_UNKNOWN"),
+        ("type A where ;", 1, "syntax error"),
+    ]:
+        path.write_text(source, encoding="utf-8")
+        result = runner.invoke(spec_app, ["check"])
+        assert result.exit_code == code, result.output
+        assert "headers" in result.output
+        assert detail in result.output
 
 
 def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:

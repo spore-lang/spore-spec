@@ -274,6 +274,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-where"
+layer = "static"
+status = "checked"
+
+[[rule]]
 id = "S-parameter-constraints"
 layer = "static"
 status = "documented"

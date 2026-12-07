@@ -76,19 +76,15 @@ S-inductive、文法和案例已统一为 type／case，重复 cases 块改为�
 
 2026-11-14 的设计讨论确定：类型定义统一采用 `type SubMessage: C { ... }` 的形态。C 表示 SubMessage 作为项所归属的类型，类型定义中的 static 提供满足 C 要求的实际 field 值；该位置不表示宇宙层级，宇宙层级由推断得到。SubMessage 自己的数据实例字段与这份类型项结构的字段值分别检查；`SubMessage: C` 不推出 `SubMessage <: C`，也不推出 SubMessage 的数据实例属于 C。
 
-2026-11-15 曾把 `Message1 <: Message` 写成既有类型之间的独立 `impl` 条目。2026-12-06 取代该写法：`:`、`<:` 与 `:>` 都写在 `type`／`case` 定义头，可重复并用逗号列出多个目标；`impl` 恢复为普通名字。关系仍须在定义点核验完整性与路径一致性，不能以裸声明充当公设。`Child <: Parent` 在定义 Child 时并入父 field；`Parent :> Existing` 不能给已有类型补加必填 field。cases 的所属注入与泛型参数界限继续保留。
+2026-12-06 确定 `type`／`case` 定义头最多保留一条简写判断。多条判断由 `where` 引入，每条都写明主语。例如 `type A: B <: C` 容易让人把 B 读成后半段的主语，现写作 `type A where A: B, A <: C`。同类多目标也逐条写出，如 `type A where A: B, A: C`。参数约束是实例化的前提，当前类型项的归属及子类型关系由定义满足。见 [G-relations](syntax.md#g-relations) 和 [S-parameter-constraints](semantics.md#s-parameter-constraints)。
 
-类型的宇宙层级由推断检查；额外结构归属保留在冒号后。宇宙层级推断仍须满足层级约束；本次决定不等于取消宇宙检查或将所有类型放在同一层级。
+显式宇宙归属可放在名字后或 `where` 中。例如 `type A: Type@<1> where A: B` 同时检查类型形成的层级与结构归属。省略宇宙归属时仍按形成规则推断层级。
 
 类型位置按表达式本身的宇宙归属检查：`x: A` 中的 A 须是类型，例如具有 `A: Type`（层级由推断确定）。是否直接由 type 声明引入、经别名引用、由函数返回或从字段取得，不另设准入条件。只有 `A: C` 且 C 属于某个宇宙，不足以推出 A 本身属于该宇宙；结构归属与宇宙归属分别核验。
 
 `static info: MessageInfo = MessageInfo { name: "文本消息" };` 与 `type Message1: MessageInfo { static name: String = "文本消息"; field content: String; }` 是独立定义。前者构造 MessageInfo 的普通项，后者定义 Message1 类型及其结构归属，字段同值不建立两者的类型身份关系。若 `info.target` 本身是类型，`static n: info.target = 42;` 按该类型检查初值即可；普通字段选择不需要另行引入载体转换，也不把 `n: info` 自动解释成 `n: info.target`。是否可用 info 本身作注解，仍只由 info 本身的宇宙归属判断。
 
-迁移还须明确以下边界，不能由声明拼写自行补出答案：
-
-- 无附加结构要求的类型，以及契约类型自身，使用什么基础归属或省略形式。
-- 定义时提供 static 与目标默认值、已有 `F: C { ... };` 归属补全形式如何衔接；不能把新声明的初始归属义务默认为已完成。
-- 类型族自身与应用后的类型项如何分别声明归属；现有逐实例化与族级归属的区别不能仅因统一声明头而合并。索引分支的关系入口须与统一 type／case 迁移共同确定。
+无附加要求的类型可以直接写 `type A;`。`type F[T] where F[T]: C` 检查每个合法应用的结构，整个族的归属另写 `F: C { ... };`。已有成员和目标默认值的核验见 [S-membership-completion](semantics.md#s-membership-completion)。索引分支的核心展开仍待形式化。
 
 ## 模式显式绑定的迁移与成员观察
 
@@ -130,6 +126,6 @@ property 的独立声明拼写、缓存、展开和效果规则仍须确定；�
 
 ## 定义头子类型
 
-2026-11-15 曾把子类型写成独立的 `impl A <: B;`。2026-12-06 取代该决定：关系只写在 `type` 或 `case` 的定义头，`impl` 恢复为普通名字。`:`、`<:` 和 `:>` 都可以重复，并用逗号列出多个目标。`Child <: Parent` 在定义 Child 时并入父 field；`Parent :> Existing` 不能给已有类型补加必填 field。
+2026-11-15 曾把子类型写成独立的 `impl A <: B;`。2026-12-06 确定关系写在 `type` 或 `case` 的定义头，`impl` 恢复为普通名字。多条关系使用[显式主语的 where 列表](#类型项归属与定义头关系声明)。`Child <: Parent` 在定义 Child 时并入父 field。`Parent :> Existing` 要求 Existing 已有的布局足以满足 Parent。
 
-内核采用 coercive elaboration。源类型和期望类型都确定且定义不相等时插入 `coerce_{S <: T}`，统一只求解相等。变型由 field 与分支中的出现位置推断，包括递归归纳容器；递归 coercion 只有命题级 η。参数界限、关系命题和 case 索引仍使用 `<:`／`:>`。归属补全 `F: C { ... };` 维持现状，但不能补子类型。文法、正文和案例已同步，静态规则仍是 documented，不据此宣称已经实现类型检查器。
+内核采用 coercive elaboration。源类型和期望类型都确定且定义不相等时插入 `coerce_{S <: T}`，统一只求解相等。变型由 field 与分支中的出现位置推断，包括递归归纳容器；递归 coercion 只有命题级 η。参数界限、关系命题和 case 索引仍使用 `<:`／`:>`。归属补全 `F: C { ... };` 维持现状，但不能补子类型。套件已覆盖 [S-where](semantics.md#s-where) 的[本地声明头检查](conformance/README.md#声明头检查)，完整的变型推断与 coercion 仍待实现。

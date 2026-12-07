@@ -11,7 +11,21 @@
 | [evidence/](evidence/) | 与预期一致的观察记录 |
 | [progress/](progress/) | 各实现对设计示例的四层进度基线 |
 
-`spore-spec check` 验证案例形状、文法、CST 金树、结构对和示例语法；`spore-conform` 列出案例、判定观察、录入证据及比较进度。测试套件自身的代码放在仓库根目录的 `tests/`。
+`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头和示例语法。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
+
+## 声明头检查
+
+`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
+
+可以单独检查一个模块。
+
+```bash
+uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
+```
+
+检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。
+
+`ok` 只表示通过上述检查。检查器不推断省略的实参，不验证函数体、初值、证明或完整的宇宙形成条件。外部目标、需要计算的索引和无法判定的关系会报告 `unknown`。诊断中的 `[start, end)` 为从零开始的 UTF-8 字节区间。退出码 `0` 表示通过，`1` 表示语法或声明头被拒绝，`2` 表示参数或工具错误，`3` 表示 `unknown`。
 
 ## 接入一个实现
 

@@ -37,6 +37,7 @@ mise run test
 
 ```bash
 uv run --frozen spore-spec check
+uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
 uv run --frozen spore-conform list --json
 uv run --frozen spore-conform check
 ```
@@ -45,7 +46,9 @@ uv run --frozen spore-conform check
 
 ## 当前验证边界
 
-语法套件检查接受与拒绝、CST 金树、结构对和导览中的完整模块。Lab 的设计示例通过显式指定目录检查：`uv run --frozen spore-spec check --examples ../spore-lab/examples`。静态与动态语义由正文规定，套件对照实现提供的类型、值和失败观察；规则尚未形式化为参考检查器。
+`spore-spec check` 检查语法接受与拒绝、CST 金树、结构对和导览中的完整模块，并对标记 [S-where](spec/semantics.md#s-where) 的静态案例单独核验声明头。`spore-spec check-headers FILE` 可直接检查单个文件。检查范围和退出码见[套件指南](spec/conformance/README.md#声明头检查)。
+
+`uv run --frozen spore-spec check --examples ../spore-lab/examples` 只检查外部示例的语法。静态与动态语义由正文规定，套件对照实现提供的类型、值和失败观察。
 
 证据与实现进度目前尚未录入。检查通过表示仓库内部检查通过，不表示已有实现符合完整规范，也不表示示例中的证明已经验证。
 
