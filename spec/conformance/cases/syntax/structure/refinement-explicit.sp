@@ -1,1 +1,1 @@
-static T = A when 47 = self;
+static T = A when (47 = self);

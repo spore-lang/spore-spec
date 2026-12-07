@@ -166,9 +166,12 @@ type Ready <: Display {
 
 ### G-refinement-condition
 
-`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 是[二分匹配](#g-if-match-subject)的单个条件，可以写 `P = e` 或省略模式写 `e`。逗号留给外围列表。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。
+`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[二分匹配](#g-if-match-subject)的一个条件，逗号留给外围列表。
 
-显式条件优先。若 `when` 后是完整模式、`=` 和主语，则这个 `=` 属于条件。例如 `static x: Int when 47 = self = 47;` 的初值是最后的 `47`。如需将同时能读作模式的表达式用作裸条件并紧接初值，给整个类型加括号，如 `static x: (Int when Flag.On {}) = 47;`。模式的绑定只在匹配成功臂内有效，不能带到初值或外围声明。展开规则见 [S-refinement](semantics.md#s-refinement)。
+- 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。
+- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。P 中的绑定限制见 [S-refinement](semantics.md#s-refinement)。
+
+在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
 
 ### G-tuples
 

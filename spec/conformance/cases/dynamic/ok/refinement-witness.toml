@@ -1,0 +1,11 @@
+rules = ["S-refinement", "S-refinement-pattern", "S-match"]
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "12"
+
+[[binding]]
+name = "second"
+type = "Int"
+value = "99"

@@ -62,6 +62,8 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 `lowerRefinement(node, facts)` 接受带 `Refinement` 的表达式，要求原主语也具备 `pure` 和 `total`。若基础类型表达式的 `denotes` 已给出，则保留其展开别名后的类型身份。它与二分条件共用展开，成功和失败分支分别引用标准库的 `Unit` 与 `Empty`。`lowerPattern(pattern, facts)` 可单独用于普通匹配。要观察精化值，给具体子模式提供规范化的期望类型 `expected`，精化层以 `{ kind: "Refined", base }` 表示，记录模式另给已经解析的构造头类型 `head`。同一类型实例使用同一对象。例子见[条件测试](syntax/conditions.test.mjs)。这些接口演示给定判断后的展开，完整的分支证据推导仍须由类型检查器实现。
 
+`lowerRefinementGap(pattern, facts)` 展示[精化覆盖](spec/semantics.md#s-refinement-coverage)的最后一步。调用方提供未覆盖的基础模式、该位置的精化类型 `expected` 和在该分支上下文中归约过的 `validType`。只有标准库 `Empty` 可以触发空消去。接口不负责枚举缺口或计算类型的正规形。
+
 Python 的 `catalog` 加载规则和案例，`syntax` 组织语法与声明头检查，`conformance` 判定与保存实现观察。CLI 组织参数和报告。Node CST 桥接器与声明头检查器位于 `syntax/`，自定义静态分析与变异测试配置位于 `.config/`。
 
 工具行为改动应有对应的回归测试，尤其是观察判定和进度写入；测试应检查结果与文件状态。文档导航使用离线链接检查，避免用测试固定标题措辞或章节顺序。

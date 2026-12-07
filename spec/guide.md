@@ -234,7 +234,7 @@ fn byte_range(x: Int) -> Bool {
     if x >= 0, x < 256 { true } else { false }
 }
 static Byte = Int when byte_range(self);
-static Slash = Byte when 47 = self;
+static Slash = Byte when (47 = self);
 
 fn byte_or_zero(x: Int) -> Byte {
     if byte_range(x) { x } else { 0 }
@@ -246,7 +246,24 @@ fn is_slash(b: Byte) -> Bool {
 
 在成功分支里，x 仍是 `Int`。返回位置期望 `Byte`，刚才成功的匹配为同一个 x 提供了证据。失败分支的 `0` 本身就能通过范围检查。`47` 可以直接匹配 b 的基础值，若要把 b 传给接收 `Int` 的函数则写 `b.value`。
 
-条件须纯且可证明终止。证据类型在成功时归约为 `Unit`，失败时归约为 `Empty`。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。详见[精化与模式](semantics.md#s-refinement)。
+显式条件用括号标出范围。`static x: Int when (47 = self) = 47;` 中的第一个 `47` 是模式，最后一个是初值。精化模式里不能用 `let` 绑定名字。要取出字段，在普通 `match` 的成功臂中绑定即可。
+
+条件须纯且可证明终止。证据类型在成功时归约为 `Unit`，失败时归约为 `Empty`。这个区别也能帮助检查下面的 `head`。
+
+```spore
+type List[A: Type] {
+    cases {
+        pub case End;
+        pub case Item { pub field value: A; pub field rest: List[A]; }
+    }
+}
+static NonEmpty = List[Int] when (List[Int].Item { ... } = self);
+fn head(xs: NonEmpty) -> Int {
+    match xs { List[Int].Item { value: let x, rest: _ } => x }
+}
+```
+
+假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。因此可以通过空类型消去排除这一情形。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。字段 `.valid` 直接给出 `P(value)` 的项。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
 
 ## 7. 路径与边界：读懂已确定的立方表面
 

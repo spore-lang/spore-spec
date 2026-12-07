@@ -502,9 +502,9 @@ u \/ (u + 1)                 = u + 1
 
 #### S-refinement
 
-对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `value: A` 及 `valid: () -> P(value)`。P 可以携带任意数据。用 `.value` 显式取得基础值，用 `.valid()` 取证据。没有全局子类型关系、隐式投影或精化间的自动弱化。普通同名记录不获得这里的特殊模式规则。
+对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `value: A` 及 `valid: P(value)`。用 `.value` 显式取得基础值，用 `.valid` 直接取证据。P 可以携带任意数据，只有选择了函数族才需要调用该字段，例如 `Refined[Int, x => (() -> Int)]`。没有全局子类型关系、隐式投影或精化间的自动弱化。普通同名记录不获得这里的特殊模式规则。
 
-`A when C` 在新绑定 `self: A` 下检查[单个条件](syntax.md#g-refinement-condition) C。对 `P = e` 直接检查模式，对裸 e 按 e 的静态类型查询[默认匹配](#s-default-match)，包括其中的委托和局部 `self`。条件涉及的全部计算都须纯且可证明终止，包括原主语、模式中的计算和委托链。保留各自绑定身份，不能用文本替换捕获外层名字。
+`A when C` 在新绑定 `self: A` 下检查[单个条件](syntax.md#g-refinement-condition) C。对 `(p = e)` 直接检查模式，对裸 e 按 e 的静态类型查询[默认匹配](#s-default-match)，包括其中的委托和局部 `self`。精化模式 p 在任何深度都不得以 `let` 引入绑定。e 内的普通匹配仍可在自己的分支中绑定名字。条件涉及的全部计算都须纯且可证明终止，包括原主语、模式中的计算和委托链。保留各自绑定身份，不能用文本替换捕获外层名字。
 
 设展开后的主语为 s、模式为 p，保留展开引入的局部绑定。以下 `Holds` 只是规范记号，两个分支引用标准库的类型。
 
@@ -513,13 +513,13 @@ Holds(C) = match s { p => builtin.Unit, _ => builtin.Empty }
 A when C = builtin.Refined[A, self => Holds(C)]
 ```
 
-匹配成功时证据类型归约为 `Unit`，确定失败时归约为 `Empty`。尚不能决定的匹配保持中性。模式绑定仅进入成功臂，不能从证据中取出模式的字段。类型族直接写成 `Refined[A, P]`，`when` 不隐式调用 P。旧的布尔条件路径 `b ~= true` 与匹配所得的类型没有定义相等规则。
+匹配成功时证据类型归约为 `Unit`，确定失败时归约为 `Empty`。尚不能决定的匹配保持中性。类型族直接写成 `Refined[A, P]`，`when` 不隐式调用 P。旧的布尔条件路径 `b ~= true` 与匹配所得的类型没有定义相等规则。
 
-固定 A 和 P 时，`value` 相等不足以使不同的 `valid` 定义相等。构造记录之间的路径时须先沿基础路径对齐证据类型，再给出证据之间的路径。对于 `when`，可按同一次匹配在两个分支分别证明证据类型满足 `builtin.Subsingleton`，并对 `valid` 使用函数外延性。这个推理不适用于任意 P，也不引入定义级证明无关性。
+固定 A 和 P 时，`value` 相等不足以使不同的 `valid` 定义相等。构造记录之间的路径时须先沿基础路径对齐证据类型，再给出证据之间的路径。对于 `when`，可按同一次匹配在两个分支分别证明证据类型满足 `builtin.Subsingleton`。此性质不引入定义级证明无关性，也不单独授权擦除。擦除还须证明保留程序的可观察行为。例如 `Refined[Int, x => Int]` 的两个值即使基础整数相同，程序仍可读出不同的 `.valid`。
 
 #### S-refinement-intro
 
-显式构造检查两个字段，错误证明、缺少字段和未解洞均拒绝。检查一个基础项 t 时，若期望类型已经确定为 `Refined[A, P]`，且 t 可按 A 检查，则把 t 绑定一次为 x。仅在 `P(x)` 定义归约到 `Unit` 或有来自当前成功臂、类型与 `P(x)` 定义相等的匹配证据 h 时，允许补出 `{ value: x, valid: () => h }`，前一种情形取 `h = ()`。原本已满足期望类型的项直接使用。不从期望未知的项猜测精化，不通过试运行、截断或运行时失败补证据。
+显式构造检查两个字段，错误证明、缺少字段和未解洞均拒绝。检查一个基础项 t 时，若期望类型已经确定为 `Refined[A, P]`，且 t 可按 A 检查，则把 t 绑定一次为 x。仅在 `P(x)` 定义归约到 `Unit` 或有来自当前成功臂、类型与 `P(x)` 定义相等的匹配证据 h 时，允许补出 `{ value: x, valid: h }`，前一种情形取 `h = ()`。原本已满足期望类型的项直接使用。不从期望未知的项猜测精化，不通过试运行、截断或运行时失败补证据。
 
 对稳定的主语 s，成功臂可用依赖消去导出 `h: Holds(p = s)`。将证据目标放进匹配动机，匹配 p 的分支中该目标化为 `Unit`，用 `()` 构造。只允许使用能由该消去推出的证据，不凭源码相似假定相等。例如 `if byte_range(x)` 成功时可把 x 检查为 `Int when byte_range(self)`，不能据此包装另一个 y。x 的推断类型仍为 `Int`。
 
@@ -531,9 +531,15 @@ A when C = builtin.Refined[A, self => Holds(C)]
 
 1. `_` 匹配整个 R，`let x` 绑定整个 R。显式指向当前 R 的记录模式照常检查，可以直接匹配 `value` 和 `valid`。
 2. 其余数字、元组和构造模式 p 按 `R { value: p, valid: _ }` 检查。在 A 上递归检查 p，包括嵌套精化和结构内的子模式。只沿标准库精化记录的公开 `value` 字段下降。基础视图不允许的模式仍然拒绝。
-3. 对展开后的模式做通常的穷尽性和顺序检查。不能单凭精化条件假定有限个整数字面量穷尽，也不能通过这条规则继承 A 的默认匹配。观察基础值不调用 `valid()`，不重跑条件。
+3. 对展开后的模式按源码顺序做[覆盖检查](#s-refinement-coverage)。精化不继承 A 的默认匹配。观察基础值只检查 `value`，不重跑条件。
 
-因此 [os.Path.is_absolute](stdlib/os.sp) 的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when 47 = self` 使用相同的观察。
+因此 [os.Path.is_absolute](stdlib/os.sp) 的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
+
+#### S-refinement-coverage
+
+先按 [S-match](#s-match) 对展开后的模式做普通覆盖检查。对于每个未覆盖的情形，在该分支的上下文中用已知的构造子、字段和索引实例化 `value`。若此时 `valid` 的类型 `P(value)` 可定义归约为 `builtin.Empty`，则可将该情形补成 `R { value: p, valid: let h } => match h {}`。这里 p 表示未覆盖的基础模式，h 是新鲜绑定。已有臂的优先顺序保持不变。
+
+例如 [非空列表](conformance/cases/static/accept/refinement-coverage.sp) 的 `Item` 臂已经覆盖所有非空情形。剩下的 `End` 使条件匹配确定失败，故可用存储的空类型证据消去该分支。所有缺口都必须分别排除。若证据类型仍然中性、归约为 `Unit` 或只是可以证明与 `Empty` 等价，此规则均不能排除该情形。不得凭条件文字推断整数范围，也不得靠运行时断言补齐覆盖。
 
 ## 动态语义
 

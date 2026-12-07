@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createParser } from "./cst.mjs";
-import { defaultMatch, lowerConditional, lowerPattern, lowerRefinement } from "./conditions.mjs";
+import {
+  defaultMatch,
+  lowerConditional,
+  lowerPattern,
+  lowerRefinement,
+  lowerRefinementGap,
+} from "./conditions.mjs";
 
 const read = (file) => readFileSync(new URL("../spec/" + file, import.meta.url), "utf8");
 const parser = createParser(read("grammar/spore.ohm"));
@@ -20,12 +26,84 @@ function find(node, kind) {
   }
 }
 const textOf = (source, node) => Buffer.from(source).subarray(node.start, node.end).toString();
-const typeName = (type) => find(find(type, "TypeBinder"), "ident").text;
 const builtin = read("stdlib/builtin.sp");
-const bool = parse(builtin)
+const builtinTypes = parse(builtin)
   .sourceTree()
   .children.map((item) => find(item, "TypeDecl"))
-  .find((item) => item && typeName(item) === "Bool");
+  .filter(Boolean);
+const builtinType = (name) =>
+  builtinTypes.find((item) =>
+    find(item, "TypeBinder").children.some((part) => part.kind === "ident" && part.text === name),
+  );
+const bool = builtinType("Bool");
+
+test("Refined stores a direct dependent witness, including data and explicitly delayed families", () => {
+  const fields = find(builtinType("Refined"), "ScopeBody")
+    .children.map((part) => find(part, "InstanceField"))
+    .filter(Boolean);
+  assert.deepEqual(
+    fields.map((field) => find(field, "ident").text),
+    ["value", "valid"],
+  );
+  const witness = fields[1].children.at(-2);
+  assert.equal(find(witness, "FunctionType"), undefined);
+  assert.equal(find(witness, "ident").text, "P");
+  assert.equal(find(find(witness, "StructuralTrailer_call"), "ident").text, "value");
+  const data = parse(example("static/accept/refinement-family")).sourceTree();
+  const delayed = parse(example("static/accept/refinement-delayed-family")).sourceTree();
+  assert.equal(find(data.children.at(-1), "StructuralTrailer_call"), undefined);
+  assert.ok(find(delayed.children.at(-1), "StructuralTrailer_call"));
+});
+
+test("when rejects bindings in its pattern, not in expressions or ordinary control flow", () => {
+  for (const file of ["refinement-binds", "refinement-binds-nested"]) {
+    const source = example("static/reject/" + file);
+    const parsed = parse(source);
+    const [issue] = parsed.headers().diagnostics;
+    assert.equal(issue.code, "E_REFINEMENT_BINDING");
+    assert.equal(textOf(source, issue), "let n");
+    const expr = find(parsed.sourceTree(), "Expr");
+    assert.throws(() => lowerRefinement(expr, new Map()), { code: issue.code });
+  }
+  const nested = parse(`static T = Int when (0 = match self { let n => n });
+    fn f(x: Int) { if let y = x { y } else { 0 } }`);
+  assert.deepEqual(nested.headers().diagnostics, []);
+  const expr = find(nested.sourceTree(), "Expr");
+  const subject = find(expr, "Condition_match").children.at(-1);
+  const refined = lowerRefinement(expr, new Map([[subject, { pure: true, total: true }]]));
+  assert.equal(refined.predicate.subject, subject);
+});
+
+test("a residual case can be closed only by eliminating its own Empty witness", () => {
+  const tree = parse(example("static/accept/refinement-coverage")).sourceTree();
+  const expr = find(tree, "Expr");
+  const [item, , subject] = find(expr, "Condition_match").children;
+  const facts = new Map([[subject, { pure: true, total: true }]]);
+  const nonEmpty = lowerRefinement(expr, facts);
+  const [yes, no] = nonEmpty.predicate.arms;
+  const end = find(
+    parse("fn f(xs: List[Int]) { match xs { List[Int].End {} => 0 } }").sourceTree(),
+    "Pattern_record",
+  );
+  // After splitting on End the Item pattern fails, so P(End) reduces to Empty.
+  facts.set(end, { expected: nonEmpty, validType: no.body });
+  const arm = lowerRefinementGap(end, facts);
+  assert.equal(arm.pattern.fields.value, end);
+  assert.equal(arm.body.subject.binder, arm.pattern.fields.valid);
+  assert.equal(arm.body.kind, "Match");
+  assert.deepEqual(arm.body.arms, []);
+  for (const validType of [
+    yes.body,
+    nonEmpty.predicate,
+    { kind: "TypeDecl", name: "Empty" },
+    undefined,
+  ]) {
+    facts.set(item, { expected: nonEmpty, validType });
+    assert.throws(() => lowerRefinementGap(item, facts), { code: "E_MATCH_COVERAGE" });
+  }
+  facts.set(end, { expected: nonEmpty.base, validType: no.body });
+  assert.throws(() => lowerRefinementGap(end, facts), { code: "E_MATCH_COVERAGE" });
+});
 
 test("os.Byte uses the library Bool rule and lifts only the Item.value pattern", () => {
   const source = read("stdlib/os.sp");
@@ -83,7 +161,7 @@ test("when and if share projections but only type formation requires a total ori
 });
 
 test("explicit when bypasses defaults and requires purity and termination even with a pattern", () => {
-  const expr = find(parse("static Slash = Byte when 47 = self;").sourceTree(), "Expr");
+  const expr = find(parse("static Slash = Byte when (47 = self);").sourceTree(), "Expr");
   const [pattern, , subject] = find(expr, "Condition_match").children;
   const byte = { kind: "Refined", base: { kind: "Int" } };
   const facts = new Map([

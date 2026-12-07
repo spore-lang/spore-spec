@@ -1,1 +1,1 @@
-static Slash = Int when 47 = ;
+static Slash = Int when (47 = );

@@ -1,4 +1,4 @@
-import { defaultMatch } from "./conditions.mjs";
+import { defaultMatch, refinementCondition } from "./conditions.mjs";
 
 // Local declaration checks on the source tree. Keep binder identity and byte ranges,
 // including when two scopes use the same spelling.
@@ -228,6 +228,7 @@ function collect(root, reject) {
       }
       return;
     }
+    if (node.kind === "Refinement") refinementCondition(node, reject);
     if (node.kind === "WhereSubject") return;
     if (["FnDecl", "MethodDecl", "Lambda"].includes(node.kind)) {
       env = new Map(env);

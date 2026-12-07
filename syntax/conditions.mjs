@@ -33,6 +33,15 @@ export function defaultMatch(declaration, report = fail) {
   return { pattern, expression };
 }
 
+export function refinementCondition(refinement, report = fail) {
+  const clause = refinement.children[1];
+  if (clause.kind === "Condition_default") return clause;
+  const condition = clause.children[1]; // (pattern = subject)
+  const binding = bindingIn(condition.children[0]);
+  if (binding) report(binding, "E_REFINEMENT_BINDING", "a when pattern cannot bind names");
+  return condition;
+}
+
 // The caller supplies a finite map keyed by checked expression occurrences.
 // type is the canonical instantiated declaration, with aliases already unfolded.
 // Only calculations introduced by a rule need both pure and total judgments.
@@ -101,6 +110,19 @@ export function lowerPattern(pattern, facts) {
   );
 }
 
+// The coverage checker supplies one residual base pattern and the normal form
+// of P(value) in that branch. The fresh binder refers to the stored witness.
+export function lowerRefinementGap(pattern, facts) {
+  const { expected, validType } = facts.get(pattern) ?? {};
+  if (expected?.kind !== "Refined" || validType?.kind !== "Builtin" || validType.name !== "Empty")
+    fail(pattern, "E_MATCH_COVERAGE", "missing case has no definitionally empty witness type");
+  const valid = { kind: "Pattern_binding" };
+  return {
+    pattern: { kind: "RecordPattern", type: expected, fields: { value: pattern, valid } },
+    body: { kind: "Match", subject: { kind: "Reference", binder: valid }, arms: [] },
+  };
+}
+
 function binaryMatch({ subject, pattern, owner }, success, failure, facts) {
   return {
     kind: "Match",
@@ -118,7 +140,7 @@ function binaryMatch({ subject, pattern, owner }, success, failure, facts) {
 export function lowerRefinement(node, facts) {
   const [base, refinement] = node.children;
   if (refinement?.kind !== "Refinement") throw new TypeError("expected a refinement expression");
-  const condition = refinement.children[1];
+  const condition = refinementCondition(refinement);
   const subject = condition.children.at(-1);
   const checked = facts.get(subject);
   if (checked?.pure !== true || checked.total !== true) {

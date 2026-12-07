@@ -12,7 +12,7 @@ pub fn@<v> Empty.ind(C: Empty -> Type@<v>, x: Empty) -> C(x) {
 
 pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
     pub field value: A;
-    pub field valid: () -> P(value);
+    pub field valid: P(value);
 }
 
 pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {

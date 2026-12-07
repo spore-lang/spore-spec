@@ -369,6 +369,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-refinement-coverage"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-path"
 layer = "static"
 status = "documented"
