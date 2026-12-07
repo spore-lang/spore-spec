@@ -127,12 +127,14 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `builtin.compose(p, q)` / `builtin.J(C, base, p)` | 路径拼接与路径归纳 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
-| `A when P` | `Refined[A, P]`，保留基础值和 `Type` 中的证据 |
+| `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |
+| `A when p = e` | 显式指定模式，如 `Int when 47 = self` |
+| `Refined[A, P]` | 保存 `value: A` 和 `valid: () -> P(value)`，允许任意类型族 P |
 
 全语言统一使用 `Type@<u>` 与 `Path`（`~=`），不再区分 `Prop` 或 `Eq`。`~=` 固定表示路径类型；`==` 作为普通中缀运算符解析。
 
 相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开 field 和分支，不比较 method。同端点的两条路径不自动定义相等；给出 `builtin.UniquePath` 后可以通过 `builtin.squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `builtin.refl`。
 
-`Int when self > 0` 的 Bool 条件展开为 `(self > 0) ~= true`。构造须提供有效证明，使用 `.value` 显式取得基础值。精化不自动登记全局子类型或隐式弱化。
+`when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查构造时可复用成功臂中的同一份证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在表达式中取整数仍须写 `b.value`。[精化规则](semantics.md#s-refinement)
 
 维度不是普通值。`@<u>` 指定层级，`@i` 投射维度，`X@<0>@1` 先实例化再投射；边界属于维度 binder。完整维度规则见[结构维度](dimensions.md)，剩余内核工作见[证明系统目标](proof-goals.md)。

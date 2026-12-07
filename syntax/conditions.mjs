@@ -1,4 +1,4 @@
-// S-default-match and S-if over sourceTree() nodes. Keep references to the
+// S-default-match, S-if and S-refinement over sourceTree() nodes. Keep references to the
 // resolved source occurrences: never splice the text of a subject or a branch.
 function fail(node, code, message) {
   throw Object.assign(new Error(message), { code, start: node.start, end: node.end });
@@ -63,6 +63,76 @@ function expand(condition, facts) {
   }
 }
 
+// Expected types are canonical. A Refined descriptor points to its base, and
+// a record head resolves to a particular type, regardless of its spelling.
+// Only visit pattern positions: constructor arguments may contain expressions.
+export function lowerPattern(pattern, facts) {
+  if (pattern.kind === "Pattern_binding" || pattern.kind === "underscore") return pattern;
+  let result = pattern;
+  if (pattern.kind.startsWith("Pattern") && pattern.children) {
+    const children = pattern.children.map((child, index) =>
+      pattern.kind === "Pattern_record" && index === 0 ? child : lowerPattern(child, facts),
+    );
+    if (children.some((child, i) => child !== pattern.children[i]))
+      result = { ...pattern, children };
+  }
+  // Groups and field lists carry no separate observation.
+  if (
+    !["numberLiteral", "Pattern_record", "Pattern_tuple", "Pattern_emptyTuple"].includes(
+      pattern.kind,
+    )
+  )
+    return result;
+  const { expected, head } = facts.get(pattern) ?? {};
+  const layers = [];
+  for (let type = expected; type?.kind === "Refined" && type !== head; type = type.base) {
+    if (pattern.kind === "Pattern_record" && !head)
+      fail(pattern, "E_MATCH_HEAD", "a refined record pattern needs a resolved head");
+    if (layers.includes(type)) fail(pattern, "E_MATCH_CYCLE", "cyclic refinement view");
+    layers.push(type);
+  }
+  return layers.reduceRight(
+    (value, type) => ({
+      kind: "RecordPattern",
+      type,
+      fields: { value, valid: { kind: "Pattern_wildcard" } },
+    }),
+    result,
+  );
+}
+
+function binaryMatch({ subject, pattern, owner }, success, failure, facts) {
+  return {
+    kind: "Match",
+    subject,
+    arms: [
+      { pattern: lowerPattern(pattern, facts), owner, body: success },
+      { pattern: { kind: "Pattern_wildcard" }, body: failure },
+    ],
+  };
+}
+
+// Refined[A, self => Holds(C)]. The source refinement owns self; bindings
+// inside a default match keep their own receivers. Unit and Empty are fixed
+// library references, not names looked up at the point of use.
+export function lowerRefinement(node, facts) {
+  const [base, refinement] = node.children;
+  if (refinement?.kind !== "Refinement") throw new TypeError("expected a refinement expression");
+  const condition = refinement.children[1];
+  const subject = condition.children.at(-1);
+  const checked = facts.get(subject);
+  if (checked?.pure !== true || checked.total !== true) {
+    fail(subject, "E_REFINEMENT_TOTAL", "a refinement subject must be pure and provably total");
+  }
+  const predicate = binaryMatch(
+    expand(condition, facts),
+    { kind: "Builtin", name: "Unit" },
+    { kind: "Builtin", name: "Empty" },
+    facts,
+  );
+  return { kind: "Refined", base: facts.get(base)?.denotes ?? base, binder: refinement, predicate };
+}
+
 // Lower one binary expression. Arms retain their original lexical identities,
 // including the single shared failure continuation outside all success scopes.
 export function lowerConditional(node, facts) {
@@ -72,15 +142,5 @@ export function lowerConditional(node, facts) {
   const fallback = node.children.at(-1);
   const failure = fallback.kind === "IfExpr" ? lowerConditional(fallback, facts) : fallback;
   const success = node.children.at(-3);
-  return steps.reduceRight(
-    (body, { subject, pattern, owner }) => ({
-      kind: "Match",
-      subject,
-      arms: [
-        { pattern, owner, body },
-        { pattern: { kind: "Pattern_wildcard" }, body: failure },
-      ],
-    }),
-    success,
-  );
+  return steps.reduceRight((body, step) => binaryMatch(step, body, failure, facts), success);
 }

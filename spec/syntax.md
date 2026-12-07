@@ -162,9 +162,13 @@ type Ready <: Display {
 
 类型注解、绑定初值、泛型实参与项共享 `Expr`。`static X = n + 1;` 是普通容器侧绑定，名字大写不表示其结果是类型。`F[n + 1]`、`F["x"]`、`F[R { x: 1 }.x]` 可以直接组合。
 
-`Base when predicate` 是表达式层的精化形式，例如 `static Positive = Int when self > 0;`，也可放入注解、泛型实参或括号。`when` 低于箭头和中缀，作用于此前的完整表达式；要只精化返回类型，写 `A -> (B when predicate)`。声明头中的谓词继续使用受限表达式边界，复杂谓词用括号包裹。
-
 声明体前的 `HeaderExpr` 与定义头判断的 `HeaderTargetExpr` 在外层都不消费裸记录、块或控制表达式。后者另有限制，见 [G-relations](#g-relations)。括号、调用和泛型实参内部恢复完整 `Expr`，例如 `fn f() -> (if p { A } else { B }) { x }`。层级仍使用封闭文法。
+
+### G-refinement-condition
+
+`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 是[二分匹配](#g-if-match-subject)的单个条件，可以写 `P = e` 或省略模式写 `e`。逗号留给外围列表。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。
+
+显式条件优先。若 `when` 后是完整模式、`=` 和主语，则这个 `=` 属于条件。例如 `static x: Int when 47 = self = 47;` 的初值是最后的 `47`。如需将同时能读作模式的表达式用作裸条件并紧接初值，给整个类型加括号，如 `static x: (Int when Flag.On {}) = 47;`。模式的绑定只在匹配成功臂内有效，不能带到初值或外围声明。展开规则见 [S-refinement](semantics.md#s-refinement)。
 
 ### G-tuples
 

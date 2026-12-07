@@ -25,6 +25,8 @@
 
 `Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。源码仅用 `primitive fn` 登记 `transport`、`transport_refl`、`J` 与 `J_refl`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 `Bool`、`false`、`true` 对应本模块的公开定义。`Bool` 用 `match Bool.True {};` 声明[默认匹配](../semantics.md#s-default-match)，布尔条件沿用普通类型的查找和展开规则。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
 
+`builtin.Refined[A, P]` 是带有 `value` 和 `valid` 的普通依赖记录。`A when C` 的证据族通过匹配在 `Unit` 和 `Empty` 之间选择。任意其他类型族 P 可以直接作为 `Refined` 的第二个参数。[精化与引入](../semantics.md#s-refinement)
+
 ## 路径与相等
 
 全语言统一使用 `builtin.Path`（中缀写作 `a ~= b`）作为唯一的相等类型族，不再保留独立的 `Prop` 宇宙或 `Eq` 类型族；`==` 作为普通中缀运算符解析。[单宇宙与 Path](../open-questions.md#单宇宙与-path)
@@ -36,6 +38,8 @@
 ## Unix 路径与目录访问
 
 [os.sp](os.sp) 是当前 Unix 路径与目录访问切片的唯一规约定义，装配后以 `os` 模块可见。文件顶层直接属于该模块。
+
+`Byte = Int when byte_range(self)` 依靠 `Bool` 的默认匹配。`Path.is_absolute` 中的 `47` 只匹配列表首元素的 `.value`，无需再次调用 `byte_range`。把该位置改为 `let b` 会得到完整的 `Byte`。[精化模式](../semantics.md#s-refinement-pattern)
 
 | 所有者 | 当前职责 |
 | --- | --- |

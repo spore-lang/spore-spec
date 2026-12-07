@@ -2327,35 +2327,45 @@
                                               ]
                                             },
                                             {
-                                              "n": "Expr",
+                                              "n": "Condition",
                                               "c": [
                                                 {
-                                                  "n": "Expression",
+                                                  "n": "Condition_default",
                                                   "c": [
                                                     {
-                                                      "n": "OperatorChain",
+                                                      "n": "Expr",
                                                       "c": [
                                                         {
-                                                          "n": "PrefixOperand",
+                                                          "n": "Expression",
                                                           "c": [
                                                             {
-                                                              "n": "TrailedExpr",
+                                                              "n": "OperatorChain",
                                                               "c": [
                                                                 {
-                                                                  "n": "PrimaryExpr",
+                                                                  "n": "PrefixOperand",
                                                                   "c": [
                                                                     {
-                                                                      "n": "Atom",
+                                                                      "n": "TrailedExpr",
                                                                       "c": [
                                                                         {
-                                                                          "n": "Atom_name",
+                                                                          "n": "PrimaryExpr",
                                                                           "c": [
                                                                             {
-                                                                              "n": "NameReference",
+                                                                              "n": "Atom",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "ident",
-                                                                                  "t": "P"
+                                                                                  "n": "Atom_name",
+                                                                                  "c": [
+                                                                                    {
+                                                                                      "n": "NameReference",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "ident",
+                                                                                          "t": "P"
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
                                                                                 }
                                                                               ]
                                                                             }

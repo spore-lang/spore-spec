@@ -227,7 +227,26 @@ static identified: HasId = User { id: 42 };
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
 
-带条件的数据类型写作 `A when P`（其中 `P: A -> Type@<v>`）。例如 `Int when self > 0` 表示携带基础整数与 `(self > 0) ~= true` 证据的精化类型；构造时仍须提供证据，通过 `.value` 取基础值。这不会自动登记它与 Int 的全局子类型关系。
+精化类型把基础值和证据放在一起。`when` 接受一个和 `if` 共用的条件。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
+
+```spore
+fn byte_range(x: Int) -> Bool {
+    if x >= 0, x < 256 { true } else { false }
+}
+static Byte = Int when byte_range(self);
+static Slash = Byte when 47 = self;
+
+fn byte_or_zero(x: Int) -> Byte {
+    if byte_range(x) { x } else { 0 }
+}
+fn is_slash(b: Byte) -> Bool {
+    match b { 47 => true, _ => false }
+}
+```
+
+在成功分支里，x 仍是 `Int`。返回位置期望 `Byte`，刚才成功的匹配为同一个 x 提供了证据。失败分支的 `0` 本身就能通过范围检查。`47` 可以直接匹配 b 的基础值，若要把 b 传给接收 `Int` 的函数则写 `b.value`。
+
+条件须纯且可证明终止。证据类型在成功时归约为 `Unit`，失败时归约为 `Empty`。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。详见[精化与模式](semantics.md#s-refinement)。
 
 ## 7. 路径与边界：读懂已确定的立方表面
 

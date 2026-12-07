@@ -60,6 +60,8 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 [条件展开](syntax/conditions.mjs)给出 [S-if](spec/semantics.md#s-if) 的可执行示例。`lowerConditional(node, facts)` 接受同一次 `sourceTree()` 投影中的二分节点和以表达式节点为键的 Map。裸主语须给出已展开别名、实例化后的类型声明 `type`。规则的计算还须给出已核验的 `pure`、`total`，委托时同时给出结果类型。它构造普通绑定和匹配树，保留原始名字引用与失败分支的作用域。测试显式供应这些前提，不据此推断任意程序的纯性、终止性或求值结果。用 `node --test syntax/conditions.test.mjs` 单独检查。
 
+`lowerRefinement(node, facts)` 接受带 `Refinement` 的表达式，要求原主语也具备 `pure` 和 `total`。若基础类型表达式的 `denotes` 已给出，则保留其展开别名后的类型身份。它与二分条件共用展开，成功和失败分支分别引用标准库的 `Unit` 与 `Empty`。`lowerPattern(pattern, facts)` 可单独用于普通匹配。要观察精化值，给具体子模式提供规范化的期望类型 `expected`，精化层以 `{ kind: "Refined", base }` 表示，记录模式另给已经解析的构造头类型 `head`。同一类型实例使用同一对象。例子见[条件测试](syntax/conditions.test.mjs)。这些接口演示给定判断后的展开，完整的分支证据推导仍须由类型检查器实现。
+
 Python 的 `catalog` 加载规则和案例，`syntax` 组织语法与声明头检查，`conformance` 判定与保存实现观察。CLI 组织参数和报告。Node CST 桥接器与声明头检查器位于 `syntax/`，自定义静态分析与变异测试配置位于 `.config/`。
 
 工具行为改动应有对应的回归测试，尤其是观察判定和进度写入；测试应检查结果与文件状态。文档导航使用离线链接检查，避免用测试固定标题措辞或章节顺序。

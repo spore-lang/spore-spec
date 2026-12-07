@@ -118,6 +118,8 @@ test("standard library modules own their primitives and expose builtin path decl
   assert.equal(root.imports.size, 0);
   for (const name of [
     "Unit",
+    "Empty",
+    "Refined",
     "Path",
     "refl",
     "Subsingleton",
@@ -628,6 +630,27 @@ test("refinement expressions preserve grouping, precedence and declaration bound
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
+});
+
+test("when uses one condition and preserves the outer initializer and header body", () => {
+  const source = `static x: Int when 47 = self = 47;
+    type T: Choice when Choice.Some { ... } = self { field n: Int; }
+    fn f(x: Int when positive(self)) -> Int when 0 = self { 0 }
+    static pair = F[Int when p(self), Int when q(self)];`;
+  const parsed = recognize(source);
+  assert.ok(parsed.accepted, parsed.message);
+  const count = (kind) => nodes(parsed.tree).filter((node) => node.n === kind).length;
+  assert.equal(count("Condition_match"), 3);
+  assert.equal(count("Condition_default"), 3);
+  assert.equal(count("Initializer"), 2);
+  assert.equal(count("InstanceField"), 1);
+  assert.equal(count("BlockExpr"), 1);
+  const grouped = nodes(shape("static x: (Int when Flag.On {}) = 47;"));
+  assert.ok(grouped.some((node) => node.n === "Condition_default"));
+  assert.ok(grouped.some((node) => node.n === "Initializer"));
+  assert.deepEqual(shape("static T = A when 47 = self;"), shape("static T = (A when 47 = self);"));
+  assert.notDeepEqual(shape("static T = A when 47;"), shape("static T = A when 47 = self;"));
+  assert.equal(recognize("static T = A when p, q;").accepted, false);
 });
 
 test("type and case replace the inductive modifier without reserving its old spelling", () => {

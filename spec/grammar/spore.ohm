@@ -258,7 +258,9 @@ Spore {
   HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<HeaderExpr>?
   HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<HeaderTargetExpr>?
   headerInfixOp = ~relationOp infixOp
-  Refinement<value> = whenKw value
+  // One condition per refinement. Keep the surrounding expression boundary:
+  // in a header, the following brace still belongs to the declaration.
+  Refinement<value> = whenKw Condition<value>
   Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda
                  | DimBind arrow Expression<chain> Boundary? ~"@[" --arrow
@@ -309,9 +311,9 @@ Spore {
   ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
   // Binary match and if share a condition list. A match with arms always
   // inspects its original subject, without a default match lookup.
-  IfExpr = (ifKw | matchKw) NonemptyListOf<Condition, ","> BlockExpr elseKw ElseBranch
-  Condition = Pattern defineSign ControlExpr --match
-            | ControlExpr --default
+  IfExpr = (ifKw | matchKw) NonemptyListOf<Condition<ControlExpr>, ","> BlockExpr elseKw ElseBranch
+  Condition<subject> = Pattern defineSign subject --match
+                     | subject --default
   ElseBranch = IfExpr | BlockExpr
   MatchExpr = matchKw ControlExpr "{" TrailingList<MatchArm> "}"
   MatchArm = Pattern lambdaArrow Expr
