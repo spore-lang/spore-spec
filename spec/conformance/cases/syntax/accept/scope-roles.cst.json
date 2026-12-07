@@ -369,7 +369,7 @@
                                               ]
                                             },
                                             {
-                                              "n": "NameBinder",
+                                              "n": "TypeBinder",
                                               "c": [
                                                 {
                                                   "n": "ident",
@@ -1161,7 +1161,7 @@
                                                                                                   ]
                                                                                                 },
                                                                                                 {
-                                                                                                  "n": "NameBinder",
+                                                                                                  "n": "TypeBinder",
                                                                                                   "c": [
                                                                                                     {
                                                                                                       "n": "ident",
@@ -1649,7 +1649,7 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "ident",
@@ -1707,7 +1707,7 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "NameBinder",
+                                                          "n": "TypeBinder",
                                                           "c": [
                                                             {
                                                               "n": "ident",
@@ -1832,7 +1832,7 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "NameBinder",
+                                                          "n": "TypeBinder",
                                                           "c": [
                                                             {
                                                               "n": "ident",

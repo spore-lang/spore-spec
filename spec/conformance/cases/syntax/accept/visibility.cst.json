@@ -576,7 +576,7 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "ident",

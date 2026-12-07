@@ -39,8 +39,11 @@ function members(body) {
 }
 
 function signature(node) {
-  const binder = child(node, "NameBinder");
-  const params = children(child(binder, "GenericParams"), "GenericParam");
+  const binder = child(node, "TypeBinder") ?? child(node, "NameBinder");
+  const hasTypeParams = !!child(binder, "TypeGenericParams");
+  const params = hasTypeParams
+    ? children(child(binder, "TypeGenericParams"), "TypeGenericParam")
+    : children(child(binder, "GenericParams"), "GenericParam");
   return {
     name: child(binder, "ident").text,
     levels: names(child(binder, "LevelParams")),
@@ -78,7 +81,8 @@ function judgments(owner, reject) {
     result.push({ subject, op: op.text, target, clause });
   }
   for (const param of owner.params) {
-    const [name, constraint] = param.children;
+    const name = child(param, "ident");
+    const constraint = param.children.find((part) => part.kind.startsWith("ParamConstraint"));
     if (constraint) add(name.text, constraint);
   }
   const shorthand = child(owner.node, "TypeHeaderClause");
@@ -166,7 +170,7 @@ function collect(root, reject) {
         const header = signature(item);
         if (local.has(header.name)) {
           reject(
-            child(item, "NameBinder"),
+            child(item, "TypeBinder") ?? child(item, "NameBinder"),
             "E_HEADER_DUPLICATE",
             `duplicate declaration of ${header.name}`,
           );

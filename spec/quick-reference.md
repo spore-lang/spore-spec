@@ -65,6 +65,7 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 | `type F[A]: C` | 每个应用后的类型项 F[A] 属于 C |
 | `F: C { ... };` | 补全既有项／类型族 F 的归属，只补缺少的 static/fn |
 | `type Child <: Parent { ... }` / `type Parent :> Child { ... }` | 定义时声明的同向关系，由 coercion 展开 |
+| `type Box[+A: Type]` / `type Sink[-A: Type]` | 声明端显式协变／逆变参数；不标 `+`／`-` 默认不变 |
 | `[T <: Base]` / `[T :> Base]` | 类型参数的上界／下界，不登记全局关系 |
 | `[A, n: Nat]` / `F[Int, n]` | 声明隐式参数／按位置补传类型和值 |
 | `[A: Type] -> B` / `[A] => e` | 一等隐式函数类型与隐式 lambda（`static`／`let` 不在名字后附带 `[...]`） |
@@ -73,7 +74,7 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 
 `fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。调用处约束不足时须补传。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
-`type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型子句把父 field 并入新布局；超类型子句不能给已有子类型补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。变型由 field 和分支中的出现位置推断，见 [S-variance](semantics.md#s-variance)。
+`type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型子句把父 field 并入新布局；超类型子句不能给已有子类型补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 

@@ -150,9 +150,13 @@ Spore {
               | dimOne --one
 
   // 07. Binders and constraints. <: and :> do not mean ordinary membership.
+  TypeBinder = LevelParams? ident TypeGenericParams?
   NameBinder = LevelParams? ident GenericParams?
   ValueBinder = LevelParams? ident
   AssociatedNameBinder = LevelParams? ident "." ident GenericParams?
+  TypeGenericParams = "[" NonemptyTrailingList<TypeGenericParam> "]"
+  TypeGenericParam = Variance? ident ParamConstraint?
+  Variance = ("+" | "-") ~opChar
   GenericParams = "[" NonemptyTrailingList<GenericParam> "]"
   GenericParam = ident ParamConstraint?
   TypedParams = "(" TrailingList<DeclaredParam> ")"
@@ -182,9 +186,9 @@ Spore {
   // 09. Types, modules, cases, and relationships between existing types.
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
-  TypeDecl = typeKw NameBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  TypeDecl = typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   CasesBlock = casesKw "{" VisibleDecl<CaseDecl>* "}"
-  CaseDecl = caseKw NameBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  CaseDecl = caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   // One shorthand judgment may follow the binder. Every where entry names its subject.
   TypeHeaderClause = colon HeaderTargetExpr --membership
                    | relationOp HeaderTargetExpr --relation

@@ -104,7 +104,9 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-parameter-constraints
 
-`NameBinder = LevelParams? ident GenericParams?` 统一 `type`、`case`、`fn`、`method`、`field` 与字段初始化上的可选层级前缀、名称与隐式参数组；`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，不在名字后附带 `[...]`。文法中的 `GenericParams` 就是非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
+`TypeBinder = LevelParams? ident TypeGenericParams?` 专用于 `type` 与 `case` 声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
+
+`NameBinder = LevelParams? ident GenericParams?` 统一 `fn`、`method`、`field` 与字段初始化上的可选层级前缀、名称与隐式参数组，不接受 `+`／`-` 变型标记；`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，不在名字后附带 `[...]`。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 

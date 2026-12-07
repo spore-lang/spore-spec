@@ -24,6 +24,7 @@ const LEXICAL = new Set([
   "infixOp",
   "operatorLiteral",
   "levelOpen",
+  "Variance",
 ]);
 const GROUPING = new Set([
   "Atom_group",
@@ -48,6 +49,7 @@ const KEEP = new Set([
   "StaticDecl",
   "NamedBinding",
   "PatternBinding",
+  "TypeBinder",
   "NameBinder",
   "ValueBinder",
   "AssociatedNameBinder",
@@ -109,6 +111,8 @@ const KEEP = new Set([
   "DimProjection",
   "Boundary",
   "FaceArm",
+  "TypeGenericParams",
+  "TypeGenericParam",
   "GenericParams",
   "GenericParam",
   ...LEXICAL,

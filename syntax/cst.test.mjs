@@ -87,7 +87,7 @@ function moduleBindings(tree) {
       );
     } else {
       const binder = parts.find((node) =>
-        ["NameBinder", "ValueBinder", "AssociatedNameBinder"].includes(node.n),
+        ["TypeBinder", "NameBinder", "ValueBinder", "AssociatedNameBinder"].includes(node.n),
       );
       if (binder) declarations.set(identifiers(binder.c).join("."), parts);
     }
@@ -223,7 +223,7 @@ test("where keeps each subject and judgment separate from the shorthand and body
   const box = match.shape().c[0];
   assert.deepEqual(
     box.c.slice(1).map((node) => node.n),
-    ["NameBinder", "TypeHeaderClause", "WhereClause", "ScopeBody"],
+    ["TypeBinder", "TypeHeaderClause", "WhereClause", "ScopeBody"],
   );
   const judgments = box.c[3].c.slice(1);
   assert.deepEqual(
@@ -897,6 +897,34 @@ test("membership references an existing item and keeps its body separate from co
   assert.equal(nodes(tree).filter((node) => node.n === "FieldInit").length, 1);
   const heads = nodes(tree).filter((node) => node.n === "MembershipHead");
   assert.equal(nodes(heads[0]).filter((node) => node.n === "NameBinder").length, 0);
+});
+
+test("type and case binders accept + and - variance without affecting functions or list literals", () => {
+  assert.notDeepEqual(shape("type Box[+A];"), shape("type Box[A];"));
+  assert.notDeepEqual(shape("type Box[+A];"), shape("type Box[-A];"));
+  assert.deepEqual(shape("type Box[+ A: Type];"), shape("type Box[+A: Type];"));
+  for (const source of [
+    "type@<u> Box[+A: Type@<u>];",
+    "type Sink[-A] { field accept: A -> (:); }",
+    "type Mapper[-In, +Out] { field run: In -> Out; }",
+    "type Vec[+A, n: Nat] { cases { case Nil <: Vec[A, nat_zero]; case Cons[k: Nat] <: Vec[A, nat_succ(k)] { field head: A; field tail: Vec[A, k]; } } }",
+    "type Family { cases { case Branch[+A]; } }",
+    "static xs = [+x, -y]; static app = Box[+Int];",
+  ]) {
+    assert.ok(recognize(source).accepted, source);
+  }
+  for (const source of [
+    "fn id[+A](x: A) -> A { x }",
+    "type T { method m[-A]() {} }",
+    "type T { field f[+A]: A -> A; }",
+    "static f: [+A: Type] -> A -> A = [A] => x => x;",
+    "static f = [+A] => x => x;",
+    "type Box[++A];",
+    "type Box[+-A];",
+    "type Box[+];",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
+  }
   for (const source of [
     "F: C {}",
     "F: ;",

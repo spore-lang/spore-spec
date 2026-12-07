@@ -128,4 +128,4 @@ property 的独立声明拼写、缓存、展开和效果规则仍须确定；�
 
 2026-11-15 曾把子类型写成独立的 `impl A <: B;`。2026-12-06 确定关系写在 `type` 或 `case` 的定义头，`impl` 恢复为普通名字。多条关系使用[显式主语的 where 列表](#类型项归属与定义头关系声明)。`Child <: Parent` 在定义 Child 时并入父 field。`Parent :> Existing` 要求 Existing 已有的布局足以满足 Parent。
 
-内核采用 coercive elaboration。源类型和期望类型都确定且定义不相等时插入 `coerce_{S <: T}`，统一只求解相等。变型由 field 与分支中的出现位置推断，包括递归归纳容器；递归 coercion 只有命题级 η。参数界限、关系命题和 case 索引仍使用 `<:`／`:>`。归属补全 `F: C { ... };` 维持现状，但不能补子类型。套件已覆盖 [S-where](semantics.md#s-where) 的[本地声明头检查](conformance/README.md#声明头检查)，完整的变型推断与 coercion 仍待实现。
+内核采用 coercive elaboration。源类型和期望类型都确定且定义不相等时插入 `coerce_{S <: T}`，统一只求解相等。类型与分支参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、method 与分支中的极性核验（包括递归归纳容器）；递归 coercion 只有命题级 η。参数界限、关系命题和 case 索引仍使用 `<:`／`:>`。归属补全 `F: C { ... };` 维持现状，但不能补子类型。套件已覆盖 [S-where](semantics.md#s-where) 的[本地声明头检查](conformance/README.md#声明头检查)，完整的变型极性检查与 coercion 仍待实现。

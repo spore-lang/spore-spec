@@ -134,7 +134,7 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "LevelParams",

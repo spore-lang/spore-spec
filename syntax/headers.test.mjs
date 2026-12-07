@@ -54,6 +54,7 @@ test("shorthand and full judgments collect premises before checking the definiti
   const prefix = "type P; type Q <: P; type Family[T <: P]; ";
   for (const header of [
     "type Box[T <: P] <: Family[T];",
+    "type Box[+T <: P] <: Family[T];",
     "type Box[T] <: Family[T] where T <: P;",
     "type Box[T] where Box[T] <: Family[T], T <: P;",
     "type Box[T] where T <: P, Box[T] <: Family[T],;",
@@ -62,6 +63,11 @@ test("shorthand and full judgments collect premises before checking the definiti
   }
   rejects(prefix + "type Box[T] where T <: P; type X; static bad = Box[X];", "E_HEADER_BOUND");
   rejects(prefix + "type Box[T] where T <: P; static bad = Box[Q,Q];", "E_HEADER_ARITY");
+  accepts("type P; type Child <: P; type Sink[-T :> Child]; static good = Sink[P];");
+  rejects(
+    "type P; type Child <: P; type Sink[-T :> P]; static bad = Sink[Child];",
+    "E_HEADER_BOUND",
+  );
 });
 
 test("specialization substitutes dependent bounds without merging distinct instances", () => {

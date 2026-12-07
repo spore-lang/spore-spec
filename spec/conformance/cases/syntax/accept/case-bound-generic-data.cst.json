@@ -24,14 +24,14 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "ident",
                           "t": "Vec"
                         },
                         {
-                          "n": "GenericParams",
+                          "n": "TypeGenericParams",
                           "c": [
                             "[",
                             {
@@ -41,7 +41,7 @@
                                   "n": "NonemptyListOf",
                                   "c": [
                                     {
-                                      "n": "GenericParam",
+                                      "n": "TypeGenericParam",
                                       "c": [
                                         {
                                           "n": "ident",
@@ -116,7 +116,7 @@
                                     },
                                     ",",
                                     {
-                                      "n": "GenericParam",
+                                      "n": "TypeGenericParam",
                                       "c": [
                                         {
                                           "n": "ident",
@@ -263,7 +263,7 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "NameBinder",
+                                                          "n": "TypeBinder",
                                                           "c": [
                                                             {
                                                               "n": "ident",
@@ -535,14 +535,14 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "NameBinder",
+                                                          "n": "TypeBinder",
                                                           "c": [
                                                             {
                                                               "n": "ident",
                                                               "t": "Cons"
                                                             },
                                                             {
-                                                              "n": "GenericParams",
+                                                              "n": "TypeGenericParams",
                                                               "c": [
                                                                 "[",
                                                                 {
@@ -552,7 +552,7 @@
                                                                       "n": "NonemptyListOf",
                                                                       "c": [
                                                                         {
-                                                                          "n": "GenericParam",
+                                                                          "n": "TypeGenericParam",
                                                                           "c": [
                                                                             {
                                                                               "n": "ident",

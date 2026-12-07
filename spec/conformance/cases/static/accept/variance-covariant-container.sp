@@ -1,4 +1,4 @@
-type Sequence[A] {
+type Sequence[+A] {
     cases {
         pub case Empty;
         pub case Item { pub field value: A; pub field rest: Sequence[A]; }

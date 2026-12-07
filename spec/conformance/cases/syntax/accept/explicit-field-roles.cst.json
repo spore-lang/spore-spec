@@ -24,7 +24,7 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "LevelParams",
@@ -55,7 +55,7 @@
                           "t": "Operations"
                         },
                         {
-                          "n": "GenericParams",
+                          "n": "TypeGenericParams",
                           "c": [
                             "[",
                             {
@@ -65,7 +65,7 @@
                                   "n": "NonemptyListOf",
                                   "c": [
                                     {
-                                      "n": "GenericParam",
+                                      "n": "TypeGenericParam",
                                       "c": [
                                         {
                                           "n": "ident",

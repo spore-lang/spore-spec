@@ -24,7 +24,7 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "ident",
@@ -170,7 +170,7 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "ident",
@@ -381,14 +381,14 @@
                       ]
                     },
                     {
-                      "n": "NameBinder",
+                      "n": "TypeBinder",
                       "c": [
                         {
                           "n": "ident",
                           "t": "Evidence"
                         },
                         {
-                          "n": "GenericParams",
+                          "n": "TypeGenericParams",
                           "c": [
                             "[",
                             {
@@ -398,7 +398,7 @@
                                   "n": "NonemptyListOf",
                                   "c": [
                                     {
-                                      "n": "GenericParam",
+                                      "n": "TypeGenericParam",
                                       "c": [
                                         {
                                           "n": "ident",
@@ -408,7 +408,7 @@
                                     },
                                     ",",
                                     {
-                                      "n": "GenericParam",
+                                      "n": "TypeGenericParam",
                                       "c": [
                                         {
                                           "n": "ident",
