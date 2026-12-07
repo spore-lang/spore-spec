@@ -1,3 +1,5 @@
+import { defaultMatch } from "./conditions.mjs";
+
 // Local declaration checks on the source tree. Keep binder identity and byte ranges,
 // including when two scopes use the same spelling.
 const children = (node, kind) => node?.children?.filter((part) => part.kind === kind) ?? [];
@@ -539,6 +541,55 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
   }
 }
 
+// Follow only targets whose nominal identity is known from local declarations.
+// Calls, aliases, type applications and operator results need an elaborator.
+function delegationTarget(owner, expression) {
+  const subject = ungroup(expression);
+  if (subject.kind === "ident" && subject.text === "self") return owner;
+  if (subject.kind !== "TrailedExpr" || subject.children.length !== 2) return;
+  const [head, trailer] = subject.children;
+  if (head.kind !== "ident") return;
+  let name;
+  if (head.text === "self" && trailer.kind === "StructuralTrailer_member") {
+    const field = owner.fields.get(child(trailer, "ident")?.text);
+    if (!field) return;
+    const type = ungroup(field.type);
+    if (type.kind !== "ident") return;
+    name = type.text;
+  } else if (trailer.kind === "CtorBody") {
+    name = head.text;
+  } else return;
+  if (owner.values.has(name)) return;
+  const target = owner.nested.get(name) ?? owner.env.get(name);
+  if (target?.node && !target.formals.length) return target;
+}
+
+function checkDefaultMatches(types, report) {
+  const rules = new Map(types.map((owner) => [owner, defaultMatch(owner.node, report)]));
+  const checked = new Set();
+  for (const start of types) {
+    const active = new Set();
+    let owner = start;
+    while (!checked.has(owner)) {
+      const rule = rules.get(owner);
+      if (!rule || rule.pattern) break;
+      active.add(owner);
+      const target = delegationTarget(owner, rule.expression);
+      if (!target) break;
+      if (active.has(target)) {
+        report(rule.expression, "E_MATCH_CYCLE", "cyclic default match delegation");
+        break;
+      }
+      if (!rules.get(target)) {
+        report(rule.expression, "E_MATCH_MISSING", `${target.name} has no default match`);
+        break;
+      }
+      owner = target;
+    }
+    for (const item of active) checked.add(item);
+  }
+}
+
 export function checkHeaders(root) {
   const diagnostics = [];
   function report({ start, end }, code, message) {
@@ -547,6 +598,7 @@ export function checkHeaders(root) {
   const { types, uses } = collect(root, report);
   const obligations = link(types, report);
   for (const owner of types) checkFieldLevels(owner, report);
+  checkDefaultMatches(types, report);
   for (const obligation of obligations) {
     if (obligation.op !== ":") checkRelation(obligation, report);
   }

@@ -1,0 +1,16 @@
+rules = ["S-default-match", "S-if", "S-match", "D-if"]
+
+[[binding]]
+name = "defaulted"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "explicit"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "original"
+type = "Int"
+value = "7"

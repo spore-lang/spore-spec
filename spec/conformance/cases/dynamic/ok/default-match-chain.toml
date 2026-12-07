@@ -1,0 +1,11 @@
+rules = ["S-default-match", "S-if", "D-if"]
+
+[[binding]]
+name = "accepted"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "denied"
+type = "Int"
+value = "0"

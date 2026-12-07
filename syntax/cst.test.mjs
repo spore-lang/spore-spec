@@ -752,7 +752,7 @@ test("pattern bindings require let and nullary constructors retain braces", () =
   }
 });
 
-test("if conditions preserve ordered pattern bindings and Boolean conditions", () => {
+test("if conditions preserve ordered pattern bindings and omitted patterns", () => {
   const parsed = recognize(
     "static result = if Option.Some { value: let x } = input, ready, let y = f(x) { y } else { fallback };",
   );
@@ -764,7 +764,7 @@ test("if conditions preserve ordered pattern bindings and Boolean conditions", (
   ).filter((node) => node.n.startsWith("Condition_"));
   assert.deepEqual(
     conditions.map((node) => node.n),
-    ["Condition_match", "Condition_boolean", "Condition_match"],
+    ["Condition_match", "Condition_default", "Condition_match"],
   );
   for (const condition of ["x = input", "case let x = input", "ready,", ",ready"]) {
     assert.equal(recognize(`static result = if ${condition} { 1 } else { 0 };`).accepted, false);

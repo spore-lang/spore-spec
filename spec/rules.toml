@@ -44,6 +44,11 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
+id = "G-default-match"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
 id = "G-level"
 layer = "syntax"
 status = "checked"
@@ -366,6 +371,11 @@ status = "documented"
 [[rule]]
 id = "D-builtin-mltt"
 layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "S-default-match"
+layer = "static"
 status = "documented"
 
 [[rule]]

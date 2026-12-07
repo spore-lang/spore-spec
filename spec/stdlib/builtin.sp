@@ -31,6 +31,7 @@ pub fn@<u, v, w> Either.ind[A: Type@<u>, B: Type@<v>](
 
 pub type Bool {
     cases { pub case False; pub case True; }
+    match Bool.True {};
 }
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};

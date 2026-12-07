@@ -1,0 +1,1 @@
+rules = ["S-default-match", "S-match", "S-view-elimination"]
