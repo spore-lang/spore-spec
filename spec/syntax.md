@@ -2,7 +2,7 @@
 
 具体语法以 [`grammar/spore.ohm`](grammar/spore.ohm) 为准：文法名 `Spore`，默认入口 `Module = ModuleItem*`，完整消费输入。识别负责保留源码角色和结构；名字、可见性、类型、关联一致性和证明检查见[语义](semantics.md)。规则 ID 登记在 [rules.toml](rules.toml)。
 
-本文的 `if` 段落记录当前 Ohm 文法。首版只提供 `match` 的条件分支目标见[分支形式](open-questions.md#条件匹配与重叠分支)。相等中缀 `~=` 固定表示 `Path`，`==` 已退回普通中缀运算符。
+`if` 是二分 `match` 的简写，省略模式时查询[类型中的匹配声明](#g-default-match)。相等中缀 `~=` 固定表示 `Path`，`==` 已退回普通中缀运算符。
 
 ## 词法与字面量
 
@@ -243,11 +243,23 @@ static value = -a ** b; # 即 -(a ** b)
 
 `->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
 
+### G-default-match
+
+`type` 和 `case` 的直接正文可以写默认匹配声明。它和 `field`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。声明自身不接受 `pub` 或 `pub(...)`，以分号结束。
+
+| 声明 | 例子 | 含义 |
+| --- | --- | --- |
+| `match P;` | `match Bool.True {};` | 匹配当前实例 |
+| `match P = e;` | `match 0 = self.code;` | 对计算结果显式匹配 |
+| `match = e;` | `match = self.enabled;` | 委托给结果类型 |
+
+P 沿用 [Pattern](#g-patterns)，e 使用完整 Expr。单独的 `match 0;` 中 0 是模式，`match = 0;` 中 0 是表达式。两侧不得同时省略。规则唯一性、禁止模式绑定、纯性及终止性由 [S-default-match](semantics.md#s-default-match) 约束。
+
 ### G-if-match-subject
 
 控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块可以包含作用域声明，但必须留下最后的结果表达式；`{}` 不表示空元组，需写 `{ () }`。
 
-if 条件列表用逗号分隔，每项是普通 Bool 条件或 `P = e` 模式条件，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留条件顺序及两类条件的区别：
+`if C { a } else { b }` 与 `match C { a } else { b }` 使用同一二分文法。条件列表 C 用逗号分隔，每项是显式模式条件 `P = e` 或省略模式的 `e`，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留关键字、条件顺序和两类条件的区别。结构比较把两种二分拼写视为同构，保留显式模式与省略模式的区别。
 
 ```spore
 fn value_or(input: Option[Int], fallback: Int) -> Int {
@@ -255,7 +267,7 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
 }
 ```
 
-绑定的成功作用域和短路见 S-if／D-if；`match e` 的臂仍写 `P => result`。guard、assert 和循环的退出及运行边界尚未确定，不因本次 if 条件迁移而加入文法。
+绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。guard、assert 和循环的退出及运行边界尚未确定。
 
 ### G-patterns
 
@@ -267,7 +279,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 }
 ```
 
-记录模式的 `...` 忽略其余公开字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式；表达 Bool 条件使用 if。模式中的已有值比较、替代模式、guard 以及普通 let 解构的完整静态约束仍见待定设计。
+记录模式的 `...` 忽略其余公开字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。模式中的已有值比较、替代模式、guard 以及普通 let 解构的完整静态约束仍见待定设计。
 
 ### G-level
 

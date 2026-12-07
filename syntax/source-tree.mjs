@@ -39,6 +39,10 @@ const SOURCE_NODES = new Set([
   "MatchExpr",
   "MatchArm",
   "IfExpr",
+  "DefaultMatchDecl",
+  "DefaultMatchRule_direct",
+  "DefaultMatchRule_project",
+  "DefaultMatchRule_delegate",
   "Visibility",
   "OperatorDecl",
   "OperatorChain",
@@ -48,7 +52,7 @@ const SOURCE_NODES = new Set([
   "ResultAnnotation",
   "Pattern_binding",
   "Condition_match",
-  "Condition_boolean",
+  "Condition_default",
 ]);
 
 function byteOffsets(source) {

@@ -95,12 +95,16 @@ const KEEP = new Set([
   "Atom_hole",
   "LevelAtom_hole",
   "IfExpr",
+  "DefaultMatchDecl",
+  "DefaultMatchRule_direct",
+  "DefaultMatchRule_project",
+  "DefaultMatchRule_delegate",
   "MatchExpr",
   "MatchArm",
   "CtorBody",
   "HeaderTargetExpr",
   "Condition_match",
-  "Condition_boolean",
+  "Condition_default",
   "Refinement",
   "ResultAnnotation",
   "LevelParams",
@@ -294,6 +298,8 @@ function peel(node) {
     return kids[0];
   }
   switch (node.n) {
+    case "IfExpr":
+      return { n: "BinaryMatch", c: kids.slice(1) };
     case "NameReference":
       return kids.length === 1 ? kids[0] : { n: "StructuralTrailer_levels", c: kids };
     case "MemberSelector":
@@ -393,7 +399,13 @@ function buildSemantics(grammar) {
 // Includes every module that can change an observation from this parser.
 export function parserRevision() {
   const hash = createHash("sha256");
-  for (const name of ["cst.mjs", "source-tree.mjs", "headers.mjs", "package-lock.json"]) {
+  for (const name of [
+    "cst.mjs",
+    "source-tree.mjs",
+    "headers.mjs",
+    "conditions.mjs",
+    "package-lock.json",
+  ]) {
     hash.update(readFileSync(new URL(name, import.meta.url))).update("\0");
   }
   return hash.digest("hex");

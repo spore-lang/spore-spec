@@ -108,7 +108,27 @@ static recovered: Int = value_or[Int](sample, 0);
 
 cases 不增加一层名字，因此写 `Option[Int].Some`。构造时必须选分支，不能写 `Option[Int] {}`。普通 `type Empty;` 是空记录类型；`type Never { cases {} }` 没有分支，是无值类型。
 
-模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定；布尔分支用 `if condition { yes } else { no }`。匹配只能观察静态类型公开的分支和成员，不能从父类型恢复隐藏子类型。
+模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定。匹配只能观察静态类型公开的分支和成员，不能从父类型恢复隐藏子类型。
+
+`if` 是二分 `match` 的简写。显式写 `if P = e` 时直接用 P 匹配 e。只写 `if e` 时，由 e 的静态类型补全匹配。
+
+```spore
+type UserType {
+    pub field score: Int;
+    match = self.score > 0;
+}
+
+type Session {
+    pub field user: UserType;
+    match = self.user;
+}
+
+fn access(s: Session) -> Int {
+    if s { 1 } else { 0 }
+}
+```
+
+这里先取 `s.user`，再计算 `s.user.score > 0`。结果类型 Bool 在标准库声明了 `match Bool.True {};`，因此最后匹配 `Bool.True {}`。类型里写的计算必须纯且可证明终止。若要判断退出码是否为零，可在包含 `code: Int` 字段的类型中直接写 `match 0 = self.code;`，无需给整数规定默认含义。
 
 ## 4. 元组与函数参数组
 

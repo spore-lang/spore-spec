@@ -1,0 +1,4 @@
+id = "syntax-binary-match"
+sources = ["binary-match.sp", "binary-if.sp"]
+same = true
+rules = ["G-if-match-subject"]

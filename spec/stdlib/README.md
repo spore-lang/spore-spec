@@ -23,7 +23,7 @@
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.ind(C, step, Sup(a, f))` 给出 `step(a, f, i => W.ind(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
 | `Path[A, a, b] : Type@<u>` 承担全语言唯一的同一性 | `builtin.refl[A, a]` 是常值路径，一般路径由满足端点的维度抽象给出 | `builtin.J(C, base, p) : C(b, p)`。反身计算由 `builtin.J_refl` 给出路径。同端点路径的唯一性要求 `builtin.UniquePath[A]` 并由 `builtin.squash` 给出路径，不进入定义相等。 |
 
-`Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。源码仅用 `primitive fn` 登记 `transport`、`transport_refl`、`J` 与 `J_refl`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 Bool、false、true 对应本模块的公开定义，布尔分支使用 `match`。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
+`Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。源码仅用 `primitive fn` 登记 `transport`、`transport_refl`、`J` 与 `J_refl`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 `Bool`、`false`、`true` 对应本模块的公开定义。`Bool` 用 `match Bool.True {};` 声明[默认匹配](../semantics.md#s-default-match)，布尔条件沿用普通类型的查找和展开规则。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
 
 ## 路径与相等
 

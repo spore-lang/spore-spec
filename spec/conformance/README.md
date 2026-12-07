@@ -25,6 +25,8 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。
 
+对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[贡献指南](../../CONTRIBUTING.md#修改套件与质量验证)。
+
 `ok` 只表示通过上述检查。检查器不推断省略的实参，不验证函数体、初值、证明或完整的宇宙形成条件。外部目标、需要计算的索引和无法判定的关系会报告 `unknown`。诊断中的 `[start, end)` 为从零开始的 UTF-8 字节区间。退出码 `0` 表示通过，`1` 表示语法或声明头被拒绝，`2` 表示参数或工具错误，`3` 表示 `unknown`。
 
 ## 接入一个实现

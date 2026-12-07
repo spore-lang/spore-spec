@@ -1,0 +1,11 @@
+rules = ["S-default-match", "S-if", "D-if"]
+
+[[binding]]
+name = "inner"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "outer"
+type = "Int"
+value = "7"

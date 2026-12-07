@@ -168,7 +168,7 @@ Spore {
 
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
-  TypeItem = VisibleDecl<TypeMember>
+  TypeItem = DefaultMatchDecl | VisibleDecl<TypeMember>
   BlockItem = LetDecl | ~ImportDecl ModuleItem
   VisibleDecl<decl> = Visibility? decl
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
@@ -200,6 +200,13 @@ Spore {
   // cases is a transparent group of branch declarations, not another scope.
   // Presence of one cases block selects the inductive form, including cases {}.
   // Ownership and duplicate blocks/names are static checks.
+
+  // A default match belongs to the type itself. "=" separates the pattern
+  // from the subject even when the pattern is supplied by the subject's type.
+  DefaultMatchDecl = matchKw DefaultMatchRule ";"
+  DefaultMatchRule = Pattern defineSign Expr --project
+                   | Pattern --direct
+                   | defineSign Expr --delegate
 
   // Membership completes an existing item; it never binds the left-hand name.
   // Its body adds container-side definitions, not instance requirements.
@@ -300,9 +307,11 @@ Spore {
 
   // 16. Control flow and value-producing blocks.
   ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
-  IfExpr = ifKw NonemptyListOf<Condition, ","> BlockExpr elseKw ElseBranch
+  // Binary match and if share a condition list. A match with arms always
+  // inspects its original subject, without a default match lookup.
+  IfExpr = (ifKw | matchKw) NonemptyListOf<Condition, ","> BlockExpr elseKw ElseBranch
   Condition = Pattern defineSign ControlExpr --match
-            | ControlExpr --boolean
+            | ControlExpr --default
   ElseBranch = IfExpr | BlockExpr
   MatchExpr = matchKw ControlExpr "{" TrailingList<MatchArm> "}"
   MatchArm = Pattern lambdaArrow Expr
