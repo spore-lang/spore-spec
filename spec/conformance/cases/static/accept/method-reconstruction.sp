@@ -13,7 +13,7 @@ type Maybe {
     }
 
     pub method reconstruction() -> (Maybe.rebuild(self) ~= self) {
-        match self { Maybe.None {} => builtin.refl, Maybe.Some { value: _ } => builtin.refl }
+        match self { Maybe.None {} => refl, Maybe.Some { value: _ } => refl }
     }
 }
 

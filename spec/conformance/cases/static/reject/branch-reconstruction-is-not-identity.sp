@@ -7,4 +7,4 @@ type TaggedSome <: Choice.Some {
 static original: Choice.Some = TaggedSome { value: 1, tag: "keep", read: () => 1 };
 fn reconstruction() -> (
     Choice.Some { value: original.value, read: () => 0 } ~= original
-) { builtin.refl }
+) { refl }

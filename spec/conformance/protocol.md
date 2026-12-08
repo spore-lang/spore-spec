@@ -96,7 +96,7 @@ checker.revision          产生观察的实现版本
 
 原语归属案例由实现装配包和模块上下文。`path-isset` 在用户模块中调用标准库的 `builtin.UniquePath`、`builtin.squash`、`builtin.symm`、`builtin.funext` 与原语 `builtin.transport`。`primitive-outside-builtin` 作为标准库的 `os.sp`，`primitive-user-builtin` 作为用户包的 `builtin.sp`，分别验证模块和包归属错误时必须拒绝声明。`primitive-annotation-must-be-type` 替换标准库的 `builtin.sp` 来检查错误注解。实现尚不能供应所需上下文时报告 `unknown`。[S-primitive](../semantics.md#s-primitive)
 
-`builtin-reexports` 使用标准库原文件，验证按需导入与再导出保留 `builtin` 中 `Path`、`refl` 与原语的原始身份。`refl-not-in-scope` 要求拒绝只导入模块 `builtin` 后对裸名 `refl` 的引用。[标准库公共入口](../stdlib/builtin.sp)
+`builtin-reexports` 使用标准库原文件，验证按需导入与再导出保留 `builtin` 中 `Path`、`refl` 与原语的原始身份。`builtin-preloaded-names` 与 `builtin-shadowing-and-import` 验证不写 `import` 时 `builtin` 内公开名字默认可用、可被本地绑定遮蔽且显式 `import builtin;` 后可按 `builtin.*` 访问；`builtin-module-not-in-scope` 要求拒绝未写 `import builtin;` 时的 `builtin.*` 引用。[标准库公共入口](../stdlib/builtin.sp)
 
 `unknown` 表示未覆盖；`crashed` 是实现失败，不能充当规范规定的 `failure`。源码或文法哈希过期时，该记录记为 `stale` 并报告为未覆盖，不阻断。
 

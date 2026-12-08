@@ -22,7 +22,9 @@ S-membership-completion 当前允许具名容器侧项，但普通 `static x: C 
 
 ## 示例的模块依赖
 
-2026-12-05 确定移除 `Prop` 宇宙与 `builtin.eq` 后，标准库只保留单文件模块 `builtin`（提供 MLTT 基础、立方路径 `Path` 与相关操作）和 `os`，不再拆分 `builtin/` 子目录。所有带 `primitive` 的声明都属于标准库的 `builtin` 模块，其他模块可调用公开的原语。单个名字的导入和再导出写作 `import` 和 `pub import`。包名、清单和一般的默认导入集合仍待确定。当前示例声明所需上下文，跨包解析与可见性仍待验证。[包、库与模块](stdlib/README.md#包库与模块)
+2026-12-05 确定移除 `Prop` 宇宙与 `builtin.eq` 后，标准库只保留单文件模块 `builtin`（提供 MLTT 基础、`Refined`、立方路径 `Path` 与相关操作）和 `os`，不再拆分 `builtin/` 子目录。所有带 `primitive` 的声明都属于标准库的 `builtin` 模块，其他模块可调用公开的原语。单个名字的导入和再导出写作 `import` 和 `pub import`。
+
+2026-12-08 确定默认加载规则：模块名保持单数 `builtin`（不加 `s`）。不写 `import` 时，每个模块的外层默认作用域自动预加载 `builtin` 的公开名字以及预设基础类型 `Int`、`Str`、`List` 和 `Type`，因此 `Path`、`refl`、`Bool`、`true`、`false`、`Refined` 等裸名可直接引用；模块名 `builtin` 本身不预加载，使用 `builtin.*` 须显式写 `import builtin;`。本地声明可以遮蔽预加载的裸名，语法固定展开的目标（如 `[]`、`~=`、`when`）仍指向标准库原声明。包名、清单和跨包解析装配仍待确定。[包、库与模块](stdlib/README.md#包库与模块)与[S-container-scope](semantics.md#s-container-scope)
 
 列表字面量已固定到标准库的同一个 List 声明；仍须供应该标准库的包与预导入装配，不能按各模块的同名类型替换。此实现缺口不重新开放字面量的构造目标。
 
