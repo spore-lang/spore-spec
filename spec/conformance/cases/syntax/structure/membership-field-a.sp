@@ -1,0 +1,1 @@
+type Container { name: T; }

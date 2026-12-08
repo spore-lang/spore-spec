@@ -1,0 +1,4 @@
+id = "syntax-membership-field"
+sources = ["membership-field-a.sp", "membership-field-b.sp"]
+same = false
+rules = ["G-membership", "G-scope-declarations"]
