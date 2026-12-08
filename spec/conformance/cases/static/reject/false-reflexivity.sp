@@ -1,1 +1,1 @@
-fn wrong() -> (1 ~= 2) { builtin.refl[Int, 1] }
+fn wrong() -> (1 ~= 2) { refl[Int, 1] }

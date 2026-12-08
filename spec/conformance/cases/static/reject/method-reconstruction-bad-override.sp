@@ -17,4 +17,4 @@ type Maybe {
 type WrongNone <: Maybe.None { pub method is_some() -> Bool { true } }
 
 static changed: Maybe = WrongNone {};
-static invalid: (Maybe.rebuild(changed) ~= changed) = builtin.refl[Maybe, changed];
+static invalid: (Maybe.rebuild(changed) ~= changed) = refl[Maybe, changed];

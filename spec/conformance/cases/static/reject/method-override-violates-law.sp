@@ -1,6 +1,6 @@
 type Base {
     pub method read() -> Int { 0 }
-    pub method zero() -> (self.read() ~= 0) { builtin.refl }
+    pub method zero() -> (self.read() ~= 0) { refl }
 }
 type Child <: Base { pub method read() -> Int { 1 } }
 

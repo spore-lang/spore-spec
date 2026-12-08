@@ -53,7 +53,7 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 模块可以声明原语。`builtin.Path` 是全语言唯一的相等类型族（中缀写作 `x ~= y`），`builtin.refl[A, a]` 构造常值路径，`builtin.funext` 直接由维度抽象导出函数外延性。`builtin.UniquePath` 是库级谓词，配合 `builtin.squash` 构造同端点路径之间的路径，不把同端点路径变成定义相等。[builtin 模块源码](stdlib/builtin.sp)
+只有标准库的 `builtin` 模块可以声明原语。不写 `import` 时，`builtin` 内的公开名字（`Path`、`refl`、`funext`、`UniquePath`、`squash`、`Bool`、`true`、`false`、`Refined` 等）已默认加载为裸名；需要写 `builtin.Path`、`builtin.refl` 等限定形式或避免被本地同名绑定遮蔽时，显式写 `import builtin;`。`Path` 是全语言唯一的相等类型族（中缀写作 `x ~= y`），`refl[A, a]` 构造常值路径，`funext` 直接由维度抽象导出函数外延性。`UniquePath` 是库级谓词，配合 `squash` 构造同端点路径之间的路径，不把同端点路径变成定义相等。[builtin 模块源码](stdlib/builtin.sp)
 
 ```spore
 import builtin;

@@ -293,9 +293,13 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin` 和 `os`。`builtin` 直接声明 MLTT 基础与立方路径操作。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin`（保留单数拼写，不改名 `builtins`）和 `os`。`builtin` 直接声明 MLTT 基础、`Refined` 与立方路径操作。
 
-模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import builtin.Path;` 将 `builtin.Path` 绑定为局部名字 `Path`，`pub import builtin.Path;` 按同一原身份将其再导出。[包、库与模块](stdlib/README.md#包库与模块)
+不写 `import` 时，每个模块的外层默认作用域都自动预加载标准库 `builtin` 的公开名字（包括 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Path`、`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`transport_refl`、`compose`、`J`、`J_refl`），以及预设基础类型 `Int`、`Str`、`List` 和内建宇宙 `Type`。因此裸名如 `Path`、`refl`、`Bool`、`true`、`false`、`Refined` 可直接使用，无需手写导入。
+
+模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Path` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `[]` 指向标准 `List`、`a ~= b` 指向 `builtin.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。
+
+模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import builtin;` 绑定模块名 `builtin` 供 `builtin.*` 使用；`import builtin.Path;` 将 `builtin.Path` 绑定为局部名字 `Path`，`pub import builtin.Path;` 按同一原身份将其再导出。[包、库与模块](stdlib/README.md#包库与模块)
 
 `module` 是没有实例成员的容器。`type`、`module`、`static` 和 `fn` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
 
@@ -484,7 +488,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-eq-refl
 
-`builtin.refl[A, a]` 展开为停在 a 的常值路径，类型为 `Path[A, a, a]`。裸名 `refl` 按普通词法规则查找，须有本地绑定或显式 `import builtin.refl;`。
+`refl[A, a]`（或 `import builtin;` 后的 `builtin.refl[A, a]`）展开为停在 a 的常值路径，类型为 `Path[A, a, a]`。裸名 `refl` 由默认预加载的 `builtin` 外层作用域提供，可被本地绑定遮蔽；限定写法 `builtin.refl` 须显式 `import builtin;`。
 
 用作 `Path[A, a, b]` 的见证时，a 和 b 须在比较类型 A 下定义相等。本稿采用函数应用、显式定义展开、字段投影、合法匹配和结构递归的计算规则，以及当前类型视图中的记录／元组 eta。重建须保留该视图的全部 field；归纳视图还须保留分支。按这些 field 重建当前记录／分支即可使用该 eta 规则，不能由此恢复子类型额外 field。证明 field 仅存在路径相等时须使用对应路径，不能把它升级为定义相等。`method` 不进入重建。
 

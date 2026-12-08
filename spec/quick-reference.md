@@ -26,7 +26,7 @@
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库由 `builtin` 直接提供 MLTT 基础、路径类型 `Path` 及全部路径操作（`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`compose`、`J` 等）。`Type@<u>` 与零元组类型 `(:)` 是语言内建构造（`builtin.Unit` 为 `(:)` 的透明别名）；仅 `transport`、`transport_refl`、`J` 与 `J_refl` 带有 `primitive` 修饰符。文件系统路径属于标准库的 `os.Path`。[标准库规约](stdlib/README.md)
+标准库由 `builtin` 直接提供 MLTT 基础、`Refined`、路径类型 `Path` 及全部路径操作（`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`compose`、`J` 等）。不写 `import` 时，`builtin` 内的公开名字已默认预加载到外层作用域，可直接按裸名使用；限定写法 `builtin.*` 须显式 `import builtin;`。`Type@<u>` 与零元组类型 `(:)` 是语言内建构造（`Unit` 为 `(:)` 的透明别名）；仅 `transport`、`transport_refl`、`J` 与 `J_refl` 带有 `primitive` 修饰符。文件系统路径属于标准库的 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -118,13 +118,13 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 | 写法 | 能力 |
 | --- | --- |
-| `a ~= b` / `builtin.Path@<u>[A, a, b]` | `Type@<u>` 中唯一的相等类型，可作维度投射 |
+| `a ~= b` / `Path@<u>[A, a, b]` | `Type@<u>` 中唯一的相等类型，可作维度投射 |
 | `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
-| `builtin.refl[A, a]` | 停在 a 的常值路径，类型为 `Path[A, a, a]`。参数可推断时写 `builtin.refl` |
-| `builtin.Subsingleton[A]` / `builtin.UniquePath[A]` | 库级截断谓词。`UniquePath` 配合 `builtin.squash` 给出同端点路径之间的路径，不进入定义相等 |
-| `builtin.funext(h)` | 由维度抽象 `@i => (x: A) => h(x)@i` 导出的函数外延性 |
-| `builtin.transport(F, p, v)` | 沿 `p: Path[A, a, b]` 把 `v: F(a)` 搬到 `F(b)` |
-| `builtin.compose(p, q)` / `builtin.J(C, base, p)` | 路径拼接与路径归纳 |
+| `refl[A, a]` | 停在 a 的常值路径，类型为 `Path[A, a, a]`。参数可推断时写 `refl` |
+| `Subsingleton[A]` / `UniquePath[A]` | 库级截断谓词。`UniquePath` 配合 `squash` 给出同端点路径之间的路径，不进入定义相等 |
+| `funext(h)` | 由维度抽象 `@i => (x: A) => h(x)@i` 导出的函数外延性 |
+| `transport(F, p, v)` | 沿 `p: Path[A, a, b]` 把 `v: F(a)` 搬到 `F(b)` |
+| `compose(p, q)` / `J(C, base, p)` | 路径拼接与路径归纳 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
 | `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |
@@ -133,7 +133,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 全语言统一使用 `Type@<u>` 与 `Path`（`~=`），不再区分 `Prop` 或 `Eq`。`~=` 固定表示路径类型；`==` 作为普通中缀运算符解析。
 
-相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开 field 和分支，不比较 method。同端点的两条路径不自动定义相等；给出 `builtin.UniquePath` 后可以通过 `builtin.squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `builtin.refl`。
+相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开 field 和分支，不比较 method。同端点的两条路径不自动定义相等；给出 `UniquePath` 后可以通过 `squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `refl`。
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查构造时可复用成功臂中的同一份证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在表达式中取整数仍须写 `b.value`。[精化规则](semantics.md#s-refinement)
 

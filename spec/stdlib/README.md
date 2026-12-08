@@ -4,9 +4,9 @@
 
 ## 包、库与模块
 
-每个源文件构成一个模块。`builtin.sp` 直接定义 MLTT 的基础类型、立方路径 `Path` 以及全部路径操作，不再拆分 `builtin/` 子目录。常值路径写作 `builtin.refl[A, a]`，路径唯一性谓词与截断函数写作 `builtin.UniquePath[A]` 与 `builtin.squash`。文件系统路径仍由 `os.Path` 定义。[公共入口](builtin.sp)
+每个源文件构成一个模块。`builtin.sp` 直接定义 MLTT 的基础类型、`Refined`、立方路径 `Path` 以及全部路径操作，不再拆分 `builtin/` 子目录；模块名保持单数 `builtin`。常值路径可直接使用裸名 `refl[A, a]`，路径唯一性谓词与截断函数为 `UniquePath[A]` 与 `squash`；需要限定写法时在 `import builtin;` 后写作 `builtin.refl[A, a]`、`builtin.UniquePath[A]` 与 `builtin.squash`。文件系统路径仍由 `os.Path` 定义。[公共入口](builtin.sp)
 
-调用方写 `import builtin;` 或按需写 `import builtin.Path;`、`import builtin.refl;` 后，即可直接使用相应的路径类型与操作（如 `builtin.transport`、`builtin.compose`、`builtin.funext`、`builtin.UniquePath`、`builtin.squash`）。只有标准库的 `builtin` 模块可以声明与理论登记项匹配的 `primitive fn` 或 `primitive static`。普通声明有定义时按定义检查，只有签名时保留实现义务。[关联函数](../semantics.md#s-associated-function)与[原语规则](../semantics.md#s-primitive)
+不写 `import` 时，每个模块默认预加载 `builtin` 内的公开名字（如 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Path`、`refl`、`UniquePath`、`squash`、`transport`、`compose`、`funext`、`J` 等），但模块名 `builtin` 本身不在作用域中。调用方显式写 `import builtin;` 后才能使用 `builtin.*`（在本地遮蔽同名裸名时尤其有用）；按需写 `import builtin.Path;` 或 `pub import builtin.refl;` 则将该声明绑定或再导出到当前模块。只有标准库的 `builtin` 模块可以声明与理论登记项匹配的 `primitive fn` 或 `primitive static`。普通声明有定义时按定义检查，只有签名时保留实现义务。[模块作用域](../semantics.md#s-container-scope)、[关联函数](../semantics.md#s-associated-function)与[原语规则](../semantics.md#s-primitive)
 
 ## MLTT 基础
 

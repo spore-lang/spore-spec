@@ -16,4 +16,4 @@ static original: Child = Child { value: 1, tag: "child" };
 static retained: Child = original.unchanged();
 static read: Int = Child.read(original);
 static copied: Int = Child.copied(original);
-fn inherited_method_keeps_owner() -> (original.next() ~= 2) { builtin.refl }
+fn inherited_method_keeps_owner() -> (original.next() ~= 2) { refl }

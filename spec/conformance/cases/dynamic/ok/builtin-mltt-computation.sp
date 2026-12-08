@@ -1,3 +1,5 @@
+import builtin;
+
 fn pair_diff(s: (x: Int, : Int)) -> Int { s.0 - s.1 }
 static from_unit: Int = builtin.Unit.ind(u => Int, 7, ());
 static from_pair: Int = pair_diff((9, 5));

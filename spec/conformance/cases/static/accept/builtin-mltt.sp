@@ -1,3 +1,5 @@
+import builtin;
+
 fn@<u, v> apply_pi[A: Type@<u>, B: A -> Type@<v>](f: (x: A) -> B(x), a: A) -> B(a) { f(a) }
 
 fn@<u, v> rebuild_pair[A: Type@<u>, B: A -> Type@<v>](
