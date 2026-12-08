@@ -18,6 +18,8 @@ from spore_spec.models import (
 
 type RuleIndex = dict[str, Rule]
 
+_RULE_PREFIX: dict[Layer, str] = {"syntax": "G", "static": "S", "dynamic": "D", "contract": "C"}
+
 _PROGRAM_STOPS: tuple[Stop, ...] = (
     "static/reject",
     "static/accept",
@@ -61,10 +63,25 @@ def load_rules(path: Path | None = None) -> RuleIndex:
     target = paths.RULES_FILE if path is None else path
     data = tomllib.loads(target.read_text(encoding="utf-8"))
     rules: RuleIndex = {}
-    for item in data.get("rule", []):
-        rule_id = str(item["id"])
+    entries = data.get("rule")
+    if not isinstance(entries, list) or not entries:
+        raise CaseLoadError(f"{target}: expected a non-empty [[rule]] list")
+    for item in entries:
+        if not isinstance(item, dict) or item.keys() != {"id", "layer", "status"}:
+            raise CaseLoadError(f"{target}: expected id, layer and status for each rule")
+        rule_id = item["id"]
         layer: Layer = item["layer"]
         status = item["status"]
+        if not isinstance(layer, str) or layer not in _RULE_PREFIX:
+            raise CaseLoadError(f"{target}: unknown rule layer {layer!r}")
+        if (
+            not isinstance(rule_id, str)
+            or not rule_id.startswith(f"{_RULE_PREFIX[layer]}-")
+            or not rule_id[2:].strip()
+        ):
+            raise CaseLoadError(f"{target}: invalid rule id {rule_id!r} for {layer}")
+        if status not in ("checked", "documented"):
+            raise CaseLoadError(f"{target}: unknown status {status!r} for {rule_id}")
         if rule_id in rules:
             raise CaseLoadError(f"duplicate rule {rule_id}")
         rules[rule_id] = Rule(id=rule_id, layer=layer, status=status)
@@ -221,12 +238,14 @@ def _load_structure(path: Path, rules: RuleIndex) -> CaseSpec:
         if not left or not right or "same" not in data:
             raise CaseLoadError(f"{path}: structure case needs left, right, and same")
         sources = ((parent / str(left)).resolve(), (parent / str(right)).resolve())
+    if not isinstance(data["same"], bool):
+        raise CaseLoadError(f"{path}: structure same must be a boolean")
     return CaseSpec(
         id=str(data.get("id", path.stem)),
         stop="syntax/structure",
         sources=sources,
         rules=cited,
-        same=bool(data["same"]),
+        same=data["same"],
     )
 
 

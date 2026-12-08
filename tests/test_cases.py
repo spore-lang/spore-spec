@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from spore_spec.catalog import inspect_cases, load_cases
+import pytest
+
+from spore_spec.catalog import inspect_cases, load_cases, load_rules
 from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.paths import ROOT, example_files
 from spore_spec.syntax import (
@@ -98,3 +100,41 @@ def test_unknown_rule_id_is_rejected(tmp_path: Path) -> None:
         assert "S-nope" in str(error)
     else:
         raise AssertionError("expected CaseLoadError")
+
+
+def test_checked_rules_have_explicit_case_coverage() -> None:
+    rules = load_rules()
+    cited = {rule for case in load_cases() for rule in case.rules}
+    assert {r.id for r in rules.values() if r.status == "checked"} <= cited
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "layer", "status"),
+    [
+        ("S-scope", "syntax", "checked"),
+        ("G-", "syntax", "checked"),
+        ("D-value", "runtime", "checked"),
+        ("C-choice", "contract", "verified"),
+    ],
+)
+def test_invalid_rule_metadata_is_rejected(
+    tmp_path: Path, rule_id: str, layer: str, status: str
+) -> None:
+    path = tmp_path / "rules.toml"
+    path.write_text(
+        f'[[rule]]\nid = "{rule_id}"\nlayer = "{layer}"\nstatus = "{status}"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(CaseLoadError):
+        load_rules(path)
+
+
+def test_structure_expectation_cannot_coerce_a_string_to_true(tmp_path: Path) -> None:
+    directory = tmp_path / "syntax/structure"
+    directory.mkdir(parents=True)
+    (directory / "bad.toml").write_text(
+        'sources = ["a.sp", "b.sp"]\nsame = "false"\nrules = ["G-axiom"]\n', encoding="utf-8"
+    )
+    cases, problems = inspect_cases(tmp_path)
+    assert not cases
+    assert any("same must be a boolean" in message for _, message in problems)
