@@ -670,7 +670,7 @@ test("when keeps the arm arrow and lambda arrow distinct from a pattern conditio
     static U = Int when (_ => true);
     static V = Int when (self) > 0;
     static W = Int when ((0, _) = pair(self));
-    fn choose(x: Int) { match 47 = x { 1 } else { 0 } }`;
+    fn choose(x: Int) { if 47 = x { 1 } else { 0 } }`;
   const parsed = recognize(source);
   assert.ok(parsed.accepted, parsed.message);
   const count = (kind) => nodes(parsed.tree).filter((node) => node.n === kind).length;
@@ -819,6 +819,13 @@ test("if conditions preserve ordered pattern bindings and omitted patterns", () 
   );
   for (const condition of ["x = input", "case let x = input", "ready,", ",ready"]) {
     assert.equal(recognize(`static result = if ${condition} { 1 } else { 0 };`).accepted, false);
+  }
+  for (const source of [
+    "static result = match ready { 1 } else { 0 };",
+    "static result = match 0 = status.code, session { 1 } else { 0 };",
+    "fn f(x: Int) -> Int { match x { 1 } else if 0 = x { 2 } else { 3 } }",
+  ]) {
+    assert.equal(recognize(source).accepted, false, source);
   }
 });
 

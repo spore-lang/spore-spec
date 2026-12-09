@@ -311,9 +311,9 @@ Spore {
 
   // 16. Control flow and value-producing blocks.
   ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
-  // Binary match and if share a condition list. A match with arms always
-  // inspects its original subject, without a default match lookup.
-  IfExpr = (ifKw | matchKw) NonemptyListOf<Condition<ControlExpr>, ","> BlockExpr elseKw ElseBranch
+  // Only if starts a two-way condition. Armed match keeps its subject and
+  // does not look up a default match rule, so match cannot start this form.
+  IfExpr = ifKw NonemptyListOf<Condition<ControlExpr>, ","> BlockExpr elseKw ElseBranch
   Condition<subject> = Condition_match<subject> | Condition_default<subject>
   Condition_match<subject> = Pattern defineSign subject
   Condition_default<subject> = subject

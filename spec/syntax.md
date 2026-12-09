@@ -2,7 +2,7 @@
 
 具体语法以 [`grammar/spore.ohm`](grammar/spore.ohm) 为准：文法名 `Spore`，默认入口 `Module = ModuleItem*`，完整消费输入。识别负责保留源码角色和结构；名字、可见性、类型、关联一致性和证明检查见[语义](semantics.md)。规则 ID 登记在 [rules.toml](rules.toml)。
 
-`if` 是二分 `match` 的简写，省略模式时查询[类型中的匹配声明](#g-default-match)。相等中缀 `~=` 固定表示 `Path`，`==` 已退回普通中缀运算符。
+`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。相等中缀 `~=` 固定表示 `Path`，`==` 已退回普通中缀运算符。
 
 ## 词法与字面量
 
@@ -166,7 +166,7 @@ type Ready <: Display {
 
 ### G-refinement-condition
 
-`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[二分匹配](#g-if-match-subject)的一个条件，逗号留给外围列表。
+`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[两路条件](#g-if-match-subject)的一个条件，逗号留给外围列表。
 
 - 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
 - 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。P 中的绑定限制见 [S-refinement](semantics.md#s-refinement)。
@@ -266,7 +266,7 @@ P 沿用 [Pattern](#g-patterns)，e 使用完整 Expr。单独的 `match 0;` 中
 
 控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块可以包含作用域声明，但必须留下最后的结果表达式；`{}` 不表示空元组，需写 `{ () }`。
 
-`if C { a } else { b }` 与 `match C { a } else { b }` 使用同一二分文法。条件列表 C 用逗号分隔，每项是显式模式条件 `P = e` 或省略模式的 `e`，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留关键字、条件顺序和两类条件的区别。结构比较把两种二分拼写视为同构，保留显式模式与省略模式的区别。
+`if C { a } else { b }` 是唯一的两路条件。条件列表 C 用逗号分隔，每项是显式模式条件 `P = e` 或省略模式的 `e`，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留关键字、条件顺序和两类条件的区别。结构比较保留显式模式与省略模式的区别。`match` 不能引导这种条件，`match C { a } else { b }` 语法拒绝。
 
 ```spore
 fn value_or(input: Option[Int], fallback: Int) -> Int {
