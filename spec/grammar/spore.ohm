@@ -254,13 +254,14 @@ Spore {
 
   // 13. Expressions and fixed, right-associative arrows.
   // A relation inside a header target needs grouping, so A: B <: C cannot chain.
-  Expr = Expression<OperatorChain<TrailedExpr, infixOp>> Refinement<Expr>?
-  HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<HeaderExpr>?
-  HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<HeaderTargetExpr>?
+  Expr = Expression<OperatorChain<TrailedExpr, infixOp>> Refinement<OperatorChain<TrailedExpr, infixOp>>?
+  HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<OperatorChain<RestrictedTrailedExpr, infixOp>>?
+  HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<OperatorChain<RestrictedTrailedExpr, headerInfixOp>>?
   headerInfixOp = ~relationOp infixOp
   // A naked "=" after a type annotation always starts its initializer.
   // Only the explicit pattern form enters a fresh expression boundary.
-  Refinement<value> = whenKw (RefinementMatch | Condition_default<value>)
+  // Chained refinements require grouping: (A when c1) when c2.
+  Refinement<chain> = whenKw (RefinementMatch | Condition_default<Expression<chain>>)
   RefinementMatch = "(" Condition_match<Expr> ")"
   Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda

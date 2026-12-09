@@ -497,3 +497,20 @@ test("a computed rule binds its receiver once and else-if starts a fresh match",
   assert.equal(textOf(source, tail.subject), "n");
   assert.equal(textOf(source, tail.arms[1].body), "{ 3 }");
 });
+
+test("chained when refinements require explicit grouping", () => {
+  for (const source of [
+    "static Byte = Int when self >= 0 when self < 256;",
+    "fn f() -> Int when self >= 0 when self < 256 { 0 }",
+    "type Good: Int when self >= 0 when self < 256 {}",
+  ]) {
+    assert.equal(parser.match(source).accepted, false, source);
+  }
+  for (const source of [
+    "static Byte = (Int when self >= 0) when self < 256;",
+    "fn f() -> (Int when self >= 0) when self < 256 { 0 }",
+    "type Good: (Int when self >= 0) when self < 256 {}",
+  ]) {
+    assert.equal(parser.match(source).accepted, true, source);
+  }
+});

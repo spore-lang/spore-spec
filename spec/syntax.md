@@ -168,7 +168,7 @@ type Ready <: Display {
 
 `A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[二分匹配](#g-if-match-subject)的一个条件，逗号留给外围列表。
 
-- 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。
+- 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
 - 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。P 中的绑定限制见 [S-refinement](semantics.md#s-refinement)。
 
 在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
@@ -278,7 +278,7 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
 
 ### G-patterns
 
-模式支持记录、元组、分组、数字、通配符和显式名字绑定 `let x`。构造头引用已有定义，命名的零字段构造器必须写 `Flag.On {}`；`_` 不绑定。记录字段写 `value: let x`，不能用旧 `{ x }` 简写或 `value: x` 隐式绑定。
+模式支持记录、元组、分组、非负整数字面量、通配符和显式名字绑定 `let x`。负数与字符串字面量模式暂不在当前文法内。构造头引用已有定义，命名的零字段构造器必须写 `Flag.On {}`；`_` 不绑定。记录字段写 `value: let x`，不能用旧 `{ x }` 简写或 `value: x` 隐式绑定。
 
 ```spore
 fn first(pair: (: Int, : Int)) -> Int {
