@@ -1,0 +1,1 @@
+rules = ["S-inductive", "S-member-specialization", "S-path-shadow", "S-case-ctor"]

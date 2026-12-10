@@ -1,0 +1,16 @@
+rules = ["S-member-specialization", "S-member-lookup", "S-relation-completeness", "S-path-coherence", "D-record"]
+
+[[binding]]
+name = "inherited"
+type = "Int"
+value = "9"
+
+[[binding]]
+name = "direct_area"
+type = "Int"
+value = "9"
+
+[[binding]]
+name = "via_area"
+type = "Int"
+value = "9"

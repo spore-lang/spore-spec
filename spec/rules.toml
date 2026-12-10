@@ -284,6 +284,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-member-specialization"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-where"
 layer = "static"
 status = "checked"

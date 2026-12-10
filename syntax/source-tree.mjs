@@ -12,6 +12,7 @@ const SOURCE_NODES = new Set([
   "NamedBinding",
   "LetDecl",
   "FnDecl",
+  "PropertyDecl",
   "MethodDecl",
   "CaseDecl",
   "SourceModifier",

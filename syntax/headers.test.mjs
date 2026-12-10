@@ -118,6 +118,104 @@ test("reverse relations check existing storage and lower bounds remain local", (
   rejects("type P {field x: Int;} type A where A <: P {field x: Str;}", "E_RELATION_INCOMPLETE");
 });
 
+test("only inherited fields remain open, including through cases and diamonds", () => {
+  const root = "type Base { field x: Int = 1; } type Open <: Base { field x: Int = 2; } ";
+  const fixed = root + "type Fixed <: Open { property x: Int = 3; } ";
+  accepts(fixed + "type Sibling <: Open { property x: Int = 4; }");
+  for (const declaration of ["field x: Int;", "property x: Int = 3;", "method x() { 3 }"]) {
+    const prefix = fixed + "type Mid <: Fixed; type Bad <: Mid { ";
+    const issue = rejects(prefix + declaration + " }", "E_MEMBER_FIXED");
+    assert.equal(issue.start, Buffer.byteLength(prefix));
+  }
+  const join = "type Both where Both <: Open, Both <: Fixed";
+  accepts(fixed + join + ";");
+  rejects(fixed + join + " { field x: Int; }", "E_MEMBER_FIXED");
+  accepts(fixed + "type A <: Fixed; type B <: Fixed; type C where C <: A, C <: B;");
+  const ambiguous =
+    fixed + "type R <: Open { property x: Int = 4; } type C where C <: Fixed, C <: R;";
+  assert.equal(check(ambiguous).status, "unknown");
+  accepts("type Root { field n: Int; cases { case Leaf { property n: Int = 1; } } }");
+  rejects(
+    "type Root { property n: Int = 1; cases { case Leaf { field n: Int; } } }",
+    "E_MEMBER_FIXED",
+  );
+  rejects("type T { field n: Int; property n: Int = 0; }", "E_HEADER_DUPLICATE");
+  rejects("type T { property n: Int = 1; fn n() { 1 } }", "E_HEADER_DUPLICATE");
+});
+
+test("a bound method and a function property satisfy the same field signature", () => {
+  const reader = "type Reader { field read: () -> Int; } type Stored <: Reader ";
+  accepts(reader + "{ field n: Int; method read() -> Int { self.n } }");
+  accepts(reader + "{ property read: () -> Int = () => 3; }");
+  for (const member of [
+    "property read: Int = 3;",
+    "method read(x: Int) -> Int { x }",
+    'method read() -> Str { "text" }',
+  ]) {
+    rejects(reader + "{ " + member + " }", "E_RELATION_INCOMPLETE");
+  }
+  const f = "type A; type B <: A; type Op { field run: (x: B, y: Int) -> A; } type Impl <: Op ";
+  accepts(f + "{ method run(x: A, y: Int) -> B { B {} } }");
+  rejects(f + "{ method run(x: B, y: Str) -> A { x } }", "E_RELATION_INCOMPLETE");
+  rejects(
+    "type T { field x: Int; } type S <: T { method x() -> Int = 1; }",
+    "E_RELATION_INCOMPLETE",
+  );
+  rejects(
+    "type T { method x() = 1; } type S <: T { property x: () -> Int = () => 1; }",
+    "E_MEMBER_FIXED",
+  );
+});
+
+test("fixed definitions supply views but disappear from independent requirements", () => {
+  const existing = "type Source { property size: Int = 1; method read() -> Int = 1; } ";
+  accepts(existing + "type View :> Source { field size: Int; field read: () -> Int; }");
+  const retroactive = "type Source; type View :> Source { property size: Int = 1; } ";
+  accepts(retroactive + "type Child <: Source;");
+  rejects(retroactive + "type Child <: Source { field size: Int; }", "E_MEMBER_FIXED");
+  rejects(existing + "type View :> Source { field size: Str; }", "E_RELATION_INCOMPLETE");
+  const shape = "type Shape { field x: Int; } type Fixed <: Shape { property x: Int = 1; } ";
+  accepts(shape + "type Child <: Fixed; type Item: Child;");
+  rejects(shape + "type Item: Shape { property x: Int = 1; }", "E_HEADER_MEMBER");
+  accepts(
+    "type Base { field A: Type@<0>; } type S: Type@<0> where S <: Base { property A: Type@<0> = Int; }",
+  );
+});
+
+test("specialized signatures respect local binders and all declared views", () => {
+  accepts(`type A; type B;
+    type Base { field run: (A: Type, x: A) -> A; }
+    type D <: Base { method run(B: Type, x: B) -> B { x } }`);
+  const input = "type In; type Wide; type Req { field f: In -> Int; } ";
+  const implementation = "type D <: Req { method f(x: Wide) -> Int = 1; } ";
+  const bridge = "type Bridge :> In where Bridge <: Wide; ";
+  accepts(input + implementation + bridge);
+  accepts(input + bridge + implementation);
+  const fixed = "type G[T] { property id: T -> T = x => x; } type A <: G[Int]; ";
+  const diamond = "type C where C <: A, C <: B;";
+  accepts(fixed + "type B <: G[Int]; " + diamond);
+  assert.equal(check(fixed + "type B <: G[Str]; " + diamond).status, "unknown");
+});
+
+test("case and type specializations keep the type and visibility of a public field", () => {
+  const family =
+    "type X[A] { pub field v: A; cases { pub case L; pub case R[B] { pub field tag: B; } } } ";
+  accepts(family + "type Item: X[Int].L { pub static v: Int = 1; }");
+  assert.equal(check(family + "type View :> X[Int].L;").status, "unknown");
+  accepts(
+    family + 'type S <: X[Int].R[Str] { pub property v: Int = 1; pub property tag: Str = "r"; }',
+  );
+  rejects(family + "type S <: X[Str].L { pub property v: Int = 1; }", "E_RELATION_INCOMPLETE");
+  for (const source of [
+    'type Root { pub field n: Int; cases { case Leaf { pub property n: Str = "bad"; } } }',
+    "type Root { pub field n: Int; cases { case Leaf { property n: Int = 1; } } }",
+    "type Base { pub field n: Int; } type Child <: Base { property n: Int = 1; }",
+    "type Base { pub field f: () -> Int; } type Child <: Base { pub(package.internal) method f() = 1; }",
+  ]) {
+    rejects(source, "E_RELATION_INCOMPLETE");
+  }
+});
+
 test("multiple contracts check the same definition and allow defaults", () => {
   const prefix = 'type C {field x: Int;} type D {field x: Int; field y: Str = "";} ';
   accepts(prefix + "type A: C where A: D { static x: Int = 1; }");
