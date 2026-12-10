@@ -190,7 +190,7 @@ export function lowerRefinement(node, facts) {
 // Lower one binary expression. Arms retain their original lexical identities,
 // including the single shared failure continuation outside all success scopes.
 export function lowerConditional(node, facts) {
-  if (node.kind !== "IfExpr") throw new TypeError("expected a binary match or if");
+  if (node.kind !== "IfExpr") throw new TypeError("expected an if");
   const conditions = node.children.filter((part) => part.kind.startsWith("Condition_"));
   const steps = conditions.map((condition) => expand(condition, facts));
   const fallback = node.children.at(-1);

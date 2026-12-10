@@ -132,7 +132,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 #### S-if
 
-`if C { a } else { b }` 与二分 `match C { a } else { b }` 共享同一展开。显式条件 `P = e` 直接产生 `match e { P => a, _ => b }`，不查询 e 的默认规则。带臂的完整 `match` 也始终观察原主语。仅当条件省略模式时使用 [S-default-match](#s-default-match)。
+`if C { a } else { b }` 展开为普通匹配。显式条件 `P = e` 直接产生 `match e { P => a, _ => b }`，不查询 e 的默认规则。带臂的完整 `match` 也始终观察原主语。仅当条件省略模式时使用 [S-default-match](#s-default-match)。
 
 展开裸条件 `s` 时，用新鲜局部变量保存 s 的值，作为规则的 `self`。若规则有显式模式，按上式匹配；若规则委托给 e，则将 e 作为下一个裸条件。所有代入均避免捕获。例如 `UserType` 声明 `match = self.enabled;` 且 `enabled: Bool` 时，`if get_user() { a } else { b }` 展开为以下形式。
 
@@ -513,7 +513,7 @@ u \/ (u + 1)                 = u + 1
 
 `A when C` 在新绑定 `self: A` 下检查[单个条件](syntax.md#g-refinement-condition) C。对 `(p = e)` 直接检查模式，对裸 e 按 e 的静态类型查询[默认匹配](#s-default-match)，包括其中的委托和局部 `self`。精化模式 p 在任何深度都不得以 `let` 引入绑定。e 内的普通匹配仍可在自己的分支中绑定名字。条件涉及的全部计算都须纯且可证明终止，包括原主语、模式中的计算和委托链。保留各自绑定身份，不能用文本替换捕获外层名字。
 
-设展开后的主语为 s、模式为 p，保留展开引入的局部绑定。以下 `Holds` 只是规范与 elaborator 层的元记号，不是用户表面关键字或一等函数；两个分支固定引用标准库中位于 `Type@<0>` 的类型。用户需要独立证据类型（例如多参数前置条件）时，可直接写 `if C { builtin.Unit } else { builtin.Empty }` 或等价的 `match`，其展开结果与 `Holds(C)` 定义相等。
+设展开后的主语为 s、模式为 p，保留展开引入的局部绑定。以下 `Holds` 只是规范与 elaborator 层的元记号，不是用户表面关键字或一等函数；两个分支固定引用标准库中位于 `Type@<0>` 的类型。用户需要独立证据类型（例如多参数前置条件）时，可直接写 `if C { builtin.Unit } else { builtin.Empty }`，或写出与之展开相同的带臂 `match`。其展开结果与 `Holds(C)` 定义相等。
 
 ```text
 Holds(C) = match s { p => builtin.Unit, _ => builtin.Empty }  : Type@<0>
@@ -530,7 +530,7 @@ A when C = builtin.Refined@<u, 0>[A, self => Holds(C)]       : Type@<u>
 
 对稳定的主语 s，成功臂通过 Convoy 动机的依赖消去导出 `h: Holds(p = s)`：设 `F(v) = Holds(p = v)`、整个匹配的结果类型为 `R`，选用动机 `M(v) = (F(v) -> F(s)) -> R` 并将消去结果应用到恒等函数 `h => h`。在匹配 `p` 的分支中 `F(p)` 定义归约到 `Unit`，于是参数 `lift: Unit -> F(s)` 通过 `lift(())` 直接构造出 `h: Holds(p = s)`，不新增内核原语，也不依赖 `Path` 或 `transport`。只允许使用能由该消去推出的证据，不凭源码相似假定相等。例如 `if byte_range(x)` 成功时可把 x 检查为 `Int when byte_range(self)`，不能据此包装另一个 y。x 的推断类型仍为 `Int`。
 
-带臂 `match`、二分 `match` 和 `if` 沿用同一规则。多臂或重叠 `match` 中，每条臂仅为其自身匹配成功的显式模式 `p` 导出 `Holds(p = s)`；兜底 `_` 臂不自动为未写出的残余构造子合成模式证据。成功证据只进入当前成功臂及其中的后续条件，不能传给兄弟臂、公共失败分支或分支外；`else` 分支不自动提供反证 `Holds(C) -> Empty`。含效果的主语只能先绑定到稳定结果 `tmp`，再对 `tmp` 建立 `Holds(p = tmp)`，不得把原调用放进类型或重新执行。局部证据的使用不改变 [D-if](#d-if) 的求值次数。
+带臂 `match` 和 `if` 沿用同一规则。多臂或重叠 `match` 中，每条臂仅为其自身匹配成功的显式模式 `p` 导出 `Holds(p = s)`；兜底 `_` 臂不自动为未写出的残余构造子合成模式证据。成功证据只进入当前成功臂及其中的后续条件，不能传给兄弟臂、公共失败分支或分支外；`else` 分支不自动提供反证 `Holds(C) -> Empty`。含效果的主语只能先绑定到稳定结果 `tmp`，再对 `tmp` 建立 `Holds(p = tmp)`，不得把原调用放进类型或重新执行。局部证据的使用不改变 [D-if](#d-if) 的求值次数。
 
 #### S-refinement-pattern
 
