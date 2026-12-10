@@ -215,6 +215,23 @@ static identified: HasId = User { id: 42 };
 
 既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
 
+一个普通值也可以同时用作类型和函数。下面的 `d` 描述一个类型及其上的一次操作。
+
+```spore
+type Step {
+    pub field carrier: Type@<0>;
+    pub field next: carrier -> carrier;
+    as Type@<0> = self.carrier;
+    as (self.carrier -> self.carrier) = self.next;
+}
+
+fn twice(d: Step, x: d) -> d { d(d(x)) }
+static inc: Step = Step { carrier: Int, next: n => n + 1 };
+static result: Int = twice(inc, 40);
+```
+
+`twice` 中的参数和结果注解使用 `d.carrier`，两次调用使用 `d.next`，所以结果是 42。若写 `let t = d;`，t 仍是 Step，`t.carrier` 和 `t.next` 都可访问。每处只允许唯一的一步[默认解释](semantics.md#s-interpretation)。
+
 源码的三个相等相关记号：
 
 | 写法 | 结果或角色 |

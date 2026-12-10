@@ -1,0 +1,5 @@
+rules = ["S-interpretation", "S-universe", "S-generic-inference", "S-equality"]
+
+[[binding]]
+name = "original"
+type = "Box[Int]"

@@ -39,6 +39,7 @@ const SOURCE_NODES = new Set([
   "MatchExpr",
   "MatchArm",
   "IfExpr",
+  "AsDecl",
   "DefaultMatchDecl",
   "DefaultMatchRule_direct",
   "DefaultMatchRule_project",
@@ -54,6 +55,16 @@ const SOURCE_NODES = new Set([
   "Condition_match",
   "Condition_default",
 ]);
+
+export function fail(node, code, message) {
+  throw Object.assign(new Error(message), { code, start: node.start, end: node.end });
+}
+
+export function requireTotal(expression, facts, code) {
+  const checked = facts.get(expression);
+  if (checked?.pure !== true || checked.total !== true)
+    fail(expression, code, "expression must be pure and provably total");
+}
 
 // Strip grouping and the single-operand wrappers of a source expression.
 export function ungroup(node) {

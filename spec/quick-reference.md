@@ -78,7 +78,13 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 
-`static info: MessageInfo = MessageInfo { name: "文本消息" };` 与一个同字段值的类型声明没有类型身份关系。`info.target` 若本身属于 `Type`，就可作为 `x: info.target` 的注解；不把 `x: info` 自动解释成该字段。
+类型或分支可以声明多条[默认解释](semantics.md#s-interpretation)。每处使用先尝试原项，再从当前静态类型中选取唯一直接适用的规则。无注解的 `let t = s;` 保留 s 的类型，`s.member` 只查原接收者。
+
+| 声明 | 用法 | 展开 |
+| --- | --- | --- |
+| `as Type = self.target;` | `x: s` | `x: s.target` |
+| `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
+| `as Int = self.value;` | `let n: Int = s;` | `let n: Int = s.value;` |
 
 族级 `F: C` 与逐实例化 `F[A]: C` 分别核验。已有成员与采用的默认值不得在后续归属中重定义。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
 

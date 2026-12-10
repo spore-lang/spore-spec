@@ -250,6 +250,12 @@ static value = -a ** b; # 即 -(a ** b)
 
 `->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
 
+### G-interpretation
+
+`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[默认解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块、`cases` 列表和归属补全体均不接受该声明。
+
+T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。`as` 仅在这条声明开头是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。CST 用 `AsDecl` 保留目标表达式和 `Initializer`，不在语法层按目标形状分类。
+
 ### G-default-match
 
 `type` 和 `case` 的直接正文可以写默认匹配声明。它和 `field`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。声明自身不接受 `pub` 或 `pub(...)`，以分号结束。
