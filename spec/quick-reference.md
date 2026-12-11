@@ -26,7 +26,7 @@
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 按第一阶段设计，提供 MLTT 基础、`Refined`、`Id`、`refl`、`id_induction`、`UniqueId`、`squash` 与过渡期公设 `funext`；公开声明默认可按裸名使用，限定写法 `builtin.*` 须显式 `import builtin;`。第二阶段的 `Path`、`path_refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于非预加载模块 `cubical`（须显式 `import cubical;`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 按第一阶段设计，提供 MLTT 基础、`Refined`、`Id`、`refl`、`Id.inductor`、`UniqueId`、`squash` 与过渡期公设 `funext`；预加载的 `Id` 可直接选取 `Id.inductor`，使用 `builtin.*` 限定名须显式写 `import builtin;`。第二阶段的 `Path`、`path_refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于非预加载模块 `cubical`（须显式 `import cubical;`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -132,7 +132,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `cubical.UniquePath[A]` / `cubical.path_squash` | `cubical` 中关于同端点路径唯一性的谓词与压缩函数 |
 | `funext(pointwise)` / `cubical.function_path_from_pointwise` | 第一阶段由 `builtin.funext` 公设提供函数 `Id`；第二阶段由逐点路径构造并经 `cubical.funext` 证明为定理 |
 | `transport(F, p, v)` / `cubical.path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
-| `compose(p, q)` / `id_induction(motive, base, proof)` | `Id` 的传递与依赖消去，`id_induction(motive, base, refl) ≡ base` |
+| `compose(p, q)` / `Id.inductor(motive, base, proof)` | `Id` 的传递与依赖消去，`Id.inductor(motive, base, refl) ≡ base` |
 | `cubical.id_to_path(p)` / `cubical.path_to_id(q)` | `cubical` 模块内独立立方 `Id` 与 `Path` 之间的显式转换 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |

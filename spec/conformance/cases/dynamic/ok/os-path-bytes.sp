@@ -2,7 +2,7 @@ import os;
 
 fn path(bytes: List[os.Byte]) -> os.Path { os.Path { bytes: bytes } }
 fn joined(base: os.Path, relative: os.Path) -> List[Int] {
-    List.ind[os.Byte](
+    List.inductor[os.Byte](
         xs => List[Int], [], (byte, tail, ints) => List[Int].Item { value: byte.value, rest: ints },
         os.Path.join(base, relative).bytes
     )

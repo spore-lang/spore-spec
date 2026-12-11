@@ -9,25 +9,25 @@ fn@<u, v> rebuild_pair[A: Type@<u>, B: A -> Type@<v>](
 }
 
 fn@<v> from_empty[C: builtin.Empty -> Type@<v>](e: builtin.Empty) -> C(e) {
-    builtin.Empty.ind(C, e)
+    builtin.Empty.inductor(C, e)
 }
 
 static one: builtin.Nat = builtin.Nat.Succ { previous: builtin.Nat.Zero {} };
-static rebuilt: builtin.Nat = builtin.Nat.ind(
+static rebuilt: builtin.Nat = builtin.Nat.inductor(
     n => builtin.Nat, builtin.Nat.Zero {}, (n, k) => builtin.Nat.Succ { previous: k }, one
 );
 static succ_beta: builtin.Id[builtin.Nat, rebuilt, one] = builtin.refl[builtin.Nat, one];
 
-fn@<u, v> apply_id_induction[A: Type@<u>, a: A, b: A](
+fn@<u, v> apply_id_inductor[A: Type@<u>, a: A, b: A](
     C: (x: A, q: builtin.Id[A, a, x]) -> Type@<v>,
     base: C(a, builtin.refl[A, a]), p: builtin.Id[A, a, b]
-) -> C(b, p) { builtin.id_induction(C, base, p) }
+) -> C(b, p) { builtin.Id.inductor(C, base, p) }
 
-fn@<u, v> id_induction_at_refl[A: Type@<u>, a: A](
+fn@<u, v> id_inductor_at_refl[A: Type@<u>, a: A](
     C: (x: A, q: builtin.Id[A, a, x]) -> Type@<v>,
     base: C(a, builtin.refl[A, a])
-) -> builtin.Id[C(a, builtin.refl[A, a]), builtin.id_induction[A, a, a](C, base, builtin.refl[A, a]), base] {
-    builtin.refl[C(a, builtin.refl[A, a]), base]
+) -> builtin.Id[C(a, builtin.refl[A, a]), builtin.Id.inductor[A, a, a](C, base, builtin.refl[A, a]), base] {
+    refl
 }
 
 fn@<u, v> transport_at_refl[A: Type@<u>, a: A](F: A -> Type@<v>, v: F(a)) -> (

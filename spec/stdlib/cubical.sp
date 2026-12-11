@@ -48,20 +48,20 @@ pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
     path_transport[A, b, c](x => Path[A, a, x], q, p)
 }
 
-pub primitive fn@<u, v> path_induction[A: Type@<u>, a: A, b: A](
+pub primitive fn@<u, v> Path.inductor[A: Type@<u>, a: A, b: A](
     motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
     base: motive(a, path_refl[A, a]), path: Path[A, a, b]
 ) -> motive(b, path);
 
-pub primitive fn@<u, v> path_induction_refl[A: Type@<u>, a: A](
+pub primitive fn@<u, v> Path.inductor_refl[A: Type@<u>, a: A](
     motive: (x: A, witness: Path[A, a, x]) -> Type@<v>, base: motive(a, path_refl[A, a])
-) -> (path_induction[A, a, a](motive, base, path_refl[A, a]) ~~ base);
+) -> (Path.inductor[A, a, a](motive, base, path_refl[A, a]) ~~ base);
 
 # 第二阶段具备 Kan 结构的独立同一类型族，与 builtin 中的 Id 接口保持一致。
 # 在迁回 builtin 之前显式写作 Id[A, a, b]，避免与固定指向 builtin.Id 的 ~= 混淆。
 pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
 pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
-pub primitive fn@<u, v> id_induction[A: Type@<u>, a: A, b: A](
+pub primitive fn@<u, v> Id.inductor[A: Type@<u>, a: A, b: A](
     motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
     base: motive(a, refl[A, a]), proof: Id[A, a, b]
 ) -> motive(b, proof);
@@ -69,7 +69,7 @@ pub primitive fn@<u, v> id_induction[A: Type@<u>, a: A, b: A](
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
-    id_induction[A, a, b]((x, _) => F(x), value, p)
+    Id.inductor[A, a, b]((x, _) => F(x), value, p)
 }
 
 pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Id[A, b, a] {

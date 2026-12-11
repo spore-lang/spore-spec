@@ -101,7 +101,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
 
-函数声明头允许一个类型族限定名，如 `fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
+函数声明头允许一个类型族限定名，如 `fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
 
 ## G-primitive
 

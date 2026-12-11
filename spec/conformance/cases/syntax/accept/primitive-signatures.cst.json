@@ -1224,7 +1224,7 @@
                           ]
                         },
                         {
-                          "n": "NameBinder",
+                          "n": "AssociatedNameBinder",
                           "c": [
                             {
                               "n": "LevelParams",
@@ -1257,7 +1257,12 @@
                             },
                             {
                               "n": "ident",
-                              "t": "id_induction"
+                              "t": "Id"
+                            },
+                            ".",
+                            {
+                              "n": "ident",
+                              "t": "inductor"
                             },
                             {
                               "n": "GenericParams",

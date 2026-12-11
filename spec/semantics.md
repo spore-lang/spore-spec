@@ -213,7 +213,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 #### S-associated-function
 
-模块顶层的 `fn T.f` 为本模块拥有的具名类型或类型族 T 声明容器侧函数。声明的身份由包、模块、T 和 f 确定。类型体内已有的同名静态声明也属于这个名字域，重复定义按 S-static-unique 检查。参数、结果与定义体使用模块的词法作用域，函数自行绑定所需层级与参数。模块先收集声明头，再按依赖检查签名和定义，因此后写的同级声明也能被引用。例如，`builtin` 为同文件定义的 `Unit` 与 `Nat` 声明 `Unit.ind` 和 `Nat.ind`。给其他模块的具名类型起透明别名仍保留原归属。相互可见仍要求类型形成良构、递归定义满足终止规则。
+模块顶层的 `fn T.f` 为本模块拥有的具名类型或类型族 T 声明容器侧函数。声明的身份由包、模块、T 和 f 确定。类型体内已有的同名静态声明也属于这个名字域，重复定义按 S-static-unique 检查。参数、结果与定义体使用模块的词法作用域，函数自行绑定所需层级与参数。模块先收集声明头，再按依赖检查签名和定义，因此后写的同级声明也能被引用。例如，`builtin` 为同文件定义的 `Unit` 与 `Nat` 声明 `Unit.inductor` 和 `Nat.inductor`。给其他模块的具名类型起透明别名仍保留原归属。相互可见仍要求类型形成良构、递归定义满足终止规则。
 
 类型侧调用写作 `T.f(args)`。模块 `builtin` 提供 `Id` 的 `refl`、`compose`、`transport`、`funext` 等操作；模块 `cubical` 提供第二阶段的 `path_refl`、`path_compose`、`path_transport` 等路径操作与独立立方 `Id` 族。普通名义接收者按自己的实例契约查找，关联函数通过其类型族选择，没有全局同名函数搜索。
 
@@ -328,7 +328,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin`（保留单数拼写，不改名 `builtins`）、`cubical` 和 `os`。`builtin` 按第一阶段的内涵 MLTT 设计，直接声明基础类型、`Refined`、`Id`、`UniqueId`、`squash` 与过渡期公设 `funext`。第二阶段的 Cartesian-Minimal 立方路径操作和独立立方 `Id` 暂置于非预加载模块 `cubical` 中，未来完整立方内核落地后将迁回 `builtin` 并以定理无缝替换 `builtin.funext`。[cubical 模块](stdlib/cubical.md)
 
-每个模块的外层默认作用域只预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字，以及预设类型 `Int`、`Str` 与内建宇宙 `Type`，供应 `List`、`Id`、`refl`、`id_induction`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。`cubical` 与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
+每个模块的外层默认作用域只预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字，以及预设类型 `Int`、`Str` 与内建宇宙 `Type`，供应 `List`、`Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。通过预加载的 `Id` 可选取 `Id.inductor`。`cubical` 与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
 
 模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Id` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `[]` 指向 `builtin.List`、`a ~= b` 指向 `builtin.Id`、`a ~~ b` 指向 `cubical.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。未来 `cubical` 迁回 `builtin` 后，`a ~~ b` 指向 `builtin.Path`。
 
@@ -358,7 +358,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 `primitive fn` 和 `primitive static` 只能声明为标准库 `builtin` 或 `cubical` 模块的模块成员（未来 `cubical` 迁回 `builtin` 后收敛为仅限 `builtin`）。检查器按声明原本所属的包与模块核对归属。在标准库 `os` 等其他模块、用户包内的同名 `builtin`／`cubical` 模块或函数局部声明原语，均为静态错误。导入、别名和重新导出保留原声明的身份。
 
-检查器再按该身份核对当前理论登记的原语和签名。未知原语、非法类型注解或签名不符均报错。匹配后按登记项规定的条件归约。其他模块按普通规则引用可见的原语。第一阶段在 `builtin` 登记 `primitive static` 类型族 `Id` 和构造子 `refl`，以及 `primitive fn` 消去器 `id_induction`（`builtin.funext` 在第一阶段以 `pub axiom fn` 声明）。第二阶段在 `cubical` 登记 `path_transport`、`path_transport_refl`、`path_induction`、`path_induction_refl`，以及具备 Kan 结构的独立 `Id`、`refl` 与 `id_induction`。`Type` 是语言内建宇宙形成构造，`builtin.Unit` 是 `(:)` 的透明别名，`builtin.Subsingleton`、`builtin.UniqueId`、`builtin.squash`、`builtin.transport`、`builtin.compose`、`builtin.symm` 与 `cubical` 中的 `UniquePath`、`path_squash`、`path_symm`、`function_path_from_pointwise`、`id_to_path`、`path_to_id`、`funext` 等均为带定义体的公开声明。普通 `fn` 或 `static` 在标准库模块中只有签名时仍须补定义。原语和公设均不能用后续同名定义补全。[builtin 源码](stdlib/builtin.sp)与[cubical 源码](stdlib/cubical.sp)
+检查器再按该身份核对当前理论登记的原语和签名。未知原语、非法类型注解或签名不符均报错。匹配后按登记项规定的条件归约。其他模块按普通规则引用可见的原语。第一阶段在 `builtin` 登记 `primitive static` 类型族 `Id` 和构造子 `refl`，以及 `primitive fn` 消去器 `Id.inductor`（`builtin.funext` 在第一阶段以 `pub axiom fn` 声明）。第二阶段在 `cubical` 登记 `path_transport`、`path_transport_refl`、`Path.inductor`、`Path.inductor_refl`，以及具备 Kan 结构的独立 `Id`、`refl` 与 `Id.inductor`。`Type` 是语言内建宇宙形成构造，`builtin.Unit` 是 `(:)` 的透明别名，`builtin.Subsingleton`、`builtin.UniqueId`、`builtin.squash`、`builtin.transport`、`builtin.compose`、`builtin.symm` 与 `cubical` 中的 `UniquePath`、`path_squash`、`path_symm`、`function_path_from_pointwise`、`id_to_path`、`path_to_id`、`funext` 等均为带定义体的公开声明。普通 `fn` 或 `static` 在标准库模块中只有签名时仍须补定义。原语和公设均不能用后续同名定义补全。[builtin 源码](stdlib/builtin.sp)与[cubical 源码](stdlib/cubical.sp)
 
 #### S-visibility
 
@@ -450,7 +450,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 - 非依赖函数与依赖函数采用参数逆变、结果在代入后协变。依赖函数要求所用 coercion 的复合保持定义相等。
 - 元组与依赖对的各分量协变，依赖分量在代入后协变。
-- 对 `p: Id[A, x, y]`，第一阶段沿 `c: A -> B` 的提升是 `congr_arg(c, p): Id[B, c(x), c(y)]`。当 p 为变量时，该项保持中性；恒等提升与复合提升只满足由 `id_induction` 逐项证明的命题级相等，不构成定义级复合。因此在依赖函数变型和 `S-path-coherence` 中，第一阶段的 `Id` 提升与递归 `+A` 归纳容器处于同一档位（不提供定义级复合）。第二阶段将 `Id` 升级为带面信息的立方内核表示并配备满足 η 的原语提升 `ap_id` 时，可将其升级为定义级恒等与复合。
+- 对 `p: Id[A, x, y]`，第一阶段沿 `c: A -> B` 的提升是 `congr_arg(c, p): Id[B, c(x), c(y)]`。当 p 为变量时，该项保持中性；恒等提升与复合提升只满足由 `Id.inductor` 逐项证明的命题级相等，不构成定义级复合。因此在依赖函数变型和 `S-path-coherence` 中，第一阶段的 `Id` 提升与递归 `+A` 归纳容器处于同一档位（不提供定义级复合）。第二阶段将 `Id` 升级为带面信息的立方内核表示并配备满足 η 的原语提升 `ap_id` 时，可将其升级为定义级恒等与复合。
 - 第二阶段的 `cubical.Path[A, x, y]` 对载体协变，`coerce(p) = @i => c(p@i)`，端点随之变成 coercion 后的端点。
 - 记录按父视图的独立 field 给出对应值，包括特化产生的值，具有定义级 η。
 - 标明 `+`／`-` 的归纳容器沿构造子做结构递归。递归 coercion 满足命题级 η，不自动成为定义相等。未标 `+`／`-` 的参数保持不变，不产生隐式 coercion。
@@ -520,21 +520,21 @@ u \/ (u + 1)                 = u + 1
 
 #### S-id
 
-对于 `A: Type@<u>` 和 `a, b: A`，第一阶段的 `a ~= b` 固定形成 `builtin.Id@<u>[A, a, b]: Type@<u>`，并作为全语言日常编程与接口契约的主相等类型。`refl[A, a]` 见证 `a ~= a`。给定动机 `C: (x: A, q: Id[A, a, x]) -> Type@<v>`、`d: C(a, refl[A, a])` 和 `p: Id[A, a, b]`，消去式 `id_induction[A, a, b](C, d, p)` 具有类型 `C(b, p)`。动机可以同时依赖另一端点和证据。
+对于 `A: Type@<u>` 和 `a, b: A`，第一阶段的 `a ~= b` 固定形成 `builtin.Id@<u>[A, a, b]: Type@<u>`，并作为全语言日常编程与接口契约的主相等类型。`refl[A, a]` 见证 `a ~= a`。给定动机 `C: (x: A, q: Id[A, a, x]) -> Type@<v>`、`d: C(a, refl[A, a])` 和 `p: Id[A, a, b]`，消去式 `Id.inductor[A, a, b](C, d, p)` 具有类型 `C(b, p)`。动机可以同时依赖另一端点和证据。
 
-反身计算 `id_induction[A, a, a](C, d, refl[A, a]) ≡ d` 是内核的定义等式。由 `id_induction` 定义的 `transport(F, refl, v) ≡ v` 在任意依赖族上成立，也适用于开放项。`≡` 是检查器的转换判断。持有 `p: a ~= b` 可以沿 p 运输，不能据此让转换检查器直接把 a 和 b 视为定义相等。
+反身计算 `Id.inductor[A, a, a](C, d, refl[A, a]) ≡ d` 是内核的定义等式。由 `Id.inductor` 定义的 `transport(F, refl, v) ≡ v` 在任意依赖族上成立，也适用于开放项。`≡` 是检查器的转换判断。持有 `p: a ~= b` 可以沿 p 运输，不能据此让转换检查器直接把 a 和 b 视为定义相等。
 
-`Id` 的消去遵循上述 `id_induction`。依赖匹配必须能展开为合法消去，不能仅凭两端已固定为 a 就把任意 `p: a ~= a` 替换为 `refl`（K）。例如，即使正在消去一个自环，`id_induction` 的动机也要对任意 `x: A` 和 `q: a ~= x` 成立。全局相等证明唯一性（UIP）、证明无关性与自动擦除均无此规则依据。`UniqueId` 是库级谓词，只在给出 `UniqueId[A]` 证据时通过 `builtin.squash` 构造 `p ~= q`。第一阶段同时以显式公设 `builtin.funext` 提供函数外延性，保留对公设的逻辑依赖，待第二阶段由 `Path` 推导的定理无缝替换。[固定另一端点的反例](conformance/cases/static/reject/id-fixed-endpoint-motive.sp)
+`Id` 的消去遵循上述 `Id.inductor`。依赖匹配必须能展开为合法消去，不能仅凭两端已固定为 a 就把任意 `p: a ~= a` 替换为 `refl`（K）。例如，即使正在消去一个自环，`Id.inductor` 的动机也要对任意 `x: A` 和 `q: a ~= x` 成立。全局相等证明唯一性（UIP）、证明无关性与自动擦除均无此规则依据。`UniqueId` 是库级谓词，只在给出 `UniqueId[A]` 证据时通过 `builtin.squash` 构造 `p ~= q`。第一阶段同时以显式公设 `builtin.funext` 提供函数外延性，保留对公设的逻辑依赖，待第二阶段由 `Path` 推导的定理无缝替换。[固定另一端点的反例](conformance/cases/static/reject/id-fixed-endpoint-motive.sp)
 
 #### S-path
 
 第二阶段在第一阶段的全部规则上增加 Cartesian 立方路径，暂置于非预加载模块 `cubical` 中（须显式 `import cubical;`），未来整体迁回 `builtin`。`a ~~ b` 固定形成 `cubical.Path@<u>[A, a, b]: Type@<u>`，展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`cubical.path_refl[A, a]` 是常值路径 `@_ => a`。对于 `p: a ~~ b`，`p@0 ≡ a`、`p@1 ≡ b`。`@i => t` 的两个端点都须通过定义相等检查。[结构维度](dimensions.md)
 
-`Id` 与 `Path` 有不同的消去器。维度投射要求路径或其他维度函数。在 `cubical` 迁回 `builtin` 之前，`cubical` 模块内部维护一套与 `builtin` 接口完全一致、但具备 Kan 结构的独立同一类型族 `cubical.Id`（含 `refl`、`id_induction`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`）。`cubical.id_to_path` 与 `cubical.path_to_id` 是 `cubical.Id` 与 `cubical.Path` 之间的显式库函数，分别通过 `Id` 运输和沿路径在族 `x => Id[A, a, x]` 中运输定义，并由此证明普通定理 `cubical.funext`（不再依赖公设）。类型检查既不隐式插入这两个桥接函数，也不将两族定义等同。迁回 `builtin` 后，第二阶段须保持第一阶段的良类型项及其定义等式，包括 `id_induction` 的反身计算，并无缝以 `cubical.funext` 替换 `builtin.funext` 公设。[cubical 源码](stdlib/cubical.sp)
+`Id` 与 `Path` 有不同的消去器。维度投射要求路径或其他维度函数。在 `cubical` 迁回 `builtin` 之前，`cubical` 模块内部维护一套与 `builtin` 接口完全一致、但具备 Kan 结构的独立同一类型族 `cubical.Id`（含 `refl`、`Id.inductor`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`）。`cubical.id_to_path` 与 `cubical.path_to_id` 是 `cubical.Id` 与 `cubical.Path` 之间的显式库函数，分别通过 `Id` 运输和沿路径在族 `x => Id[A, a, x]` 中运输定义，并由此证明普通定理 `cubical.funext`（不再依赖公设）。类型检查既不隐式插入这两个桥接函数，也不将两族定义等同。迁回 `builtin` 后，第二阶段须保持第一阶段的良类型项及其定义等式，包括 `Id.inductor` 的反身计算，并无缝以 `cubical.funext` 替换 `builtin.funext` 公设。[cubical 源码](stdlib/cubical.sp)
 
 声明头的 `@<u, v>` 只绑定宇宙层级，与名字后的 `[]` 和 `()` 项参数分开。引用处用 `@<...>` 实例化；省略时层级待推断，并且不会被读成维度投射。`static@<u> X = @i => x;` 时，`X@<0>` 指定层级，结果仍是路径；`X@0` 投射到端点 0；`X@<0>@1` 先定层级再投射。
 
-维度表达式只有端点 0、1 和维度名字。表面 `@[...]` 只接受这些名字上的端点等式，以及它们的 `&`／`|` 组合。内核另使用对角 cofibration `r = s` 支持同端点 Kan 退化；该约束不进入源码面条件。第二阶段选定的 Cartesian-Minimal 含 `coe`、`hcom` 与宇宙上的 `fhcom`。`V`／`Glue`、单价性和全局 UIP 均不在这组规则中。`cubical.path_transport` 和 `cubical.path_induction` 的反身计算分别由 `cubical.path_transport_refl` 与 `cubical.path_induction_refl` 给出路径见证，通用情形不进入定义归约。`cubical.UniquePath` 是库级谓词。同端点路径之间的路径只在给出 `UniquePath` 证据时通过 `cubical.path_squash` 构造，只有已定义相等的两条路径才可直接使用 `cubical.path_refl`。[路径不自动定义相等的案例](conformance/cases/static/reject/path-proof-relevance.sp)。各类型构造上的 Kan 计算见[证明系统设计目标](proof-goals.md)。
+维度表达式只有端点 0、1 和维度名字。表面 `@[...]` 只接受这些名字上的端点等式，以及它们的 `&`／`|` 组合。内核另使用对角 cofibration `r = s` 支持同端点 Kan 退化；该约束不进入源码面条件。第二阶段选定的 Cartesian-Minimal 含 `coe`、`hcom` 与宇宙上的 `fhcom`。`V`／`Glue`、单价性和全局 UIP 均不在这组规则中。`cubical.path_transport` 和 `cubical.Path.inductor` 的反身计算分别由 `cubical.path_transport_refl` 与 `cubical.Path.inductor_refl` 给出路径见证，通用情形不进入定义归约。`cubical.UniquePath` 是库级谓词。同端点路径之间的路径只在给出 `UniquePath` 证据时通过 `cubical.path_squash` 构造，只有已定义相等的两条路径才可直接使用 `cubical.path_refl`。[路径不自动定义相等的案例](conformance/cases/static/reject/path-proof-relevance.sp)。各类型构造上的 Kan 计算见[证明系统设计目标](proof-goals.md)。
 
 在反身路径上，`cubical.path_transport_refl(F, v)` 给出从 `cubical.path_transport(F, cubical.path_refl, v)` 到 `v` 的路径。即使 `F` 是常值族，转换检查也没有把这种运输全局归约到 `v` 的规则。内核的同端点 `coe` 方程见[维度规范](dimensions.md#s-boundary-scope边界的绑定与形成)。
 
@@ -605,7 +605,7 @@ A when C = builtin.Refined@<u, 0>[A, self => Holds(C)]       : Type@<u>
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.ind` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.id_induction(C, base, refl)` 定义归约为 `base`。当证据是未求值的自由变量时，`id_induction` 保持中性。第二阶段沿用这条规则。[逐项计算规则](stdlib/builtin.md#mltt-基础)
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.inductor` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.Id.inductor(C, base, refl)` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.inductor` 保持中性。第二阶段沿用这条规则。[逐项计算规则](stdlib/builtin.md#mltt-基础)
 
 ### D-lit
 

@@ -1,12 +1,12 @@
 pub static Unit: Type@<0> = (:);
 
-pub fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
+pub fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
     at_unit
 }
 
 pub type Empty { cases {} }
 
-pub fn@<v> Empty.ind(C: Empty -> Type@<v>, x: Empty) -> C(x) {
+pub fn@<v> Empty.inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
     match x {}
 }
 
@@ -22,7 +22,7 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     }
 }
 
-pub fn@<u, v, w> Either.ind[A: Type@<u>, B: Type@<v>](
+pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
     C: Either[A, B] -> Type@<w>,
     at_left: (x: A) -> C(Either[A, B].Left { value: x }),
     at_right: (y: B) -> C(Either[A, B].Right { value: y }),
@@ -41,7 +41,7 @@ pub type Bool {
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};
 
-pub fn@<v> Bool.ind(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
+pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
     match b { Bool.False {} => at_false, Bool.True {} => at_true }
 }
 
@@ -52,13 +52,13 @@ pub type Nat {
     }
 }
 
-pub fn@<v> Nat.ind(
+pub fn@<v> Nat.inductor(
     C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
     step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
 ) -> C(n) {
     match n {
         Nat.Zero {} => zero,
-        Nat.Succ { previous: let k } => step(k, Nat.ind(C, zero, step, k))
+        Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
     }
 }
 
@@ -69,7 +69,7 @@ pub type@<u> List[A: Type@<u>] {
     }
 }
 
-pub fn@<u, v> List.ind[A: Type@<u>](
+pub fn@<u, v> List.inductor[A: Type@<u>](
     C: List[A] -> Type@<v>, empty: C(List[A].Empty {}),
     item: (x: A, tail: List[A], ih: C(tail)) -> C(List[A].Item { value: x, rest: tail }),
     xs: List[A]
@@ -77,7 +77,7 @@ pub fn@<u, v> List.ind[A: Type@<u>](
     match xs {
         List[A].Empty {} => empty,
         List[A].Item { value: let x, rest: let tail } =>
-            item(x, tail, List.ind[A](C, empty, item, tail))
+            item(x, tail, List.inductor[A](C, empty, item, tail))
     }
 }
 
@@ -90,7 +90,7 @@ pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     }
 }
 
-pub fn@<u, v, w> W.ind[A: Type@<u>, B: A -> Type@<v>](
+pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
     C: W[A, B] -> Type@<w>,
     step: (label: A, children: B(label) -> W[A, B], ih: (i: B(label)) -> C(children(i)))
         -> C(W[A, B].Sup { label: label, children: children }),
@@ -98,7 +98,7 @@ pub fn@<u, v, w> W.ind[A: Type@<u>, B: A -> Type@<v>](
 ) -> C(tree) {
     match tree {
         W[A, B].Sup { label: let a, children: let branches } =>
-            step(a, branches, i => W.ind[A, B](C, step, branches(i)))
+            step(a, branches, i => W.inductor[A, B](C, step, branches(i)))
     }
 }
 
@@ -107,7 +107,7 @@ pub fn@<u, v, w> W.ind[A: Type@<u>, B: A -> Type@<v>](
 # funext 保持同一签名并替换为由 Path 推导的普通定理。
 pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
 pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
-pub primitive fn@<u, v> id_induction[A: Type@<u>, a: A, b: A](
+pub primitive fn@<u, v> Id.inductor[A: Type@<u>, a: A, b: A](
     motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
     base: motive(a, refl[A, a]), proof: Id[A, a, b]
 ) -> motive(b, proof);
@@ -115,7 +115,7 @@ pub primitive fn@<u, v> id_induction[A: Type@<u>, a: A, b: A](
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
-    id_induction[A, a, b]((x, _) => F(x), value, p)
+    Id.inductor[A, a, b]((x, _) => F(x), value, p)
 }
 
 pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a) {
