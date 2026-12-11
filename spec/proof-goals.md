@@ -6,7 +6,7 @@
 
 - 证明定义相等在 beta、定义展开、字段投影、模式匹配与结构递归下保持类型，并给出记录／元组 eta 的适用条件。[S-eq-refl](semantics.md#s-eq-refl)
 - 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留可观察分支与全部独立字段，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)
-- 核验 `transport_refl` 和 `J_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，尤其是沿两条不同路径对齐依赖字段的情形。[S-path](semantics.md#s-path)
+- 核验 `transport_refl` 和 `Path.inductor_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，尤其是沿两条不同路径对齐依赖字段的情形。[S-path](semantics.md#s-path)
 - 为返回 self、相互调用及递归对象的函数 field 给出良定义的相等模型；不能以循环比较闭包中的接收者作为算法，也不预设所有函数或对象具有可判定相等。
 
 ## 归纳、终止与索引
