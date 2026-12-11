@@ -25,7 +25,7 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。
 
-对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[贡献指南](../../CONTRIBUTING.md#修改套件与质量验证)。
+对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[桥接器接口](../../syntax/README.md#条件与精化展开)。
 
 对[精化条件](../semantics.md#s-refinement)，检查器会拒绝显式模式中的 `let` 绑定，包括元组和记录中的嵌套绑定。`when` 主语内部的普通匹配可以绑定名字。`spore-spec check-headers spec/conformance/cases/static/reject/refinement-binds-nested.sp` 给出绑定位置。
 

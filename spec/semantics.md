@@ -4,8 +4,6 @@
 
 静态合法性与动态行为是不同判断。类型判断成功不表示求值得到某个结果。
 
-`if` 是 [`match`](#s-match) 的语法糖。省略模式时采用主语静态类型声明的[默认匹配](#s-default-match)。宇宙与相等已统一为单一分层宇宙 `Type@<u>` 与立方路径 `Path`（`~=`），`==` 退回普通中缀运算符；详见[单宇宙与 Path](open-questions.md#单宇宙与-path)。
-
 ## 覆盖范围
 
 当前基础子集覆盖整数、布尔和字符串类型、绑定、函数与应用、记录、归纳分支、成员字段选择、模式匹配，以及基于 Nat 的结构递归。这里给出了这些构造的静态规则、动态规则和跨层要求。
@@ -450,7 +448,7 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 源码使用单一分层宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
 
-`x: A` 的 A 必须本身具有适当的宇宙归属。A 可以是类型声明、别名、函数结果或字段投影。仅有 `A: C` 且 C 属于宇宙不足以推出 A 本身属于宇宙。类型形成时根据参数、成员等推断层级。`type A: Type@<u>` 与 `type A where A: Type@<u>` 都要求该层级与 u 相等。省略宇宙归属时仍须解出形成约束。`Type@<u> : Type@<u + 1>`，不能从源码拼写推出自包含或宇宙缩小。宇宙层级与表面拼写见[待定设计](open-questions.md#宇宙层级的源码拼写)。
+`x: A` 的 A 必须本身具有适当的宇宙归属。A 可以是类型声明、别名、函数结果或字段投影。仅有 `A: C` 且 C 属于宇宙不足以推出 A 本身属于宇宙。类型形成时根据参数、成员等推断层级。`type A: Type@<u>` 与 `type A where A: Type@<u>` 都要求该层级与 u 相等。省略宇宙归属时仍须解出形成约束。`Type@<u> : Type@<u + 1>`，不能从源码拼写推出自包含或宇宙缩小。层级的源码拼写见 [G-level](syntax.md#g-level)。
 
 层级表达式的下列等式由层级检查器识别，不要求用户提供 `proof`：
 
@@ -486,6 +484,8 @@ u \/ (u + 1)                 = u + 1
 声明头的 `@<u, v>` 只绑定宇宙层级，与名字后的 `[]` 和 `()` 项参数分开。引用处用 `@<...>` 实例化；省略时层级待推断，并且不会被读成维度投射。`static@<u> X = @i => x;` 时，`X@<0>` 指定层级，结果仍是路径；`X@0` 投射到端点 0；`X@<0>@1` 先定层级再投射。
 
 维度表达式只有端点 0、1 和维度名字。表面 `@[...]` 只接受这些名字上的端点等式，以及它们的 `&`／`|` 组合。内核另使用对角 cofibration `r = s` 支持同端点 Kan 退化；该约束不进入源码面条件。本规范选定 Cartesian-Minimal：`coe`、`hcom` 与宇宙上的 `fhcom`，不包含 `V`／`Glue`，因此没有单价性，也没有全局 UIP。`builtin.transport`、`builtin.transport_refl`、`builtin.J` 与 `builtin.J_refl` 是这些 Kan 运算的原语契约。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级谓词；同端点路径之间的路径只在给出 `UniquePath` 证据时通过 `builtin.squash` 构造，不能用 `builtin.refl` 把两条路径判为定义相等。[路径不自动定义相等的案例](conformance/cases/static/reject/path-proof-relevance.sp)。各类型构造上的 Kan 计算见[证明系统设计目标](proof-goals.md)。
+
+在反身路径上，`transport_refl(F, v)` 给出从 `transport(F, refl, v)` 到 `v` 的路径。即使 `F` 是常值族，转换检查也没有把这种运输全局归约到 `v` 的规则。内核的同端点 `coe` 方程见[维度规范](dimensions.md#s-boundary-scope边界的绑定与形成)。
 
 维度的结构参数约束、边界绑定和相容性、抽象检查、多维部分应用及计算规则集中定义在[结构维度规范](dimensions.md)。其中 `S-dimension-context`、`S-boundary-scope`、`S-boundary-compatible`、`S-dimension-intro`、`S-dimension-apply` 和 `D-dimension` 均已记录，尚未声明内核覆盖。维度不能作为普通值绑定、返回或保存；路径与立方体值可以。
 

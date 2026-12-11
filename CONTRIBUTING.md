@@ -22,11 +22,12 @@ mise run check
 
 ## 修改规范与案例
 
-1. 找到[规则登记表](spec/rules.toml)中对应的规则 ID，以及语法、语义或符合性正文。调整规则时同步修改正文与相应案例；规则 ID 不跟随章节标题或路径变化。
-2. [案例目录](spec/conformance/cases/)按管线停层组织：`syntax/{reject,accept,structure}`、`static/{reject,accept}`、`dynamic/{fail,ok}`。一个案例是一份程序和它的停层，源码与 toml 同目录。格式见[接入协议](spec/conformance/protocol.md)。
-3. `syntax/accept` 的源码必须有同名 CST 金树，`syntax/reject` 必须被文法拒绝，`syntax/structure` 用同构或异构对约束结构解释。其余案例的源码必须通过语法识别。
-4. `spec/guide.md` 中标为 spore 的代码块是完整模块，由 `spore-spec check` 和 pytest 检查；概念片段使用 text。导览的演算 JSON 与命令由相邻 Lab 的 `just guide-check` 对照真实共享案例执行。
-5. 完整设计示例维护在相邻 Lab 的 `examples/`，由 Lab 的 `just examples-check` 或本仓库的 `uv run --frozen spore-spec check --examples ../spore-lab/examples` 检查。示例只作为语法门禁与设计目标。修改示例不能替代规范规则或符合性案例，证明和语义进度须有实现观察支持。
+1. 先按[阅读顺序与权威](spec/README.md#阅读顺序与权威)找到负责该要求的正文。导览用完整程序解释用法，速览列常用拼写，两者都引用对应规则。
+2. 按[规则登记表](spec/rules.toml)的 ID 同步修改正文和相应案例。移动章节时保留规则 ID。
+3. [案例目录](spec/conformance/cases/)按管线停层组织：`syntax/{reject,accept,structure}`、`static/{reject,accept}`、`dynamic/{fail,ok}`。一个案例是一份程序和它的停层，源码与 toml 同目录。格式见[接入协议](spec/conformance/protocol.md)。
+4. `syntax/accept` 的源码必须有同名 CST 金树，`syntax/reject` 必须被文法拒绝，`syntax/structure` 用同构或异构对约束结构解释。其余案例的源码必须通过语法识别。
+5. `spec/guide.md` 中标为 spore 的代码块是完整模块，由 `spore-spec check` 和 pytest 检查；概念片段使用 text。导览的演算 JSON 与命令由相邻 Lab 的 `just guide-check` 对照真实共享案例执行。
+6. 完整设计示例维护在相邻 Lab 的 `examples/`，由 Lab 的 `just examples-check` 或本仓库的 `uv run --frozen spore-spec check --examples ../spore-lab/examples` 检查。示例只作为语法门禁与设计目标。修改示例不能替代规范规则或符合性案例，证明和语义进度须有实现观察支持。
 
 单独检查文法和 CST：
 
@@ -50,21 +51,7 @@ uv run --frozen spore-spec check
 
 ## 修改套件与质量验证
 
-`syntax/cst.mjs` 导出的 `createParser(grammarSource)` 编译一次文法。对每份源码调用 `match(source, "Module")`。成功后可从同一次匹配取得原始金树 `cst()`、运算符消解后的 `shape()`，或带半开 UTF-8 字节区间的 `sourceTree({ maxNodes, maxDepth })`。失败结果携带 `diagnostic`。Proof 用带区间的树展开声明并重检证书。解析器提供实际引擎版本和文法 SHA-256。
-
-带来源修饰符的签名在 CST 中按 `fn` 或 `static` 分支，保留 `SourceModifier`。供 Proof 使用的 v1 `sourceTree()` 按语义来源投影为 `AxiomDecl` 或 `PrimitiveDecl`，各自保留值／函数签名和源码区间。
-
-Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"inputs":[{"source":"type T;","mode":"recognize"}]}`，也可用 `path` 指定源码文件。`results` 按输入顺序返回每份源码的 `accepted`、`message` 和 `tree`。`recognize` 跳过树投影，`cst` 和 `shape` 分别用于金树与结构对。语法拒绝是一项结果，工具故障使整个批次失败。
-
-`match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。修改 `where` 判断时，为相应静态案例登记 `S-where`，并用 `spore-spec check-headers FILE` 核对预期的诊断。检查边界见[套件指南](spec/conformance/README.md#声明头检查)。
-
-[条件展开](syntax/conditions.mjs)给出 [S-if](spec/semantics.md#s-if) 的可执行示例。`lowerConditional(node, facts)` 接受同一次 `sourceTree()` 投影中的二分节点和以表达式节点为键的 Map。裸主语须给出已展开别名、实例化后的静态类型 `type`。只有类型和分支声明提供默认规则，精化不会继承基础类型的规则。规则的计算还须给出已核验的 `pure`、`total`，委托时同时给出结果类型。它构造普通绑定和匹配树，保留原始名字引用与失败分支的作用域。测试显式供应这些前提，不据此推断任意程序的纯性、终止性或求值结果。用 `node --test syntax/conditions.test.mjs` 单独检查。
-
-默认规则和 `when` 模式中的构造头若含有调用或泛型应用，也须为整个头表达式给出 `pure` 和 `total`。例如 `List[Int].Item { ... }` 的判断挂在 `List[Int].Item` 上。直接引用的名字和限定名（如 `Bool.True`）无需额外判断。
-
-`lowerRefinement(node, facts)` 接受带 `Refinement` 的表达式，要求原主语也具备 `pure` 和 `total`。若基础类型表达式的 `denotes` 已给出，则保留其展开别名后的类型身份。它与二分条件共用展开，成功和失败分支分别引用标准库的 `Unit` 与 `Empty`。`lowerPattern(pattern, facts)` 可单独用于普通匹配。要观察精化值，给具体子模式提供规范化的期望类型 `expected`，精化层以 `{ kind: "Refined", base }` 表示，记录模式另给已经解析的构造头类型 `head`。同一类型实例使用同一对象。例子见[条件测试](syntax/conditions.test.mjs)。这些接口演示给定判断后的展开，完整的分支证据推导仍须由类型检查器实现。
-
-`lowerRefinementGap(pattern, facts)` 展示[精化覆盖](spec/semantics.md#s-refinement-coverage)的最后一步。调用方提供未覆盖的基础模式、该位置的精化类型 `expected` 和在该分支上下文中归约过的 `validType`。只有标准库 `Empty` 可以触发空消去。接口不负责枚举缺口或计算类型的正规形。
+修改语法桥接器时，输入、返回值与调用前提见[桥接器接口](syntax/README.md)。修改 `where` 判断时，为相应静态案例登记 `S-where`，再用 `spore-spec check-headers FILE` 核对诊断。
 
 Python 的 `catalog` 加载规则和案例，`syntax` 组织语法与声明头检查，`conformance` 判定与保存实现观察。CLI 组织参数和报告。Node CST 桥接器与声明头检查器位于 `syntax/`，自定义静态分析与变异测试配置位于 `.config/`。
 
