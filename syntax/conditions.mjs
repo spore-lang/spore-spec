@@ -1,10 +1,7 @@
-import { ungroup } from "./source-tree.mjs";
+import { fail, requireTotal, ungroup } from "./source-tree.mjs";
 
 // S-default-match, S-if and S-refinement over sourceTree() nodes. Keep references to the
 // resolved source occurrences: never splice the text of a subject or a branch.
-function fail(node, code, message) {
-  throw Object.assign(new Error(message), { code, start: node.start, end: node.end });
-}
 
 // A constructor head is an expression with its own binders, not a subpattern.
 function* patternNodes(pattern) {
@@ -23,12 +20,6 @@ function namePath(head) {
   if (node.kind !== "RestrictedTrailedExpr" && node.kind !== "TrailedExpr") return false;
   const [base, ...steps] = node.children;
   return namePath(base) && steps.every((step) => step.kind === "StructuralTrailer_member");
-}
-
-function requireTotal(expression, facts, code) {
-  const checked = facts.get(expression);
-  if (checked?.pure !== true || checked.total !== true)
-    fail(expression, code, "expression must be pure and provably total");
 }
 
 function checkPatternHeads(pattern, facts, code) {

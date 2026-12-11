@@ -25,7 +25,7 @@
 
 `Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。源码仅用 `primitive fn` 登记 `transport`、`transport_refl`、`J` 与 `J_refl`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 `Bool`、`false`、`true` 对应本模块的公开定义。`Bool` 用 `match Bool.True {};` 声明[默认匹配](../semantics.md#s-default-match)，布尔条件沿用普通类型的查找和展开规则。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
 
-`builtin.Refined[A, P]` 是带有 `value: A` 和 `valid: P(value)` 的普通依赖记录。通过 `.valid` 直接取证据。标准的 `Refined[A, P] <: A` 在检查边界投影 `.value`。`A when C` 的证据族通过匹配在 `Unit` 和 `Empty` 之间选择。任意其他类型族 P 可以直接作为 `Refined` 的第二个参数，其可观察的计算数据必须保留。[精化与引入](../semantics.md#s-refinement)
+`builtin.Refined[A, P]` 是带有 `value: A` 和 `valid: P(value)` 的普通依赖记录。通过 `.valid` 直接取证据。`A when C` 的证据族通过匹配在 `Unit` 和 `Empty` 之间选择。任意其他类型族 P 可以直接作为 `Refined` 的第二个参数，其可观察的计算数据必须保留。[精化与引入](../semantics.md#s-refinement)
 
 ## 路径与相等
 
