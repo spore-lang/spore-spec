@@ -2,7 +2,7 @@
 
 按“声明什么、属于谁、如何使用”分类。初学者先读[语言与演算导览](guide.md)。完整规则见[具体语法](syntax.md)与[语义](semantics.md)；尚未确定的规则集中在[待定设计](open-questions.md)。语法通过不等于类型或证明已核验。
 
-本速览展示当前解析器的写法。宇宙与相等已统一为单宇宙 `Type@<u>` 与 `Path`（`~=`），`==` 退回普通中缀运算符。`if` 是唯一的两路条件；带臂的 `match` 不查默认匹配。
+本速览展示当前解析器的写法。在 `Type@<u>` 中，第一阶段用 `~=` 表达 `Id`，第二阶段用 `~~` 表达 `Path`。`==` 是普通中缀运算符。`if` 是唯一的两路条件；带臂的 `match` 不查默认匹配。
 
 ## 1. 容器与名字
 
@@ -26,7 +26,7 @@
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库由 `builtin` 直接提供 MLTT 基础、`Refined`、路径类型 `Path` 及全部路径操作（`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`compose`、`J` 等）。不写 `import` 时，`builtin` 内的公开名字已默认预加载到外层作用域，可直接按裸名使用；限定写法 `builtin.*` 须显式 `import builtin;`。`Type@<u>` 与零元组类型 `(:)` 是语言内建构造（`Unit` 为 `(:)` 的透明别名）；仅 `transport`、`transport_refl`、`J` 与 `J_refl` 带有 `primitive` 修饰符。文件系统路径属于标准库的 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 的第一阶段提供 MLTT 基础、`Refined`、`Id` 和 `refl`、`id_induction` 等操作。第二阶段增加 `Path`、`path_refl`、`function_path_from_pointwise` 等立方操作。公开声明默认可按裸名使用，限定写法 `builtin.*` 须显式 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -113,24 +113,26 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 表达式 `_` 请求自动推断；`@{}` 显式保留未完成义务，可用于表达式、类型或被调用者。每次出现独立，未解 Hole 不构成完成程序或证明。当前只接受完整的 `@{}`，花括号内部语法尚未设计；旧 `?` / `?name` 不再适用。详见 [G-holes](syntax.md#g-holes)。
 
-## 5. Path、维度与精化
+## 5. 同一类型、路径与精化
 
 | 写法 | 能力 |
 | --- | --- |
-| `a ~= b` / `Path@<u>[A, a, b]` | `Type@<u>` 中唯一的相等类型，可作维度投射 |
+| `a ~= b` / `Id@<u>[A, a, b]` | 第一阶段的同一类型，位于 `Type@<u>` |
+| `a ~~ b` / `Path@<u>[A, a, b]` | 第二阶段的立方路径，可作维度投射 |
 | `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
-| `refl[A, a]` | 停在 a 的常值路径，类型为 `Path[A, a, a]`。参数可推断时写 `refl` |
-| `Subsingleton[A]` / `UniquePath[A]` | 库级截断谓词。`UniquePath` 配合 `squash` 给出同端点路径之间的路径，不进入定义相等 |
-| `funext(h)` | 由维度抽象 `@i => (x: A) => h(x)@i` 导出的函数外延性 |
-| `transport(F, p, v)` | 沿 `p: Path[A, a, b]` 把 `v: F(a)` 搬到 `F(b)` |
-| `compose(p, q)` / `J(C, base, p)` | 路径拼接与路径归纳 |
+| `refl[A, a]` / `path_refl[A, a]` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
+| `Subsingleton[A]` / `UniquePath[A]` | 前者给出任意两个 A 值之间的 `Id`，后者给出同端点路径之间的 `Path` |
+| `function_path_from_pointwise(pointwise)` | 第二阶段把逐点路径提升为函数路径 |
+| `transport(F, p, v)` / `path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
+| `compose(p, q)` / `id_induction(motive, base, proof)` | `Id` 的传递与依赖消去，`id_induction(motive, base, refl) ≡ base` |
+| `id_to_path(p)` / `path_to_id(q)` | 第二阶段在两类证据之间显式转换 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
 | `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |
 | `A when (p = e)` | 显式指定不绑定名字的模式，括号必需，如 `Int when (47 = self)` |
 | `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
 
-全语言统一使用 `Type@<u>` 与 `Path`（`~=`），不再区分 `Prop` 或 `Eq`。`~=` 固定表示路径类型；`==` 作为普通中缀运算符解析。
+两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
 相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开 field 和分支，不比较 method。同端点的两条路径不自动定义相等；给出 `UniquePath` 后可以通过 `squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `refl`。
 

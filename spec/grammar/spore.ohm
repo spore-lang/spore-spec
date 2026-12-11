@@ -55,7 +55,7 @@ Spore {
   lambdaArrow = "=>" ~opChar
   defineSign = "=" ~opChar
   colon = ":" ~opChar
-  equivalence = "~=" ~opChar
+  equivalence = ("~=" | "~~") ~opChar
   subtype = "<:" ~opChar
   supertype = ":>" ~opChar
   relationOp = subtype | supertype
@@ -71,7 +71,7 @@ Spore {
   opChar = "+" | "-" | "*" | "/" | "%" | "=" | "<" | ">" | "!"
          | ":" | "&" | "|" | "^" | "?" | "$"
   // Reserve exact tokens, not every extension: ::, :=, <:>, :>>, ->> are custom.
-  // ~ is absent, keeping ~= non-extensible. # . @ \ and delimiters stay structural.
+  // ~ is reserved for the exact identity and path tokens.
 
   // 04. Numbers: closed naturals for levels/selectors; open numeric literals.
   naturalLiteral = digit+ ~identPart

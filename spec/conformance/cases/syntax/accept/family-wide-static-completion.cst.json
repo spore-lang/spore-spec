@@ -2303,7 +2303,7 @@
                                                                                                           "c": [
                                                                                                             {
                                                                                                               "n": "ident",
-                                                                                                              "t": "funext"
+                                                                                                              "t": "function_path_from_pointwise"
                                                                                                             }
                                                                                                           ]
                                                                                                         }
@@ -2694,7 +2694,7 @@
                                                                                                                                                                                                       "c": [
                                                                                                                                                                                                         {
                                                                                                                                                                                                           "n": "ident",
-                                                                                                                                                                                                          "t": "refl"
+                                                                                                                                                                                                          "t": "path_refl"
                                                                                                                                                                                                         }
                                                                                                                                                                                                       ]
                                                                                                                                                                                                     }
@@ -3027,7 +3027,7 @@
                                                                                                                   "c": [
                                                                                                                     {
                                                                                                                       "n": "ident",
-                                                                                                                      "t": "funext"
+                                                                                                                      "t": "function_path_from_pointwise"
                                                                                                                     }
                                                                                                                   ]
                                                                                                                 }
@@ -3418,7 +3418,7 @@
                                                                                                                                                                                                               "c": [
                                                                                                                                                                                                                 {
                                                                                                                                                                                                                   "n": "ident",
-                                                                                                                                                                                                                  "t": "refl"
+                                                                                                                                                                                                                  "t": "path_refl"
                                                                                                                                                                                                                 }
                                                                                                                                                                                                               ]
                                                                                                                                                                                                             }

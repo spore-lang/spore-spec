@@ -1,4 +1,9 @@
-rules = ["S-builtin-mltt", "D-builtin-mltt"]
+rules = ["S-builtin-mltt", "S-id", "D-builtin-mltt"]
+
+[[binding]]
+name = "from_id"
+type = "Int"
+value = "9"
 
 [[binding]]
 name = "from_unit"

@@ -4,9 +4,9 @@
 
 ## 包、库与模块
 
-每个源文件构成一个模块。`builtin.sp` 直接定义 MLTT 的基础类型、`Refined`、立方路径 `Path` 以及全部路径操作，不再拆分 `builtin/` 子目录；模块名保持单数 `builtin`。常值路径可直接使用裸名 `refl[A, a]`，路径唯一性谓词与截断函数为 `UniquePath[A]` 与 `squash`；需要限定写法时在 `import builtin;` 后写作 `builtin.refl[A, a]`、`builtin.UniquePath[A]` 与 `builtin.squash`。文件系统路径仍由 `os.Path` 定义。[公共入口](builtin.sp)
+每个源文件构成一个模块。`builtin.sp` 的第一阶段声明包括 MLTT 基础类型、`Refined` 和 `Id`。从 `Path` 的声明起是第二阶段的立方接口。只实现第一阶段时可单独供应前段，在同一 `builtin` 模块中保留其声明身份。文件系统路径属于 `os.Path`。[公共入口](builtin.sp)
 
-不写 `import` 时，每个模块默认预加载 `builtin` 内的公开名字（如 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Path`、`refl`、`UniquePath`、`squash`、`transport`、`compose`、`funext`、`J` 等），但模块名 `builtin` 本身不在作用域中。调用方显式写 `import builtin;` 后才能使用 `builtin.*`（在本地遮蔽同名裸名时尤其有用）；按需写 `import builtin.Path;` 或 `pub import builtin.refl;` 则将该声明绑定或再导出到当前模块。只有标准库的 `builtin` 模块可以声明与理论登记项匹配的 `primitive fn` 或 `primitive static`。普通声明有定义时按定义检查，只有签名时保留实现义务。[模块作用域](../semantics.md#s-container-scope)、[关联函数](../semantics.md#s-associated-function)与[原语规则](../semantics.md#s-primitive)
+不写 `import` 时，每个模块默认预加载 `builtin` 内的公开名字（如 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Id`、`refl`、`Path`、`path_refl`、`UniquePath`、`squash`、`transport`、`compose`、`function_path_from_pointwise`、`id_induction` 等），但模块名 `builtin` 本身不在作用域中。调用方显式写 `import builtin;` 后才能使用 `builtin.*`（在本地遮蔽同名裸名时尤其有用）；按需写 `import builtin.Path;` 或 `pub import builtin.refl;` 则将该声明绑定或再导出到当前模块。只有标准库的 `builtin` 模块可以声明与理论登记项匹配的 `primitive fn` 或 `primitive static`。普通声明有定义时按定义检查，只有签名时保留实现义务。[模块作用域](../semantics.md#s-container-scope)、[关联函数](../semantics.md#s-associated-function)与[原语规则](../semantics.md#s-primitive)
 
 ## MLTT 基础
 
@@ -21,19 +21,19 @@
 | `Either[A, B] : Type@<u \/ v>` | `Left` 携带 A，`Right` 携带 B | `Either.ind` 选中对应分支，用其中的值调用该分支函数。 |
 | `Bool`、`Nat` 均在 `Type@<0>` | Bool 的两支给出 `false`、`true`。Nat 用 `Zero` 和 `Succ` | `Bool.ind` 分别返回两端的证明或值。`Nat.ind(C, z, s, Zero)` 给出 `z`，在 `Succ(k)` 上给出 `s(k, Nat.ind(C, z, s, k))`。 |
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.ind(C, step, Sup(a, f))` 给出 `step(a, f, i => W.ind(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
-| `Path[A, a, b] : Type@<u>` 承担全语言唯一的同一性 | `builtin.refl[A, a]` 是常值路径，一般路径由满足端点的维度抽象给出 | `builtin.J(C, base, p) : C(b, p)`。反身计算由 `builtin.J_refl` 给出路径。同端点路径的唯一性要求 `builtin.UniquePath[A]` 并由 `builtin.squash` 给出路径，不进入定义相等。 |
+| `Id[A, a, b] : Type@<u>`，其中 `a, b: A` | `refl[A, a]: Id[A, a, a]` | `id_induction(C, d, p): C(b, p)`，`id_induction(C, d, refl) ≡ d`。 |
 
-`Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。源码仅用 `primitive fn` 登记 `transport`、`transport_refl`、`J` 与 `J_refl`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 `Bool`、`false`、`true` 对应本模块的公开定义。`Bool` 用 `match Bool.True {};` 声明[默认匹配](../semantics.md#s-default-match)，布尔条件沿用普通类型的查找和展开规则。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
+`Type@<u>` 与零元组类型 `(:)` 均为语言内建语法构造；`builtin.Unit` 直接定义为 `pub static Unit: Type@<0> = (:);`。`Id` 与 `refl` 是 `primitive static`，`id_induction` 是 `primitive fn`。Π、Σ 的结果层级均为 `u \/ v`；非依赖函数与二元积取常值族即可。标准环境中的 `Bool`、`false`、`true` 对应本模块的公开定义。`Bool` 用 `match Bool.True {};` 声明[默认匹配](../semantics.md#s-default-match)，布尔条件沿用普通类型的查找和展开规则。表中的 `Succ(k)`、`Sup(a, f)` 是计算规则简记，源码使用具名字段。消去器中的动机 `C` 可依赖被消去的项并位于独立的 Type 层级。[宇宙](../semantics.md#s-universe)与[归纳类型](../semantics.md#s-inductive)
 
 `builtin.Refined[A, P]` 是带有 `value: A` 和 `valid: P(value)` 的普通依赖记录。通过 `.valid` 直接取证据。`A when C` 的证据族通过匹配在 `Unit` 和 `Empty` 之间选择。任意其他类型族 P 可以直接作为 `Refined` 的第二个参数，其可观察的计算数据必须保留。[精化与引入](../semantics.md#s-refinement)
 
 ## 路径与相等
 
-全语言统一使用 `builtin.Path`（中缀写作 `a ~= b`）作为唯一的相等类型族，不再保留独立的 `Prop` 宇宙或 `Eq` 类型族；`==` 作为普通中缀运算符解析。[单宇宙与 Path](../open-questions.md#单宇宙与-path)
+第一阶段的 `a ~= b` 形成 `builtin.Id[A, a, b]`。`transport(F, p, v)` 以 `(x, _) => F(x)` 为动机使用 `id_induction`，得出 `F(b)` 的值。反身运输直接归约为 v，因而 `refl` 足以证明 `transport(F, refl, v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据。[同一类型](../semantics.md#s-id)
 
-`builtin.refl[A, a]` 构造常值路径。`builtin.symm` 没有对径可代入，而是用 `builtin.transport` 把 `refl` 沿原路径运到另一端。`builtin.congr_arg` 沿函数映射路径，`builtin.funext` 直接由维度抽象 `@i => (x: A) => h(x)@i` 给出函数外延性。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级截断谓词；给出 `UniquePath[A]` 后，可通过 `builtin.squash(unique, p, q)` 构造同端点两条路径之间的路径，但这不是内核定义相等。[路径规则](../semantics.md#s-path)
+第二阶段的 `a ~~ b` 形成 `builtin.Path[A, a, b]`。`path_refl[A, a]` 是常值路径 `@_ => a`，`path_congr_arg` 把函数作用在路径的每个点上，`function_path_from_pointwise` 将逐点路径变成函数路径。`path_symm` 和 `path_compose` 由 `path_transport` 定义。给定 `UniquePath[A]`，`squash(unique, p, q)` 构造 `p ~~ q`。[立方路径](../semantics.md#s-path)
 
-`builtin.compose(p, q)` 通过在族 `x => Path[A, a, x]` 上沿 `q` 运输 `p` 定义。`builtin.J` 与 `builtin.J_refl` 是原语：Cartesian 维度不能用连接写出收缩，而 `refl` 上的收缩与常值路径只有路径相等，没有定义相等，不能据此把 `J` 的反身计算定义成归约。`builtin.transport` 与 `builtin.transport_refl` 同样是原语，对应内核的 `coe`、`hcom` 与宇宙上的 `fhcom`；表面不暴露任意端点的 `coe`，也不包含 `V`／`Glue`。[builtin 模块源码](builtin.sp)、[结构维度的计算规则](../dimensions.md)与[完整立方计算](../open-questions.md#完整立方计算)
+`path_transport`、`path_transport_refl`、`path_induction` 与 `path_induction_refl` 是第二阶段 `coe`、`hcom` 和宇宙 `fhcom` 的原语契约。`path_transport_refl` 与 `path_induction_refl` 给出路径，第一阶段的 `id_induction` 仍在 `refl` 上定义归约。`id_to_path(p)` 和 `path_to_id(p)` 则是两种运输的普通库定义，须显式调用。[builtin 源码](builtin.sp)与[完整立方计算](../open-questions.md#完整立方计算)
 
 ## Unix 路径与目录访问
 

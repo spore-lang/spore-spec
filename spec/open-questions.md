@@ -38,23 +38,26 @@ S-membership-completion 当前允许具名容器侧项，但普通 `static x: C 
 
 ## 单宇宙与 Path
 
-2026-12-05 确定移除 `Prop` 宇宙、`builtin.eq`（`Eq`）以及 `p.to_eq()` 桥接，全语言统一采用 `Type@<u>` 中的立方路径 `Path` 作为唯一相等类型族：
+2026-12-05 移除了独立的 `Prop` 宇宙、旧 `Eq` 和 `p.to_eq()`，当时 `~=` 表示 `Path`。2026-12-10 将相等的演进顺序定为两个阶段，两族都位于端点载体所在的 `Type@<u>`。
 
-- 对于 `A: Type@<u>` 与 `a, b: A`，`a ~= b` 固定表示 `builtin.Path@<u>[A, a, b]: Type@<u>`，属于非结合保留中缀（优先级 30）。
-- `a == b` 退回普通中缀运算符（prelude 优先级 50、左结合，允许在局部作用域重定义），不再固定表示相等类型。
-- 路径操作全部扁平收归 `builtin` 顶层：`builtin.Path`、`builtin.refl`、`builtin.Subsingleton`、`builtin.UniquePath`、`builtin.squash`、`builtin.symm`、`builtin.congr_arg`、`builtin.funext`、`builtin.transport`、`builtin.transport_refl`、`builtin.compose`、`builtin.J` 与 `builtin.J_refl`。[builtin 模块源码](stdlib/builtin.sp)与[标准库接口](stdlib/README.md#路径与相等)
+| 阶段 | 源码及展开 | 计算 |
+| --- | --- | --- |
+| 一，MLTT | `a ~= b` 展开为 `builtin.Id[A, a, b]` | `id_induction(C, d, refl) ≡ d`，因此 `transport(F, refl, v) ≡ v` |
+| 二，Cartesian 立方扩展 | `a ~~ b` 展开为 `builtin.Path[A, a, b]` | `p@0 ≡ a`，`p@1 ≡ b`。`path_induction` 的反身情形给出一条路径 |
 
-函数外延性直接由维度抽象实现为普通库函数 `builtin.funext(h) = @i => (x: A) => h(x)@i`，不需要额外 `funext` 公设。`builtin.compose` 基于 `builtin.transport` 定义。`builtin.transport` 直接支持运输任意 `Type@<v>` 依赖族（包括 `Vec[T, n]` 等数据族）。`builtin.J` 与 `builtin.J_refl` 是原语，不从连接运算派生。
+两个中缀的优先级均为 30，非结合。加入第二阶段后，第一阶段程序的类型和已有定义等式须继续成立。`==` 保持普通运算符的解析和重定义规则。
+
+迁移旧稿的路径证明时，使用维度抽象或端点投射的 `~=` 改为 `~~`，常值路径写作 `path_refl`。旧稿的路径归纳 J 及其反身见证 J_refl 分别改为 `path_induction` 和 `path_induction_refl`，函数外延性 funext 改为 `function_path_from_pointwise`。只需同一类型及依赖替换的证明可使用第一阶段的 `~=`、`refl` 和 `id_induction`。[同一类型](semantics.md#s-id)与[标准库接口](stdlib/README.md#路径与相等)
 
 ### Cartesian-Minimal
 
-2026-12-06 确定立方基线为 Cartesian-Minimal：
+第二阶段沿用 2026-12-06 选定的 Cartesian-Minimal 基线。
 
 - 维度表达式只有 0、1 和维度名字。表面 `@[...]` 是端点面格。内核 cofibration 另含对角等式 `r = s`，不开放到源码面条件。
 - Kan 契约是 `coe`、`hcom` 与宇宙上的 `fhcom`。不包含 `V`／`Glue`，因此没有单价性。
-- 不设全局路径填充原语。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级谓词。同端点的两条路径不自动定义相等；给出 `UniquePath` 证据后可通过库函数 `builtin.squash` 构造它们之间的路径。[路径规则](semantics.md#s-path)
-- `builtin.transport`、`builtin.transport_refl`、`builtin.J` 与 `builtin.J_refl` 是原语。`builtin.symm` 由 `transport` 定义。`refl`、`congr_arg`、`funext`、`compose` 与 `squash` 保持库定义。
-- 同端点退化 `coe A r r a ≡ a` 属于 Kan 规则。常值类型族上的 `transport(F, refl, v) ≡ v` 不进入全局转换；`transport_refl` 给出一条路径。
+- 库函数 `squash` 要求 `UniquePath[A]` 的证据，才可据此给同端点路径之间构造路径。内核没有填充任意路径边界的全局原语。[路径规则](semantics.md#s-path)
+- `path_transport`、`path_transport_refl`、`path_induction` 与 `path_induction_refl` 登记路径操作所需的 Kan 契约。源码通过 `path_transport` 运输，任意端点间的 `coe` 留在内核。常值路径、合同性、`function_path_from_pointwise` 等在库中定义。
+- 同端点退化 `coe A r r a ≡ a` 属于 Kan 规则。对于一般的 F 与 v，`path_transport_refl` 给出 `path_transport(F, path_refl, v) ~~ v` 的见证。
 
 ### 擦除（待定）
 
@@ -62,7 +65,7 @@ S-membership-completion 当前允许具名容器侧项，但普通 `static x: C 
 
 ## 完整立方计算
 
-[结构维度](dimensions.md)已确定 Cartesian 维度、端点面格、固定边界形状、结构参数隔离、多维部分应用和 β／η／边界方程。内核对角等式用于同端点 Kan 退化，不改变表面面条件。仍须给出 `Pi`、`Sigma`、名义记录、归纳类型、`W`、`Path` 与 `Type@<u>` 上的 `coe`、`hcom`、`fhcom` 规则，并验证保赋型、代入相容性与 Canonicity。
+[结构维度](dimensions.md)已确定 Cartesian 维度、端点面格、固定边界形状、结构参数隔离、多维部分应用和 β／η／边界方程。内核对角等式用于同端点 Kan 退化，不改变表面面条件。仍须给出 `Pi`、`Sigma`、名义记录、归纳类型、`W`、`Id`、`Path` 与 `Type@<u>` 上的 `coe`、`hcom`、`fhcom` 规则，并验证保赋型、代入相容性与 Canonicity。特别是 `path_to_id` 要求能沿路径运输 `Id` 族。在这些契约下，两种转换逐点往返的路径可分别用 `id_induction` 与 `path_induction` 构造。基例只用到路径运输的反身见证。对应的[桥接案例](conformance/cases/static/accept/identity-path-bridges.sp)记录待内核核验的证明项。
 
 ## 字面量扩展与解码（后续讨论）
 

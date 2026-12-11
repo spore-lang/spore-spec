@@ -83,17 +83,46 @@ pub fn@<u, v, w> W.ind[A: Type@<u>, B: A -> Type@<v>](
     }
 }
 
+# 第一阶段的同一类型
+pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
+pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
+pub primitive fn@<u, v> id_induction[A: Type@<u>, a: A, b: A](
+    motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
+    base: motive(a, refl[A, a]), proof: Id[A, a, b]
+) -> motive(b, proof);
+
+pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
+) -> F(b) {
+    id_induction[A, a, b]((x, _) => F(x), value, p)
+}
+
+pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a) {
+    transport[A, a, b](x => x ~= a, p, refl[A, a])
+}
+
+pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c) {
+    transport[A, b, c](x => a ~= x, q, p)
+}
+
+pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    f: A -> B, p: a ~= b
+) -> (f(a) ~= f(b)) {
+    transport[A, a, b](x => f(a) ~= f(x), p, refl[B, f(a)])
+}
+
+pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
+    [A] => (a: A, b: A) -> (a ~= b);
+
+# 第二阶段的立方路径
 pub static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
     [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
 
-pub static@<u> refl: [A: Type@<u>, a: A] -> Path[A, a, a] =
+pub static@<u> path_refl: [A: Type@<u>, a: A] -> Path[A, a, a] =
     [A, a] => @_ => a;
 
-# 截断留在库里：证据不进入定义相等，宇宙也不必是集合。
-pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Path[A, a, b];
 pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Subsingleton[Path[A, a, b]];
+    [A] => (a: A, b: A) -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
 
 pub fn@<u> squash[A: Type@<u>, a: A, b: A](
     unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
@@ -102,39 +131,48 @@ pub fn@<u> squash[A: Type@<u>, a: A, b: A](
 }
 
 # 维度没有对径。反转是把常值路径沿 p 运到另一端。
-pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
-    transport[A, a, b](x => Path[A, x, a], p, refl[A, a])
+pub fn@<u> path_symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
+    path_transport[A, a, b](x => Path[A, x, a], p, path_refl[A, a])
 }
 
-pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
+pub fn@<u, v> path_congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
     f: A -> B, p: Path[A, a, b]
 ) -> Path[B, f(a), f(b)] { @i => f(p@i) }
 
-pub fn@<u, v> funext[A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)](
-    h: (x: A) -> Path[B(x), f(x), g(x)]
-) -> Path[(x: A) -> B(x), f, g] {
-    @i => (x: A) => h(x)@i
+pub fn@<u, v> function_path_from_pointwise[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g] {
+    @i => (x: A) => pointwise(x)@i
 }
 
-# 表面不提供任意端点 coe。transport、transport_refl、J 与 J_refl 是 coe、hcom 与 fhcom 须实现的契约。
-pub primitive fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+# Kan 运输与路径归纳各自给出反身情形的见证。
+pub primitive fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
 ) -> F(b);
 
-pub primitive fn@<u, v> transport_refl[A: Type@<u>, a: A](
+pub primitive fn@<u, v> path_transport_refl[A: Type@<u>, a: A](
     F: A -> Type@<v>, value: F(a)
-) -> Path[F(a), transport[A, a, a](F, refl[A, a], value), value];
+) -> Path[F(a), path_transport[A, a, a](F, path_refl[A, a], value), value];
 
-pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
+pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
     p: Path[A, a, b], q: Path[A, b, c]
 ) -> Path[A, a, c] {
-    transport[A, b, c](x => Path[A, a, x], q, p)
+    path_transport[A, b, c](x => Path[A, a, x], q, p)
 }
 
-pub primitive fn@<u, v> J[A: Type@<u>, a: A, b: A](
-    C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a]), p: Path[A, a, b]
-) -> C(b, p);
+pub primitive fn@<u, v> path_induction[A: Type@<u>, a: A, b: A](
+    motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
+    base: motive(a, path_refl[A, a]), path: Path[A, a, b]
+) -> motive(b, path);
 
-pub primitive fn@<u, v> J_refl[A: Type@<u>, a: A](
-    C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a])
-) -> Path[C(a, refl[A, a]), J[A, a, a](C, base, refl[A, a]), base];
+pub primitive fn@<u, v> path_induction_refl[A: Type@<u>, a: A](
+    motive: (x: A, witness: Path[A, a, x]) -> Type@<v>, base: motive(a, path_refl[A, a])
+) -> (path_induction[A, a, a](motive, base, path_refl[A, a]) ~~ base);
+
+pub fn@<u> id_to_path[A: Type@<u>, a: A, b: A](p: a ~= b) -> (a ~~ b) {
+    transport[A, a, b](x => a ~~ x, p, path_refl[A, a])
+}
+
+pub fn@<u> path_to_id[A: Type@<u>, a: A, b: A](p: a ~~ b) -> (a ~= b) {
+    path_transport[A, a, b](x => a ~= x, p, refl[A, a])
+}

@@ -95,10 +95,18 @@ function moduleBindings(tree) {
   return { declarations, imports };
 }
 
-test("standard library modules own their primitives and expose builtin path declarations", () => {
+test("standard library modules own their primitives and expose identity and path operations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["J", "J_refl", "transport", "transport_refl"],
+    "builtin.sp": [
+      "Id",
+      "id_induction",
+      "path_induction",
+      "path_induction_refl",
+      "path_transport",
+      "path_transport_refl",
+      "refl",
+    ],
   };
   const files = readdirSync(stdlib, { recursive: true })
     .filter((name) => name.endsWith(".sp"))
@@ -120,19 +128,28 @@ test("standard library modules own their primitives and expose builtin path decl
     "Unit",
     "Empty",
     "Refined",
-    "Path",
+    "Id",
     "refl",
+    "id_induction",
+    "Path",
+    "path_refl",
     "Subsingleton",
     "UniquePath",
     "squash",
     "symm",
     "congr_arg",
-    "funext",
+    "function_path_from_pointwise",
     "transport",
-    "transport_refl",
     "compose",
-    "J",
-    "J_refl",
+    "path_transport",
+    "path_transport_refl",
+    "path_congr_arg",
+    "path_symm",
+    "path_compose",
+    "path_induction",
+    "path_induction_refl",
+    "id_to_path",
+    "path_to_id",
   ]) {
     assert.ok(
       root.declarations.get(name).some((node) => node.n === "pubKw"),
@@ -156,10 +173,22 @@ test("builtin exposes cartesian path primitives and library-level UniquePath squ
       .filter((node) => node.n === binding)
       .map((node) => nodes(node.c[0]).find((token) => token.n === "ident").t);
   };
-  const transport = declarations.get("transport");
-  assert.ok(transport.some((node) => node.n === "primitiveKw"));
-  assert.deepEqual(parameterNames(transport, "GenericParams", "GenericParam"), ["A", "a", "b"]);
-  assert.deepEqual(parameterNames(transport, "TypedParams", "DeclaredParam"), ["F", "p", "value"]);
+  for (const [name, family] of [
+    ["transport", "Id"],
+    ["path_transport", "Path"],
+  ]) {
+    const operation = declarations.get(name);
+    assert.deepEqual(parameterNames(operation, "GenericParams", "GenericParam"), ["A", "a", "b"]);
+    assert.deepEqual(parameterNames(operation, "TypedParams", "DeclaredParam"), [
+      "F",
+      "p",
+      "value",
+    ]);
+    const proof = nodes(operation.find((node) => node.n === "TypedParams")).filter(
+      (node) => node.n === "DeclaredParam",
+    )[1];
+    assert.deepEqual(identifiers(nodes(proof)), ["p", family, "A", "a", "b"]);
+  }
   for (const name of ["Unit", "Subsingleton", "UniquePath", "squash"]) {
     const parts = declarations.get(name);
     assert.ok(
@@ -171,13 +200,23 @@ test("builtin exposes cartesian path primitives and library-level UniquePath squ
   const squash = declarations.get("squash");
   assert.deepEqual(parameterNames(squash, "GenericParams", "GenericParam"), ["A", "a", "b"]);
   assert.deepEqual(parameterNames(squash, "TypedParams", "DeclaredParam"), ["unique", "p", "q"]);
-  const funext = declarations.get("funext");
-  assert.deepEqual(parameterNames(funext, "GenericParams", "GenericParam"), ["A", "B", "f", "g"]);
-  assert.deepEqual(parameterNames(funext, "TypedParams", "DeclaredParam"), ["h"]);
-  for (const name of ["symm", "compose"]) {
+  const functionPath = declarations.get("function_path_from_pointwise");
+  assert.deepEqual(parameterNames(functionPath, "GenericParams", "GenericParam"), [
+    "A",
+    "B",
+    "f",
+    "g",
+  ]);
+  assert.deepEqual(parameterNames(functionPath, "TypedParams", "DeclaredParam"), ["pointwise"]);
+  for (const [name, transport] of [
+    ["symm", "transport"],
+    ["compose", "transport"],
+    ["path_symm", "path_transport"],
+    ["path_compose", "path_transport"],
+  ]) {
     const body = declarations.get(name).find((node) => node.n === "BlockExpr");
     assert.ok(
-      nodes(body).some((node) => node.n === "ident" && node.t === "transport"),
+      nodes(body).some((node) => node.n === "ident" && node.t === transport),
       name,
     );
   }
@@ -900,7 +939,7 @@ test("local fixities shadow outer declarations", () => {
 });
 
 test("fixed relations and duplicate registrations cannot be redefined", () => {
-  for (const op of ["~=", "<:", ":>"]) {
+  for (const op of ["~=", "~~", "<:", ":>"]) {
     const source = `infixl:90 "${op}" => custom;`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /reserved operator/);
@@ -913,7 +952,14 @@ test("fixed relations and duplicate registrations cannot be redefined", () => {
 });
 
 test("same-precedence conflicts require parentheses even through weak prefixes", () => {
-  for (const expr of ["a ~= b ~= c", "a <: b :> c", "a ~= - b ~= c"]) {
+  for (const expr of [
+    "a ~= b ~= c",
+    "a ~~ b ~~ c",
+    "a ~= b ~~ c",
+    "a ~~ b ~= c",
+    "a <: b :> c",
+    "a ~= - b ~= c",
+  ]) {
     const source = `prefix:10 "-" => negate; static x = ${expr};`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /explicit parentheses/);
@@ -926,6 +972,8 @@ test("same-precedence conflicts require parentheses even through weak prefixes",
   assert.ok(shape(`${declarations} static x = a ++ (-b ** c);`));
   assert.ok(shape(`${declarations} static x = a ++ b == c ** d;`));
   assert.ok(shape("static x = (a ~= b) ~= c;"));
+  assert.ok(shape("static x = (a ~= b) ~~ c;"));
+  assert.notDeepEqual(shape("static x = a ~~ b;"), shape("static x = a ~= b;"));
 });
 
 test("recognition preserves unresolved operator roles", () => {

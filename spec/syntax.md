@@ -2,7 +2,7 @@
 
 具体语法以 [`grammar/spore.ohm`](grammar/spore.ohm) 为准：文法名 `Spore`，默认入口 `Module = ModuleItem*`，完整消费输入。识别负责保留源码角色和结构；名字、可见性、类型、关联一致性和证明检查见[语义](semantics.md)。规则 ID 登记在 [rules.toml](rules.toml)。
 
-`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。相等中缀 `~=` 固定表示 `Path`，`==` 已退回普通中缀运算符。
+`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。第一阶段的 `~=` 固定表示 `Id`，第二阶段的 `~~` 固定表示 `Path`。`==` 是普通中缀运算符。
 
 ## 词法与字面量
 
@@ -100,7 +100,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-primitive
 
-`primitive fn` 与 `primitive static` 沿用带来源修饰符的签名和可见性写法。`Type`／`Type@<u>` 是语言内建的宇宙形成构造（词法上不作硬关键字），`(:)` 是内建零元组类型，`builtin.Unit` 直接作为 `(:)` 的透明别名，不再使用 `primitive static` 声明。`builtin` 仅用 `pub primitive fn` 声明 `transport`、`transport_refl`、`J` 与 `J_refl`；`Subsingleton`、`UniquePath`、`squash`、`compose`、`funext`、`symm` 等操作均为带定义体的普通 `pub static`／`pub fn`。语法树保留来源、限定名和签名种类。静态检查再核对声明是否归属标准库的 `builtin` 模块，以及签名是否匹配理论登记项。[G-axiom](#g-axiom)、[S-primitive](semantics.md#s-primitive) 和[标准库源码](stdlib/README.md#路径与相等)
+`primitive fn` 与 `primitive static` 沿用带来源修饰符的签名和可见性写法。`Type`／`Type@<u>` 是语言内建的宇宙形成构造（词法上不作硬关键字），`(:)` 是内建零元组类型，`builtin.Unit` 直接作为 `(:)` 的透明别名，不再使用 `primitive static` 声明。`builtin` 用 `pub primitive static` 声明 `Id` 和 `refl`，用 `pub primitive fn` 声明 `id_induction`。第二阶段的 `path_transport`、`path_transport_refl`、`path_induction` 与 `path_induction_refl` 也使用原语函数声明。语法树保留来源、限定名和签名种类。静态检查再核对声明是否归属标准库的 `builtin` 模块，以及签名是否匹配理论登记项。[G-axiom](#g-axiom)、[S-primitive](semantics.md#s-primitive) 和[标准库源码](stdlib/README.md#路径与相等)
 
 ## G-parameter-constraints
 
@@ -212,7 +212,7 @@ static pending: @{} = @{};
 
 ### G-operator-tokens
 
-普通符号字符为 `+ - * / % = < > ! : & | ^ ? $`，连续字符最长匹配。精确保留 `->`、`=>`、`=`、`:`、`<:`、`:>`、`?`；扩展 `->>`、`==>`、`::`、`:=`、`<:>`、`:>>` 以及 `==` 均为普通自定义符号。`~` 不在字符集中，因此专用 `~=` 不可扩展，`~==` 拒绝。
+普通符号字符为 `+ - * / % = < > ! : & | ^ ? $`，连续字符最长匹配。精确保留 `->`、`=>`、`=`、`:`、`<:`、`:>`、`?`；扩展 `->>`、`==>`、`::`、`:=`、`<:>`、`:>>` 以及 `==` 均为普通自定义符号。`~` 不在字符集中，只出现在专用记号 `~=` 和 `~~` 中。单独的 `~`、`~==` 和 `~~=` 都拒绝。
 
 `a+-b` 是 `a`、`+-`、`b`；`a + -b` 是中缀 `+` 和前缀 `-`。`a=-1` 中的 `=-` 不是定义等号与负号，定义应写 `static a = -1;`。空白分隔 token，不决定同一 token 的角色。层级结束符 `>` 单独作为分隔符：`F@<u>>x` 仍等同于 `F@<u> > x`。
 
@@ -228,7 +228,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 登记形式为 `prefix/infix/infixl/infixr: 自然数 "符号" => expression;`。同一作用域内以“拼写、角色”为键，重复登记冲突；内层作用域继承外层登记并可局部遮蔽，不能泄漏到兄弟或外层作用域。登记对整个当前作用域生效，不由操作数类型反向决定优先级。
 
-结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 固定表示 `Path`，它与 `<:`／`:>` 均不可重定义；`==` 是普通的 prelude 比较运算符，可在局部作用域重定义。
+结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 和 `~~` 分别固定表示 `builtin.Id` 和 `builtin.Path`，它们与 `<:`／`:>` 均不可重定义；`==` 是普通的 prelude 比较运算符，可在局部作用域重定义。
 
 | 中缀 | 优先级 | 结合性 |
 | --- | ---: | --- |
@@ -236,7 +236,7 @@ static value = -a ** b; # 即 -(a ** b)
 | `+ -` | 60 | 左结合 |
 | `== != < > <= >=` | 50 | 左结合 |
 | `<: :>` | 40 | 非结合，固定 |
-| `~=` | 30 | 非结合，固定 |
+| `~=`、`~~` | 30 | 非结合，固定 |
 
 同级非结合链与左右结合冲突需要显式括号；弱前缀不能绕过这个要求。优先级只作用于单个运算符链，不跨越括号、箭头或结构尾随边界。未知符号、登记冲突和结合冲突可以通过 Ohm 识别，但结构消解须失败。
 
@@ -248,7 +248,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-lambda-arrow
 
-`->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
+`->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。`~~` 遵循同一规则。结构消解要求为 `a ~= b ~~ c` 等同优先级混合链显式加括号。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
 
 ### G-default-match
 

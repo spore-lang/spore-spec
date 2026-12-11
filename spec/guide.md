@@ -53,12 +53,12 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 模块可以声明原语。不写 `import` 时，`builtin` 内的公开名字（`Path`、`refl`、`funext`、`UniquePath`、`squash`、`Bool`、`true`、`false`、`Refined` 等）已默认加载为裸名；需要写 `builtin.Path`、`builtin.refl` 等限定形式或避免被本地同名绑定遮蔽时，显式写 `import builtin;`。`Path` 是全语言唯一的相等类型族（中缀写作 `x ~= y`），`refl[A, a]` 构造常值路径，`funext` 直接由维度抽象导出函数外延性。`UniquePath` 是库级谓词，配合 `squash` 构造同端点路径之间的路径，不把同端点路径变成定义相等。[builtin 模块源码](stdlib/builtin.sp)
+只有标准库的 `builtin` 模块可以声明原语。第一阶段把同一类型写成 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl[A, x]` 见证 `x ~= x`。这些名字默认可用，显式 `import builtin;` 后可通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
 
 ```spore
 import builtin;
 
-fn@<u> same[A: Type@<u>](x: A) -> builtin.Path@<u>[A, x, x] {
+fn@<u> same[A: Type@<u>](x: A) -> builtin.Id@<u>[A, x, x] {
     builtin.refl@<u>[A, x]
 }
 ```
@@ -215,17 +215,18 @@ static identified: HasId = User { id: 42 };
 
 既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
 
-源码的三个相等相关记号：
+源码中与相等相关的写法如下。
 
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x ~= y` | `Type` 中唯一的相等类型 `builtin.Path`，保留具体路径，不是 `Bool` 判定 |
+| `x ~= y` | 第一阶段的 `builtin.Id[A, x, y]`，证据用于依赖替换 |
+| `x ~~ y` | 第二阶段的 `builtin.Path[A, x, y]`，可取维度上的值 |
 | `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
 比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`method` 不参与对象相等。证明与路径同属于 `Type@<u>`。同一对端点的两条路径不自动定义相等；只有给出 `builtin.UniquePath` 证据时，才能通过 `builtin.squash` 构造它们之间的路径。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出反身 `Id`。第二阶段可以用 `@_ => a` 构造常值路径，用 `builtin.function_path_from_pointwise` 从逐点路径得到函数路径。
 
 精化类型把基础值和证据放在一起。`when` 接受一个和 `if` 共用的条件。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
@@ -265,7 +266,7 @@ fn head(xs: NonEmpty) -> Int {
 
 假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。因此可以通过空类型消去排除这一情形。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。字段 `.valid` 直接给出 `P(value)` 的项。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
 
-## 7. 路径与边界：读懂已确定的立方表面
+## 7. 第二阶段的路径与边界
 
 ```spore
 static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
@@ -276,7 +277,7 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 }
 ```
 
-Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `builtin.symm` 经 `transport` 给出，不在维度里写对径。
+Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `builtin.path_symm` 经 `path_transport` 给出，不在维度里写对径。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 
@@ -415,7 +416,7 @@ uv run --frozen spore-lab run --case tutorial-inference
 | 判断、规范化与精化实验 | Lab CLI、HTTP、网页共享 Python 实现，使用演算输入 |
 | 复核共同 Type 证书 | Python 与独立 Rust Proof，分别重检显式项和前提 |
 | 声明、成员、Self 与归属研究 | 独立 Rust elaboration JSON AST；不读取完整 `.sp`，产物还不是内核证书 |
-| 旧源码桥接 | 使用当前文法识别，受限展开仍调用旧 Eq/Prop 内核；不证明当前 Path 语义 |
+| 旧源码桥接 | 使用当前文法识别，受限展开仍调用旧 Eq/Prop 内核；其结果只覆盖旧理论，当前 `Id` 与 `Path` 规则另行验证 |
 | 格式化 | Rust syntax 原型只覆盖已有 Calculus 片段，不是完整语言 formatter |
 | 程序 reduction | 独立研究设计：缩小保留指定现象的程序，尚无实验入口；不同于上面的 β/δ 计算 |
 

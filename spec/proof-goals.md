@@ -4,12 +4,13 @@
 
 ## 相等与归约
 
-- `x ~= y` 表达 `Type@<u>` 中唯一的相等族 `builtin.Path`，`builtin.refl` 构造常值路径，`builtin.funext` 直接由维度抽象导出函数外延性。同端点路径的唯一性由库级 `builtin.UniquePath` 与 `builtin.squash` 表达，不进入定义相等。`builtin.transport`、`builtin.transport_refl`、`builtin.J` 与 `builtin.J_refl` 是 Cartesian `coe`、`hcom` 与 `fhcom` 的原语契约；反身计算保持为路径，常值族上的严格归约不进入全局转换。[单宇宙与 Path](open-questions.md#单宇宙与-path)
+- 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `id_induction`，特别是动机和基例均为变量时的定义计算 `id_induction(C, d, refl) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
+- 第二阶段核验 `x ~~ y` 的端点、路径归纳的反身见证及 `Id` 在维度上下文中的 Kan 结构。验证第一阶段的类型判断和定义等式在扩展中仍成立，并核验两个显式转换[逐点往返的路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
 - 每个相等类型具有确定的比较类型；子类型中的相等沿已核验关系保持，父类型中的相等不能反向使用。
 - 明确 beta、定义展开、字段投影、模式匹配与结构递归的归约，以及记录／元组 eta 的边界。
 - 形式化已确定的成员相等：比较当前视图的公开 field 和分支；method 不参与比较。函数 field 的行为差异属于该 field 的值。
-- 重建必须保留当前视图的全部 field 和分支。证明 field 仅存在路径相等时使用对应路径，不能把只复制数据 field 的构造自动视为定义相等。method 不进入重建。
-- 对于依赖数据字段，沿路径调用 `builtin.transport` 对齐类型后再比较字段值；涉及同端点不同路径时，使用载体的 `builtin.UniquePath` 证据调用 `builtin.squash` 构造二维路径。
+- 重建必须保留当前视图的全部 field 和分支。证明 field 仅有命题相等时使用对应证据，不能把只复制数据 field 的构造自动视为定义相等。method 不进入重建。
+- 对于依赖数据字段，第一阶段沿 `Id` 调用 `transport` 对齐类型。第二阶段沿 `Path` 则使用 `path_transport`。同端点路径间的二维路径可由 `UniquePath` 证据构造。
 - 区分可定义归约核验的 `builtin.refl` 与需要证明的路径相等；不自动把定理、公设或 `builtin.UniquePath` 证据升级为内核定义相等。
 - 为返回 self、相互调用及递归对象的函数 field 给出良定义的相等模型；不能以循环比较闭包中的接收者作为算法，也不预设所有函数或对象具有可判定相等。method 因不参与对象相等而不进入这个比较。
 
@@ -28,15 +29,15 @@
 
 - 全语言统一位于单一分层宇宙 `Type@<u>`，不再维护独立的 `Prop` 宇宙；错误证据、缺失成员及未解洞不能完成证明。
 - 独立定理保留 fn/static 的证明体，`axiom fn`／`axiom static` 显式记录假设，报告结论依赖的公设。
-- 函数外延性直接由立方维度抽象 `builtin.funext` 构造，不再依赖外部 `funext` 公设。
+- 第二阶段用逐点路径定义 `function_path_from_pointwise`，得出函数路径。在第一阶段，逐点命题可以直接量化参数，一般的函数外延性需要额外假设。
 - 明确 `Type@<u>` 的形成、闭包、非累积约束、`fhcom` 计算，以及独立的编译期擦除机制（如显式擦除模态）。elaborator 可以传播 `UniquePath` 证据，但不能把它改写成定义相等。
 - 区分可用于类型计算和证明的全函数与可能失败的运行程序；除零、未完成程序和不终止行为不能成为任意类型的证据。
 
 ## 子类型、方法与路径
 
 - 把定义头关系展开成 `coerce_{S <: T}`，并核验记录投影的定义级复合与归纳容器 coercion 的命题级复合。父视图不恢复隐藏源类型。
-- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Path`、记录和递归归纳容器。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
-- 形式化 method 到关联函数的展开，包括 `Self` 上界。method 不进入对象相等，返回 `Path` 的方法在类型布局封闭后检查。
+- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Id`、第二阶段的 `Path`、记录和递归归纳容器。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
+- 形式化 method 到关联函数的展开，包括 `Self` 上界。method 不进入对象相等，返回 `Id` 或 `Path` 的方法在类型布局封闭后检查。
 - 默认证明 field 按最终字段实现核验，不成为公设。归纳类型上的重建等式只依赖分支和 field，不依赖方法槽。
 
 ## 参数化与推断

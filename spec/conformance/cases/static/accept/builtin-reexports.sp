@@ -1,27 +1,29 @@
 import builtin;
+pub import builtin.Id;
 pub import builtin.Path;
 pub import builtin.refl;
 
-static constant_path: Path[Int, 1, 1] = refl[Int, 1];
+static same: Id[Int, 1, 1] = refl[Int, 1];
+static constant_path: Path[Int, 1, 1] = path_refl[Int, 1];
 
 fn@<u> join_paths[A: Type@<u>, a: A, b: A, c: A](
     p: Path[A, a, b], q: builtin.Path[A, b, c]
 ) -> builtin.Path[A, a, c] {
-    builtin.compose(p, q)
+    builtin.path_compose(p, q)
 }
 
 fn@<u> merge_paths[A: Type@<u>, a: A, b: A](
     unique_a: builtin.UniquePath[A], p: Path[A, a, b], q: builtin.Path[A, a, b]
-) -> (p ~= q) {
+) -> (p ~~ q) {
     builtin.squash(unique_a, p, q)
 }
 
 fn@<u> reverse_path[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> builtin.Path[A, b, a] {
-    builtin.symm(p)
+    builtin.path_symm(p)
 }
 
 fn@<u, v> carry_value[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
 ) -> F(b) {
-    builtin.transport(F, p, value)
+    builtin.path_transport(F, p, value)
 }

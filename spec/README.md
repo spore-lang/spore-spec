@@ -6,7 +6,9 @@
 
 初次接触先读[语言与演算导览](guide.md)，其中程序、数学记号和可执行实验分开标注。
 
-2026-12-05 已确定移除独立 `Prop` 宇宙与 `Eq`，统一采用单一分层宇宙 `Type@<u>` 与立方路径 `Path`（`~=`），`==` 退回普通中缀运算符；详见[单宇宙与 Path](open-questions.md#单宇宙与-path)。2026-12-07 确定 `if` 是 `match` 的语法糖，省略模式时查询主语静态类型的[默认匹配规则](semantics.md#s-default-match)。
+相等分两阶段进入单一分层宇宙 `Type@<u>`。第一阶段采用内涵 Martin-Löf 类型论（MLTT），`a ~= b` 表示 `Id[A, a, b]`，其消去器 `id_induction` 在 `refl` 上定义归约。第二阶段保留这套规则，增加立方路径 `a ~~ b`（`Path[A, a, b]`）、维度与 Kan 运算。`==` 是普通中缀运算符。两个阶段描述同一语言的演进顺序，各条规则的实现覆盖另行报告。[同一类型](semantics.md#s-id)与[第二阶段的路径](semantics.md#s-path)
+
+2026-12-07 确定 `if` 是 `match` 的语法糖，省略模式时查询主语静态类型的[默认匹配规则](semantics.md#s-default-match)。
 
 再用[语法速览](quick-reference.md)查看关键写法及其用途，再按下表查完整规则。
 
@@ -36,7 +38,7 @@
 
 ## 与其他内容的边界
 
-- 标准库的 `builtin` 模块直接提供 MLTT 基础定义与立方路径 `Path`。`os` 模块提供 Unix 路径与目录访问接口，CLI 归 platform。库实现与导入装配的进度独立于语言文法。[标准库规约](stdlib/README.md)
+- 标准库的 `builtin` 模块按上述阶段提供 MLTT 基础定义与立方路径 `Path`。`os` 模块提供 Unix 路径与目录访问接口，CLI 归 platform。库实现与导入装配的进度独立于语言文法。[标准库规约](stdlib/README.md)
 - [接入协议](conformance/protocol.md)规定案例清单与观察的文件格式，[套件指南](conformance/README.md)说明如何接入实现。
 - 未登记约定及待验证背景假设不会因示例被文法接受而成为已验证语义。
 - [证明系统设计目标](proof-goals.md)记录后续内核、推断及归约能力，与当前套件能验证的内容分开。
