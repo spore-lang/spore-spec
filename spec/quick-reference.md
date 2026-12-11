@@ -34,20 +34,21 @@
 
 ## 2. 实例成员
 
-field 和 method 只能直接出现在类型或分支中。初值／函数体内的结果块可以使用局部 let。
+field、property 和 method 只能直接出现在类型或分支中。初值／函数体内的结果块可以使用局部 let。
 
 | 写法 | 含义 |
 | --- | --- |
 | `field x: T;` | 构造实例时必须满足的成员要求 |
 | `field x: T = value;` | 可覆盖的字段默认初值 |
 | `field f: A -> B;` | 普通函数字段，调用不额外注入 self |
-| `method f(x: A) -> B { body }` | 必须有方法体；不占实例槽，不可覆盖 |
+| `property x: T = e;` | 在完整的 self 上计算的固定派生值，不能作为构造实参 |
+| `method f(x: A) -> B { body }` | 函数值 property 的简写，`obj.f` 绑定接收者，`obj.f(x)` 执行 |
 | `field p: P;` / `field p: () -> P;` | 证明值／零参证明函数要求 |
 | `method p() -> P { proof }` | 类型封闭后检查的证明方法，不参与对象相等 |
 
-field 可以承载数据、函数、类型和证明，不规定物理存储。字段默认初值不能访问或捕获正在构造的 self 及其成员；它仍可使用声明参数、外部函数和其他完整值。访问／调用时的计算与构造初值分别检查。property 的独立拼写仍待确定。
+field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。`method f() -> T { e }` 相当于 `property f: () -> T = () => e;`，与直接产生 T 的 `property f: T = e;` 有不同的类型。
 
-method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定接收者且不提前执行方法体，`obj.f(x)` 才执行。子类型继承调用，不能覆盖同名 method；随实例变化的行为写成函数 field。method 不参与对象相等。
+只有继承来的独立 field 可改写默认值或[特化](semantics.md#s-member-specialization)。例如父类型的 `field read: () -> Int;` 可由子类型的 `method read() -> Int { self.stored }` 满足。特化后不再要求构造者提供 read，后代也不能再用任何实例声明改写它。允许独立选择的行为保留为函数 field。
 
 `obj.member` 只查当前接收者的契约，缺失时不换成它的类型项查找。隐式 Self 只提供接收者类型身份，不能用 `Self { ... }` 构造或选择 `Self.make`。需要保留实参类型时可写 `fn keep[T <: Base](x: T) -> T { x }`。
 
@@ -74,11 +75,17 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 
 `fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。调用处约束不足时须补传。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
-`type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型子句把父 field 并入新布局；超类型子句不能给已有子类型补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
+`type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型继承父契约，只有未特化的 field 进入新布局。超类型子句可以使用既有派生成员，不能补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 
-`static info: MessageInfo = MessageInfo { name: "文本消息" };` 与一个同字段值的类型声明没有类型身份关系。`info.target` 若本身属于 `Type`，就可作为 `x: info.target` 的注解；不把 `x: info` 自动解释成该字段。
+类型或分支可以声明多条[默认解释](semantics.md#s-interpretation)。每处使用先尝试原项，再从当前静态类型中选取唯一直接适用的规则。无注解的 `let t = s;` 保留 s 的类型，`s.member` 只查原接收者。
+
+| 声明 | 用法 | 展开 |
+| --- | --- | --- |
+| `as Type = self.target;` | `x: s` | `x: s.target` |
+| `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
+| `as Int = self.value;` | `let n: Int = s;` | `let n: Int = s.value;` |
 
 族级 `F: C` 与逐实例化 `F[A]: C` 分别核验。已有成员与采用的默认值不得在后续归属中重定义。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
 
@@ -105,7 +112,7 @@ method 在所属类型的 field 与分支布局封闭后检查。`obj.f` 绑定�
 
 每个类型至多声明一条[默认匹配](semantics.md#s-default-match)，不写 `pub`。规则模式不能引入绑定，计算须纯且可证明终止。省略模式时必须能沿静态类型的声明找到显式模式。
 
-match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；不要求重叠臂结果一致。主语求值一次，只执行选中分支。模式只能观察静态类型公开的分支和成员，不能通过父视图恢复隐藏子类型；兜底不扩大权限。
+match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；不要求重叠臂结果一致。主语求值一次，只执行选中分支。记录模式只能解构当前视图公开的独立 field。匹配派生值写 `match e.p { ... }`。分支模式不能通过父视图恢复隐藏子类型，兜底不扩大权限。
 
 条件右侧先在旧环境求值，成功绑定才供后续条件和成功正文使用；else 看不到它们。最终 else 必需。guard、assert、循环及提前退出的完整规则仍待设计。
 
@@ -132,7 +139,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 全语言统一使用 `Type@<u>` 与 `Path`（`~=`），不再区分 `Prop` 或 `Eq`。`~=` 固定表示路径类型；`==` 作为普通中缀运算符解析。
 
-相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开 field 和分支，不比较 method。同端点的两条路径不自动定义相等；给出 `UniquePath` 后可以通过 `squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `refl`。
+相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开的独立 field 和分支。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条路径不自动定义相等；给出 `UniquePath` 后可以通过 `squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `refl`。
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查构造时可复用成功臂中的同一份证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在表达式中取整数仍须写 `b.value`。[精化规则](semantics.md#s-refinement)
 

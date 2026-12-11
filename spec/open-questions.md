@@ -46,4 +46,4 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 
 - 语言如何区分不可变值、局部受控状态和共享可变引用？涉及依赖字段时，更新须说明别名与证据的有效期。
 - 依赖字段类型下，默认项及其证据在哪个环境中检查？默认计算的纯性、顺序、次数、共享和失败如何规定？现有字段初始化约束见 [S-member-defaults](semantics.md#s-member-defaults)。
-- 计算属性的声明拼写、缓存、展开与效果仍待确定。若允许在模式中观察属性，如何保持静态视图所允许的观察以及相等的合同性？[S-view-elimination](semantics.md#s-view-elimination)
+- 选择派生成员时，如何核验相互依赖的定义都能终止？一般效果系统如何表示取得函数值后再调用它的效果？[S-member-specialization](semantics.md#s-member-specialization)、[D-record](semantics.md#d-record)
