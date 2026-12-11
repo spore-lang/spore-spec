@@ -82,9 +82,9 @@ S-inductive、文法和案例已统一为 type／case，重复 cases 块改为�
 
 显式宇宙归属可放在名字后或 `where` 中。例如 `type A: Type@<1> where A: B` 同时检查类型形成的层级与结构归属。省略宇宙归属时仍按形成规则推断层级。
 
-类型位置按表达式本身的宇宙归属检查：`x: A` 中的 A 须是类型，例如具有 `A: Type`（层级由推断确定）。是否直接由 type 声明引入、经别名引用、由函数返回或从字段取得，不另设准入条件。只有 `A: C` 且 C 属于某个宇宙，不足以推出 A 本身属于该宇宙；结构归属与宇宙归属分别核验。
+2026-12-10 确定[默认解释](semantics.md#s-interpretation)使用统一的 `as T = e;`。在 `x: A` 中，展开后的注解须属于某个宇宙。类型位置、调用位置和已知目标的检查共用单步选择规则。每处使用必须能唯一决定解释，泛型推断不搜索转换。结构归属与宇宙归属仍分别核验。
 
-`static info: MessageInfo = MessageInfo { name: "文本消息" };` 与 `type Message1: MessageInfo { static name: String = "文本消息"; field content: String; }` 是独立定义。前者构造 MessageInfo 的普通项，后者定义 Message1 类型及其结构归属，字段同值不建立两者的类型身份关系。若 `info.target` 本身是类型，`static n: info.target = 42;` 按该类型检查初值即可；普通字段选择不需要另行引入载体转换，也不把 `n: info` 自动解释成 `n: info.target`。是否可用 info 本身作注解，仍只由 info 本身的宇宙归属判断。
+`static info: MessageInfo = MessageInfo { name: "文本消息" };` 与 `type Message1: MessageInfo { static name: String = "文本消息"; field content: String; }` 是独立定义。前者构造 MessageInfo 的普通项，后者定义 Message1 类型及其结构归属，字段同值不建立两者的类型身份关系。若另一结构声明了类型字段 target 和 `as Type = self.target;`，其值 s 在 `n: s` 中才会按这条规则解释为 `n: s.target`。字段名称本身没有特殊含义。
 
 无附加要求的类型可以直接写 `type A;`。`type F[T] where F[T]: C` 检查每个合法应用的结构，整个族的归属另写 `F: C { ... };`。已有成员和目标默认值的核验见 [S-membership-completion](semantics.md#s-membership-completion)。索引分支的核心展开仍待形式化。
 

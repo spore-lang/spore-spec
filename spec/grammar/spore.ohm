@@ -168,7 +168,7 @@ Spore {
 
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
-  TypeItem = DefaultMatchDecl | VisibleDecl<TypeMember>
+  TypeItem = DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
   BlockItem = LetDecl | ~ImportDecl ModuleItem
   VisibleDecl<decl> = Visibility? decl
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
@@ -207,6 +207,10 @@ Spore {
   DefaultMatchRule = Pattern defineSign Expr --project
                    | Pattern --direct
                    | defineSign Expr --delegate
+
+  // The type owns these anonymous interpretations. Elsewhere "as" is a name.
+  AsDecl = asKw Expr Initializer ";"
+  asKw = "as" keywordBoundary
 
   // Membership completes an existing item; it never binds the left-hand name.
   // Its body adds container-side definitions, not instance requirements.

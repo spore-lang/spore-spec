@@ -95,6 +95,7 @@ const KEEP = new Set([
   "Atom_hole",
   "LevelAtom_hole",
   "IfExpr",
+  "AsDecl",
   "DefaultMatchDecl",
   "DefaultMatchRule_direct",
   "DefaultMatchRule_project",
