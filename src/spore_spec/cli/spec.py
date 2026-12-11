@@ -40,7 +40,9 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
         for spec in specs
         if spec.layer == "static" and "S-where" in spec.rules
     ]
-    stdlib = [ROOT / "spec/stdlib" / name for name in ("builtin.sp", "cubical.sp", "os.sp")]
+    stdlib_dir = ROOT / "spec/stdlib"
+    required = {stdlib_dir / name for name in ("builtin.sp", "cubical.sp", "os.sp")}
+    stdlib = sorted(required.union(stdlib_dir.rglob("*.sp")))
     sources = example_files(examples) if examples is not None else []
     guide = guide_sources(ROOT / "spec/guide.md")
     total = len(shape) + len(specs) + len(headers) + len(stdlib) + len(sources) + len(guide)
@@ -67,7 +69,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
             )
         for group, items in (
             ("headers", iter_header_items(headers)),
-            ("stdlib", iter_module_items(stdlib)),
+            ("stdlib", iter_module_items(stdlib, require_docstrings=True)),
             ("examples", iter_module_items(sources)),
             ("guide", iter_guide_items(guide)),
         ):

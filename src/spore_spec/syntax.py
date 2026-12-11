@@ -85,18 +85,28 @@ def iter_header_items(sources: list[tuple[Path, str]]) -> Iterator[CheckItem]:
             yield CheckItem(path.name, "fail", detail, status)
 
 
-def iter_module_items(paths: list[Path]) -> Iterator[CheckItem]:
-    parsed = parse_batch((path, "recognize") for path in paths)
+def iter_module_items(
+    paths: list[Path], *, require_docstrings: bool = False
+) -> Iterator[CheckItem]:
+    mode: ParseMode = "documentation" if require_docstrings else "recognize"
+    parsed = parse_batch((path, mode) for path in paths)
     for path, result in zip(paths, parsed, strict=True):
-        if result.accepted:
-            yield CheckItem(path.name, "pass", "", "accept")
+        if not result.accepted:
+            yield CheckItem(path.name, "fail", result.stderr.strip() or "rejected", "reject")
             continue
-        yield CheckItem(
-            path.name,
-            "fail",
-            result.stderr.strip() or "rejected",
-            "reject",
-        )
+        if require_docstrings:
+            missing = [] if result.tree["module"] else ["missing module docstring"]
+            undocumented = [d for d in result.tree["declarations"] if not d["docstring"]]
+            if undocumented:
+                source = path.read_bytes()
+                for decl in undocumented:
+                    start = decl["start"]
+                    head = source[start : decl["end"]].decode("utf-8").splitlines()[0]
+                    missing.append(f"missing docstring at byte {start}: {head}")
+            if missing:
+                yield CheckItem(path.name, "fail", "\n".join(missing), "undocumented")
+                continue
+        yield CheckItem(path.name, "pass", word="accept")
 
 
 iter_example_items = iter_module_items
