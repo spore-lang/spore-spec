@@ -27,6 +27,18 @@ function rejects(source, code) {
   return diagnostics[0];
 }
 
+test("primitive type members are fixed by the declaring body", () => {
+  const family = "primitive type F[T: Type] { pub primitive fn unit[A: Type](a: A) -> A; } ";
+  accepts(family + "module M { type F; fn F.local() -> Int { 1 } }");
+  rejects(family + "fn F.late() -> Int { 1 }", "E_PRIMITIVE_MEMBER");
+  for (const subject of ["F", "F[Int]", "(F[Int])", "[T: Type] F[T]"]) {
+    rejects(
+      family + "type C; " + subject + ": C { fn late() -> Int { 1 } };",
+      "E_PRIMITIVE_MEMBER",
+    );
+  }
+});
+
 test("where subjects refer only to this binder and its parameters in declaration order", () => {
   const start = "type Base; type@<u,v> F[T,U] where ";
   for (const subject of ["F[T,U]", "F@<u,v>[T,U]", "F@<u + 0,v>[T,U]", "T", "U"]) {

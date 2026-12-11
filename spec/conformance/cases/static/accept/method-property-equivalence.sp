@@ -4,4 +4,4 @@ type Offset {
     pub method shift(x: Int) -> Int { self.amount + x }
 }
 
-fn same_function(o: Offset) -> (o.add ~= o.shift) { refl }
+fn same_function(o: Offset) -> (o.add ~= o.shift) { refl(o.add) }

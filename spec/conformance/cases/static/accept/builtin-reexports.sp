@@ -4,10 +4,9 @@ pub import builtin.Id;
 pub import builtin.refl;
 pub import builtin.funext;
 pub import cubical.Path;
-pub import cubical.path_refl;
 
-static same: Id[Int, 1, 1] = refl[Int, 1];
-static constant_path: Path[Int, 1, 1] = path_refl[Int, 1];
+static same: Id[Int, 1, 1] = refl[Int](1);
+static constant_path: Path[Int, 1, 1] = Path.refl(1);
 
 fn@<u> join_ids[A: Type@<u>, a: A, b: A, c: A](
     p: Id[A, a, b], q: builtin.Id[A, b, c]

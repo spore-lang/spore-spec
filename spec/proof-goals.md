@@ -4,7 +4,7 @@
 
 ## 相等与归约
 
-- 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, refl) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
+- 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, Id.refl(a)) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
 - 第二阶段核验 `cubical.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `cubical.Id` 在维度上下文中的 Kan 结构。验证 `cubical` 迁回 `builtin` 后第一阶段的类型判断和定义等式仍成立，并核验 `cubical.id_to_path` 与 `cubical.path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
 - 证明定义相等在 beta、定义展开、字段投影、模式匹配与结构递归下保持类型，并给出记录／元组 eta 的适用条件。[S-eq-refl](semantics.md#s-eq-refl)
 - 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留可观察分支与全部独立字段，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)

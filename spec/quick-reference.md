@@ -12,7 +12,7 @@
 | --- | --- |
 | `import builtin;` / `pub import cubical.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
 | `module m { ... }` / `module m;` | 模块；分号表示空体 |
-| `type T { ... }` / `type T;` | 类型；没有 cases 时有记录构造形式 |
+| `type T { ... }` / `type T;` | 普通类型，省略 cases 时有记录构造形式 |
 | `type T { cases { case C; } }` | 显式分支集合，根没有本体构造器 |
 | `type Empty { cases {} }` | 没有分支的无值类型，不等于空记录 |
 | `case C { cases { case Leaf; } }` | cases 中的嵌套分支 |
@@ -21,12 +21,12 @@
 | `fn T.f(x: T) -> R { body }` | 模块为自己定义的类型族声明关联函数，在签名和正文中可直接引用同级类型 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
-| `pub primitive static t: T;` / `primitive fn f(x: A) -> B;` | 仅在标准库 `builtin` 或 `cubical` 模块中声明，将签名绑定到理论原语 |
+| `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 或 `cubical` 模块中声明，将签名绑定到理论原语 |
 | `pub` / `pub(package.internal)` | 公开／限定公开；声明默认私有 |
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 按第一阶段设计，提供 MLTT 基础、`Refined`、`Id`、`refl`、`Id.inductor`、`UniqueId`、`squash` 与过渡期公设 `funext`；预加载的 `Id` 可直接选取 `Id.inductor`，使用 `builtin.*` 限定名须显式写 `import builtin;`。第二阶段的 `Path`、`path_refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于非预加载模块 `cubical`（须显式 `import cubical;`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 按第一阶段设计，提供 MLTT 基础、`Refined`、`Id`、`refl`、`Id.inductor`、`UniqueId`、`squash` 与过渡期公设 `funext`；预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明，使用 `builtin.*` 限定名须显式写 `import builtin;`。第二阶段的 `Path`、`Path.refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于非预加载模块 `cubical`（须显式 `import cubical;`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -127,12 +127,12 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `a ~= b` / `Id@<u>[A, a, b]` | 第一阶段的同一类型（`builtin.Id`，全语言主相等），位于 `Type@<u>` |
 | `a ~~ b` / `cubical.Path@<u>[A, a, b]` | 第二阶段的立方路径（`import cubical;`），可作维度投射 |
 | `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
-| `refl[A, a]` / `cubical.path_refl[A, a]` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
+| `refl(a)` / `cubical.Path.refl(a)` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
 | `Subsingleton[A]` / `UniqueId[A]` / `squash` | `builtin` 中关于任意两项相等与 `Id` 唯一性的谓词与压缩函数 |
 | `cubical.UniquePath[A]` / `cubical.path_squash` | `cubical` 中关于同端点路径唯一性的谓词与压缩函数 |
 | `funext(pointwise)` / `cubical.function_path_from_pointwise` | 第一阶段由 `builtin.funext` 公设提供函数 `Id`；第二阶段由逐点路径构造并经 `cubical.funext` 证明为定理 |
 | `transport(F, p, v)` / `cubical.path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
-| `compose(p, q)` / `Id.inductor(motive, base, proof)` | `Id` 的传递与依赖消去，`Id.inductor(motive, base, refl) ≡ base` |
+| `compose(p, q)` / `Id.inductor(motive, base, proof)` | `Id` 的传递与依赖消去，`Id.inductor(motive, base, Id.refl(a)) ≡ base` |
 | `cubical.id_to_path(p)` / `cubical.path_to_id(q)` | `cubical` 模块内独立立方 `Id` 与 `Path` 之间的显式转换 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |

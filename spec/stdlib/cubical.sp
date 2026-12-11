@@ -1,12 +1,22 @@
 ## 显式 `import cubical;` 后可使用立方路径、沿路径的运输和本模块的同一类型。
 
 ## 从 a 到 b 的立方路径。写作 `a ~~ b`，沿维度的两个端点分别取 a 和 b。
-pub static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
-    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
+pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
+    ## 构造停在 a 的常值路径。
+    pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
 
-## 停在 a 的常值路径，两端按定义相等时可直接给出证明。
-pub static@<u> path_refl: [A: Type@<u>, a: A] -> Path[A, a, a] =
-    [A, a] => @_ => a;
+    ## 沿路径作依赖归纳，返回 `motive(b, path)`。反身情形的计算见 `Path.inductor_refl`。
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
+        base: motive(a, Path.refl(a)), path: Path[A, a, b]
+    ) -> motive(b, path);
+
+    ## 给出 `Path.inductor(motive, base, Path.refl(a)) ~~ base` 的见证。
+    ## 对任意动机都能使用这条路径。两端按定义相等时也可以写常值路径。
+    pub primitive fn@<u, v> inductor_refl[A: Type@<u>, a: A](
+        motive: (x: A, witness: Path[A, a, x]) -> Type@<v>, base: motive(a, Path.refl(a))
+    ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
+}
 
 ## 要求 A 中任意两条同端点路径之间也存在路径。
 pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
@@ -22,7 +32,7 @@ pub fn@<u> path_squash[A: Type@<u>, a: A, b: A](
 ## 反转路径的方向，得到从 b 到 a 的路径。
 pub fn@<u> path_symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
     # 维度没有对径，通过沿 p 运输常值路径来反转方向。
-    path_transport[A, a, b](x => Path[A, x, a], p, path_refl[A, a])
+    path_transport[A, a, b](x => Path[A, x, a], p, Path.refl(a))
 }
 
 ## 逐点将 f 作用于 p，得到连接 `f(a)` 和 `f(b)` 的路径。
@@ -45,7 +55,7 @@ pub primitive fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
 ## 给出从沿常值路径的运输结果到原值的路径。
 pub primitive fn@<u, v> path_transport_refl[A: Type@<u>, a: A](
     F: A -> Type@<v>, value: F(a)
-) -> Path[F(a), path_transport[A, a, a](F, path_refl[A, a], value), value];
+) -> Path[F(a), path_transport[A, a, a](F, Path.refl(a), value), value];
 
 ## 先经过 p 再经过 q，构造从 a 到 c 的路径。
 pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
@@ -54,29 +64,22 @@ pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
     path_transport[A, b, c](x => Path[A, a, x], q, p)
 }
 
-## 沿路径作依赖归纳，返回 `motive(b, path)`。反身情形的计算见 `Path.inductor_refl`。
-pub primitive fn@<u, v> Path.inductor[A: Type@<u>, a: A, b: A](
-    motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
-    base: motive(a, path_refl[A, a]), path: Path[A, a, b]
-) -> motive(b, path);
-
-## 给出 `Path.inductor(motive, base, path_refl) ~~ base` 的见证。
-## 对任意动机都能使用这条路径。两端按定义相等时也可以写常值路径。
-pub primitive fn@<u, v> Path.inductor_refl[A: Type@<u>, a: A](
-    motive: (x: A, witness: Path[A, a, x]) -> Type@<v>, base: motive(a, path_refl[A, a])
-) -> (Path.inductor[A, a, a](motive, base, path_refl[A, a]) ~~ base);
-
 ## 具有 Kan 结构的同一类型。在本模块中用 `Id[A, a, b]` 显式表示。
-pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
-## 构造 `cubical.Id[A, a, a]` 的反身证明。
-pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
-## 沿立方同一证明作依赖归纳。证明为本模块的 `refl` 时按定义返回 `base`。
-pub primitive fn@<u, v> Id.inductor[A: Type@<u>, a: A, b: A](
-    motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
-    base: motive(a, refl[A, a]), proof: Id[A, a, b]
-) -> motive(b, proof);
+pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
+    ## 构造 `cubical.Id[A, a, a]` 的反身证明。
+    pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
 
-## 沿本模块的同一证明运输依赖值。沿 `refl` 运输按定义返回原值。
+    ## 沿立方同一证明作依赖归纳。证明为本模块的 `Id.refl(a)` 时按定义返回 `base`。
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
+        base: motive(a, Id.refl(a)), proof: Id[A, a, b]
+    ) -> motive(b, proof);
+}
+
+## 以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。
+pub import cubical.Id.refl;
+
+## 沿本模块的同一证明运输依赖值。沿 `Id.refl(a)` 运输按定义返回原值。
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
@@ -85,7 +88,7 @@ pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
 
 ## 交换立方同一证明的两个端点。
 pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Id[A, b, a] {
-    transport[A, a, b](x => Id[A, x, a], p, refl[A, a])
+    transport[A, a, b](x => Id[A, x, a], p, Id.refl(a))
 }
 
 ## 按先 p 后 q 的顺序连接两个立方同一证明。
@@ -99,7 +102,7 @@ pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
 pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
     f: A -> B, p: Id[A, a, b]
 ) -> Id[B, f(a), f(b)] {
-    transport[A, a, b](x => Id[B, f(a), f(x)], p, refl[B, f(a)])
+    transport[A, a, b](x => Id[B, f(a), f(x)], p, Id.refl(f(a)))
 }
 
 ## 要求 A 中任意两个值之间都有本模块的同一证明。
@@ -119,12 +122,12 @@ pub fn@<u> squash[A: Type@<u>, a: A, b: A](
 
 ## 把 `cubical.Id` 证明转为同端点的立方路径。
 pub fn@<u> id_to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b] {
-    transport[A, a, b](x => Path[A, a, x], p, path_refl[A, a])
+    transport[A, a, b](x => Path[A, a, x], p, Path.refl(a))
 }
 
 ## 沿路径运输反身证明，得到同端点的 `cubical.Id` 证明。
 pub fn@<u> path_to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b] {
-    path_transport[A, a, b](x => Id[A, a, x], p, refl[A, a])
+    path_transport[A, a, b](x => Id[A, a, x], p, Id.refl(a))
 }
 
 ## 由逐点的立方同一证明得到依赖函数的同一证明。该定理由逐点路径构造。

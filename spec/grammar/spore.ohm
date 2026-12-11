@@ -186,7 +186,7 @@ Spore {
   // 09. Types, modules, cases, and relationships between existing types.
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
-  TypeDecl = typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  TypeDecl = primitiveKw? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   CasesBlock = casesKw "{" VisibleDecl<CaseDecl>* "}"
   CaseDecl = caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   // One shorthand judgment may follow the binder. Every where entry names its subject.
@@ -222,7 +222,7 @@ Spore {
   // 10. Lexical bindings and container-side bindings.
   LetDecl = letKw Binding
   StaticDecl = staticKw NamedBinding
-  ModifiedDecl = SourceModifier fnKw (AssociatedNameBinder | NameBinder) FunctionSignature ";" --function
+  ModifiedDecl = SourceModifier fnKw NameBinder FunctionSignature ";" --function
                | SourceModifier staticKw ValueBinder ValueSignature ";"  --value
   SourceModifier = axiomKw | primitiveKw
   FunctionSignature = TypedParams ResultAnnotation<Expr>

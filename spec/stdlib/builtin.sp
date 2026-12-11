@@ -152,16 +152,21 @@ pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
 }
 
 ## 载体 A 上从 a 到 b 的内涵同一类型，表面写作 `a ~= b`。
-pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
-## 给出从 a 到自身的同一证明，两端按定义相等时也可使用。
-pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
-## 沿同一证明进行依赖归纳。证明为 `refl` 时按定义归约为 `base`。
-pub primitive fn@<u, v> Id.inductor[A: Type@<u>, a: A, b: A](
-    motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
-    base: motive(a, refl[A, a]), proof: Id[A, a, b]
-) -> motive(b, proof);
+pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
+    ## 给出从 a 到自身的同一证明，两端按定义相等时也可使用。
+    pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
 
-## 沿同一证明把 `F(a)` 的值运到 `F(b)`。沿 `refl` 运输按定义得到原值。
+    ## 沿同一证明进行依赖归纳。证明为 `Id.refl(a)` 时按定义归约为 `base`。
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
+        base: motive(a, Id.refl(a)), proof: Id[A, a, b]
+    ) -> motive(b, proof);
+}
+
+## 以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。
+pub import builtin.Id.refl;
+
+## 沿同一证明把 `F(a)` 的值运到 `F(b)`。沿 `Id.refl(a)` 运输按定义得到原值。
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
@@ -170,7 +175,7 @@ pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
 
 ## 反转同一证明的方向，从 `a ~= b` 得到 `b ~= a`。
 pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a) {
-    transport[A, a, b](x => x ~= a, p, refl[A, a])
+    transport[A, a, b](x => x ~= a, p, Id.refl(a))
 }
 
 ## 按先 p 后 q 的顺序连接两个同一证明，得到从 a 到 c 的证明。
@@ -182,7 +187,7 @@ pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~=
 pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
     f: A -> B, p: a ~= b
 ) -> (f(a) ~= f(b)) {
-    transport[A, a, b](x => f(a) ~= f(x), p, refl[B, f(a)])
+    transport[A, a, b](x => f(a) ~= f(x), p, Id.refl(f(a)))
 }
 
 ## 要求 A 中任意两个值都有同一证明。

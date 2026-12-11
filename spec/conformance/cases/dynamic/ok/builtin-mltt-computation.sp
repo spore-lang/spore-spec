@@ -2,7 +2,7 @@ import builtin;
 
 fn pair_diff(s: (x: Int, : Int)) -> Int { s.0 - s.1 }
 static from_unit: Int = builtin.Unit.inductor(u => Int, 7, ());
-static from_id: Int = builtin.Id.inductor[Int, 0, 0]((x, p) => Int, 9, builtin.refl[Int, 0]);
+static from_id: Int = builtin.Id.inductor[Int, 0, 0]((x, p) => Int, 9, builtin.refl(0));
 static from_pair: Int = pair_diff((9, 5));
 static from_false: Int = builtin.Bool.inductor(b => Int, 3, 8, builtin.false);
 static from_true: Int = builtin.Bool.inductor(b => Int, 3, 8, builtin.true);
