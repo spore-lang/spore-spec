@@ -26,7 +26,7 @@
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库由 `builtin` 直接提供 MLTT 基础、`Refined`、路径类型 `Path` 及全部路径操作（`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`compose`、`J` 等）。不写 `import` 时，`builtin` 内的公开名字已默认预加载到外层作用域，可直接按裸名使用；限定写法 `builtin.*` 须显式 `import builtin;`。`Type@<u>` 与零元组类型 `(:)` 是语言内建构造（`Unit` 为 `(:)` 的透明别名）；仅 `transport`、`transport_refl`、`J` 与 `J_refl` 带有 `primitive` 修饰符。文件系统路径属于标准库的 `os.Path`。[标准库规约](stdlib/README.md)
+标准库由 `builtin` 直接提供 MLTT 基础、`Refined`、路径类型 `Path` 及全部路径操作（`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`compose`、`Path.inductor` 等）。预加载的 `Path` 可直接选取 `Path.inductor`。使用 `builtin.*` 限定名须显式写 `import builtin;`。`Type@<u>` 与零元组类型 `(:)` 是语言内建构造（`Unit` 为 `(:)` 的透明别名）；仅 `transport`、`transport_refl`、`Path.inductor` 与 `Path.inductor_refl` 带有 `primitive` 修饰符。文件系统路径属于标准库的 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -130,7 +130,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `Subsingleton[A]` / `UniquePath[A]` | 库级截断谓词。`UniquePath` 配合 `squash` 给出同端点路径之间的路径，不进入定义相等 |
 | `funext(h)` | 由维度抽象 `@i => (x: A) => h(x)@i` 导出的函数外延性 |
 | `transport(F, p, v)` | 沿 `p: Path[A, a, b]` 把 `v: F(a)` 搬到 `F(b)` |
-| `compose(p, q)` / `J(C, base, p)` | 路径拼接与路径归纳 |
+| `compose(p, q)` / `Path.inductor(C, base, p)` | 路径拼接与路径归纳 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
 | `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |

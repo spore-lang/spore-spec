@@ -1,12 +1,12 @@
 pub static Unit: Type@<0> = (:);
 
-pub fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
+pub fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
     at_unit
 }
 
 pub type Empty { cases {} }
 
-pub fn@<v> Empty.ind(C: Empty -> Type@<v>, x: Empty) -> C(x) {
+pub fn@<v> Empty.inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
     match x {}
 }
 
@@ -22,7 +22,7 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     }
 }
 
-pub fn@<u, v, w> Either.ind[A: Type@<u>, B: Type@<v>](
+pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
     C: Either[A, B] -> Type@<w>,
     at_left: (x: A) -> C(Either[A, B].Left { value: x }),
     at_right: (y: B) -> C(Either[A, B].Right { value: y }),
@@ -41,7 +41,7 @@ pub type Bool {
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};
 
-pub fn@<v> Bool.ind(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
+pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
     match b { Bool.False {} => at_false, Bool.True {} => at_true }
 }
 
@@ -52,13 +52,13 @@ pub type Nat {
     }
 }
 
-pub fn@<v> Nat.ind(
+pub fn@<v> Nat.inductor(
     C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
     step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
 ) -> C(n) {
     match n {
         Nat.Zero {} => zero,
-        Nat.Succ { previous: let k } => step(k, Nat.ind(C, zero, step, k))
+        Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
     }
 }
 
@@ -69,7 +69,7 @@ pub type@<u> List[A: Type@<u>] {
     }
 }
 
-pub fn@<u, v> List.ind[A: Type@<u>](
+pub fn@<u, v> List.inductor[A: Type@<u>](
     C: List[A] -> Type@<v>, empty: C(List[A].Empty {}),
     item: (x: A, tail: List[A], ih: C(tail)) -> C(List[A].Item { value: x, rest: tail }),
     xs: List[A]
@@ -77,7 +77,7 @@ pub fn@<u, v> List.ind[A: Type@<u>](
     match xs {
         List[A].Empty {} => empty,
         List[A].Item { value: let x, rest: let tail } =>
-            item(x, tail, List.ind[A](C, empty, item, tail))
+            item(x, tail, List.inductor[A](C, empty, item, tail))
     }
 }
 
@@ -90,7 +90,7 @@ pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     }
 }
 
-pub fn@<u, v, w> W.ind[A: Type@<u>, B: A -> Type@<v>](
+pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
     C: W[A, B] -> Type@<w>,
     step: (label: A, children: B(label) -> W[A, B], ih: (i: B(label)) -> C(children(i)))
         -> C(W[A, B].Sup { label: label, children: children }),
@@ -98,7 +98,7 @@ pub fn@<u, v, w> W.ind[A: Type@<u>, B: A -> Type@<v>](
 ) -> C(tree) {
     match tree {
         W[A, B].Sup { label: let a, children: let branches } =>
-            step(a, branches, i => W.ind[A, B](C, step, branches(i)))
+            step(a, branches, i => W.inductor[A, B](C, step, branches(i)))
     }
 }
 
@@ -135,7 +135,7 @@ pub fn@<u, v> funext[A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A)
     @i => (x: A) => h(x)@i
 }
 
-# 表面不提供任意端点 coe。transport、transport_refl、J 与 J_refl 是 coe、hcom 与 fhcom 须实现的契约。
+# 表面不提供任意端点 coe。transport、transport_refl、Path.inductor 与 Path.inductor_refl 是 coe、hcom 与 fhcom 须实现的契约。
 pub primitive fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
 ) -> F(b);
@@ -150,10 +150,10 @@ pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
     transport[A, b, c](x => Path[A, a, x], q, p)
 }
 
-pub primitive fn@<u, v> J[A: Type@<u>, a: A, b: A](
+pub primitive fn@<u, v> Path.inductor[A: Type@<u>, a: A, b: A](
     C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a]), p: Path[A, a, b]
 ) -> C(b, p);
 
-pub primitive fn@<u, v> J_refl[A: Type@<u>, a: A](
+pub primitive fn@<u, v> Path.inductor_refl[A: Type@<u>, a: A](
     C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a])
-) -> Path[C(a, refl[A, a]), J[A, a, a](C, base, refl[A, a]), base];
+) -> Path[C(a, refl[A, a]), Path.inductor[A, a, a](C, base, refl[A, a]), base];

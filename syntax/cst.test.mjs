@@ -115,7 +115,7 @@ function moduleBindings(tree) {
 test("standard library modules own their primitives and expose builtin declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["J", "J_refl", "transport", "transport_refl"],
+    "builtin.sp": ["Path.inductor", "Path.inductor_refl", "transport", "transport_refl"],
   };
   const files = readdirSync(stdlib, { recursive: true })
     .filter((name) => name.endsWith(".sp"))
@@ -135,22 +135,22 @@ test("standard library modules own their primitives and expose builtin declarati
   assert.equal(root.imports.size, 0);
   for (const name of [
     "Unit",
-    "Unit.ind",
+    "Unit.inductor",
     "Empty",
-    "Empty.ind",
+    "Empty.inductor",
     "Refined",
     "Either",
-    "Either.ind",
+    "Either.inductor",
     "Bool",
-    "Bool.ind",
+    "Bool.inductor",
     "false",
     "true",
     "Nat",
-    "Nat.ind",
+    "Nat.inductor",
     "List",
-    "List.ind",
+    "List.inductor",
     "W",
-    "W.ind",
+    "W.inductor",
     "Path",
     "refl",
     "Subsingleton",
@@ -162,8 +162,8 @@ test("standard library modules own their primitives and expose builtin declarati
     "transport",
     "transport_refl",
     "compose",
-    "J",
-    "J_refl",
+    "Path.inductor",
+    "Path.inductor_refl",
   ]) {
     const declaration = root.declarations.get(name)?.[0];
     const visibility = declaration?.c.find((node) => node.n === "Visibility");
