@@ -34,7 +34,7 @@ pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
     }
 }
 
-## 在类型位置，`true` 的证据可写作 `()`，`false` 的证据类型归约为 `Empty`。
+## `true as Type` 的证据可写作 `()`，`false as Type` 归约为 `Empty`。
 pub type Bool {
     cases { pub case False; pub case True; }
     match Bool.True {};

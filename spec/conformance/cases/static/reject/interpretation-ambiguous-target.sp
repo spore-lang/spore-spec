@@ -6,4 +6,4 @@ type Triple[A: Type, B: Type, C: Type] {
     as B = self.middle;
     as C = self.right;
 }
-fn ambiguous[B: Type](p: Triple[Int, B, Int]) -> Int { p }
+fn ambiguous[B: Type](p: Triple[Int, B, Int]) -> Int { p as Int }

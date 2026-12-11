@@ -243,7 +243,7 @@ static identified: HasId = User { id: 42 };
 
 既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
 
-一个普通值也可以同时用作类型和函数。下面的 `d` 描述一个类型及其上的一次操作。
+下面的 `d` 描述一个类型及其上的一次操作。使用者可以通过 `as` 分别取出它们。
 
 ```spore
 type Step {
@@ -253,12 +253,15 @@ type Step {
     as (self.carrier -> self.carrier) = self.next;
 }
 
-fn twice(d: Step, x: d) -> d { d(d(x)) }
+fn twice(d: Step, x: d as Type) -> d as _ {
+    let step: d.carrier -> d.carrier = d as _;
+    step(step(x))
+}
 static inc: Step = Step { carrier: Int, next: n => n + 1 };
 static result: Int = twice(inc, 40);
 ```
 
-`twice` 中的参数和结果注解使用 `d.carrier`，两次调用使用 `d.next`，所以结果是 42。若写 `let t = d;`，t 仍是 Step，`t.carrier` 和 `t.next` 都可访问。每处只允许唯一的一步[默认解释](semantics.md#s-interpretation)。
+`twice` 的两个注解都选择 `d.carrier`。`step` 的签名选出 `d.next`，它对 40 加两次 1，得到 42。也可以用 `(d as _)(x)` 调用唯一的函数解释。在 `let t = d as _;` 中，使用处没有提供目标，须写出所需类型。见[解释选择](semantics.md#s-interpretation)。
 
 源码的三个相等相关记号：
 
@@ -284,7 +287,7 @@ static Slash = Byte when (47 = self);
 fn byte_or_zero(x: Int) -> Byte {
     if x >= 0, x < 256 { x } else { 0 }
 }
-fn pack(x: Int, lower: x >= 0, upper: x < 256) -> Byte { x }
+fn pack(x: Int, lower: when (x >= 0), upper: when (x < 256)) -> Byte { x }
 fn is_slash(b: Byte) -> Bool {
     match b { 47 => true, _ => false }
 }
@@ -292,12 +295,12 @@ fn is_slash(b: Byte) -> Bool {
 
 在成功分支里，x 的类型仍是 `Int`。返回位置期望 `Byte`，两份比较成功的证据可按 `byte_range` 的定义组合。调用 `pack` 时同样可以把证据作为参数传入。失败分支的 `0` 本身就能通过范围检查。在期望 `Int` 的位置使用已有的 `Byte` 会投影其 `.value`。
 
-比较 `x >= 0` 返回 `Bool`。在参数类型的位置，`lower: x >= 0` 展开为 `lower: when (x >= 0)`，接收关于已有整数 x 的证据。写成 `Int when (self >= 0, self < 256)` 则把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
+比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收关于已有整数 x 的证据，也可用布尔解释写成 `lower: (x >= 0) as Type`。写成 `Int when (self >= 0, self < 256)` 则把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
 
 下面的 `span` 在成功分支得到 `lo <= hi` 的证据，可以直接传给 `require_ordered`。
 
 ```spore
-fn require_ordered(lo: Int, hi: Int, ok: lo <= hi) -> Int { hi - lo }
+fn require_ordered(lo: Int, hi: Int, ok: when (lo <= hi)) -> Int { hi - lo }
 fn span(lo: Int, hi: Int) -> Int {
     if h: lo <= hi { require_ordered(lo, hi, h) } else { 0 }
 }

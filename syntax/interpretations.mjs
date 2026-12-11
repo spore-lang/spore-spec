@@ -1,8 +1,8 @@
-import { fail, requireTotal } from "./source-tree.mjs";
+import { fail, requireTotal, ungroup } from "./source-tree.mjs";
 
 // S-interpretation, given checked source occurrences and canonical types.
-// A concrete demand compares by identity. Only an annotation of unknown level
-// or a function position asks for a shape instead of a particular type.
+// Definitionally equal types share one object. A use can also require a
+// universe of unknown level or a callable of as yet unknown signature.
 function matches(type, demand) {
   if (demand === "type") return type.kind === "Universe";
   if (demand === "function") return type.kind === "FunctionType";
@@ -23,37 +23,45 @@ export function interpretations(owner, facts) {
 
 // Targets are instantiated for this receiver, including any occurrences of
 // self. Keep the declaration as the binder, never substitute source text.
-export function lowerInterpretation(subject, demand, facts) {
-  if (demand === undefined) return subject;
+export function lowerInterpretation(expression, expected, facts) {
+  const use = ungroup(expression);
+  if (use.kind !== "AsExpr") {
+    const checked = facts.get(expression);
+    if (expected && checked?.type !== expected && checked?.coercion?.type === expected)
+      return checked.coercion;
+    return expression;
+  }
+
+  const [subject, , written] = use.children;
+  const value = lowerInterpretation(subject, undefined, facts);
+  let demand = ungroup(written).kind === "underscore" ? expected : facts.get(written)?.denotes;
+  if (!demand) fail(use, "E_AS_UNKNOWN", "the interpretation needs a target type");
+  if (demand === "type" && expected?.kind === "Universe") demand = expected;
   const { type, targets, coercion } = facts.get(subject) ?? {};
   if (!type) fail(subject, "E_AS_UNKNOWN", "missing static type");
-  if (matches(type, demand)) return subject;
 
   let selected;
-  let unresolved;
+  let unresolved = false;
   for (const rule of interpretations(type.declaration ?? type, facts)) {
     const target = targets?.get(rule);
     if (!target) {
-      unresolved ??= rule;
+      unresolved = true;
     } else if (matches(target, demand)) {
-      if (selected) fail(subject, "E_AS_AMBIGUOUS", "more than one interpretation applies");
+      if (selected) fail(use, "E_AS_AMBIGUOUS", "more than one interpretation applies");
       selected = rule;
     }
   }
 
   // A selected rule fixes the target even when the use asked only for a shape.
   if (selected && coercion?.type === targets.get(selected))
-    fail(subject, "E_AS_CONFLICT", "a subtype conversion also applies");
-  if (unresolved) fail(unresolved, "E_AS_UNKNOWN", "unresolved interpretation target");
-  if (!selected) {
-    if (coercion?.type === demand) return coercion;
-    fail(subject, "E_AS_MISSING", "no direct interpretation matches");
-  }
+    fail(use, "E_AS_CONFLICT", "a subtype conversion also applies");
+  if (unresolved) fail(use, "E_AS_UNKNOWN", "unresolved interpretation target");
+  if (!selected) fail(use, "E_AS_MISSING", "no direct interpretation matches");
 
   return {
     kind: "Let",
     binder: selected,
-    value: subject,
+    value,
     body: definition(selected),
     type: targets.get(selected),
   };

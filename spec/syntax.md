@@ -261,9 +261,11 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[默认解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块、`cases` 列表和归属补全体均不接受该声明。
+`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块、`cases` 列表和归属补全体均不接受该声明。
 
-T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。`as` 仅在这条声明开头是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。CST 用 `AsDecl` 保留目标表达式和 `Initializer`，不在语法层按目标形状分类。
+声明中的 T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。CST 用 `AsDecl` 保留目标及 `Initializer`。
+
+使用处写 `e as T`，或写 `e as _` 由上下文约束目标。CST 的 `AsExpr` 保留接收者、`as` 和目标。`as` 低于符号运算符，高于箭头，连续使用时左结合。`x >= 0 as Type` 解释整个比较，`b => b as _` 在 lambda 体内选择解释。`s as A -> B` 的函数域是 `s as A`。要选择函数目标写 `s as (A -> B)`，要调用结果写 `(s as _)(x)`。`as` 在声明头和两个操作数之间是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。
 
 ### G-default-match
 

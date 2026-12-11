@@ -79,13 +79,13 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 
-类型或分支可以声明多条[默认解释](semantics.md#s-interpretation)。每处使用先尝试原项，再从当前静态类型中选取唯一直接适用的规则。无注解的 `let t = s;` 保留 s 的类型，`s.member` 只查原接收者。
+类型或分支可以声明多条[解释](semantics.md#s-interpretation)。使用处须写 `s as T` 或 `s as _`，只选当前静态类型的一条直接规则。后者从上下文取得目标，缺少目标时须写出类型。有歧义就报错。
 
 | 声明 | 用法 | 展开 |
 | --- | --- | --- |
-| `as Type = self.target;` | `x: s` | `x: s.target` |
-| `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
-| `as Int = self.value;` | `let n: Int = s;` | `let n: Int = s.value;` |
+| `as Type = self.target;` | `x: s as Type` | `x: s.target` |
+| `as (A -> B) = self.apply;` | `(s as _)(x)` | `s.apply(x)` |
+| `as Int = self.value;` | `let n = s as Int;` | `let n = s.value;` |
 
 族级 `F: C` 与逐实例化 `F[A]: C` 分别核验。已有成员与采用的默认值不得在后续归属中重定义。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
 
@@ -137,7 +137,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `A when (p = e)` | 显式匹配基础值，如 `Int when (47 = self)` |
 | `A when (C1, C2)` | 一层精化，前项的模式绑定可用于后项 |
 | `when (C1, C2)` | 当前作用域中整组短路条件的成功证据类型，属于 `Type@<0>` |
-| `h: b`（`b: Bool`） | 通过 `Bool` 的类型解释取得证据类型 `when (b)` |
+| `h: b as _` 或 `h: b as Type`（`b: Bool`） | 取得证据类型 `when (b)` |
 | `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
 | `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
 

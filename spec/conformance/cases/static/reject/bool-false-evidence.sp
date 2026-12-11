@@ -1,1 +1,1 @@
-static impossible: false = ();
+static impossible: false as Type = ();

@@ -39,9 +39,16 @@ const builtinType = (name) =>
   );
 const bool = builtinType("Bool");
 
-test("Bool in a type position selects its default-match evidence", () => {
-  const fn = parse("fn keep(b: Bool, h: b) -> b { h }").sourceTree();
-  const value = find(fn, "ResultAnnotation").children[1];
+test("an explicit Bool interpretation in an annotation or Refined family selects match evidence", () => {
+  const source = example("static/accept/condition-type-family");
+  const items = parse(source).sourceTree().children;
+  const useIn = (prefix) =>
+    find(
+      items.find((item) => textOf(source, item).startsWith(prefix)),
+      "AsExpr",
+    );
+  const use = useIn("static TrueBool");
+  const [value] = use.children;
   const rule = find(bool, "AsDecl");
   assert.equal(textOf(builtin, rule.children[1]), "Type@<0>");
   const small = { kind: "Universe", level: 0 };
@@ -50,11 +57,15 @@ test("Bool in a type position selects its default-match evidence", () => {
     [value, { ...total, type: bool, targets: new Map([[rule, small]]) }],
     [find(rule, "Initializer").children[1], total],
   ]);
-  const annotation = lowerInterpretation(value, "type", facts);
-  assert.deepEqual(lowerInterpretation(value, small, facts), annotation);
+  const annotation = lowerInterpretation(use, "type", facts);
+  assert.deepEqual(lowerInterpretation(use, small, facts), annotation);
   assert.equal(annotation.binder, rule);
   assert.equal(annotation.value, value);
-  assert.equal(lowerInterpretation(value, bool, facts), value);
+  const explicit = useIn("fn as_evidence");
+  facts.set(explicit.children[0], facts.get(value));
+  facts.set(explicit.children[2], { denotes: "type" });
+  assert.equal(lowerInterpretation(explicit, undefined, facts).body, annotation.body);
+  assert.equal(lowerInterpretation(value, "type", facts), value);
   assert.equal(lowerInterpretation(value, undefined, facts), value);
 
   const condition = find(annotation.body, "ConditionType");

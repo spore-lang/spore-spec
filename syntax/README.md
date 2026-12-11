@@ -22,6 +22,8 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 `lowerRefinementGap(pattern, facts)` 展示[精化覆盖](../spec/semantics.md#s-refinement-coverage)的最后一步。调用方提供未覆盖的基础模式、该位置的精化类型 `expected` 和在该分支上下文中归约过的 `validType`。只有标准库 `Empty` 可以触发空消去。接口不负责枚举缺口或计算类型的正规形。
 
-## 默认解释展开
+## 显式解释展开
 
-[默认解释](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。`interpretations(owner, facts)` 读取类型或分支直接声明的规则，要求每个定义体已有 `pure` 和 `total` 判断。`lowerInterpretation(subject, demand, facts)` 的 demand 可以是 `"type"`、`"function"`、具体类型对象或表示无目标的 `undefined`。接收者的判断提供静态类型 `type`（实例通过 `declaration` 指向声明）、从规则节点到该次实例化后目标类型的 `targets` 映射和可选的已核验子类型转换项 `coercion`。定义相等的类型共用对象。运行 `node --test syntax/interpretations.test.mjs` 可检查单步选择和绑定；类型归约、依赖代入及全定义性证明由调用方提供。
+[解释展开](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。`interpretations(owner, facts)` 读取类型或分支直接声明的规则，要求每个定义体已有 `pure` 和 `total` 判断。`lowerInterpretation(expression, expected, facts)` 只在 `AsExpr` 选择解释。对普通项，它返回原项或已经核验的对应子类型转换。外围检查负责核对返回项的类型。
+
+`e as T` 的目标节点通过 `facts.get(target).denotes` 给出 T 所指的规范类型对象，省略层级的宇宙目标也可给出 `"type"`。`e as _` 读取 expected，它可以是规范类型、需要宇宙的 `"type"` 或需要可调用项的 `"function"`。`undefined` 表示上下文尚未给出目标。接收者节点的判断给出静态类型 `type`（实例通过 `declaration` 指向声明）、从规则到实例化目标的 `targets` 和可选的已核验子类型转换项 `coercion`。定义相等的类型共用对象。运行 `node --test syntax/interpretations.test.mjs` 可检查标记、歧义和单次绑定。类型归约、依赖代入及全定义性证明由调用方提供。
