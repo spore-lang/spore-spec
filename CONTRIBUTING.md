@@ -62,6 +62,8 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 默认规则和 `when` 模式中的构造头若含有调用或泛型应用，也须为整个头表达式给出 `pure` 和 `total`。例如 `List[Int].Item { ... }` 的判断挂在 `List[Int].Item` 上。直接引用的名字和限定名（如 `Bool.True`）无需额外判断。
 
+[默认解释](syntax/interpretations.mjs)使用同一份 `sourceTree()` 上的判断。`interpretations(owner, facts)` 读取类型或分支直接声明的规则，要求每个定义体已有 `pure` 和 `total` 判断。`lowerInterpretation(subject, demand, facts)` 的 demand 可以是 `"type"`、`"function"`、具体类型对象或表示无目标的 `undefined`。接收者的判断提供静态类型 `type`（实例通过 `declaration` 指向声明）、从规则节点到该次实例化后目标类型的 `targets` 映射和可选的已核验子类型转换项 `coercion`。定义相等的类型共用对象。运行 `node --test syntax/interpretations.test.mjs` 可检查单步选择和绑定；类型归约、依赖代入及全定义性证明由调用方提供。
+
 `lowerRefinement(node, facts)` 接受带 `Refinement` 的表达式，要求原主语也具备 `pure` 和 `total`。若基础类型表达式的 `denotes` 已给出，则保留其展开别名后的类型身份。它与 `if` 条件共用展开，成功和失败分支分别引用标准库的 `Unit` 与 `Empty`。`lowerPattern(pattern, facts)` 可单独用于普通匹配。要观察精化值，给具体子模式提供规范化的期望类型 `expected`，精化层以 `{ kind: "Refined", base }` 表示，记录模式另给已经解析的构造头类型 `head`。同一类型实例使用同一对象。例子见[条件测试](syntax/conditions.test.mjs)。这些接口演示给定判断后的展开，完整的分支证据推导仍须由类型检查器实现。
 
 `lowerRefinementGap(pattern, facts)` 展示[精化覆盖](spec/semantics.md#s-refinement-coverage)的最后一步。调用方提供未覆盖的基础模式、该位置的精化类型 `expected` 和在该分支上下文中归约过的 `validType`。只有标准库 `Empty` 可以触发空消去。接口不负责枚举缺口或计算类型的正规形。

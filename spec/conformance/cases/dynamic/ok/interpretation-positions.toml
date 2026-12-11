@@ -1,0 +1,11 @@
+rules = ["S-interpretation", "D-interpretation", "D-app"]
+
+[[binding]]
+name = "projection"
+type = "Int"
+value = "20"
+
+[[binding]]
+name = "output"
+type = "Int"
+value = "42"

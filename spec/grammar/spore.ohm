@@ -168,19 +168,19 @@ Spore {
 
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
-  TypeItem = DefaultMatchDecl | VisibleDecl<TypeMember>
+  TypeItem = DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
   BlockItem = LetDecl | ~ImportDecl ModuleItem
   VisibleDecl<decl> = Visibility? decl
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
                 | FnDecl | ModifiedDecl | OperatorDecl | MembershipDecl
-  TypeMember = InstanceField | MethodDecl | ContainerDecl
+  TypeMember = InstanceField | PropertyDecl | MethodDecl | ContainerDecl
   ScopeBody<item> = "{" item* "}"
   Visibility = pubKw ("(" ScopePath ")")?
   ScopePath = ident ScopePathStep*
   ScopePathStep = "." ident
   ImportDecl = Visibility? importKw ScopePath ";"
   importKw = "import" keywordBoundary  // Contextual at the head of a module item.
-  // let belongs only to executable blocks; field/method require a type scope.
+  // let belongs only to executable blocks; instance members require a type scope.
   // All declarations with visibility, including static, default to private.
 
   // 09. Types, modules, cases, and relationships between existing types.
@@ -208,6 +208,10 @@ Spore {
                    | Pattern --direct
                    | defineSign Expr --delegate
 
+  // The type owns these anonymous interpretations. Elsewhere "as" is a name.
+  AsDecl = asKw Expr Initializer ";"
+  asKw = "as" keywordBoundary
+
   // Membership completes an existing item; it never binds the left-hand name.
   // Its body adds container-side definitions, not instance requirements.
   MembershipDecl = LevelParams? GenericParams? MembershipHead ScopeBody<MembershipItem>? ";"
@@ -231,7 +235,7 @@ Spore {
   Initializer = defineSign Expr
   // Keep complete alternatives: let R[A] { value: let x } = r; is a pattern binding.
 
-  // 11. Callable bindings, instance requirements, and default implementations.
+  // 11. Callable bindings, independent fields and derived members.
   FnDecl = fnKw (AssociatedNameBinder | NameBinder) TypedParams FnTail
   FnTail = ResultAnnotation<Expr> ";" --declaration
          | ResultAnnotation<HeaderExpr>? BlockExpr --block
@@ -240,8 +244,9 @@ Spore {
              | ResultAnnotation<HeaderExpr>? BlockExpr --block
   ResultAnnotation<result> = arrow result
   InstanceField = fieldKw NameBinder colon Expr Initializer? ";"
-  // fn uses a result block to define a static function. method has implicit self and a body.
-  // field marks instance members, including function/type/proof-valued members.
+  propertyKw = "property" keywordBoundary  // Contextual at the head of a type member.
+  PropertyDecl = propertyKw NameBinder colon Expr Initializer ";"
+  // Only field admits an optional default. A method defines a function-valued property.
   // Source modifiers select an assumption or theory primitive on a signed fn/static.
   // Defaults are inherited only after checking types, compatibility, and evidence.
 
