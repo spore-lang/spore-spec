@@ -2,7 +2,7 @@
 
 Spore Lang 用来写程序、类型和性质；Spore Calculus 用来把“这个项为什么有这个类型”“这两个项为什么算作相同”写成明确的判断。Spore Lab 是运行演算实验、查看推导和复核产物的工具。
 
-导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准。完整语言实现与 Cartesian Kan 计算仍有[待定边界](open-questions.md)；设计说明与当前工具的执行能力分别标明。
+导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准。文中的 `.sp` 程序按规范文法识别，演算实验按所选 Lab 配置执行。
 
 ## 1. 先读一个小程序
 
@@ -14,7 +14,7 @@ static answer: Int = identity[Int](42);
 
 identity 有宇宙层级参数 u、隐式类型参数 A 和显式输入 value。value 的类型是 A，函数体直接返回 value。
 
-第二行定义的 answer 具有 Int 类型。`identity[Int](42)` 按位置给出 A 再输入 42。写成 `identity(42)` 或 `identity[_](42)` 时，调用处从 42 的类型推断 A 为 Int。层级实参单独推断，未解层级不会默认为 0。必要时可写 `identity@<1>[Int](42)`。
+第二行定义的 answer 具有 Int 类型。`identity[Int](42)` 按位置给出 A 再输入 42。写成 `identity(42)` 或 `identity[_](42)` 时，调用处从 42 的类型推断 A 为 Int。层级实参单独推断，未解层级不会默认为 0。必要时可写 `identity@<0>[Int](42)`。
 
 三个箭头与冒号先记住：
 
@@ -369,10 +369,10 @@ Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端�
 
 ```sh
 uv sync --frozen
-uv run --frozen spore-lab run --case tutorial-identity
+uv run --frozen spore-lab calculus defeq --case tutorial-identity
 ```
 
-这个内置案例与下面的完整 JSON 相同。也可以把 JSON 保存为 identity.json，再运行 `uv run --frozen spore-lab run identity.json`。网页里选择“规范化与定义等价”，导入同一实验文件即可；网页启动见下一节。
+这个内置案例与下面的完整 JSON 相同。也可以把 JSON 保存为 identity.json，再运行 `uv run --frozen spore-lab calculus defeq identity.json`。网页里选择“规范化与定义等价”，导入同一实验文件即可。相邻 `spore-lab` 仓库的 `README.md` 给出工作台启动命令。
 
 ```json
 {
@@ -415,9 +415,9 @@ JSON 的 `context` 使用该版本 Lab 演算专用的输入格式。源码中�
 ## 10. 再做三个实验
 
 ```sh
-uv run --frozen spore-lab run --case tutorial-tuple
-uv run --frozen spore-lab run --case eta-disabled
-uv run --frozen spore-lab run --case tutorial-hole
+uv run --frozen spore-lab calculus defeq --case tutorial-tuple
+uv run --frozen spore-lab calculus defeq --case eta-disabled
+uv run --frozen spore-lab calculus elaborate --case tutorial-hole
 ```
 
 1. **tutorial-tuple**：上下文是 `axiom p: (A: Type<0>, : A)`，比较 p 与 `(p.0, p.1)`，开启 data/eta 后得到 equal。第一个字段本身是类型，第二个字段的类型取决于它。
@@ -435,7 +435,7 @@ static poly_id: Π[X: Type<0>]. X -> X = λ[X: Type<0>]. λ(x: X). x
 输入 `poly_id[_](a)`、期望类型 A，会从 a 的类型把洞解为 A，得到 elaborated 与 rechecked。完整案例可以运行：
 
 ```sh
-uv run --frozen spore-lab run --case tutorial-inference
+uv run --frozen spore-lab calculus elaborate --case tutorial-inference
 ```
 
 演算中的方括号应用是显式应用形式，当前录入器不会因为省略 `[]` 自动插入源语言的隐式参数。
@@ -452,39 +452,8 @@ uv run --frozen spore-lab run --case tutorial-inference
 | undetermined | 预算等限制使检查未完成 |
 | 原子 complete / not_derivable | 有限闭包已完成 / 目标不在该闭包内，不是全理论的不可证结论 |
 
-## 11. 用哪条入口，检查到哪一步
+## 11. 继续阅读
 
-| 任务 | 入口与能力 |
-| --- | --- |
-| 识别 Spore `.sp` 语法 | Spec 的 Ohm/CST；不做完整类型或证明检查 |
-| 判断、规范化与精化实验 | Lab CLI、HTTP、网页共享 Python 实现，使用演算输入 |
-| 复核共同 Type 证书 | Python 与独立 Rust Proof，分别重检显式项和前提 |
-| 声明、成员、Self 与归属研究 | 独立 Rust elaboration JSON AST；不读取完整 `.sp`，产物还不是内核证书 |
-| 旧源码桥接 | 使用当前文法识别，受限展开仍调用旧 Eq/Prop 内核；不证明当前 Path 语义 |
-| 格式化 | Rust syntax 原型只覆盖已有 Calculus 片段，不是完整语言 formatter |
-| 程序 reduction | 独立研究设计：缩小保留指定现象的程序，尚无实验入口；不同于上面的 β/δ 计算 |
-
-独立 `lab-workbench` 前端使用 `http://127.0.0.1:8765/`；Lab 与 Calculus 分别提供计算 API，网页由本地装配入口托管。
-
-语言示例位于相邻 Lab 的 `examples/`。在 Spec 根调用文法检查：
-
-```sh
-uv sync --frozen --all-groups
-npm ci --prefix syntax
-node syntax/cst.mjs ../spore-lab/examples/00-first-steps.sp
-uv run --frozen spore-spec check --examples ../spore-lab/examples
-```
-
-第一条源码命令输出语法树；不执行程序。完整套件同时检查本导览的 spore 代码块，语法通过仍不证明 sample 或 recovered 已经求值。
-
-在 Lab 根核对本导览的演算 JSON 和共同核心：
-
-```sh
-just examples-check
-just guide-check
-just common-check
-```
-
-`examples-check` 使用 Spec 文法检查 Lab 的全部语言示例；`guide-check` 核对导览中的演算实验。两者都是显式的相邻仓库集成检查，不是安装 Lab 的运行依赖。`common-check` 在两套独立 CLI 中重放共享证书。Python/Rust 的一致结果是实现证据；Lean 工程验证自己的明确片段，不能由此声称整个 Spore 已经证明健全。
-
-继续阅读：[语言速查](quick-reference.md)、[规范入口](README.md)、[维度规范](dimensions.md)。
+- 查语法拼写用[语法速览](quick-reference.md)，查类型和求值规则用[规范入口](README.md)。
+- 在 Spec 根目录运行 `uv run --frozen spore-spec check` 可检查本导览的完整源码块。实现的类型、求值与证明观察见[符合性套件指南](conformance/README.md)。
+- 在相邻 Lab 根目录运行 `just guide-check` 可重放本导览的五个实验，`just common-check` 可复核共享证书。更多实验及其运行命令见该仓库的 `examples/README.md`。
