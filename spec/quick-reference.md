@@ -137,7 +137,8 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `A when (p = e)` | 显式匹配基础值，如 `Int when (47 = self)` |
 | `A when (C1, C2)` | 一层精化，前项的模式绑定可用于后项 |
 | `when (C1, C2)` | 当前作用域中整组短路条件的成功证据类型，属于 `Type@<0>` |
-| `IsTrue(b)` | 标准库函数 `IsTrue: Bool -> Type@<0>` 应用于 b，展开为 `when (b)` |
+| `h: b`（`b: Bool`） | 通过 `Bool` 的类型解释取得证据类型 `when (b)` |
+| `IsTrue: Bool -> Type@<0>` | 同一解释的具名类型族，可直接传给 `Refined[Bool, IsTrue]` |
 | `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
 | `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
 

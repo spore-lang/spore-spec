@@ -37,12 +37,13 @@ pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
 pub type Bool {
     cases { pub case False; pub case True; }
     match Bool.True {};
+    as Type@<0> = when (self);
 }
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};
 
 # IsTrue(true) 的证据为 ()。IsTrue(false) 归约为 Empty，可用空匹配消去。
-pub fn IsTrue(b: Bool) -> Type@<0> { when (b) }
+pub fn IsTrue(b: Bool) -> Type@<0> { b }
 
 pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
     match b { Bool.False {} => at_false, Bool.True {} => at_true }

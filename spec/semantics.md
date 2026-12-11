@@ -559,7 +559,7 @@ u \/ (u + 1)                 = u + 1
 
 后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在有接收者的成员里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
 
-条件采用 [S-default-match](#s-default-match)，类型位置的 `as` 解释按 [S-interpretation](#s-interpretation) 独立检查。可以用普通函数抽象条件。例如，[标准库的 `IsTrue`](stdlib/builtin.sp) 具有类型 `Bool -> Type@<0>`，`IsTrue(b)` 按定义展开为 `when (b)`，可以直接将 `IsTrue` 传给 `Refined[Bool, IsTrue]`。
+条件采用主语的默认匹配，类型位置独立选择解释。标准库的 `Bool` 声明 `as Type@<0> = when (self);`。给定 `b: Bool`，注解 `h: b` 展开为 `h: when (b)`，`List[false]` 的元素类型归约为 `Empty`。进入类型的布尔表达式本身也须纯且可证明终止。无注解的 `let x = b;` 推断为 `Bool`。普通函数 `IsTrue: Bool -> Type@<0>` 在返回位置使用同一条解释，可作为整个类型族传给 `Refined[Bool, IsTrue]`。见[默认匹配](#s-default-match)、[解释规则](#s-interpretation)与[标准库定义](stdlib/builtin.sp)。
 
 ```text
 when (C₁, …, Cₙ) ≡ if C₁, …, Cₙ { builtin.Unit } else { builtin.Empty } : Type@<0>

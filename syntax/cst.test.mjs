@@ -141,6 +141,7 @@ test("standard library modules own their primitives and expose builtin path decl
     "Refined",
     "Either.inductor",
     "Bool.inductor",
+    "IsTrue",
     "Nat.inductor",
     "W.inductor",
     "Path",
@@ -702,19 +703,6 @@ test("condition lists and tuple subjects retain distinct structures", () => {
   const tupleTest = nodes(shape("fn f() { if h: (0, _) = pair { h } else { h } }"));
   assert.ok(tupleTest.some((n) => n.n === "PatternTuple"));
   assert.ok(!tupleTest.some((n) => n.n === "GroupedConditions"));
-});
-
-test("builtin exposes IsTrue as evidence for its Bool argument", () => {
-  const builtin = moduleBindings(readModule("builtin.sp", createParser(grammar)));
-  const parts = builtin.declarations.get("IsTrue");
-  const visibility = parts.find((node) => node.n === "Visibility");
-  assert.deepEqual(
-    visibility.c.map((token) => token.n),
-    ["pubKw"],
-  );
-  const body = parts.find((node) => node.n === "BlockExpr");
-  const condition = nodes(body).find((node) => node.n === "ConditionType");
-  assert.deepEqual(identifiers(nodes(condition)), ["b"]);
 });
 
 test("prefix when forms an arrow domain or codomain and leaves ordinary calls intact", () => {

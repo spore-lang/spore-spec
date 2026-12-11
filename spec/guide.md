@@ -284,7 +284,7 @@ static Slash = Byte when (47 = self);
 fn byte_or_zero(x: Int) -> Byte {
     if x >= 0, x < 256 { x } else { 0 }
 }
-fn pack(x: Int, lower: when (x >= 0), upper: when (x < 256)) -> Byte { x }
+fn pack(x: Int, lower: x >= 0, upper: x < 256) -> Byte { x }
 fn is_slash(b: Byte) -> Bool {
     match b { 47 => true, _ => false }
 }
@@ -292,7 +292,7 @@ fn is_slash(b: Byte) -> Bool {
 
 在成功分支里，x 的类型仍是 `Int`。返回位置期望 `Byte`，两份比较成功的证据可按 `byte_range` 的定义组合。调用 `pack` 时同样可以把证据作为参数传入。失败分支的 `0` 本身就能通过范围检查。在期望 `Int` 的位置使用已有的 `Byte` 会投影其 `.value`。
 
-参数 `lower: when (x >= 0)` 接收关于已有整数 x 的证据。写成 `Int when (self >= 0, self < 256)` 则把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
+比较 `x >= 0` 返回 `Bool`。在参数类型的位置，`lower: x >= 0` 展开为 `lower: when (x >= 0)`，接收关于已有整数 x 的证据。写成 `Int when (self >= 0, self < 256)` 则把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
 
 要复用一个前置条件，可以写返回类型的普通函数。下面的 `Ordered(lo, hi)` 展开为 `when (lo <= hi)`，正好是成功分支中 h 的类型。
 

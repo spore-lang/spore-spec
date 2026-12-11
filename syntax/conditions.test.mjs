@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createParser } from "./cst.mjs";
+import { lowerInterpretation } from "./interpretations.mjs";
 import {
   defaultMatch,
   lowerConditional,
@@ -28,15 +29,49 @@ function find(node, kind) {
 }
 const textOf = (source, node) => Buffer.from(source).subarray(node.start, node.end).toString();
 const builtin = read("stdlib/builtin.sp");
-const builtinTypes = parse(builtin)
-  .sourceTree()
-  .children.map((item) => find(item, "TypeDecl"))
-  .filter(Boolean);
+const builtinTree = parse(builtin).sourceTree();
+const builtinTypes = builtinTree.children.map((item) => find(item, "TypeDecl")).filter(Boolean);
 const builtinType = (name) =>
   builtinTypes.find((item) =>
     find(item, "TypeBinder").children.some((part) => part.kind === "ident" && part.text === name),
   );
 const bool = builtinType("Bool");
+
+test("Bool in a type position and the IsTrue family select the same evidence", () => {
+  const isTrue = builtinTree.children
+    .map((item) => find(item, "FnDecl"))
+    .find((decl) => decl && find(decl, "ident").text === "IsTrue");
+  const value = find(isTrue, "BlockExpr").children[1];
+  assert.equal(textOf(builtin, find(isTrue, "DeclaredParam")), "b: Bool");
+  assert.equal(textOf(builtin, value), "b");
+  assert.equal(textOf(builtin, find(isTrue, "ResultAnnotation").children[1]), "Type@<0>");
+
+  const rule = find(bool, "AsDecl");
+  assert.equal(textOf(builtin, rule.children[1]), "Type@<0>");
+  const small = { kind: "Universe", level: 0 };
+  const total = { pure: true, total: true };
+  const facts = new Map([
+    [value, { ...total, type: bool, targets: new Map([[rule, small]]) }],
+    [find(rule, "Initializer").children[1], total],
+  ]);
+  const annotation = lowerInterpretation(value, "type", facts);
+  assert.deepEqual(lowerInterpretation(value, small, facts), annotation);
+  assert.equal(annotation.binder, rule);
+  assert.equal(annotation.value, value);
+  assert.equal(lowerInterpretation(value, bool, facts), value);
+  assert.equal(lowerInterpretation(value, undefined, facts), value);
+
+  const condition = find(annotation.body, "ConditionType");
+  const [receiver] = find(condition, "Condition_default").children;
+  assert.equal(textOf(builtin, receiver), "self");
+  facts.set(receiver, { ...total, type: bool });
+  const match = lowerConditionType(condition, facts);
+  assert.equal(match.subject, receiver);
+  const [yes, no] = match.arms;
+  assert.equal(textOf(builtin, yes.pattern), "Bool.True {}");
+  assert.deepEqual(yes.body, { kind: "Builtin", name: "Unit" });
+  assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
+});
 
 test("Refined stores a direct dependent witness, including data and explicitly delayed families", () => {
   const fields = find(builtinType("Refined"), "ScopeBody")

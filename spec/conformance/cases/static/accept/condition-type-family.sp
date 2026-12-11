@@ -13,5 +13,11 @@ fn choose(s: Switch, x: s, use: when (s) -> s) -> s {
 static off = Switch { enabled: false, payload: Int };
 static fallback: Int = choose(off, 42, p => match p {});
 
+fn as_evidence(b: Bool, h: b) -> when (b) { h }
+fn empty_elements(xs: List[false]) -> List[Empty] { xs }
+fn id[A: Type](x: A) -> A { x }
+static inferred = id(false);
+static flag: Bool = inferred;
+
 static TrueBool = Refined[Bool, IsTrue];
 static yes: TrueBool = TrueBool { value: true, valid: () };
