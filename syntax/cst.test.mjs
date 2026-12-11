@@ -141,7 +141,6 @@ test("standard library modules own their primitives and expose builtin path decl
     "Refined",
     "Either.inductor",
     "Bool.inductor",
-    "IsTrue",
     "Nat.inductor",
     "W.inductor",
     "Path",

@@ -41,8 +41,7 @@ pub type Bool {
 }
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};
-
-# IsTrue(true) 的证据为 ()。IsTrue(false) 归约为 Empty，可用空匹配消去。
+## 将布尔值视为证据类型。真时的证据写作 `()`，假时归约为 `Empty`。可将整个类型族传给 `Refined[Bool, IsTrue]`。
 pub fn IsTrue(b: Bool) -> Type@<0> { b }
 
 pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {

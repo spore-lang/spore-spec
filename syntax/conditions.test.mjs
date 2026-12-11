@@ -38,9 +38,14 @@ const builtinType = (name) =>
 const bool = builtinType("Bool");
 
 test("Bool in a type position and the IsTrue family select the same evidence", () => {
-  const isTrue = builtinTree.children
-    .map((item) => find(item, "FnDecl"))
-    .find((decl) => decl && find(decl, "ident").text === "IsTrue");
+  const isTrue = builtinTree.children.find((item) => {
+    const fn = find(item, "FnDecl");
+    return fn && find(fn, "ident").text === "IsTrue";
+  });
+  assert.deepEqual(
+    isTrue.children[0].children.map((token) => token.kind),
+    ["pubKw"],
+  );
   const value = find(isTrue, "BlockExpr").children[1];
   assert.equal(textOf(builtin, find(isTrue, "DeclaredParam")), "b: Bool");
   assert.equal(textOf(builtin, value), "b");
