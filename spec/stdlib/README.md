@@ -2,15 +2,15 @@
 
 ## 包、库与模块
 
-每个 `.sp` 文件定义同名模块。`builtin` 的公开声明预加载到模块外层作用域，裸名可以被本地绑定遮蔽。`import builtin;` 绑定模块名，便于按 `builtin.List` 等限定名访问原声明。导入、再导出及字面量固定引用的规则见 [S-container-scope](../semantics.md#s-container-scope)。
+每个 `.sp` 文件定义同名模块。标准库当前提供三个模块：`builtin`、`cubical` 和 `os`。`builtin` 的公开声明预加载到模块外层作用域，裸名可以被本地绑定遮蔽；`import builtin;` 绑定模块名，便于按 `builtin.List` 等限定名访问原声明。`cubical` 与 `os` 均不预加载，须显式导入。导入、再导出及字面量固定引用的规则见 [S-container-scope](../semantics.md#s-container-scope)。
 
-## MLTT 基础
+## MLTT 基础与同一类型
 
-`builtin` 提供基础类型和依赖消去器。[模块接口](builtin.md#mltt-基础)按类型列出构造与计算，[builtin.sp](builtin.sp) 给出声明和定义体。
+`builtin` 提供第一阶段的 MLTT 基础类型、依赖消去器以及基于 `Id` 的相等接口（含过渡期公设 `funext`）。[模块接口](builtin.md#mltt-基础)按类型列出构造与计算，[builtin.sp](builtin.sp) 给出声明和定义体。
 
-### 路径与相等
+## 立方路径与独立立方 Id
 
-第一阶段的 `a ~= b` 使用 `builtin.Id`，第二阶段的 `a ~~ b` 使用 `builtin.Path`。两类证据的消去、反身计算及显式转换见 [builtin 的相等接口](builtin.md#路径与相等)。
+`import cubical;` 后可用第二阶段的 Cartesian-Minimal 立方路径 `cubical.Path`（`a ~~ b`）、Kan 原语契约，以及与 `builtin` 保持接口一致的独立立方 `Id` 与 `funext` 定理。该模块标注为未来进入第二阶段后迁回 `builtin`，接口与迁移说明见 [cubical 模块](cubical.md)，定义见 [cubical.sp](cubical.sp)。
 
 ## Unix 路径与目录访问
 

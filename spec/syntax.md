@@ -47,7 +47,7 @@
 
 | 表面形式 | 角色 |
 | --- | --- |
-| `import builtin;` / `pub import builtin.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
+| `import builtin;` / `pub import cubical.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
 | `module m { ... }` / `module m;` | 没有类型能力的嵌套容器，分号表示空体 |
 | `type T { ... }` / `type T;` | 新类型的容器侧绑定，分号表示空体 |
 | `type T { cases { ... } }` | 显式分支集合，无本体记录构造器 |
@@ -63,7 +63,7 @@
 | `method f(x: A) -> B { body }` | 函数值 property 的简写，必须有方法体 |
 | `field p[X]: P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
-| `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 模块中绑定到理论原语的签名 |
+| `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
 
 `fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。
 
@@ -105,7 +105,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-primitive
 
-`primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性、限定名和签名形式。语法树保留来源修饰符与签名种类。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#路径与相等)。
+`primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性、限定名和签名形式。语法树保留来源修饰符与签名种类。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#同一类型与相等)与 [cubical 模块](stdlib/cubical.md#立方路径与-kan-契约)。
 
 ## G-parameter-constraints
 
@@ -234,7 +234,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 登记形式为 `prefix/infix/infixl/infixr: 自然数 "符号" => expression;`。同一作用域内以“拼写、角色”为键，重复登记冲突；内层作用域继承外层登记并可局部遮蔽，不能泄漏到兄弟或外层作用域。登记对整个当前作用域生效，不由操作数类型反向决定优先级。
 
-结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 和 `~~` 分别固定表示 `builtin.Id` 和 `builtin.Path`，它们与 `<:`／`:>` 均不可重定义；`==` 是普通的 prelude 比较运算符，可在局部作用域重定义。
+结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 和 `~~` 分别固定表示 `builtin.Id` 和 `cubical.Path`（未来 `cubical` 迁回 `builtin` 后 `~~` 指向 `builtin.Path`），它们与 `<:`／`:>` 均不可重定义；`==` 是普通的 prelude 比较运算符，可在局部作用域重定义。
 
 | 中缀 | 优先级 | 结合性 |
 | --- | ---: | --- |

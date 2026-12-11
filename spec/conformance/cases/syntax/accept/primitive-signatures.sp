@@ -1,4 +1,4 @@
-# builtin 的原语签名节选。
+# builtin 与 cubical 的原语签名节选。
 pub primitive # 修饰符和 fn 之间允许注释
     fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
         F: A -> Type@<v>, p: Path[A, a, b], value: F(a)

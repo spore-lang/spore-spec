@@ -53,7 +53,7 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 模块可以声明原语。第一阶段把同一类型写成 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl[A, x]` 见证 `x ~= x`。这些名字默认可用，显式 `import builtin;` 后可通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
+只有标准库的 `builtin` 与 `cubical` 模块可以声明原语。第一阶段 `builtin` 把同一类型写成 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl[A, x]` 见证 `x ~= x`，并由过渡期公设 `funext` 提供函数外延性。这些名字默认可用，显式 `import builtin;` 后可通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
 
 ```spore
 import builtin;
@@ -265,13 +265,13 @@ static result: Int = twice(inc, 40);
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x ~= y` | 第一阶段的 `builtin.Id[A, x, y]`，证据用于依赖替换 |
-| `x ~~ y` | 第二阶段的 `builtin.Path[A, x, y]`，可取维度上的值 |
+| `x ~= y` | 第一阶段的 `builtin.Id[A, x, y]`，全语言日常主相等，证据用于依赖替换 |
+| `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
 | `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
-比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条路径不自动定义相等；只有给出 `builtin.UniquePath` 证据时，才能通过 `builtin.squash` 构造它们之间的路径。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出反身 `Id`。第二阶段可以用 `@_ => a` 构造常值路径，用 `builtin.function_path_from_pointwise` 从逐点路径得到函数路径。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
 
 精化类型把基础值和证据放在一起。`when` 接受一个和 `if` 共用的条件。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
@@ -322,7 +322,7 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 }
 ```
 
-Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `builtin.path_symm` 经 `path_transport` 给出，不在维度里写对径。
+Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `cubical.path_symm` 经 `cubical.path_transport` 给出，不在维度里写对径。第二阶段的这些定义当前放在非预加载模块 [cubical](stdlib/cubical.md) 中，未来将整体迁回 `builtin`。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 

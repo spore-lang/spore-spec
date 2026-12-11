@@ -1,1 +1,1 @@
-rules = ["S-container-scope", "S-eq-refl", "S-id", "S-path"]
+rules = ["S-container-scope", "S-eq-refl", "S-id", "S-axiom"]

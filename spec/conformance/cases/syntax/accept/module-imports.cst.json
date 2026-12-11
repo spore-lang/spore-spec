@@ -67,7 +67,7 @@
               "c": [
                 {
                   "n": "ident",
-                  "t": "builtin"
+                  "t": "cubical"
                 },
                 {
                   "n": "ScopePathStep",

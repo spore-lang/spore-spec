@@ -10,7 +10,7 @@
 
 | 写法 | 含义 |
 | --- | --- |
-| `import builtin;` / `pub import builtin.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
+| `import builtin;` / `pub import cubical.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
 | `module m { ... }` / `module m;` | 模块；分号表示空体 |
 | `type T { ... }` / `type T;` | 类型；没有 cases 时有记录构造形式 |
 | `type T { cases { case C; } }` | 显式分支集合，根没有本体构造器 |
@@ -21,12 +21,12 @@
 | `fn T.f(x: T) -> R { body }` | 模块为自己定义的类型族声明关联函数，在签名和正文中可直接引用同级类型 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
-| `pub primitive static t: T;` / `primitive fn f(x: A) -> B;` | 仅在标准库 `builtin` 模块中声明，将签名绑定到理论原语 |
+| `pub primitive static t: T;` / `primitive fn f(x: A) -> B;` | 仅在标准库 `builtin` 或 `cubical` 模块中声明，将签名绑定到理论原语 |
 | `pub` / `pub(package.internal)` | 公开／限定公开；声明默认私有 |
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 的第一阶段提供 MLTT 基础、`Refined`、`Id` 和 `refl`、`id_induction` 等操作。第二阶段增加 `Path`、`path_refl`、`function_path_from_pointwise` 等立方操作。公开声明默认可按裸名使用，限定写法 `builtin.*` 须显式 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 按第一阶段设计，提供 MLTT 基础、`Refined`、`Id`、`refl`、`id_induction`、`UniqueId`、`squash` 与过渡期公设 `funext`；公开声明默认可按裸名使用，限定写法 `builtin.*` 须显式 `import builtin;`。第二阶段的 `Path`、`path_refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于非预加载模块 `cubical`（须显式 `import cubical;`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -124,15 +124,16 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 | 写法 | 能力 |
 | --- | --- |
-| `a ~= b` / `Id@<u>[A, a, b]` | 第一阶段的同一类型，位于 `Type@<u>` |
-| `a ~~ b` / `Path@<u>[A, a, b]` | 第二阶段的立方路径，可作维度投射 |
+| `a ~= b` / `Id@<u>[A, a, b]` | 第一阶段的同一类型（`builtin.Id`，全语言主相等），位于 `Type@<u>` |
+| `a ~~ b` / `cubical.Path@<u>[A, a, b]` | 第二阶段的立方路径（`import cubical;`），可作维度投射 |
 | `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
-| `refl[A, a]` / `path_refl[A, a]` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
-| `Subsingleton[A]` / `UniquePath[A]` | 前者给出任意两个 A 值之间的 `Id`，后者给出同端点路径之间的 `Path` |
-| `function_path_from_pointwise(pointwise)` | 第二阶段把逐点路径提升为函数路径 |
-| `transport(F, p, v)` / `path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
+| `refl[A, a]` / `cubical.path_refl[A, a]` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
+| `Subsingleton[A]` / `UniqueId[A]` / `squash` | `builtin` 中关于任意两项相等与 `Id` 唯一性的谓词与压缩函数 |
+| `cubical.UniquePath[A]` / `cubical.path_squash` | `cubical` 中关于同端点路径唯一性的谓词与压缩函数 |
+| `funext(pointwise)` / `cubical.function_path_from_pointwise` | 第一阶段由 `builtin.funext` 公设提供函数 `Id`；第二阶段由逐点路径构造并经 `cubical.funext` 证明为定理 |
+| `transport(F, p, v)` / `cubical.path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
 | `compose(p, q)` / `id_induction(motive, base, proof)` | `Id` 的传递与依赖消去，`id_induction(motive, base, refl) ≡ base` |
-| `id_to_path(p)` / `path_to_id(q)` | 第二阶段在两类证据之间显式转换 |
+| `cubical.id_to_path(p)` / `cubical.path_to_id(q)` | `cubical` 模块内独立立方 `Id` 与 `Path` 之间的显式转换 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
 | `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |
@@ -141,7 +142,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
-相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开的独立 field 和分支。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条路径不自动定义相等；给出 `UniquePath` 后可以通过 `squash` 构造它们之间的路径。证明 field 仅路径相等时不能直接使用 `refl`。
+相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开的独立 field 和分支。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `cubical.UniquePath` 后通过 `squash` 或 `cubical.path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查构造时可复用成功臂中的同一份证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在表达式中取整数仍须写 `b.value`。[精化规则](semantics.md#s-refinement)
 

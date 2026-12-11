@@ -11,4 +11,4 @@ static xs: List[small] = [keep(x)];
 fn id[A: Type](a: A) -> A { a }
 static original = id(number);
 static stored: Int = original.value;
-static same: Path[Box[Int], original, number] = path_refl;
+static same: Id[Box[Int], original, number] = refl;

@@ -19,10 +19,10 @@
 
 `Refined[A, P]` 通过 `value` 和 `valid` 分别保存基础值与类型为 `P(value)` 的证据。证据也可以是程序读取的普通数据。[精化与引入](../semantics.md#s-refinement)
 
-## 路径与相等
+## 同一类型与相等
 
-模块开头至 `Path` 声明之前提供第一阶段的接口。`Id` 和 `refl` 是原语值，`id_induction` 是原语函数。第一阶段的 `a ~= b` 形成 `builtin.Id[A, a, b]`。`transport(F, p, v)` 以 `(x, _) => F(x)` 为动机使用 `id_induction`，得出 `F(b)` 的值。反身运输直接归约为 v，因而 `refl` 足以证明 `transport(F, refl, v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据。[同一类型](../semantics.md#s-id)
+`builtin` 的相等接口按第一阶段的内涵 MLTT 设计，不预加载立方路径名字。`Id` 和 `refl` 是原语值，`id_induction` 是原语函数。`a ~= b` 固定形成 `builtin.Id[A, a, b]`，作为全语言日常编程与契约的主相等类型。[同一类型](../semantics.md#s-id)
 
-第二阶段的 `a ~~ b` 形成 `builtin.Path[A, a, b]`。`path_refl[A, a]` 是常值路径 `@_ => a`，`path_congr_arg` 把函数作用在路径的每个点上，`function_path_from_pointwise` 将逐点路径变成函数路径。`path_symm` 和 `path_compose` 由 `path_transport` 定义。给定 `UniquePath[A]`，`squash(unique, p, q)` 构造 `p ~~ q`。[立方路径](../semantics.md#s-path)
+`transport(F, p, v)` 以 `(x, _) => F(x)` 为动机使用 `id_induction`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `refl` 足以证明 `transport(F, refl, v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `UniqueId[A]` 后，`squash(unique, p, q)` 构造 `p ~= q`。
 
-`path_transport`、`path_transport_refl`、`path_induction` 与 `path_induction_refl` 是第二阶段 `coe`、`hcom` 和宇宙 `fhcom` 的原语契约。`path_transport_refl` 与 `path_induction_refl` 给出路径，第一阶段的 `id_induction` 仍在 `refl` 上定义归约。`id_to_path(p)` 和 `path_to_id(p)` 则是两种运输的普通库定义，须显式调用。[builtin 源码](builtin.sp)与[完整立方计算](../open-questions.md#完整立方计算)
+第一阶段以显式公设 `pub axiom fn funext` 提供函数外延性，避免依赖立方内核。第二阶段将 [cubical 模块](cubical.md)迁回 `builtin` 后，`Id` 升级为具备 Kan 结构的立方内核表示，`funext` 保持同一签名并无缝替换为由 `Path` 推导的普通定理。[cubical 接口](cubical.md)与[公设规则](../semantics.md#s-axiom)
