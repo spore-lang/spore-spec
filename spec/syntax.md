@@ -39,11 +39,11 @@
 
 每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。模块项可用 `import` 加点分路径和分号引入末段名字。此处的 `import` 是上下文关键字，在其他名字位置仍可作标识符。[模块作用域](semantics.md#s-container-scope)
 
-声明按直接所在的作用域识别。模块使用 `ModuleItem`，类型和分支使用 `TypeItem`，结果块使用 `BlockItem`。`let` 只出现在函数体等可执行结果块中，文件顶层、嵌套模块体和类型体均不能直接声明 `let`。`field`、`method` 只出现在类型或分支中，模块和结果块不能直接声明它们。文法在模块、类型和结果块中均识别带来源修饰符的签名。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
+声明按直接所在的作用域识别。模块使用 `ModuleItem`，类型和分支使用 `TypeItem`，结果块使用 `BlockItem`。`let` 只出现在函数体等可执行结果块中，文件顶层、嵌套模块体和类型体均不能直接声明 `let`。`field`、`property`、`method` 只出现在类型或分支中，模块和结果块不能直接声明它们。文法在模块、类型和结果块中均识别带来源修饰符的签名。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
 `F: C { ... };` 是独立的归属补全形式，其正文只接受普通 `static`／`fn` 来补全定义，见 G-membership。它不声明子类型关系。
 
-嵌套声明重新确定作用域：函数里的嵌套模块也不能直接写 `let`；类型成员的函数体、字段默认值或 static 初值中的结果块则可写 `let`。结果块仍必须以结果表达式结束。
+嵌套声明重新确定作用域：函数里的嵌套模块也不能直接写 `let`；类型成员的函数体、property 定义体、字段默认值或 static 初值中的结果块则可写 `let`。结果块仍必须以结果表达式结束。
 
 | 表面形式 | 角色 |
 | --- | --- |
@@ -59,18 +59,23 @@
 | `fn f(x: A) -> B;` | 待补定义的 `static` 函数绑定语法糖 |
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
-| `method f(x: A) -> B { body }` | 带隐式 self 且必须有方法体的方法 |
+| `property x: T = e;` | 使用完整 self 的固定派生定义 |
+| `method f(x: A) -> B { body }` | 函数值 property 的简写，必须有方法体 |
 | `field p[X]: P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
 | `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 模块中绑定到理论原语的签名 |
 
-`fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。`method` 必须有方法体，写成 `method f(x: A) -> B { expression }` 或 `method f(x: A) -> B = expression;`，返回注解可省略。没有方法体的 `method f() -> B;` 拒绝。实例 field 可以有默认值；证明要求使用普通 field。`field p[X]: P;` 与 `field p[X]: () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
+`fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。
+
+`property` 是类型和分支的成员声明头中的上下文关键字，其他位置仍可作标识符。`property NameBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。定义体可用结果块，如 `property area: Int = { let w = self.width; w * self.height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
+
+`method` 必须有方法体，写成 `method f(x: A) -> B { expression }` 或 `method f(x: A) -> B = expression;`，返回注解可省略。没有方法体的 `method f() -> B;` 拒绝。实例 field 可以有默认值；证明要求使用普通 field。`field p[X]: P;` 与 `field p[X]: () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
 
 `type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
 `type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: B` 表示类型项归属，`type A <: C` 表示子类型，`type A :> D` 表示超类型。多条判断写作 `type A where A: B, A <: C, A :> D { ... }`。分支也可以写 `case K where K: Kind, K <: Base;`。详见 [G-relations](#g-relations)。
 
-每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。没有 cases 是普通记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
+每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。没有 cases 是普通记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
 
 cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在 case 声明上。所属、重复块及重复名字由静态规则检查，见 [S-inductive](semantics.md#s-inductive)。索引分支保留 `case Nil <: Vec[A, zero];` 的定义头子句，用于既有的所属索引约束；完整索引展开仍见待定设计。
 
@@ -84,7 +89,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-membership
 
-`F: C;` 或 `F: C { ... };` 引用既有项 F 并检查、补全其结构归属。补全体只接受可带可见性的 static/fn 声明，沿用普通定义写法；不接受 field、method、type、case、cases 或局部 let。末尾分号必需。补全不产生 NameBinder；左侧的调用、路径及参数是否指向合法目标由静态规则检查。它不能用来补一个 `<:`／`:>` 关系。
+`F: C;` 或 `F: C { ... };` 引用既有项 F 并检查、补全其结构归属。补全体只接受可带可见性的 static/fn 声明，沿用普通定义写法；不接受 field、property、method、type、case、cases 或局部 let。末尾分号必需。补全不产生 NameBinder；左侧的调用、路径及参数是否指向合法目标由静态规则检查。它不能用来补一个 `<:`／`:>` 关系。
 
 允许层级和泛型前缀，例如 `[A: Type] F[A]: C[A] { ... };`。前缀绑定参数，左侧 F[A] 引用应用后的项；`F: C { ... };` 则引用族本身。`type F[A]: C` 的冒号只约束逐个 F[A]，不约束 F。右侧使用 HeaderExpr，括号可包含完整类型表达式。
 
@@ -96,7 +101,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
 
-函数声明头允许一个类型族限定名，如 `fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
+函数声明头允许一个类型族限定名，如 `fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
 
 ## G-primitive
 
@@ -106,7 +111,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `TypeBinder = LevelParams? ident TypeGenericParams?` 专用于 `type` 与 `case` 声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
 
-`NameBinder = LevelParams? ident GenericParams?` 统一 `fn`、`method`、`field` 与字段初始化上的可选层级前缀、名称与隐式参数组，不接受 `+`／`-` 变型标记；`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，不在名字后附带 `[...]`。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
+`NameBinder = LevelParams? ident GenericParams?` 统一 `fn`、`method`、`property`、`field` 与字段初始化上的可选层级前缀、名称与隐式参数组，不接受 `+`／`-` 变型标记；`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，不在名字后附带 `[...]`。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
@@ -146,6 +151,7 @@ type Display {
 
 type Label <: Display {
     field text: Str;
+    method render() -> Str { self.text }
 }
 
 type Ready <: Display {
@@ -250,9 +256,15 @@ static value = -a ** b; # 即 -(a ** b)
 
 `->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
 
+### G-interpretation
+
+`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[默认解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块、`cases` 列表和归属补全体均不接受该声明。
+
+T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。`as` 仅在这条声明开头是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。CST 用 `AsDecl` 保留目标表达式和 `Initializer`，不在语法层按目标形状分类。
+
 ### G-default-match
 
-`type` 和 `case` 的直接正文可以写默认匹配声明。它和 `field`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。声明自身不接受 `pub` 或 `pub(...)`，以分号结束。
+`type` 和 `case` 的直接正文可以写默认匹配声明。它和 `field`、`property`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。声明自身不接受 `pub` 或 `pub(...)`，以分号结束。
 
 | 声明 | 例子 | 含义 |
 | --- | --- | --- |
@@ -292,7 +304,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 
 层级包括名字、洞 `_`、十进制自然数、`+` 自然数偏移、合层 `\/` 和分组。声明与引用都允许普通名字 `max`，合层不再使用单词 `max`。`+` 高于 `\/`；`@<u + 1 \/ v>` 与 `@<(u + 1) \/ v>` 同构。层级不是运行时数值，不接受后缀、科学记数法、函数调用或变量偏移。层级和泛型列表均非空，允许尾逗号。
 
-声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`field`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。归属补全仍把层级组置于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
+声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。归属补全仍把层级组置于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
 
 ### G-dimension
 

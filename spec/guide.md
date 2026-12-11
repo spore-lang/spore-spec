@@ -69,21 +69,49 @@ fn@<u> same[A: Type@<u>](x: A) -> builtin.Path@<u>[A, x, x] {
 type Point {
     pub field x: Int;
     pub field y: Int;
-    pub method sum() -> Int { self.x + self.y }
+    pub property sum: Int = self.x + self.y;
+    pub method shift(dx: Int) -> Point { Point { x: self.x + dx, y: self.y } }
     pub fn origin() -> Point { Point { x: 0, y: 0 } }
 }
 
 static p: Point = Point { x: 20, y: 22 };
-static total: Int = p.sum();
+static total: Int = p.sum;
+static move: Int -> Point = p.shift;
+static shifted: Point = move(1);
 static origin: Point = Point.origin();
 ```
 
 - `field` 是实例应提供的成员；构造时用 `x: 20` 填值，可以有经过检查的默认值。
-- `method` 使用当前实例 self，并且必须有方法体。它不占实例槽，也不能被子类型覆盖。`p.sum` 是已经绑定接收者的函数值，`p.sum()` 才调用它。
+- `property` 的定义在完整的 self 上计算。`p.sum` 得到 42，构造 Point 时不能另填 sum。
+- `method` 是定义函数值 property 的简写。`p.shift` 绑定了 p，`move(1)` 与 `p.shift(1)` 得到同一个点。
 - `fn origin` 属于类型项 Point，调用写 `Point.origin()`。`p.origin()` 不会自动改查 Point。
 - `Point` 是类型项，`Point { ... }` 是 Point 的实例。相同拼写中的花括号承担构造，不是函数调用。
 
-`Self` 表示实例方法的完整接收者类型，可以用于返回已有的 self。它不提供构造器或静态成员；`Self { ... }`、`Self.origin()` 不能靠继承获得合法性。
+子类型可以用 property 或 method 固定继承的 field。已固定的成员不能再次改写，兄弟类型仍可各自实现同一要求。
+
+```spore
+type HasArea { pub field area: Int; }
+
+type Rectangle <: HasArea {
+    pub field width: Int;
+    pub field height: Int;
+    pub property area: Int = self.width * self.height;
+}
+
+type Square <: Rectangle {
+    pub field side: Int;
+    pub property width: Int = self.side;
+    pub property height: Int = self.side;
+}
+
+static square = Square { side: 3 };
+static rectangle: Rectangle = square;
+static shape: HasArea = rectangle;
+```
+
+Square 只需提供 side。转换到 Rectangle 得到宽和高各 3，继承的面积公式算出 9。转换到 HasArea 只保留 area，不能从中取出 side。函数 field 的特化见[读取器案例](conformance/cases/dynamic/ok/reader-specialization.sp)。
+
+`Self` 表示派生成员的完整接收者类型，可以用于返回已有的 self。它不提供构造器或静态成员；`Self { ... }`、`Self.origin()` 不能靠继承获得合法性。
 
 封闭的数据分支用 `type` 内的显式 cases：
 
@@ -108,7 +136,7 @@ static recovered: Int = value_or[Int](sample, 0);
 
 cases 不增加一层名字，因此写 `Option[Int].Some`。构造时必须选分支，不能写 `Option[Int] {}`。普通 `type Empty;` 是空记录类型；`type Never { cases {} }` 没有分支，是无值类型。
 
-模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定。匹配只能观察静态类型公开的分支和成员，不能从父类型恢复隐藏子类型。
+模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定。模式只能观察当前视图公开的分支和独立 field，不能从父类型恢复隐藏子类型。要匹配派生值，先用点号选取它，如 `match p.sum { 42 => true, _ => false }`。
 
 `if` 是两路条件。显式写 `if P = e` 时直接用 P 匹配 e。只写 `if e` 时，由 e 的静态类型补全匹配。带臂的 `match` 不使用这条默认匹配。
 
@@ -215,6 +243,23 @@ static identified: HasId = User { id: 42 };
 
 既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
 
+一个普通值也可以同时用作类型和函数。下面的 `d` 描述一个类型及其上的一次操作。
+
+```spore
+type Step {
+    pub field carrier: Type@<0>;
+    pub field next: carrier -> carrier;
+    as Type@<0> = self.carrier;
+    as (self.carrier -> self.carrier) = self.next;
+}
+
+fn twice(d: Step, x: d) -> d { d(d(x)) }
+static inc: Step = Step { carrier: Int, next: n => n + 1 };
+static result: Int = twice(inc, 40);
+```
+
+`twice` 中的参数和结果注解使用 `d.carrier`，两次调用使用 `d.next`，所以结果是 42。若写 `let t = d;`，t 仍是 Step，`t.carrier` 和 `t.next` 都可访问。每处只允许唯一的一步[默认解释](semantics.md#s-interpretation)。
+
 源码的三个相等相关记号：
 
 | 写法 | 结果或角色 |
@@ -223,7 +268,7 @@ static identified: HasId = User { id: 42 };
 | `x ~= y` | `Type` 中唯一的相等类型 `builtin.Path`，保留具体路径，不是 `Bool` 判定 |
 | `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
-比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`method` 不参与对象相等。证明与路径同属于 `Type@<u>`。同一对端点的两条路径不自动定义相等；只有给出 `builtin.UniquePath` 证据时，才能通过 `builtin.squash` 构造它们之间的路径。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条路径不自动定义相等；只有给出 `builtin.UniquePath` 证据时，才能通过 `builtin.squash` 构造它们之间的路径。
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
 

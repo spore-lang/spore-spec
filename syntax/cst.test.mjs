@@ -32,6 +32,23 @@ function nodes(node) {
 }
 const value = (source) => nodes(shape(source)).find((node) => node.n === "Initializer").c[1];
 
+test("a property preserves its binder and definition without reserving ordinary names", () => {
+  const declaration = "property@<u> keep[A: Type@<u>]: A -> A = a => a;";
+  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }
+    fn property(property: Int) -> Int { property }`;
+  const match = createParser(grammar).match(source);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  const property = nodes(match.shape()).find((node) => node.n === "PropertyDecl");
+  const kinds = nodes(property).map((node) => node.n);
+  for (const kind of ["NameBinder", "LevelParams", "GenericParams", "Initializer", "Lambda"]) {
+    assert.ok(kinds.includes(kind), kind);
+  }
+  const find = (node) =>
+    node.kind === "PropertyDecl" ? node : node.children?.map(find).find(Boolean);
+  const { start, end } = find(match.sourceTree());
+  assert.equal(Buffer.from(source).subarray(start, end).toString(), declaration);
+});
+
 test("associated function heads keep the owner and operation as distinct names", () => {
   const parser = createParser(grammar);
   for (const head of ["fn", "pub primitive fn"]) {

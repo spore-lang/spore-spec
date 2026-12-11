@@ -1,0 +1,26 @@
+rules = ["S-member-specialization", "S-member-lookup", "S-member-defaults", "S-relation-completeness", "D-record", "D-app"]
+
+[[binding]]
+name = "fallback"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "supplied"
+type = "Int"
+value = "6"
+
+[[binding]]
+name = "extracted"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "twice"
+type = "Int"
+value = "14"
+
+[[binding]]
+name = "other"
+type = "Int"
+value = "84"
