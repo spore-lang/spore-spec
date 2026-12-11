@@ -32,6 +32,23 @@ function nodes(node) {
 }
 const value = (source) => nodes(shape(source)).find((node) => node.n === "Initializer").c[1];
 
+test("a property preserves its binder and definition without reserving ordinary names", () => {
+  const declaration = "property@<u> keep[A: Type@<u>]: A -> A = a => a;";
+  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }
+    fn property(property: Int) -> Int { property }`;
+  const match = createParser(grammar).match(source);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  const property = nodes(match.shape()).find((node) => node.n === "PropertyDecl");
+  const kinds = nodes(property).map((node) => node.n);
+  for (const kind of ["NameBinder", "LevelParams", "GenericParams", "Initializer", "Lambda"]) {
+    assert.ok(kinds.includes(kind), kind);
+  }
+  const find = (node) =>
+    node.kind === "PropertyDecl" ? node : node.children?.map(find).find(Boolean);
+  const { start, end } = find(match.sourceTree());
+  assert.equal(Buffer.from(source).subarray(start, end).toString(), declaration);
+});
+
 test("associated function heads keep the owner and operation as distinct names", () => {
   const parser = createParser(grammar);
   for (const head of ["fn", "pub primitive fn"]) {
@@ -76,8 +93,8 @@ function moduleBindings(tree) {
   const declarations = new Map();
   const imports = new Map();
   for (const item of tree.c) {
-    const parts = nodes(item);
     const declaration = item.c[0];
+    const parts = nodes(declaration);
     if (declaration.n === "ImportDecl") {
       const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
       const visibility = declaration.c.find((node) => node.n === "Visibility");
@@ -95,7 +112,7 @@ function moduleBindings(tree) {
   return { declarations, imports };
 }
 
-test("standard library modules own their primitives and expose identity and path operations", () => {
+test("standard library modules own their primitives and expose builtin declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
     "builtin.sp": [
@@ -126,8 +143,22 @@ test("standard library modules own their primitives and expose identity and path
   assert.equal(root.imports.size, 0);
   for (const name of [
     "Unit",
+    "Unit.ind",
     "Empty",
+    "Empty.ind",
     "Refined",
+    "Either",
+    "Either.ind",
+    "Bool",
+    "Bool.ind",
+    "false",
+    "true",
+    "Nat",
+    "Nat.ind",
+    "List",
+    "List.ind",
+    "W",
+    "W.ind",
     "Id",
     "refl",
     "id_induction",
@@ -151,8 +182,11 @@ test("standard library modules own their primitives and expose identity and path
     "id_to_path",
     "path_to_id",
   ]) {
-    assert.ok(
-      root.declarations.get(name).some((node) => node.n === "pubKw"),
+    const declaration = root.declarations.get(name)?.[0];
+    const visibility = declaration?.c.find((node) => node.n === "Visibility");
+    assert.deepEqual(
+      visibility?.c.map((token) => token.n),
+      ["pubKw"],
       name,
     );
   }

@@ -44,6 +44,11 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
+id = "G-interpretation"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
 id = "G-default-match"
 layer = "syntax"
 status = "checked"
@@ -284,6 +289,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-member-specialization"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-where"
 layer = "static"
 status = "checked"
@@ -395,6 +405,26 @@ status = "documented"
 
 [[rule]]
 id = "D-builtin-mltt"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-os-path"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-os-result"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "S-interpretation"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-interpretation"
 layer = "dynamic"
 status = "documented"
 

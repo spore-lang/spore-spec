@@ -85,7 +85,7 @@ def iter_header_items(sources: list[tuple[Path, str]]) -> Iterator[CheckItem]:
             yield CheckItem(path.name, "fail", detail, status)
 
 
-def iter_example_items(paths: list[Path]) -> Iterator[CheckItem]:
+def iter_module_items(paths: list[Path]) -> Iterator[CheckItem]:
     parsed = parse_batch((path, "recognize") for path in paths)
     for path, result in zip(paths, parsed, strict=True):
         if result.accepted:
@@ -97,6 +97,9 @@ def iter_example_items(paths: list[Path]) -> Iterator[CheckItem]:
             result.stderr.strip() or "rejected",
             "reject",
         )
+
+
+iter_example_items = iter_module_items
 
 
 def guide_sources(path: Path) -> list[str]:

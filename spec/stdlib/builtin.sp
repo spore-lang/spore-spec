@@ -62,6 +62,25 @@ pub fn@<v> Nat.ind(
     }
 }
 
+pub type@<u> List[A: Type@<u>] {
+    cases {
+        pub case Empty;
+        pub case Item { pub field value: A; pub field rest: List[A]; }
+    }
+}
+
+pub fn@<u, v> List.ind[A: Type@<u>](
+    C: List[A] -> Type@<v>, empty: C(List[A].Empty {}),
+    item: (x: A, tail: List[A], ih: C(tail)) -> C(List[A].Item { value: x, rest: tail }),
+    xs: List[A]
+) -> C(xs) {
+    match xs {
+        List[A].Empty {} => empty,
+        List[A].Item { value: let x, rest: let tail } =>
+            item(x, tail, List.ind[A](C, empty, item, tail))
+    }
+}
+
 pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     cases {
         pub case Sup {

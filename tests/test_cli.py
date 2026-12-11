@@ -54,6 +54,20 @@ def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkey
         assert detail in result.output
 
 
+def test_spec_check_rejects_invalid_shipped_module(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(spec_cli, "ROOT", tmp_path)
+    monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
+    monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
+    stdlib = tmp_path / "spec/stdlib"
+    stdlib.mkdir(parents=True)
+    (stdlib / "builtin.sp").write_text("type Bool;\n")
+    (stdlib / "os.sp").write_text("type Path {\n")
+    result = runner.invoke(spec_app, ["check"])
+    assert result.exit_code == 1, result.output
+    assert "stdlib" in result.output
+    assert "os.sp" in result.output
+
+
 def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
     monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])

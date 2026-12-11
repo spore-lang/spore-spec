@@ -1,1 +1,1 @@
-rules = ["S-list-literals"]
+rules = ["S-container-scope", "S-list-literals", "S-eq-refl"]

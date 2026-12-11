@@ -1,0 +1,1 @@
+rules = ["S-member-specialization", "S-equality", "S-eq-refl"]
