@@ -8,6 +8,8 @@
 
 2026-12-05 已确定移除独立 `Prop` 宇宙与 `Eq`，统一采用单一分层宇宙 `Type@<u>` 与立方路径 `Path`（`~=`），`==` 退回普通中缀运算符；详见[单宇宙与 Path](open-questions.md#单宇宙与-path)。2026-12-07 确定 `if` 是 `match` 的语法糖，省略模式时查询主语静态类型的[默认匹配规则](semantics.md#s-default-match)。
 
+2026-12-09 确定[实例成员特化](semantics.md#s-member-specialization)。`field` 声明独立组成，`property` 给出固定定义，`method` 是函数值 property 的简写。
+
 再用[语法速览](quick-reference.md)查看关键写法及其用途，再按下表查完整规则。
 
 | 来源 | 回答的问题 | 权威范围 |
@@ -32,7 +34,7 @@
 | `checked` | 已有案例，套件能够对照实现提交的结论 |
 | `documented` | 正文描述规则，案例记录预期，实现可以报告 `unknown` |
 
-状态不等于形式化程度，也不证明某个实现已经通过。Ohm 和 CST 检查只验证具体语法和结构。[声明头检查](conformance/README.md#声明头检查)覆盖 [S-where](semantics.md#s-where) 的本地判断与部分默认匹配声明错误。[条件展开测试](../syntax/conditions.test.mjs)在给定静态判断后检查展开结果。完整类型检查、求值、终止性和证明仍由实现负责。具体覆盖范围见[语义正文](semantics.md#覆盖范围)，实现覆盖由观察与进度单独记录。
+状态不等于形式化程度，也不证明某个实现已经通过。Ohm 和 CST 检查只验证具体语法和结构。[声明头检查](conformance/README.md#声明头检查)覆盖 [S-where](semantics.md#s-where) 的本地判断、部分成员特化和默认匹配声明错误。[条件展开测试](../syntax/conditions.test.mjs)在给定静态判断后检查展开结果。完整类型检查、求值、终止性和证明仍由实现负责。具体覆盖范围见[语义正文](semantics.md#覆盖范围)，实现覆盖由观察与进度单独记录。
 
 ## 与其他内容的边界
 

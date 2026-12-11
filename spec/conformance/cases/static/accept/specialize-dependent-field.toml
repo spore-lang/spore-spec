@@ -1,0 +1,5 @@
+rules = ["S-member-specialization", "S-relation-completeness", "S-eq-refl"]
+
+[[binding]]
+name = "number"
+type = "Int"

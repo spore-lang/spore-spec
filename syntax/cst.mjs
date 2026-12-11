@@ -56,6 +56,7 @@ const KEEP = new Set([
   "TypeDecl",
   "ModuleDecl",
   "FnDecl",
+  "PropertyDecl",
   "MethodDecl",
   "CaseDecl",
   "ModifiedDecl_function",
