@@ -1,6 +1,4 @@
-# 本文件是标准库的 os 模块。os.Path 表示 Unix 文件系统路径。
-# 模块使用标准 List 和基础类型 Int / Str / Bool，不依赖 CLI platform 或 bootstrap。
-# @{} 是尚未供应的实现，调用旁的注释标识其契约；本稿尚未通过类型、效果或真实 I/O 验证。
+# Unix 路径保存原始字节。文本编码和文件系统访问所需的外部定义见 os.md。
 
 pub static Byte = Int when byte_range(self);
 
@@ -13,9 +11,7 @@ pub type Path {
     pub field bytes: List[Byte];
 
     pub fn from_text(text: Str) -> Path {
-        # 纯、全定义、确定的 UTF-8 编码；保留 NUL、空串和标量顺序，不规范化。
-        let bytes: List[Byte] = @{}(text); # encode_utf8
-        Path { bytes: bytes }
+        Path { bytes: encode_utf8(text) }
     }
 
     # Unix 绝对路径以 /（字节 47）开头；判定不读取文件系统。
@@ -26,10 +22,28 @@ pub type Path {
         }
     }
 
-    # 纯路径拼接；调用处保证 base 为绝对路径、relative 为相对路径。
-    # 不折叠 ..、不解析符号链接、不访问文件系统；实现尚待供应。
-    pub fn join(base: Path, relative: Path) -> Path;
+    # 调用者提供绝对的 base 和相对的 relative。
+    pub fn join(base: Path, relative: Path) -> Path {
+        match relative.bytes {
+            List[Byte].Empty {} => base,
+            _ => Path {
+                bytes: List.ind[Byte](xs => List[Byte], relative.bytes, join_byte, base.bytes)
+            }
+        }
+    }
 }
+
+# 仅在 base 的末字节与 relative 之间补缺少的斜杠。
+fn join_byte(byte: Byte, tail: List[Byte], joined: List[Byte]) -> List[Byte] {
+    let rest: List[Byte] = match (tail, byte) {
+        (List[Byte].Empty {}, 47) => joined,
+        (List[Byte].Empty {}, _) => List[Byte].Item { value: 47, rest: joined },
+        _ => joined
+    };
+    List[Byte].Item { value: byte, rest: rest }
+}
+
+fn encode_utf8(text: Str) -> List[Byte];
 
 pub type Error {
     pub field reason: Str;
@@ -56,9 +70,7 @@ pub type Result[Value: Type] {
     }
 }
 
-# 已确认的有作用接口：读取进程当前目录的绝对字节路径，失败返回 OS 错误。
-# 这里只声明契约；效果标注与宿主实现尚待供应，不以此声明声称纯性或可运行性。
-# 不打开目录、不检查目录访问能力、不改变 cwd。
+# 读取当前目录的绝对字节路径。
 pub fn current_dir() -> Result[Path];
 
 pub type PathInfo[path: Path] {
@@ -73,14 +85,8 @@ pub type Directory {
     pub field path: Path;
 
     pub fn open(path: Path) -> Result[Directory] {
-        # 按 Unix cwd 解析相对路径，跟随符号链接，保留原始字节，返回绝对规范路径。
-        # 空路径、NUL、不存在、循环链接、不可搜索的父目录或 I/O 故障均为 Err。
-        # 不创建文件或目录、不改变 cwd、不按 shell 展开；非 UTF-8 字节本身不是错误。
-        let canonical: Result[Path] = @{}(path); # canonicalize
-        canonical.and_then(target => {
-            # 读取 target 对应的类型及当前访问能力；故障为 Err，不将失败猜成 Other。
-            let observed: Result[PathInfo[target]] = @{}(target); # inspect_path
-            observed.and_then(info => match info {
+        canonicalize(path).and_then(target => {
+            inspect_path(target).and_then(info => match info {
                 PathInfo[target].Directory { readable: let readable, searchable: let searchable } =>
                     if readable, searchable {
                         Result[Directory].Ok { value: Directory { path: target } }
@@ -93,3 +99,6 @@ pub type Directory {
         })
     }
 }
+
+fn canonicalize(path: Path) -> Result[Path];
+fn inspect_path(target: Path) -> Result[PathInfo[target]];
