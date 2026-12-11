@@ -101,11 +101,11 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
 
-函数声明头允许一个类型族限定名，如 `fn@<v> Unit.ind(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
+函数声明头允许一个类型族限定名，如 `fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
 
 ## G-primitive
 
-`primitive fn` 与 `primitive static` 沿用带来源修饰符的签名和可见性写法。`Type`／`Type@<u>` 是语言内建的宇宙形成构造（词法上不作硬关键字），`(:)` 是内建零元组类型，`builtin.Unit` 直接作为 `(:)` 的透明别名，不再使用 `primitive static` 声明。`builtin` 仅用 `pub primitive fn` 声明 `transport`、`transport_refl`、`J` 与 `J_refl`；`Subsingleton`、`UniquePath`、`squash`、`compose`、`funext`、`symm` 等操作均为带定义体的普通 `pub static`／`pub fn`。语法树保留来源、限定名和签名种类。静态检查再核对声明是否归属标准库的 `builtin` 模块，以及签名是否匹配理论登记项。[G-axiom](#g-axiom)、[S-primitive](semantics.md#s-primitive) 和[标准库源码](stdlib/README.md#路径与相等)
+`primitive fn` 与 `primitive static` 沿用带来源修饰符的签名和可见性写法。`Type`／`Type@<u>` 是语言内建的宇宙形成构造（词法上不作硬关键字），`(:)` 是内建零元组类型，`builtin.Unit` 直接作为 `(:)` 的透明别名，不再使用 `primitive static` 声明。`builtin` 仅用 `pub primitive fn` 声明 `transport`、`transport_refl`、`Path.inductor` 与 `Path.inductor_refl`；`Subsingleton`、`UniquePath`、`squash`、`compose`、`funext`、`symm` 等操作均为带定义体的普通 `pub static`／`pub fn`。语法树保留来源、限定名和签名种类。静态检查再核对声明是否归属标准库的 `builtin` 模块，以及签名是否匹配理论登记项。[G-axiom](#g-axiom)、[S-primitive](semantics.md#s-primitive) 和[标准库源码](stdlib/README.md#路径与相等)
 
 ## G-parameter-constraints
 

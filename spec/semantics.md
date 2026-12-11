@@ -213,7 +213,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 #### S-associated-function
 
-模块顶层的 `fn T.f` 为本模块拥有的具名类型或类型族 T 声明容器侧函数。声明的身份由包、模块、T 和 f 确定。类型体内已有的同名静态声明也属于这个名字域，重复定义按 S-static-unique 检查。参数、结果与定义体使用模块的词法作用域，函数自行绑定所需层级与参数。模块先收集声明头，再按依赖检查签名和定义，因此后写的同级声明也能被引用。例如，`builtin` 为同文件定义的 `Unit` 与 `Nat` 声明 `Unit.ind` 和 `Nat.ind`。给其他模块的具名类型起透明别名仍保留原归属。相互可见仍要求类型形成良构、递归定义满足终止规则。
+模块顶层的 `fn T.f` 为本模块拥有的具名类型或类型族 T 声明容器侧函数。声明的身份由包、模块、T 和 f 确定。类型体内已有的同名静态声明也属于这个名字域，重复定义按 S-static-unique 检查。参数、结果与定义体使用模块的词法作用域，函数自行绑定所需层级与参数。模块先收集声明头，再按依赖检查签名和定义，因此后写的同级声明也能被引用。例如，`builtin` 为同文件定义的 `Unit` 与 `Nat` 声明 `Unit.inductor` 和 `Nat.inductor`。给其他模块的具名类型起透明别名仍保留原归属。相互可见仍要求类型形成良构、递归定义满足终止规则。
 
 类型侧调用写作 `T.f(args)`。Path 的标准操作直接由模块 `builtin` 提供，如 `builtin.refl`、`builtin.compose`、`builtin.transport`、`builtin.UniquePath` 与 `builtin.squash`。普通名义接收者按自己的实例契约查找，关联函数通过其类型族选择，没有全局同名函数搜索。
 
@@ -328,7 +328,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin`（保留单数拼写，不改名 `builtins`）和 `os`。`builtin` 直接声明 MLTT 基础、`Refined` 与立方路径操作。
 
-不写 `import` 时，每个模块的外层默认作用域都自动预加载标准库 `builtin` 的公开名字（包括 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Path`、`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`transport_refl`、`compose`、`J`、`J_refl`），以及预设基础类型 `Int`、`Str`、`List` 和内建宇宙 `Type`。因此裸名如 `Path`、`refl`、`Bool`、`true`、`false`、`Refined` 可直接使用，无需手写导入。
+不写 `import` 时，每个模块的外层默认作用域都自动预加载标准库 `builtin` 的公开名字（包括 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Path`、`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`transport_refl`、`compose`），以及预设基础类型 `Int`、`Str`、`List` 和内建宇宙 `Type`。因此裸名如 `Path`、`refl`、`Bool`、`true`、`false`、`Refined` 可直接使用，无需手写导入。预加载的 `Path` 可直接选取 `Path.inductor` 和 `Path.inductor_refl`。
 
 模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Path` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `[]` 指向标准 `List`、`a ~= b` 指向 `builtin.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。
 
@@ -358,7 +358,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 `primitive fn` 和 `primitive static` 只能声明为标准库 `builtin` 模块的模块成员。检查器按声明原本所属的包与模块核对归属。在其他标准库模块、用户包内的同名 `builtin` 模块或函数局部声明原语，均为静态错误。导入、别名和重新导出保留原声明的身份。
 
-检查器再按该身份核对当前理论登记的原语和签名。未知原语、非法类型注解或签名不符均报错。匹配后按登记项规定的条件归约。其他模块按普通规则引用可见的原语。例如 `builtin.transport`、`builtin.transport_refl`、`builtin.J` 与 `builtin.J_refl` 是 `primitive fn`；`Type` 是语言内建宇宙形成构造，`builtin.Unit` 是 `(:)` 的透明别名，`builtin.Subsingleton`、`builtin.UniquePath`、`builtin.squash`、`builtin.compose`、`builtin.funext` 与 `builtin.symm` 均为带定义体的公开声明。普通 `fn` 或 `static` 在 `builtin` 中只有签名时仍须补定义。原语和公设均不能用后续同名定义补全。[builtin 模块源码](stdlib/builtin.sp)
+检查器再按该身份核对当前理论登记的原语和签名。未知原语、非法类型注解或签名不符均报错。匹配后按登记项规定的条件归约。其他模块按普通规则引用可见的原语。例如 `builtin.transport`、`builtin.transport_refl`、`builtin.Path.inductor` 与 `builtin.Path.inductor_refl` 是 `primitive fn`；`Type` 是语言内建宇宙形成构造，`builtin.Unit` 是 `(:)` 的透明别名，`builtin.Subsingleton`、`builtin.UniquePath`、`builtin.squash`、`builtin.compose`、`builtin.funext` 与 `builtin.symm` 均为带定义体的公开声明。普通 `fn` 或 `static` 在 `builtin` 中只有签名时仍须补定义。原语和公设均不能用后续同名定义补全。[builtin 模块源码](stdlib/builtin.sp)
 
 #### S-visibility
 
@@ -519,13 +519,13 @@ u \/ (u + 1)                 = u + 1
 
 #### S-path
 
-`Path` 是全语言唯一的相等类型族，携带区间上的具体路径。比较类型为 T 时，`x ~= y` 表示 `Path[T, x, y]`，层级由上下文推断；`==` 作为普通中缀运算符解析，不固定表示相等类型。`builtin` 用带端点边界的维度函数 `@i -> T@[i = 0 => x, i = 1 => y]` 定义 `Path`，并在同一模块中定义常值路径 `builtin.refl`、对称 `builtin.symm`、函数合同 `builtin.congr_arg`、函数外延性 `builtin.funext`、运输 `builtin.transport`、组合 `builtin.compose` 与路径归纳 `builtin.J`。[builtin 模块源码](stdlib/builtin.sp)
+`Path` 是全语言唯一的相等类型族，携带区间上的具体路径。比较类型为 T 时，`x ~= y` 表示 `Path[T, x, y]`，层级由上下文推断；`==` 作为普通中缀运算符解析，不固定表示相等类型。`builtin` 用带端点边界的维度函数 `@i -> T@[i = 0 => x, i = 1 => y]` 定义 `Path`，并在同一模块中定义常值路径 `builtin.refl`、对称 `builtin.symm`、函数合同 `builtin.congr_arg`、函数外延性 `builtin.funext`、运输 `builtin.transport`、组合 `builtin.compose` 与路径归纳 `builtin.Path.inductor`。[builtin 模块源码](stdlib/builtin.sp)
 
 `builtin.refl` 只用于两端已经定义相等的情形，表面值等价于 `@_ => 端点`。把一条路径映射到另一条路径时写出维度抽象和投射，例如 `@(i, j) => sq@(j, i)`、`p@0`、`p@1`。维度变量只出现在维度表达式和面条件中，不是 `Type` 中的普通项，不能作为 `()` 或 `[]` 的实参。
 
 声明头的 `@<u, v>` 只绑定宇宙层级，与名字后的 `[]` 和 `()` 项参数分开。引用处用 `@<...>` 实例化；省略时层级待推断，并且不会被读成维度投射。`static@<u> X = @i => x;` 时，`X@<0>` 指定层级，结果仍是路径；`X@0` 投射到端点 0；`X@<0>@1` 先定层级再投射。
 
-维度表达式只有端点 0、1 和维度名字。表面 `@[...]` 只接受这些名字上的端点等式，以及它们的 `&`／`|` 组合。内核另使用对角 cofibration `r = s` 支持同端点 Kan 退化；该约束不进入源码面条件。本规范选定 Cartesian-Minimal：`coe`、`hcom` 与宇宙上的 `fhcom`，不包含 `V`／`Glue`，因此没有单价性，也没有全局 UIP。`builtin.transport`、`builtin.transport_refl`、`builtin.J` 与 `builtin.J_refl` 是这些 Kan 运算的原语契约。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级谓词；同端点路径之间的路径只在给出 `UniquePath` 证据时通过 `builtin.squash` 构造，不能用 `builtin.refl` 把两条路径判为定义相等。[路径不自动定义相等的案例](conformance/cases/static/reject/path-proof-relevance.sp)。各类型构造上的 Kan 计算见[证明系统设计目标](proof-goals.md)。
+维度表达式只有端点 0、1 和维度名字。表面 `@[...]` 只接受这些名字上的端点等式，以及它们的 `&`／`|` 组合。内核另使用对角 cofibration `r = s` 支持同端点 Kan 退化；该约束不进入源码面条件。本规范选定 Cartesian-Minimal：`coe`、`hcom` 与宇宙上的 `fhcom`，不包含 `V`／`Glue`，因此没有单价性，也没有全局 UIP。`builtin.transport`、`builtin.transport_refl`、`builtin.Path.inductor` 与 `builtin.Path.inductor_refl` 是这些 Kan 运算的原语契约。`builtin.Subsingleton` 与 `builtin.UniquePath` 是库级谓词；同端点路径之间的路径只在给出 `UniquePath` 证据时通过 `builtin.squash` 构造，不能用 `builtin.refl` 把两条路径判为定义相等。[路径不自动定义相等的案例](conformance/cases/static/reject/path-proof-relevance.sp)。各类型构造上的 Kan 计算见[证明系统设计目标](proof-goals.md)。
 
 在反身路径上，`transport_refl(F, v)` 给出从 `transport(F, refl, v)` 到 `v` 的路径。即使 `F` 是常值族，转换检查也没有把这种运输全局归约到 `v` 的规则。内核的同端点 `coe` 方程见[维度规范](dimensions.md#s-boundary-scope边界的绑定与形成)。
 
@@ -596,7 +596,7 @@ A when C = builtin.Refined@<u, 0>[A, self => Holds(C)]       : Type@<u>
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.J` 在反身情形由 `builtin.J_refl` 给出路径证明，不把该计算升级为定义归约。[逐项计算规则](stdlib/README.md#mltt-基础)
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.Path.inductor` 在反身情形由 `builtin.Path.inductor_refl` 给出路径证明，不把该计算升级为定义归约。[逐项计算规则](stdlib/README.md#mltt-基础)
 
 ### D-lit
 
