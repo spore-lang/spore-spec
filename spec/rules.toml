@@ -359,6 +359,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-condition-evidence"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-refinement-intro"
 layer = "static"
 status = "documented"

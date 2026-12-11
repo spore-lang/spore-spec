@@ -6,15 +6,13 @@ fn as_byte(x: Int) -> Byte {
 fn require_ordered(
     lo: Int,
     hi: Int,
-    ok: if lo <= hi { Unit } else { Empty }
+    ok: holds(lo <= hi)
 ) -> Int {
     hi - lo
 }
 fn span(lo: Int, hi: Int) -> Int {
-    if lo <= hi {
-        let checked = lo;
-        let pair: Refined[Int, x => if x <= hi { Unit } else { Empty }] = checked;
-        require_ordered(pair.value, hi, pair.valid)
+    if h: lo <= hi {
+        require_ordered(lo, hi, h)
     } else {
         0
     }

@@ -5,6 +5,7 @@ import { createParser } from "./cst.mjs";
 import {
   defaultMatch,
   lowerConditional,
+  lowerHolds,
   lowerPattern,
   lowerRefinement,
   lowerRefinementGap,
@@ -55,23 +56,119 @@ test("Refined stores a direct dependent witness, including data and explicitly d
   assert.ok(find(delayed.children.at(-1), "StructuralTrailer_call"));
 });
 
-test("when rejects bindings in its pattern, not in expressions or ordinary control flow", () => {
-  for (const file of ["refinement-binds", "refinement-binds-nested"]) {
-    const source = example("static/reject/" + file);
-    const parsed = parse(source);
-    const [issue] = parsed.headers().diagnostics;
-    assert.equal(issue.code, "E_REFINEMENT_BINDING");
-    assert.equal(textOf(source, issue), "let n");
-    const expr = find(parsed.sourceTree(), "Expr");
-    assert.throws(() => lowerRefinement(expr, new Map()), { code: issue.code });
+test("when permits nested pattern bindings and scopes the suffix under success", () => {
+  for (const file of ["refinement-binds", "refinement-binds-nested"])
+    assert.deepEqual(parse(example("static/accept/" + file)).headers().diagnostics, []);
+
+  const source = example("static/accept/refinement-dependent-conditions");
+  const expr = find(parse(source).sourceTree(), "Expr");
+  const [pattern, , subject] = find(expr, "Condition_match").children;
+  const [guard] = find(expr, "Condition_default").children;
+  const total = { pure: true, total: true };
+  const facts = new Map([
+    [subject, total],
+    [pattern.children[0], total],
+    [guard, { ...total, type: bool }],
+  ]);
+  const { predicate } = lowerRefinement(expr, facts);
+  assert.equal(predicate.subject, subject);
+  assert.equal(predicate.arms[0].pattern, pattern);
+  assert.equal(textOf(source, find(pattern, "Pattern_binding")), "let n");
+  assert.equal(predicate.arms[0].body.subject, guard);
+  assert.equal(predicate.arms[0].body.arms[1].body, predicate.arms[1].body);
+  facts.set(guard, { type: bool, pure: true, total: false });
+  assert.throws(() => lowerRefinement(expr, facts), { code: "E_REFINEMENT_TOTAL" });
+});
+
+test("holds lowers explicit tests and type-directed tests into one evidence family", () => {
+  const source = "static T = holds(0 = x, ready);";
+  const holds = find(parse(source).sourceTree(), "HoldsExpr");
+  const [pattern, , subject] = find(holds, "Condition_match").children;
+  const [ready] = find(holds, "Condition_default").children;
+  const total = { pure: true, total: true };
+  const facts = new Map([
+    [subject, total],
+    [ready, { ...total, type: bool }],
+  ]);
+  const result = lowerHolds(holds, facts);
+  assert.equal(result.subject, subject);
+  assert.equal(result.arms[0].pattern, pattern);
+  const suffix = result.arms[0].body;
+  assert.equal(suffix.subject, ready);
+  assert.equal(textOf(builtin, suffix.arms[0].pattern), "Bool.True {}");
+  assert.deepEqual(suffix.arms[0].body, { kind: "Builtin", name: "Unit" });
+  assert.deepEqual(result.arms[1].body, { kind: "Builtin", name: "Empty" });
+  assert.equal(result.arms[1].body, suffix.arms[1].body);
+  facts.delete(subject);
+  assert.throws(() => lowerHolds(holds, facts), { code: "E_REFINEMENT_TOTAL" });
+});
+
+test("a named condition passes ordinary proof terms along each reached path", () => {
+  const source = `fn run(read: () -> Int, later: () -> Int) -> Int {
+    if h: (0 = read(), 1 = later()) { let checked = h; 1 } else { let failed = h; 0 }
+  }`;
+  const node = find(parse(source).sourceTree(), "IfExpr");
+  const named = find(node, "NamedCondition");
+  const name = named.children[0];
+  const tests = find(named, "GroupedConditions").children.filter(
+    (part) => part.kind === "Condition_match",
+  );
+  const [firstInput, later] = tests.map((condition) => condition.children.at(-1));
+  const resultType = { kind: "Builtin", name: "Int" };
+  const facts = new Map([[node, { resultType }]]);
+  assert.throws(() => lowerConditional(node, facts), { code: "E_REFINEMENT_TOTAL" });
+  facts.set(later, { pure: true, total: true });
+  const program = lowerConditional(node, facts);
+
+  // Execute the generated lets, matches and functions. Source expressions
+  // stand for observed inputs; a match motive is a type and is never executed.
+  for (const [a, b, reads, accepts] of [
+    [0, 1, 2, true],
+    [0, 2, 2, false],
+    [3, 1, 1, false],
+  ]) {
+    const visited = [];
+    function run(term, environment = new Map()) {
+      if (term === firstInput || term === later) {
+        visited.push(term);
+        return term === firstInput ? a : b;
+      }
+      if (term.kind === "BlockExpr") {
+        assert.equal(term, accepts ? node.children.at(-3) : node.children.at(-1));
+        return environment.get(name);
+      }
+      switch (term.kind) {
+        case "Reference":
+          assert.ok(environment.has(term.binder));
+          return environment.get(term.binder);
+        case "Tuple":
+          return term.items;
+        case "Let":
+          return run(
+            term.body,
+            new Map(environment).set(term.binder, run(term.value, environment)),
+          );
+        case "Lambda":
+          return (argument) => run(term.body, new Map(environment).set(term.binder, argument));
+        case "Apply":
+          return run(term.fn, environment)(run(term.argument, environment));
+        case "Match": {
+          const motive = term.motive.body;
+          assert.equal(motive.domain.domain, motive.codomain.domain.codomain);
+          assert.equal(motive.domain.codomain, motive.codomain.domain.domain);
+          assert.equal(motive.codomain.codomain, resultType);
+          const hit = run(term.subject, environment) === Number(term.arms[0].pattern.text);
+          return run(term.arms[hit ? 0 : 1].body, environment);
+        }
+        default:
+          assert.fail(term.kind);
+      }
+    }
+    const h = run(program);
+    if (accepts) assert.deepEqual(h, []);
+    else assert.equal(typeof h, "function");
+    assert.deepEqual(visited, [firstInput, later].slice(0, reads));
   }
-  const nested = parse(`static T = Int when (0 = match self { let n => n });
-    fn f(x: Int) { if let y = x { y } else { 0 } }`);
-  assert.deepEqual(nested.headers().diagnostics, []);
-  const expr = find(nested.sourceTree(), "Expr");
-  const subject = find(expr, "Condition_match").children.at(-1);
-  const refined = lowerRefinement(expr, new Map([[subject, { pure: true, total: true }]]));
-  assert.equal(refined.predicate.subject, subject);
 });
 
 test("a residual case can be closed only by eliminating its own Empty witness", () => {

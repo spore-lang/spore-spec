@@ -632,7 +632,7 @@ test("refinement expressions preserve grouping, precedence and declaration bound
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
 });
 
-test("when uses one condition and preserves the outer initializer and header body", () => {
+test("when preserves the outer initializer and header body", () => {
   const source = `static x: Int when (47 = self) = 47;
     type T: Choice when (Choice.Some { ... } = self) { field n: Int; }
     fn f(x: Int when positive(self)) -> Int when (0 = self) { 0 }
@@ -655,6 +655,25 @@ test("when uses one condition and preserves the outer initializer and header bod
   );
   assert.notDeepEqual(shape("static T = A when 47;"), shape("static T = A when (47 = self);"));
   assert.equal(recognize("static T = A when p, q;").accepted, false);
+});
+
+test("condition lists, tuples and contextual holds retain distinct structures", () => {
+  const terms = (source) => nodes(shape("static T = " + source + ";")).map((item) => item.n);
+  assert.ok(terms("A when (p, q)").includes("GroupedConditions"));
+  assert.ok(terms("A when (p, q,)").includes("GroupedConditions"));
+  for (const expression of ["A when ((p, q))", "A when (p, q).0", "A when (p, q) == pair"]) {
+    assert.ok(terms(expression).includes("Tuple"));
+    assert.ok(!terms(expression).includes("GroupedConditions"));
+  }
+  assert.ok(terms("holds(0 = x, p)").includes("HoldsExpr"));
+  for (const expression of ["(holds)(x)", "user.holds(x)", "holdstill(x)"])
+    assert.ok(!terms(expression).includes("HoldsExpr"));
+  assert.deepEqual(terms("holds(x,)"), terms("holds(x)"));
+  for (const expression of ["holds()", "holds(0 = )"])
+    assert.equal(recognize("static T = " + expression + ";").accepted, false);
+  const tupleTest = nodes(shape("fn f() { if h: (0, _) = pair { h } else { h } }"));
+  assert.ok(tupleTest.some((n) => n.n === "PatternTuple"));
+  assert.ok(!tupleTest.some((n) => n.n === "GroupedConditions"));
 });
 
 test("when keeps the arm arrow and lambda arrow distinct from a pattern condition", () => {

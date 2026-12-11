@@ -227,7 +227,7 @@ static identified: HasId = User { id: 42 };
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
 
-精化类型把基础值和证据放在一起。`when` 接受一个和 `if` 共用的条件。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
+精化类型把基础值和证据放在一起。`when` 与 `if` 共用模式和短路条件列表。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
 ```spore
 fn byte_range(x: Int) -> Bool {
@@ -237,16 +237,24 @@ static Byte = Int when byte_range(self);
 static Slash = Byte when (47 = self);
 
 fn byte_or_zero(x: Int) -> Byte {
-    if byte_range(x) { x } else { 0 }
+    if x >= 0, x < 256 { x } else { 0 }
 }
+fn pack(x: Int, lower: holds(x >= 0), upper: holds(x < 256)) -> Byte { x }
 fn is_slash(b: Byte) -> Bool {
     match b { 47 => true, _ => false }
 }
 ```
 
-在成功分支里，x 仍是 `Int`。返回位置期望 `Byte`，刚才成功的匹配为同一个 x 提供了证据。失败分支的 `0` 本身就能通过范围检查。`47` 可以直接匹配 b 的基础值，若要把 b 传给接收 `Int` 的函数则写 `b.value`。
+在成功分支里，x 的类型仍是 `Int`。返回位置期望 `Byte`，两份比较成功的证据可按 `byte_range` 的定义组合。调用 `pack` 时同样可以把证据作为参数传入。失败分支的 `0` 本身就能通过范围检查。在期望 `Int` 的位置使用已有的 `Byte` 会投影其 `.value`。
 
-显式条件用括号标出范围。`static x: Int when (47 = self) = 47;` 中的第一个 `47` 是模式，最后一个是初值。精化模式里不能用 `let` 绑定名字。要取出字段，在普通 `match` 的成功臂中绑定即可。
+显式条件用括号标出范围。可将整组范围直接写作 `Int when (self >= 0, self < 256)`。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。一个前置条件也可以单独命名和传递。
+
+```spore
+fn require_ordered(lo: Int, hi: Int, ok: holds(lo <= hi)) -> Int { hi - lo }
+fn span(lo: Int, hi: Int) -> Int {
+    if h: lo <= hi { require_ordered(lo, hi, h) } else { 0 }
+}
+```
 
 条件须纯且可证明终止。证据类型在成功时归约为 `Unit`，失败时归约为 `Empty`。这个区别也能帮助检查下面的 `head`。
 

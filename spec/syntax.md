@@ -166,10 +166,11 @@ type Ready <: Display {
 
 ### G-refinement-condition
 
-`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[两路条件](#g-if-match-subject)的一个条件，逗号留给外围列表。
+`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[两路条件](#g-if-match-subject)的语法。括号外的逗号属于外围列表。
 
 - 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
-- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。P 中的绑定限制见 [S-refinement](semantics.md#s-refinement)。
+- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。模式中的 `let` 可在后续条件中使用。
+- 一组条件写 `A when (C1, C2)`，两项或更多，可带尾逗号。这种写法形成一层精化。把元组值作为单个裸条件可写 `A when ((a, b))`。`A when (a, b).0` 的主语仍是字段选择。
 
 在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
 
@@ -273,6 +274,10 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
     if Option.Some { value: let x } = input, x > 0 { x } else { fallback }
 }
 ```
+
+具名形式 `if h: C` 将本次测试的证据绑定在两个分支中。给整组命名写 `if h: (C1, C2)`。冒号左侧是一个名字，单项可写成 `if h: 0 = x`。无括号的 `if h: C1, C2` 语法拒绝。普通 `if C1, C2` 仍按顺序测试两项。
+
+`holds(C1, …, Cn)` 在表达式中表示条件成功的类型，至少需要一项。这里的每一项允许显式模式或完整表达式，括号圈定整个列表，项间以逗号分隔，可带尾逗号。只有作为裸名紧接参数括号时，`holds` 才引导该语法。同名普通函数可写成 `(holds)(x)` 或以模块限定的名字调用。
 
 绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。guard、assert 和循环的退出及运行边界尚未确定。
 
