@@ -115,7 +115,7 @@ function moduleBindings(tree) {
 test("standard library modules own their primitives and expose builtin path declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["J", "J_refl", "transport", "transport_refl"],
+    "builtin.sp": ["Path.inductor", "Path.inductor_refl", "transport", "transport_refl"],
   };
   const files = readdirSync(stdlib, { recursive: true })
     .filter((name) => name.endsWith(".sp"))
@@ -135,9 +135,14 @@ test("standard library modules own their primitives and expose builtin path decl
   assert.equal(root.imports.size, 0);
   for (const name of [
     "Unit",
+    "Unit.inductor",
     "Empty",
+    "Empty.inductor",
     "Refined",
-    "IsTrue",
+    "Either.inductor",
+    "Bool.inductor",
+    "Nat.inductor",
+    "W.inductor",
     "Path",
     "refl",
     "Subsingleton",
@@ -149,8 +154,8 @@ test("standard library modules own their primitives and expose builtin path decl
     "transport",
     "transport_refl",
     "compose",
-    "J",
-    "J_refl",
+    "Path.inductor",
+    "Path.inductor_refl",
   ]) {
     assert.ok(
       root.declarations.get(name).some((node) => node.n === "pubKw"),
@@ -697,6 +702,19 @@ test("condition lists and tuple subjects retain distinct structures", () => {
   const tupleTest = nodes(shape("fn f() { if h: (0, _) = pair { h } else { h } }"));
   assert.ok(tupleTest.some((n) => n.n === "PatternTuple"));
   assert.ok(!tupleTest.some((n) => n.n === "GroupedConditions"));
+});
+
+test("builtin exposes IsTrue as evidence for its Bool argument", () => {
+  const builtin = moduleBindings(readModule("builtin.sp", createParser(grammar)));
+  const parts = builtin.declarations.get("IsTrue");
+  const visibility = parts.find((node) => node.n === "Visibility");
+  assert.deepEqual(
+    visibility.c.map((token) => token.n),
+    ["pubKw"],
+  );
+  const body = parts.find((node) => node.n === "BlockExpr");
+  const condition = nodes(body).find((node) => node.n === "ConditionType");
+  assert.deepEqual(identifiers(nodes(condition)), ["b"]);
 });
 
 test("prefix when forms an arrow domain or codomain and leaves ordinary calls intact", () => {
