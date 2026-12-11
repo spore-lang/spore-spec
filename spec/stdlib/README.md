@@ -20,6 +20,7 @@
 | `(:)`（别名 `Unit`）、`Empty` 均在 `Type@<0>` | `()` 是 `(:)`／`Unit` 的唯一项，`Empty` 的构造子集合为空 | `Unit.ind(C, d, ())` 给出 `d`。对 `x : Empty` 的 `match x {}` 给出 `C(x)`，没有构造子计算分支。 |
 | `Either[A, B] : Type@<u \/ v>` | `Left` 携带 A，`Right` 携带 B | `Either.ind` 选中对应分支，用其中的值调用该分支函数。 |
 | `Bool`、`Nat` 均在 `Type@<0>` | Bool 的两支给出 `false`、`true`。Nat 用 `Zero` 和 `Succ` | `Bool.ind` 分别返回两端的证明或值。`Nat.ind(C, z, s, Zero)` 给出 `z`，在 `Succ(k)` 上给出 `s(k, Nat.ind(C, z, s, k))`。 |
+| `IsTrue(b) : Type@<0>` | `IsTrue(true)` 归约为 `Unit`，证据写作 `()` | 普通函数 `IsTrue(b)` 展开为 `when (b)`。`IsTrue(false)` 归约为 `Empty`，可以通过空匹配消去其证据。 |
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.ind(C, step, Sup(a, f))` 给出 `step(a, f, i => W.ind(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
 | `Path[A, a, b] : Type@<u>` 承担全语言唯一的同一性 | `builtin.refl[A, a]` 是常值路径，一般路径由满足端点的维度抽象给出 | `builtin.J(C, base, p) : C(b, p)`。反身计算由 `builtin.J_refl` 给出路径。同端点路径的唯一性要求 `builtin.UniquePath[A]` 并由 `builtin.squash` 给出路径，不进入定义相等。 |
 

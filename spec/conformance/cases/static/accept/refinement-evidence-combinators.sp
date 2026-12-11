@@ -1,9 +1,9 @@
-fn join(b: Bool, c: Bool, p: holds(b), q: holds(c)) -> holds(b, c) {
-    Bool.ind(t => holds(t) -> holds(t, c), bad => bad, _ => q, b)(p)
+fn join(b: Bool, c: Bool, p: when (b), q: when (c)) -> when (b, c) {
+    Bool.ind(t => when (t) -> when (t, c), bad => bad, _ => q, b)(p)
 }
-fn first(b: Bool, c: Bool, h: holds(b, c)) -> holds(b) {
-    Bool.ind(t => holds(t, c) -> holds(t), bad => bad, _ => (), b)(h)
+fn first(b: Bool, c: Bool, h: when (b, c)) -> when (b) {
+    Bool.ind(t => when (t, c) -> when (t), bad => bad, _ => (), b)(h)
 }
-fn second(b: Bool, c: Bool, h: holds(b, c)) -> holds(c) {
-    Bool.ind(t => holds(t, c) -> holds(c), bad => match bad {}, p => p, b)(h)
+fn second(b: Bool, c: Bool, h: when (b, c)) -> when (c) {
+    Bool.ind(t => when (t, c) -> when (c), bad => match bad {}, p => p, b)(h)
 }

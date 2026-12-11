@@ -5,7 +5,7 @@ import { createParser } from "./cst.mjs";
 import {
   defaultMatch,
   lowerConditional,
-  lowerHolds,
+  lowerConditionType,
   lowerPattern,
   lowerRefinement,
   lowerRefinementGap,
@@ -80,27 +80,29 @@ test("when permits nested pattern bindings and scopes the suffix under success",
   assert.throws(() => lowerRefinement(expr, facts), { code: "E_REFINEMENT_TOTAL" });
 });
 
-test("holds lowers explicit tests and type-directed tests into one evidence family", () => {
-  const source = "static T = holds(0 = x, ready);";
-  const holds = find(parse(source).sourceTree(), "HoldsExpr");
-  const [pattern, , subject] = find(holds, "Condition_match").children;
-  const [ready] = find(holds, "Condition_default").children;
+test("prefix when lowers a pattern and its dependent guard to one evidence type", () => {
+  const source = "static T = when (Box { value: let n } = x, ready(n));";
+  const conditionType = find(parse(source).sourceTree(), "ConditionType");
+  const [pattern, , subject] = find(conditionType, "Condition_match").children;
+  const [ready] = find(conditionType, "Condition_default").children;
   const total = { pure: true, total: true };
   const facts = new Map([
     [subject, total],
     [ready, { ...total, type: bool }],
   ]);
-  const result = lowerHolds(holds, facts);
+  const result = lowerConditionType(conditionType, facts);
   assert.equal(result.subject, subject);
   assert.equal(result.arms[0].pattern, pattern);
+  assert.equal(textOf(source, find(pattern, "Pattern_binding")), "let n");
   const suffix = result.arms[0].body;
   assert.equal(suffix.subject, ready);
+  assert.equal(textOf(source, ready), "ready(n)");
   assert.equal(textOf(builtin, suffix.arms[0].pattern), "Bool.True {}");
   assert.deepEqual(suffix.arms[0].body, { kind: "Builtin", name: "Unit" });
   assert.deepEqual(result.arms[1].body, { kind: "Builtin", name: "Empty" });
   assert.equal(result.arms[1].body, suffix.arms[1].body);
   facts.delete(subject);
-  assert.throws(() => lowerHolds(holds, facts), { code: "E_REFINEMENT_TOTAL" });
+  assert.throws(() => lowerConditionType(conditionType, facts), { code: "E_REFINEMENT_TOTAL" });
 });
 
 test("a named condition passes ordinary proof terms along each reached path", () => {

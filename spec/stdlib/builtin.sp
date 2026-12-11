@@ -41,6 +41,8 @@ pub type Bool {
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};
 
+pub fn IsTrue(b: Bool) -> Type@<0> { when (b) }
+
 pub fn@<v> Bool.ind(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
     match b { Bool.False {} => at_false, Bool.True {} => at_true }
 }

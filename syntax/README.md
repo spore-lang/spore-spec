@@ -18,7 +18,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 默认规则和 `when` 模式中的构造头若含有调用或泛型应用，也须为整个头表达式给出 `pure` 和 `total`。例如 `List[Int].Item { ... }` 的判断挂在 `List[Int].Item` 上。直接引用的名字和限定名（如 `Bool.True`）无需额外判断。
 
-[条件测试](conditions.test.mjs)使用 `lowerHolds(node, facts)` 展开 `holds`，`lowerRefinement(node, facts)` 为同一展开增加一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。为具名 `if` 的节点额外提供 `resultType` 后，`lowerConditional` 生成带动机的匹配、函数和应用。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。标准精化层以 `{ kind: "Refined", base }` 表示，同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
+[条件测试](conditions.test.mjs)使用 `lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。为具名 `if` 的节点额外提供 `resultType` 后，`lowerConditional` 生成带动机的匹配、函数和应用。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。标准精化层以 `{ kind: "Refined", base }` 表示，同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
 
 `lowerRefinementGap(pattern, facts)` 展示[精化覆盖](../spec/semantics.md#s-refinement-coverage)的最后一步。调用方提供未覆盖的基础模式、该位置的精化类型 `expected` 和在该分支上下文中归约过的 `validType`。只有标准库 `Empty` 可以触发空消去。接口不负责枚举缺口或计算类型的正规形。
 

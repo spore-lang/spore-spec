@@ -169,9 +169,9 @@ function checkedStep(condition, facts, typeSubject, typePattern = typeSubject) {
 }
 
 // The pattern bindings scope over the suffix inside the success arm.
-export function lowerHolds(node, facts) {
-  if (!["HoldsExpr", "Refinement"].includes(node.kind))
-    throw new TypeError("expected holds or when");
+export function lowerConditionType(node, facts) {
+  if (!["ConditionType", "Refinement"].includes(node.kind))
+    throw new TypeError("expected a condition type or refinement");
   return conditionsOf(node).reduceRight(
     (suffix, condition) =>
       binaryMatch(checkedStep(condition, facts, true), suffix, emptyType, facts),
@@ -182,7 +182,7 @@ export function lowerHolds(node, facts) {
 export function lowerRefinement(node, facts) {
   const [base, refinement] = node.children;
   if (refinement?.kind !== "Refinement") throw new TypeError("expected a refinement expression");
-  const predicate = lowerHolds(refinement, facts);
+  const predicate = lowerConditionType(refinement, facts);
   return { kind: "Refined", base: facts.get(base)?.denotes ?? base, binder: refinement, predicate };
 }
 

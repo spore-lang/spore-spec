@@ -1,1 +1,1 @@
-static T = holds(47 = x);
+static T = when (47 = x);

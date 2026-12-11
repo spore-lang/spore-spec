@@ -321,8 +321,7 @@ Spore {
   // does not look up a default match rule, so match cannot start this form.
   IfExpr = ifKw (NamedCondition | NonemptyListOf<Condition<ControlExpr>, ",">) BlockExpr elseKw ElseBranch
   NamedCondition = ident colon (Condition_match<ControlExpr> | GroupedConditions | RefinementMatch | Condition_default<ControlExpr>)
-  HoldsExpr = holdsKw "(" NonemptyTrailingList<Condition<Expr>> ")"
-  holdsKw = "holds" keywordBoundary
+  ConditionType = whenKw "(" NonemptyTrailingList<Condition<Expr>> ")"
   Condition<subject> = Condition_match<subject> | Condition_default<subject>
   Condition_match<subject> = Pattern defineSign subject
   Condition_default<subject> = subject
@@ -342,8 +341,8 @@ Spore {
        | "(" Expr "," TrailingList<Expr> ")" --tuple
        | "(" Expr ")" --group
        | "(" ")" --emptyTuple
-       | HoldsExpr
-       | ~(holdsKw "(") NameReference --name
+       | ConditionType
+       | NameReference --name
 
   ListLiteral = "[" TrailingList<Expr> "]"
   TupleType = "(" colon ")" --empty

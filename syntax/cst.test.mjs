@@ -137,6 +137,7 @@ test("standard library modules own their primitives and expose builtin path decl
     "Unit",
     "Empty",
     "Refined",
+    "IsTrue",
     "Path",
     "refl",
     "Subsingleton",
@@ -674,23 +675,41 @@ test("when preserves the outer initializer and header body", () => {
   assert.equal(recognize("static T = A when p, q;").accepted, false);
 });
 
-test("condition lists, tuples and contextual holds retain distinct structures", () => {
-  const terms = (source) => nodes(shape("static T = " + source + ";")).map((item) => item.n);
+const expressionShape = (expression) => value("static T = " + expression + ";");
+
+test("condition lists and tuple subjects retain distinct structures", () => {
+  const terms = (source) => nodes(expressionShape(source)).map((item) => item.n);
   assert.ok(terms("A when (p, q)").includes("GroupedConditions"));
   assert.ok(terms("A when (p, q,)").includes("GroupedConditions"));
   for (const expression of ["A when ((p, q))", "A when (p, q).0", "A when (p, q) == pair"]) {
     assert.ok(terms(expression).includes("Tuple"));
     assert.ok(!terms(expression).includes("GroupedConditions"));
   }
-  assert.ok(terms("holds(0 = x, p)").includes("HoldsExpr"));
-  for (const expression of ["(holds)(x)", "user.holds(x)", "holdstill(x)"])
-    assert.ok(!terms(expression).includes("HoldsExpr"));
-  assert.deepEqual(terms("holds(x,)"), terms("holds(x)"));
-  for (const expression of ["holds()", "holds(0 = )"])
-    assert.equal(recognize("static T = " + expression + ";").accepted, false);
+  assert.deepEqual(
+    expressionShape("when (0 = x, p)")
+      .c.slice(1)
+      .map((item) => item.n),
+    ["Condition_match", "Condition_default"],
+  );
+  assert.ok(terms("when ((p, q))").includes("Tuple"));
+  assert.equal(terms("when ((p, q))").filter((kind) => kind === "Condition_default").length, 1);
+  assert.deepEqual(expressionShape("when (x,)"), expressionShape("when (x)"));
   const tupleTest = nodes(shape("fn f() { if h: (0, _) = pair { h } else { h } }"));
   assert.ok(tupleTest.some((n) => n.n === "PatternTuple"));
   assert.ok(!tupleTest.some((n) => n.n === "GroupedConditions"));
+});
+
+test("prefix when forms an arrow domain or codomain and leaves ordinary calls intact", () => {
+  const proof = expressionShape("when (p)");
+  assert.equal(proof.n, "ConditionType");
+  assert.equal(expressionShape("Unit when p").n, "RefinedExpr");
+  assert.deepEqual(expressionShape("when (p) -> Empty").c[0].c, [proof]);
+  assert.deepEqual(expressionShape("A -> when (p)").c[1], proof);
+  assert.deepEqual(expressionShape("holds(x)"), expressionShape("(holds)(x)"));
+  for (const expression of ["holds(x)", "holds()", "user.holds(x)"])
+    assert.equal(expressionShape(expression).n, "StructuralTrailer_call");
+  for (const expression of ["when ()", "when x", "when (0 = )", "holds(0 = x)"])
+    assert.equal(recognize("static T = " + expression + ";").accepted, false, expression);
 });
 
 test("when keeps the arm arrow and lambda arrow distinct from a pattern condition", () => {

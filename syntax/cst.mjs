@@ -99,7 +99,7 @@ const KEEP = new Set([
   "AsDecl",
   "NamedCondition",
   "GroupedConditions",
-  "HoldsExpr",
+  "ConditionType",
   "DefaultMatchDecl",
   "DefaultMatchRule_direct",
   "DefaultMatchRule_project",

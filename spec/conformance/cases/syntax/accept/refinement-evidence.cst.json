@@ -72,12 +72,12 @@
                                                               "n": "Atom",
                                                               "c": [
                                                                 {
-                                                                  "n": "HoldsExpr",
+                                                                  "n": "ConditionType",
                                                                   "c": [
                                                                     {
-                                                                      "n": "holdsKw",
+                                                                      "n": "whenKw",
                                                                       "c": [
-                                                                        "holds",
+                                                                        "when",
                                                                         {
                                                                           "n": "keywordBoundary",
                                                                           "c": []
