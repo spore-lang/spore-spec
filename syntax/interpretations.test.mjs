@@ -123,6 +123,43 @@ test("universe selection respects known levels and ambiguity at an unknown level
   assert.equal(lowerInterpretation(subject, large, facts).binder, second);
 });
 
+test("two applicable rules report ambiguity at the use even with a pending target", () => {
+  const { tree } = example("static/reject/interpretation-ambiguous-target");
+  const [owner] = occurrences(tree, "TypeDecl");
+  const [block] = occurrences(tree, "BlockExpr");
+  const subject = block.children[1];
+  const facts = checked(tree);
+  const [left, , right] = interpretations(owner, facts);
+  const targets = new Map([
+    [left, int],
+    [right, int],
+  ]);
+  facts.set(subject, { type: owner, targets });
+  assert.throws(() => lowerInterpretation(subject, int, facts), {
+    code: "E_AS_AMBIGUOUS",
+    start: subject.start,
+    end: subject.end,
+  });
+});
+
+test("a type annotation rejects an interpretation and a projection to the same universe", () => {
+  const { tree } = example("static/reject/interpretation-refined-type-conflict");
+  const [owner] = occurrences(tree, "TypeDecl");
+  const subject = [...occurrences(tree, "ParamConstraint_membership")].at(-1).children[1];
+  const facts = checked(tree);
+  const [rule] = interpretations(owner, facts);
+  facts.set(subject, {
+    type: owner,
+    targets: new Map([[rule, small]]),
+    coercion: { kind: "Coercion", value: subject, type: small },
+  });
+  assert.throws(() => lowerInterpretation(subject, "type", facts), {
+    code: "E_AS_CONFLICT",
+    start: subject.start,
+    end: subject.end,
+  });
+});
+
 test("only the static owner participates, with no search through another interpretation", () => {
   const { tree } = example("static/reject/interpretation-chain");
   const [inner, outer] = occurrences(tree, "TypeDecl");

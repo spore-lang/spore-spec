@@ -92,7 +92,7 @@ fn no_arguments() -> List[Str] { [] }
 
 1. 原项已经满足要求时直接使用。函数位置先确定签名，再检查实参和期望结果。参数错误不触发重新选择。若上下文只给出未解的 `?A`，按 [S-generic-inference](#s-generic-inference) 用原项收集等式约束，禁止枚举解释求解 `?A` 或寻找公共目标。无注解的 `let t = s;` 和无期望类型的 `id(s)` 保留原项。
 2. 需要解释时按上表筛选。已知完整函数类型的赋值按该类型筛选，直接调用只看函数形状。判断被未解约束阻塞时等待普通约束，仍然无法确定则要求补注解。不能把待定候选当作不匹配，也不能用实参试调用、声明顺序或定义体能否成功求值来消歧。
-3. 唯一适用的规则展开为对该依赖函数的一次应用，结果具有 `T(s)`。多条适用时拒绝该次使用，即使目标在实例化后才重合。调用者可以显式选取字段或调用具名函数。没有候选时沿用原有检查规则。若同一源与目标同时有适用的 `as` 和已核验的 [`<:` 转换](#s-relation-completeness)，拒绝此次隐式选择。
+3. 一旦确定两条规则都适用于同一处，就在该使用处报告歧义，即使还有待定候选，或两个目标在实例化后才重合。若同一源与目标同时有适用的 `as` 和已核验的 `<:` 转换，也在使用处报告冲突。唯一适用的解释展开为对该依赖函数的一次应用，结果具有 `T(s)`。没有适用解释时沿用原有检查规则。见[子类型转换](#s-relation-completeness)。
 4. 同一检查位置最多插入一次解释。不能继续解释其结果，也不能在前后拼接隐式子类型转换或精化引入以凑出目标。显式中间绑定建立新的检查位置。`s.member` 的查找、构造器和模式头、默认匹配及 `~=` 的比较载体推断均不搜索解释。`as Bool` 本身不为裸条件提供默认模式。
 
 例如 `Box[A]` 有 `field value: A; as A = self.value;`。实例化后，`Box[Int]` 的值能用于要求 Int 的位置，`Box[Type@<0>]` 的值可以作类型注解，`Box[Int -> Int]` 的值可以调用。若同一结构同时声明 `as Type = self.carrier;` 和 `as (Int -> Int) = self.run;`，`x: s` 与 `s(1)` 分别选中前者和后者。
@@ -559,7 +559,7 @@ u \/ (u + 1)                 = u + 1
 
 后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在有接收者的成员里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
 
-条件采用主语的默认匹配，类型位置独立选择解释。标准库的 `Bool` 声明 `as Type@<0> = when (self);`。给定 `b: Bool`，注解 `h: b` 展开为 `h: when (b)`，`List[false]` 的元素类型归约为 `Empty`。进入类型的布尔表达式本身也须纯且可证明终止。无注解的 `let x = b;` 推断为 `Bool`。普通函数 `IsTrue: Bool -> Type@<0>` 在返回位置使用同一条解释，可作为整个类型族传给 `Refined[Bool, IsTrue]`。见[默认匹配](#s-default-match)、[解释规则](#s-interpretation)与[标准库定义](stdlib/builtin.sp)。
+条件采用主语的默认匹配，类型位置独立选择解释。标准库的 `Bool` 声明 `as Type@<0> = when (self);`。给定 `b: Bool`，注解 `h: b` 展开为 `h: when (b)`，`List[false]` 的元素类型归约为 `Empty`。进入类型的布尔表达式本身也须纯且可证明终止。无注解的 `let x = b;` 推断为 `Bool`。需要传递整个证据族时可以写 `Refined[Bool, b => when (b)]`。见[默认匹配](#s-default-match)、[解释规则](#s-interpretation)与[标准库定义](stdlib/builtin.sp)。
 
 ```text
 when (C₁, …, Cₙ) ≡ if C₁, …, Cₙ { builtin.Unit } else { builtin.Empty } : Type@<0>

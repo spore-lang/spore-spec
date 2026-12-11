@@ -29,28 +29,19 @@ function find(node, kind) {
 }
 const textOf = (source, node) => Buffer.from(source).subarray(node.start, node.end).toString();
 const builtin = read("stdlib/builtin.sp");
-const builtinTree = parse(builtin).sourceTree();
-const builtinTypes = builtinTree.children.map((item) => find(item, "TypeDecl")).filter(Boolean);
+const builtinTypes = parse(builtin)
+  .sourceTree()
+  .children.map((item) => find(item, "TypeDecl"))
+  .filter(Boolean);
 const builtinType = (name) =>
   builtinTypes.find((item) =>
     find(item, "TypeBinder").children.some((part) => part.kind === "ident" && part.text === name),
   );
 const bool = builtinType("Bool");
 
-test("Bool in a type position and the IsTrue family select the same evidence", () => {
-  const isTrue = builtinTree.children.find((item) => {
-    const fn = find(item, "FnDecl");
-    return fn && find(fn, "ident").text === "IsTrue";
-  });
-  assert.deepEqual(
-    isTrue.children[0].children.map((token) => token.kind),
-    ["pubKw"],
-  );
-  const value = find(isTrue, "BlockExpr").children[1];
-  assert.equal(textOf(builtin, find(isTrue, "DeclaredParam")), "b: Bool");
-  assert.equal(textOf(builtin, value), "b");
-  assert.equal(textOf(builtin, find(isTrue, "ResultAnnotation").children[1]), "Type@<0>");
-
+test("Bool in a type position selects its default-match evidence", () => {
+  const fn = parse("fn keep(b: Bool, h: b) -> b { h }").sourceTree();
+  const value = find(fn, "ResultAnnotation").children[1];
   const rule = find(bool, "AsDecl");
   assert.equal(textOf(builtin, rule.children[1]), "Type@<0>");
   const small = { kind: "Universe", level: 0 };

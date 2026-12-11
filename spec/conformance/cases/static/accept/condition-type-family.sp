@@ -6,7 +6,7 @@ type Switch {
     pub method evidence_type() -> Type@<0> { when (self.enabled) }
 }
 
-fn witness(s: Switch, h: s.evidence_type()) -> IsTrue(s.enabled) { h }
+fn witness(s: Switch, h: s.evidence_type()) -> s.enabled { h }
 fn choose(s: Switch, x: s, use: when (s) -> s) -> s {
     if h: s { use(h) } else { x }
 }
@@ -19,5 +19,5 @@ fn id[A: Type](x: A) -> A { x }
 static inferred = id(false);
 static flag: Bool = inferred;
 
-static TrueBool = Refined[Bool, IsTrue];
+static TrueBool = Refined[Bool, b => when (b)];
 static yes: TrueBool = TrueBool { value: true, valid: () };

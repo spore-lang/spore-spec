@@ -34,6 +34,7 @@ pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
     }
 }
 
+## 在类型位置，`true` 的证据可写作 `()`，`false` 的证据类型归约为 `Empty`。
 pub type Bool {
     cases { pub case False; pub case True; }
     match Bool.True {};
@@ -41,8 +42,6 @@ pub type Bool {
 }
 pub static false: Bool = Bool.False {};
 pub static true: Bool = Bool.True {};
-## 将布尔值视为证据类型。真时的证据写作 `()`，假时归约为 `Empty`。可将整个类型族传给 `Refined[Bool, IsTrue]`。
-pub fn IsTrue(b: Bool) -> Type@<0> { b }
 
 pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
     match b { Bool.False {} => at_false, Bool.True {} => at_true }

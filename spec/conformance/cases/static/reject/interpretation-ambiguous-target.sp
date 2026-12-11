@@ -1,7 +1,9 @@
-type Pair[A: Type, B: Type] {
+type Triple[A: Type, B: Type, C: Type] {
     pub field left: A;
-    pub field right: B;
+    pub field middle: B;
+    pub field right: C;
     as A = self.left;
-    as B = self.right;
+    as B = self.middle;
+    as C = self.right;
 }
-fn ambiguous(p: Pair[Int, Int]) -> Int { p }
+fn ambiguous[B: Type](p: Triple[Int, B, Int]) -> Int { p }

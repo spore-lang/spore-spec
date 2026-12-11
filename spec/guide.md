@@ -294,11 +294,10 @@ fn is_slash(b: Byte) -> Bool {
 
 比较 `x >= 0` 返回 `Bool`。在参数类型的位置，`lower: x >= 0` 展开为 `lower: when (x >= 0)`，接收关于已有整数 x 的证据。写成 `Int when (self >= 0, self < 256)` 则把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
 
-要复用一个前置条件，可以写返回类型的普通函数。下面的 `Ordered(lo, hi)` 展开为 `when (lo <= hi)`，正好是成功分支中 h 的类型。
+下面的 `span` 在成功分支得到 `lo <= hi` 的证据，可以直接传给 `require_ordered`。
 
 ```spore
-fn Ordered(lo: Int, hi: Int) -> Type@<0> { when (lo <= hi) }
-fn require_ordered(lo: Int, hi: Int, ok: Ordered(lo, hi)) -> Int { hi - lo }
+fn require_ordered(lo: Int, hi: Int, ok: lo <= hi) -> Int { hi - lo }
 fn span(lo: Int, hi: Int) -> Int {
     if h: lo <= hi { require_ordered(lo, hi, h) } else { 0 }
 }

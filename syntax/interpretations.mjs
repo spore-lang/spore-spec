@@ -29,21 +29,26 @@ export function lowerInterpretation(subject, demand, facts) {
   if (!type) fail(subject, "E_AS_UNKNOWN", "missing static type");
   if (matches(type, demand)) return subject;
 
-  const candidates = interpretations(type.declaration ?? type, facts).filter((rule) => {
+  let selected;
+  let unresolved;
+  for (const rule of interpretations(type.declaration ?? type, facts)) {
     const target = targets?.get(rule);
-    if (!target) fail(rule, "E_AS_UNKNOWN", "unresolved interpretation target");
-    return matches(target, demand);
-  });
+    if (!target) {
+      unresolved ??= rule;
+    } else if (matches(target, demand)) {
+      if (selected) fail(subject, "E_AS_AMBIGUOUS", "more than one interpretation applies");
+      selected = rule;
+    }
+  }
 
-  if (candidates.length > 1)
-    fail(subject, "E_AS_AMBIGUOUS", "more than one interpretation applies");
-  const [selected] = candidates;
-  const hasSubtypeConversion = coercion?.type === demand;
+  // A selected rule fixes the target even when the use asked only for a shape.
+  if (selected && coercion?.type === targets.get(selected))
+    fail(subject, "E_AS_CONFLICT", "a subtype conversion also applies");
+  if (unresolved) fail(unresolved, "E_AS_UNKNOWN", "unresolved interpretation target");
   if (!selected) {
-    if (hasSubtypeConversion) return coercion;
+    if (coercion?.type === demand) return coercion;
     fail(subject, "E_AS_MISSING", "no direct interpretation matches");
   }
-  if (hasSubtypeConversion) fail(subject, "E_AS_CONFLICT", "a subtype conversion also applies");
 
   return {
     kind: "Let",
