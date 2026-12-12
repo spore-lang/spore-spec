@@ -1,0 +1,11 @@
+rules = ["S-erasure", "D-erasure", "S-effects", "S-handler", "D-app", "D-handler"]
+
+[[binding]]
+name = "aborted"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "order"
+type = "Int"
+value = "21"

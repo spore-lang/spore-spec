@@ -1,0 +1,1 @@
+rules = ["S-erasure", "S-equality", "S-eq-refl", "S-id"]
