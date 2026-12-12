@@ -9,6 +9,7 @@ from pathlib import Path
 
 from spore_spec.catalog import inspect_cases
 from spore_spec.documentation import read_reference
+from spore_spec.localization import Library
 from spore_spec.models import CaseSpec, VerdictStatus
 from spore_spec.ohm import OhmError, OhmResult, ParseMode, parse_batch
 
@@ -87,7 +88,17 @@ def iter_header_items(sources: list[tuple[Path, str]]) -> Iterator[CheckItem]:
 
 
 def iter_stdlib_items(paths: list[Path], cases: list[CaseSpec]) -> Iterator[CheckItem]:
-    _, problems = read_reference(paths, cases)
+    ref, problems = read_reference(paths, cases)
+    if paths and not problems:
+        library = Library(ref, paths[0].parent)
+        for language, catalog in library.catalogs.items():
+            errors = catalog.errors + [
+                f"{key}: {row.reason}"
+                for key, row in catalog.records.items()
+                if row.status == "invalid"
+            ]
+            if errors:
+                problems.setdefault(paths[0], []).extend(f"{language}: {err}" for err in errors)
     for path in paths:
         if path in problems:
             yield CheckItem(path.name, "fail", "\n".join(problems[path]), "documentation")

@@ -1,5 +1,6 @@
 format = 1
 source_language = "en"
+translations = ["zh-Hans"]
 
 [groups.basic]
 title = "Basic types"
