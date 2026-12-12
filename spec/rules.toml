@@ -404,6 +404,16 @@ layer = "dynamic"
 status = "documented"
 
 [[rule]]
+id = "D-os-path"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-os-result"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
 id = "S-interpretation"
 layer = "static"
 status = "documented"

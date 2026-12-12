@@ -105,7 +105,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-primitive
 
-`primitive fn` 与 `primitive static` 沿用带来源修饰符的签名和可见性写法。`Type`／`Type@<u>` 是语言内建的宇宙形成构造（词法上不作硬关键字），`(:)` 是内建零元组类型，`builtin.Unit` 直接作为 `(:)` 的透明别名，不再使用 `primitive static` 声明。`builtin` 仅用 `pub primitive fn` 声明 `transport`、`transport_refl`、`Path.inductor` 与 `Path.inductor_refl`；`Subsingleton`、`UniquePath`、`squash`、`compose`、`funext`、`symm` 等操作均为带定义体的普通 `pub static`／`pub fn`。语法树保留来源、限定名和签名种类。静态检查再核对声明是否归属标准库的 `builtin` 模块，以及签名是否匹配理论登记项。[G-axiom](#g-axiom)、[S-primitive](semantics.md#s-primitive) 和[标准库源码](stdlib/README.md#路径与相等)
+`primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性、限定名和签名形式。语法树保留来源修饰符与签名种类。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#路径与相等)。
 
 ## G-parameter-constraints
 

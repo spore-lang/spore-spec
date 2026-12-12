@@ -12,7 +12,7 @@
 | [Ohm 文法](grammar/spore.ohm) | 一段源码是否被完整识别？ | 具体语法接受与拒绝；文法名 `Spore`，入口 `Module` |
 | [结构维度](dimensions.md) | 维度、边界绑定与多维应用如何组合？ | 结构参数、固定边界形状、部分应用与计算契约 |
 | [语义](semantics.md) | 声明与表达式意味着什么？ | 静态合法性、动态行为、跨层性质 |
-| [标准库](stdlib/README.md) | 一个模块导出哪些声明，哪些有源码定义？ | `builtin.sp` 和 `os.sp` 的公开接口、定义与宿主义务 |
+| [标准库](stdlib/README.md) | 一个模块导出哪些声明，哪些有源码定义？ | [builtin](stdlib/builtin.md) 与 [os](stdlib/os.md) 的公开接口、源码定义与宿主义务 |
 | [符合性](conformance.md) | 什么结果算符合规范？ | 要求强度、允许差异、选择点和覆盖边界 |
 | [规则登记表](rules.toml) | 某条规则属于哪一层，状态是什么？ | 稳定规则 ID、所属层和状态；不重复规则正文 |
 

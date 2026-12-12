@@ -11,7 +11,7 @@
 | [evidence/](evidence/) | 与预期一致的观察记录 |
 | [progress/](progress/) | 各实现对设计示例的四层进度基线 |
 
-`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头和示例语法。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
+`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头和示例语法。`stdlib` 组用同一文法识别标准库的 `builtin.sp` 与 `os.sp`。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
 
 ## 声明头检查
 

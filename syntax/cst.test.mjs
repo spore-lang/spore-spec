@@ -93,8 +93,8 @@ function moduleBindings(tree) {
   const declarations = new Map();
   const imports = new Map();
   for (const item of tree.c) {
-    const parts = nodes(item);
     const declaration = item.c[0];
+    const parts = nodes(declaration);
     if (declaration.n === "ImportDecl") {
       const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
       const visibility = declaration.c.find((node) => node.n === "Visibility");
@@ -112,7 +112,7 @@ function moduleBindings(tree) {
   return { declarations, imports };
 }
 
-test("standard library modules own their primitives and expose builtin path declarations", () => {
+test("standard library modules own their primitives and expose builtin declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
     "builtin.sp": ["Path.inductor", "Path.inductor_refl", "transport", "transport_refl"],
@@ -139,9 +139,17 @@ test("standard library modules own their primitives and expose builtin path decl
     "Empty",
     "Empty.inductor",
     "Refined",
+    "Either",
     "Either.inductor",
+    "Bool",
     "Bool.inductor",
+    "false",
+    "true",
+    "Nat",
     "Nat.inductor",
+    "List",
+    "List.inductor",
+    "W",
     "W.inductor",
     "Path",
     "refl",
@@ -157,8 +165,11 @@ test("standard library modules own their primitives and expose builtin path decl
     "Path.inductor",
     "Path.inductor_refl",
   ]) {
-    assert.ok(
-      root.declarations.get(name).some((node) => node.n === "pubKw"),
+    const declaration = root.declarations.get(name)?.[0];
+    const visibility = declaration?.c.find((node) => node.n === "Visibility");
+    assert.deepEqual(
+      visibility?.c.map((token) => token.n),
+      ["pubKw"],
       name,
     );
   }

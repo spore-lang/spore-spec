@@ -40,7 +40,7 @@
 
 列表字面量构造标准库的有限、有序归纳族 `List[A]`。其参数 `A` 是元素类型；`Empty` 是无字段分支，`Item` 有 `value: A` 与 `rest: List[A]` 两个公开字段。这个严格正归纳定义使用普通 MLTT 类型形成、构造与消去规则，不增加内核原语。字面量的类型总是 `List[A]`，包括空列表和单元素列表，不暴露某个分支类型作为推断结果。
 
-标准库／预导入供应同一个确定的 `List` 声明，编译装配固定其名义身份与两个构造器。以下展开式中的 `List` 指该声明，不重新按字面量所在作用域查找同名类型。局部同名 `type List` 不截获字面量；指向标准 `List` 的透明别名保留身份。仅有同名分支、相同字段或同样的拼写不足以替代标准声明。标准库包、导入入口及实现绑定仍须供应，缺失时不能临时创建同名类型冒充。
+预加载的 `List` 与显式导入后的 `builtin.List` 指向 [builtin.sp](stdlib/builtin.sp) 中的同一声明。列表字面量的展开固定引用该声明的两个构造器。透明别名保留其名义身份；局部定义的同名类型即使具有相同的分支与字段，也不能截获字面量。
 
 类型检查先为整段列表建立一个共同的元素类型约束：
 
@@ -328,7 +328,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin`（保留单数拼写，不改名 `builtins`）和 `os`。`builtin` 直接声明 MLTT 基础、`Refined` 与立方路径操作。
 
-不写 `import` 时，每个模块的外层默认作用域都自动预加载标准库 `builtin` 的公开名字（包括 `Unit`、`Empty`、`Refined`、`Either`、`Bool`、`false`、`true`、`Nat`、`W`、`Path`、`refl`、`Subsingleton`、`UniquePath`、`squash`、`symm`、`congr_arg`、`funext`、`transport`、`transport_refl`、`compose`），以及预设基础类型 `Int`、`Str`、`List` 和内建宇宙 `Type`。因此裸名如 `Path`、`refl`、`Bool`、`true`、`false`、`Refined` 可直接使用，无需手写导入。预加载的 `Path` 可直接选取 `Path.inductor` 和 `Path.inductor_refl`。
+每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字，以及预设类型 `Int`、`Str` 与内建宇宙 `Type`。因此裸名如 `List`、`Path`、`refl`、`Bool` 和 `Refined` 都可直接使用。
 
 模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Path` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `[]` 指向标准 `List`、`a ~= b` 指向 `builtin.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。
 
@@ -515,7 +515,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-builtin-mltt
 
-对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。构造与消去检查完整的依赖替换。空类型、单元、二元和、布尔、自然数与良基树各自的动机可以进入独立层级的 `Type`。严格正的 W 构造子给出标签及其按标签索引的直接子树。对 W 作归纳时，每个子树有自己的归纳假设。全语言统一采用 `Path` 表达 `Type` 中的同一性，不再设置独立的 `Prop` 相等族。[类型、构造与消去器](stdlib/README.md#mltt-基础)
+对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的 W 构造子给出标签及其按标签索引的直接子树。对 W 作归纳时，每个子树有自己的归纳假设。全语言统一采用 `Path` 表达 `Type` 中的同一性，不再设置独立的 `Prop` 相等族。[类型、构造与消去器](stdlib/builtin.md#mltt-基础)
 
 #### S-path
 
@@ -596,7 +596,7 @@ A when C = builtin.Refined@<u, 0>[A, self => Holds(C)]       : Type@<u>
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.Path.inductor` 在反身情形由 `builtin.Path.inductor_refl` 给出路径证明，不把该计算升级为定义归约。[逐项计算规则](stdlib/README.md#mltt-基础)
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.inductor` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.Path.inductor` 在反身情形由 `builtin.Path.inductor_refl` 给出路径证明，不把该计算升级为定义归约。[逐项计算规则](stdlib/builtin.md#mltt-基础)
 
 ### D-lit
 

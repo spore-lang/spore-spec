@@ -1,0 +1,36 @@
+rules = ["D-os-path", "S-list-literals", "S-refinement-intro", "S-refinement-pattern", "D-builtin-mltt", "D-nat-match"]
+
+[[binding]]
+name = "root"
+type = "List[Int]"
+value = "List[Int].Item { value: 47, rest: List[Int].Item { value: 97, rest: List[Int].Empty {} } }"
+
+[[binding]]
+name = "missing_slash"
+type = "List[Int]"
+value = "List[Int].Item { value: 47, rest: List[Int].Item { value: 97, rest: List[Int].Item { value: 47, rest: List[Int].Item { value: 98, rest: List[Int].Empty {} } } } }"
+
+[[binding]]
+name = "empty_relative"
+type = "List[Int]"
+value = "List[Int].Item { value: 47, rest: List[Int].Item { value: 97, rest: List[Int].Empty {} } }"
+
+[[binding]]
+name = "raw"
+type = "List[Int]"
+value = "List[Int].Item { value: 47, rest: List[Int].Item { value: 255, rest: List[Int].Item { value: 47, rest: List[Int].Item { value: 47, rest: List[Int].Item { value: 46, rest: List[Int].Item { value: 46, rest: List[Int].Item { value: 47, rest: List[Int].Item { value: 0, rest: List[Int].Empty {} } } } } } } } }"
+
+[[binding]]
+name = "empty_absolute"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "slash_absolute"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "byte_relative"
+type = "Bool"
+value = "false"
