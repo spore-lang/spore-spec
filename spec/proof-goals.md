@@ -4,9 +4,11 @@
 
 ## 相等与归约
 
+- 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, refl) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
+- 第二阶段核验 `cubical.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `cubical.Id` 在维度上下文中的 Kan 结构。验证 `cubical` 迁回 `builtin` 后第一阶段的类型判断和定义等式仍成立，并核验 `cubical.id_to_path` 与 `cubical.path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
 - 证明定义相等在 beta、定义展开、字段投影、模式匹配与结构递归下保持类型，并给出记录／元组 eta 的适用条件。[S-eq-refl](semantics.md#s-eq-refl)
 - 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留可观察分支与全部独立字段，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)
-- 核验 `transport_refl` 和 `Path.inductor_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，尤其是沿两条不同路径对齐依赖字段的情形。[S-path](semantics.md#s-path)
+- 核验 `path_transport_refl` 和 `Path.inductor_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，分别验证沿 `Id` 与 `Path` 对齐依赖字段的情形。[S-path](semantics.md#s-path)
 - 为返回 self、相互调用及递归对象的函数 field 给出良定义的相等模型；不能以循环比较闭包中的接收者作为算法，也不预设所有函数或对象具有可判定相等。
 
 ## 归纳、终止与索引
@@ -23,14 +25,14 @@
 ## 证明与运行时边界
 
 - 追踪证明对显式公设的依赖，并验证独立内核能拒绝错误证据、缺失成员和未解洞。[S-axiom](semantics.md#s-axiom)
-- 核验 `builtin.funext` 的维度抽象在两个端点分别给出所比较的函数，检查其推导所用的假设。[S-path](semantics.md#s-path)
+- 核验第二阶段 `cubical.function_path_from_pointwise` 的两个端点与无公设定理 `cubical.funext`。第一阶段须追踪使用过渡期公设 `builtin.funext` 产生的依赖，并保证迁回 `cubical` 后可直接切换为定理实现。[S-path](semantics.md#s-path)
 - 验证单一分层宇宙的形成、闭包、非累积约束和 `fhcom` 计算。擦除机制选定后，还须证明擦除保持可观察结果。[S-universe](semantics.md#s-universe)
 - 区分可用于类型计算和证明的全函数与可能失败的运行程序；除零、未完成程序和不终止行为不能成为任意类型的证据。
 
 ## 子类型、方法与路径
 
 - 把定义头关系展开成 `coerce_{S <: T}`，并核验记录投影及派生值补入父 field 的定义级复合与归纳容器 coercion 的命题级复合。父视图不恢复隐藏源类型。
-- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、property、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Path`、记录和递归归纳容器。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
+- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、property、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Id`、第二阶段的 `cubical.Path`、记录和递归归纳容器。明确区分第一阶段 `Id`（经 `congr_arg` 仅具命题级复合，同递归归纳容器）与第二阶段具备原语 `ap_id` 时的定义级复合。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
 - 形式化 method 到函数值 property、派生成员到关联函数的展开，包括 `Self` 上界。核验成员特化对依赖字段的代入、纯性、终止性与路径合同性，覆盖经父视图转换产生的间接递归。
 - 默认证明 field 按最终字段实现核验，不成为公设。归纳类型上的重建等式只依赖分支和 field，不依赖方法槽。
 

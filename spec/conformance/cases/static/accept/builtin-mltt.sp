@@ -4,7 +4,7 @@ fn@<u, v> apply_pi[A: Type@<u>, B: A -> Type@<v>](f: (x: A) -> B(x), a: A) -> B(
 
 fn@<u, v> rebuild_pair[A: Type@<u>, B: A -> Type@<v>](
     s: (x: A, : B(x))
-) -> builtin.Path[(x: A, : B(x)), (s.0, s.1), s] {
+) -> builtin.Id[(x: A, : B(x)), (s.0, s.1), s] {
     builtin.refl[(x: A, : B(x)), s]
 }
 
@@ -16,16 +16,32 @@ static one: builtin.Nat = builtin.Nat.Succ { previous: builtin.Nat.Zero {} };
 static rebuilt: builtin.Nat = builtin.Nat.inductor(
     n => builtin.Nat, builtin.Nat.Zero {}, (n, k) => builtin.Nat.Succ { previous: k }, one
 );
-static succ_beta: builtin.Path[builtin.Nat, rebuilt, one] = builtin.refl[builtin.Nat, one];
+static succ_beta: builtin.Id[builtin.Nat, rebuilt, one] = builtin.refl[builtin.Nat, one];
 
-fn@<u, v> apply_path_inductor[A: Type@<u>, a: A, b: A](
-    C: (x: A, q: builtin.Path[A, a, x]) -> Type@<v>,
-    base: C(a, builtin.refl[A, a]), p: builtin.Path[A, a, b]
-) -> C(b, p) { builtin.Path.inductor(C, base, p) }
+fn@<u, v> apply_id_inductor[A: Type@<u>, a: A, b: A](
+    C: (x: A, q: builtin.Id[A, a, x]) -> Type@<v>,
+    base: C(a, builtin.refl[A, a]), p: builtin.Id[A, a, b]
+) -> C(b, p) { builtin.Id.inductor(C, base, p) }
 
-fn@<u, v> path_inductor_at_refl[A: Type@<u>, a: A](
-    C: (x: A, q: builtin.Path[A, a, x]) -> Type@<v>,
+fn@<u, v> id_inductor_at_refl[A: Type@<u>, a: A](
+    C: (x: A, q: builtin.Id[A, a, x]) -> Type@<v>,
     base: C(a, builtin.refl[A, a])
-) -> builtin.Path[C(a, builtin.refl[A, a]), builtin.Path.inductor[A, a, a](C, base, builtin.refl[A, a]), base] {
-    builtin.Path.inductor_refl[A, a](C, base)
+) -> builtin.Id[C(a, builtin.refl[A, a]), builtin.Id.inductor[A, a, a](C, base, builtin.refl[A, a]), base] {
+    refl
+}
+
+fn@<u, v> transport_at_refl[A: Type@<u>, a: A](F: A -> Type@<v>, v: F(a)) -> (
+    builtin.transport[A, a, a](F, builtin.refl[A, a], v) ~= v
+) { builtin.refl[F(a), v] }
+
+fn@<u> squash_ids[A: Type@<u>, a: A, b: A](
+    unique_a: builtin.UniqueId[A], p: a ~= b, q: a ~= b
+) -> (p ~= q) {
+    builtin.squash[A, a, b](unique_a, p, q)
+}
+
+fn@<u, v> extensional_id[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](h: (x: A) -> (f(x) ~= g(x))) -> (f ~= g) {
+    builtin.funext[A, B, f, g](h)
 }

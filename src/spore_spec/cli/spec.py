@@ -40,7 +40,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
         for spec in specs
         if spec.layer == "static" and "S-where" in spec.rules
     ]
-    stdlib = [ROOT / "spec/stdlib" / name for name in ("builtin.sp", "os.sp")]
+    stdlib = [ROOT / "spec/stdlib" / name for name in ("builtin.sp", "cubical.sp", "os.sp")]
     sources = example_files(examples) if examples is not None else []
     guide = guide_sources(ROOT / "spec/guide.md")
     total = len(shape) + len(specs) + len(headers) + len(stdlib) + len(sources) + len(guide)

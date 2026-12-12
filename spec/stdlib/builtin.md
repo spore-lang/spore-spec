@@ -11,7 +11,7 @@
 | `Bool`、`Nat` 均在 `Type@<0>` | Bool 的两支给出 `false`、`true`。Nat 用 `Zero` 和 `Succ` | `Bool.inductor` 分别返回两端的证明或值。`Nat.inductor(C, z, s, Zero)` 给出 `z`，在 `Succ(k)` 上给出 `s(k, Nat.inductor(C, z, s, k))`。 |
 | `List[A] : Type@<u>`，其中 `A : Type@<u>` | `Empty {}` 与 `Item { value: x, rest: xs }` | `List.inductor(C, e, step, [])` 得到 `e`。在 `Item` 上把首项、原尾部及尾部的归纳结果传给 `step`。 |
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.inductor(C, step, Sup(a, f))` 给出 `step(a, f, i => W.inductor(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
-| `Path[A, a, b] : Type@<u>` 承担全语言唯一的同一性 | `builtin.refl[A, a]` 是常值路径，一般路径由满足端点的维度抽象给出 | `builtin.Path.inductor(C, base, p) : C(b, p)`。`builtin.Path.inductor_refl(C, base)` 给出从 `Path.inductor(C, base, refl)` 到 `base` 的路径。同端点路径的唯一性要求 `builtin.UniquePath[A]` 并由 `builtin.squash` 给出路径，不进入定义相等。 |
+| `Id[A, a, b] : Type@<u>`，其中 `a, b: A` | `refl[A, a]: Id[A, a, a]` | `Id.inductor(C, d, p): C(b, p)`，`Id.inductor(C, d, refl) ≡ d`。 |
 
 消去器的动机 `C` 可以依赖被消去的值，其宇宙层级单独量化。表中的 `Succ(k)` 和 `Sup(a, f)` 简写对应源码里的具名字段构造。`Bool` 在声明中指定默认模式 `Bool.True {}`，`true` 与 `false` 都是库定义。[宇宙](../semantics.md#s-universe)、[归纳类型](../semantics.md#s-inductive)与[默认匹配](../semantics.md#s-default-match)
 
@@ -19,15 +19,10 @@
 
 `Refined[A, P]` 通过 `value` 和 `valid` 分别保存基础值与类型为 `P(value)` 的证据。证据也可以是程序读取的普通数据。[精化与引入](../semantics.md#s-refinement)
 
-## 路径与相等
+## 同一类型与相等
 
-| 操作 | 定义或计算契约 |
-| --- | --- |
-| `Path`、`refl` | `Path[A, a, b]` 是带端点边界的维度函数，`refl[A, a]` 是取常值 `a` 的路径。 |
-| `congr_arg`、`funext` | 前者沿函数映射一条路径，后者将逐点路径组成依赖函数之间的路径。两者均有维度抽象定义。 |
-| `symm`、`compose` | `symm` 沿给定路径运输常值路径，`compose(p, q)` 在族 `x => Path[A, a, x]` 中沿 `q` 运输 `p`。 |
-| `Subsingleton`、`UniquePath`、`squash` | `Subsingleton[A]` 连接 A 的任意两项。`UniquePath[A]` 连接同端点的任意两条路径，`squash` 将这份证据应用于具体的 `p` 与 `q`。 |
-| `transport`、`Path.inductor` | 理论原语。`transport` 沿路径在给定类型族中运输值，`Path.inductor` 的动机还可依赖路径本身。 |
-| `transport_refl`、`Path.inductor_refl` | 理论原语。分别给出反身路径上计算结果与起点值之间的路径。需要这两条计算律的程序显式使用对应证明。 |
+`builtin` 的相等接口按第一阶段的内涵 MLTT 设计，不预加载立方路径名字。`Id` 和 `refl` 是原语值，`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。对于任意动机 C 和基例 d，`Id.inductor(C, d, refl) ≡ d` 是定义等式，因此 `refl` 就能证明 `Id.inductor(C, d, refl) ~= d`。`a ~= b` 固定形成 `builtin.Id[A, a, b]`，作为全语言日常编程与契约的主相等类型。[同一类型](../semantics.md#s-id)
 
-原语的签名以源码为准，内核的 Cartesian Kan 契约及路径的判等边界见 [S-primitive](../semantics.md#s-primitive)、[S-path](../semantics.md#s-path) 与[结构维度](../dimensions.md)。
+`transport(F, p, v)` 以 `(x, _) => F(x)` 为动机使用 `Id.inductor`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `refl` 足以证明 `transport(F, refl, v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `UniqueId[A]` 后，`squash(unique, p, q)` 构造 `p ~= q`。
+
+第一阶段以显式公设 `pub axiom fn funext` 提供函数外延性，避免依赖立方内核。第二阶段将 [cubical 模块](cubical.md)迁回 `builtin` 后，`Id` 升级为具备 Kan 结构的立方内核表示，`funext` 保持同一签名并无缝替换为由 `Path` 推导的普通定理。[cubical 接口](cubical.md)与[公设规则](../semantics.md#s-axiom)

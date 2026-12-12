@@ -61,6 +61,7 @@ def test_spec_check_rejects_invalid_shipped_module(tmp_path, monkeypatch) -> Non
     stdlib = tmp_path / "spec/stdlib"
     stdlib.mkdir(parents=True)
     (stdlib / "builtin.sp").write_text("type Bool;\n")
+    (stdlib / "cubical.sp").write_text("static ok = 1;\n")
     (stdlib / "os.sp").write_text("type Path {\n")
     result = runner.invoke(spec_app, ["check"])
     assert result.exit_code == 1, result.output

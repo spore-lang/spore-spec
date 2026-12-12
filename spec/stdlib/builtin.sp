@@ -102,58 +102,49 @@ pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
     }
 }
 
-pub static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
-    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
+# 第一阶段的同一类型（纯内涵 MLTT）。
+# 第二阶段将 cubical 模块迁回 builtin 后，此处 Id 升级为立方内核表示，
+# funext 保持同一签名并替换为由 Path 推导的普通定理。
+pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
+pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
+pub primitive fn@<u, v> Id.inductor[A: Type@<u>, a: A, b: A](
+    motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
+    base: motive(a, refl[A, a]), proof: Id[A, a, b]
+) -> motive(b, proof);
 
-pub static@<u> refl: [A: Type@<u>, a: A] -> Path[A, a, a] =
-    [A, a] => @_ => a;
-
-# 截断留在库里：证据不进入定义相等，宇宙也不必是集合。
-pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Path[A, a, b];
-pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Subsingleton[Path[A, a, b]];
-
-pub fn@<u> squash[A: Type@<u>, a: A, b: A](
-    unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
-) -> Path[Path[A, a, b], p, q] {
-    unique(a, b)(p, q)
+pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
+) -> F(b) {
+    Id.inductor[A, a, b]((x, _) => F(x), value, p)
 }
 
-# 维度没有对径。反转是把常值路径沿 p 运到另一端。
-pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
-    transport[A, a, b](x => Path[A, x, a], p, refl[A, a])
+pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a) {
+    transport[A, a, b](x => x ~= a, p, refl[A, a])
+}
+
+pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c) {
+    transport[A, b, c](x => a ~= x, q, p)
 }
 
 pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
-    f: A -> B, p: Path[A, a, b]
-) -> Path[B, f(a), f(b)] { @i => f(p@i) }
-
-pub fn@<u, v> funext[A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)](
-    h: (x: A) -> Path[B(x), f(x), g(x)]
-) -> Path[(x: A) -> B(x), f, g] {
-    @i => (x: A) => h(x)@i
+    f: A -> B, p: a ~= b
+) -> (f(a) ~= f(b)) {
+    transport[A, a, b](x => f(a) ~= f(x), p, refl[B, f(a)])
 }
 
-# 表面不提供任意端点 coe。transport、transport_refl、Path.inductor 与 Path.inductor_refl 是 coe、hcom 与 fhcom 须实现的契约。
-pub primitive fn@<u, v> transport[A: Type@<u>, a: A, b: A](
-    F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
-) -> F(b);
+pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
+    [A] => (a: A, b: A) -> (a ~= b);
 
-pub primitive fn@<u, v> transport_refl[A: Type@<u>, a: A](
-    F: A -> Type@<v>, value: F(a)
-) -> Path[F(a), transport[A, a, a](F, refl[A, a], value), value];
+pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
+    [A] => (a: A, b: A) -> Subsingleton[a ~= b];
 
-pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
-    p: Path[A, a, b], q: Path[A, b, c]
-) -> Path[A, a, c] {
-    transport[A, b, c](x => Path[A, a, x], q, p)
+pub fn@<u> squash[A: Type@<u>, a: A, b: A](
+    unique: UniqueId[A], p: a ~= b, q: a ~= b
+) -> (p ~= q) {
+    unique(a, b)(p, q)
 }
 
-pub primitive fn@<u, v> Path.inductor[A: Type@<u>, a: A, b: A](
-    C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a]), p: Path[A, a, b]
-) -> C(b, p);
-
-pub primitive fn@<u, v> Path.inductor_refl[A: Type@<u>, a: A](
-    C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a])
-) -> Path[C(a, refl[A, a]), Path.inductor[A, a, a](C, base, refl[A, a]), base];
+# 第一阶段以公设提供函数外延性；第二阶段迁回 cubical 后保持签名不变并改为定理。
+pub axiom fn@<u, v> funext[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
