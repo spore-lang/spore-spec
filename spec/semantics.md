@@ -203,9 +203,18 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 | --- | --- | --- |
 | `field x: T;` 或 `field x: T = d;` | 投影当前实例的 x，函数值不额外绑定 self | 是，默认值只允许省略实参 |
 | `property x: T = b;` | 将完整接收者绑定到 self 后求 b | 否 |
-| `method f(x: A) -> B { b }` | 绑定接收者，得到函数 `(x: A) => b` | 否 |
+| `method f(x: A) -> B = b;` | 绑定接收者，得到函数 `(x: A) => b` | 否 |
 
-`property` 和 `method` 统称派生成员。`method f(x: A) -> B { b }` 在实例侧展开为 `property f: (x: A) -> B = (x: A) => { b };`。保留层级、隐式参数、参数分组、依赖结果、可见性与递归绑定。函数值也可直接用 property 定义。`method f() -> B { b }` 给出 `() -> B`，不能代替要求 B 的 field。`e.f` 取得绑定函数，`e.f()` 才执行零参方法体。
+`property` 和 `method` 统称派生成员。`method f(x: A) -> B = b;` 在实例侧展开为 `property f: (x: A) -> B = (x: A) => b;`。若方法体为结果块，整个块作为 lambda 的主体。展开保留层级、参数分组、依赖结果、可见性与递归绑定。`method f() -> B = b;` 给出 `() -> B`，不能代替要求 B 的 field。`e.f` 取得绑定函数，`e.f()` 才执行零参方法体。
+
+方法名后的隐式参数组在展开时绑定于函数类型和对应的 lambda。例如以下两种声明各自给出同一个绑定函数。
+
+```text
+method map[B](f: A -> B) -> Option[B] = Option.monad.map(f)(self);
+property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(self);
+```
+
+两种声明都允许取出 `sample.map`、用 `sample.map(f)` 推断 B 或用 `sample.map[Int](f)` 补传 B。检查 property 的定义体时，期望的隐式函数类型允许省略外层 `[B] =>`。[隐式参数与推断](#s-generic-inference)
 
 派生成员可直接声明，也可特化继承的 field。两者都在定义处固定。定义在 T 上的派生成员展开为带隐式接收者的关联函数，签名不含 `Self` 时接收者类型是 T，继承使用时先取得 T 视图。签名使用 `Self` 时，按 [S-open-self](#s-open-self) 以 `[Self <: T](self: Self, ...)` 检查。继承保留原声明身份与词法绑定，不在子类型中重新解析定义体。
 
@@ -340,7 +349,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 `property` 必须有类型和定义体，`method` 必须有方法体。先确定独立 field 与分支，再在声明处的词法作用域中检查派生定义。此处 `self` 指向完整实例。对影响其他字段类型的定义，须先按 [S-member-specialization](#s-member-specialization) 检查依赖，不能假设正在形成的实例已经可用。普通函数 field 不注入 self。
 
-实例证明要求使用普通 field。`field p: P;` 是证据值，`field p: () -> P;` 是零参证据函数。相应的固定证明可写为 `property p: P = proof;` 和 `method p() -> P { proof }`。派生证明可在布局封闭后引用 self，不独立参与对象相等。缺少证据时仍须补齐，不能当作公设。独立证明使用 `fn`／`static`，局部证明使用 `let`。
+实例证明要求使用普通 field。`field p: P;` 是证据值，`field p: () -> P;` 是零参证据函数。相应的固定证明可写为 `property p: P = proof;` 和 `method p() -> P = proof;`。派生证明可在布局封闭后引用 self，不独立参与对象相等。缺少证据时仍须补齐，不能当作公设。独立证明使用 `fn`／`static`，局部证明使用 `let`。
 
 #### S-axiom
 

@@ -70,7 +70,7 @@ type Point {
     pub field x: Int;
     pub field y: Int;
     pub property sum: Int = self.x + self.y;
-    pub method shift(dx: Int) -> Point { Point { x: self.x + dx, y: self.y } }
+    pub method shift(dx: Int) -> Point = Point { x: self.x + dx, y: self.y };
     pub fn origin() -> Point { Point { x: 0, y: 0 } }
 }
 

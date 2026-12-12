@@ -1,0 +1,21 @@
+rules = ["S-member-lookup", "S-generic-inference", "D-record", "D-app"]
+
+[[binding]]
+name = "extracted"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "inferred"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "explicit"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "chained"
+type = "Int"
+value = "82"

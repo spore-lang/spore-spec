@@ -112,16 +112,20 @@ static example = """"
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
 | `property x: T = e;` | 使用完整 self 的固定派生定义 |
-| `method f(x: A) -> B { body }` | 函数值 property 的简写，必须有方法体 |
+| `method f(x: A) -> B = e;` | 函数值 property 的简写，必须有方法体 |
 | `field p[X]: P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
 | `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
 
 `fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。
 
-`property` 是类型和分支的成员声明头中的上下文关键字，其他位置仍可作标识符。`property NameBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。定义体可用结果块，如 `property area: Int = { let w = self.width; w * self.height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
+`property` 是类型和分支的成员声明头中的上下文关键字，其他位置仍可作标识符。`property ValueBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。隐式参数写在冒号右侧的函数类型中，如 `property map: [B] -> (A -> B) -> Option[B] = f => Option.monad.map(f)(self);`。文法拒绝 `property map[B]: ...`。层级参数仍紧跟关键字，如 `property@<u> id: [A: Type@<u>] -> A -> A = a => a;`。
 
-`method` 必须有方法体，写成 `method f(x: A) -> B { expression }` 或 `method f(x: A) -> B = expression;`，返回注解可省略。没有方法体的 `method f() -> B;` 拒绝。实例 field 可以有默认值；证明要求使用普通 field。`field p[X]: P;` 与 `field p[X]: () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
+定义体可用结果块，如 `property area: Int = { let w = self.width; w * self.height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
+
+`method` 的隐式参数组写在名字后。单个表达式可直接写作 `method map[B](f: A -> B) -> Option[B] = Option.monad.map(f)(self);`。方法体也可使用结果块，如 `method twice(x: A) -> A { let y = self.run(x); self.run(y) }`。两种形式都可省略返回注解。没有方法体的 `method f() -> B;` 拒绝。
+
+实例 field 可以有默认值；证明要求使用普通 field。`field p[X]: P;` 与 `field p[X]: () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
 
 `type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
@@ -163,7 +167,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `TypeBinder = LevelParams? ident TypeGenericParams?` 专用于 `type` 与 `case` 声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
 
-`NameBinder = LevelParams? ident GenericParams?` 统一 `fn`、`method`、`property`、`field` 与字段初始化上的可选层级前缀、名称与隐式参数组，不接受 `+`／`-` 变型标记；`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，不在名字后附带 `[...]`。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
+`fn`、`method`、`field` 与字段初始化使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`property`、`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，名字后不能附带 `[...]`。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
@@ -203,12 +207,12 @@ type Display {
 
 type Label <: Display {
     field text: Str;
-    method render() -> Str { self.text }
+    method render() -> Str = self.text;
 }
 
 type Ready <: Display {
     field render: () -> Str = () => "ready";
-    method label() -> Str { "ready" }
+    method label() -> Str = "ready";
 }
 ```
 
