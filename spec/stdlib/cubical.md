@@ -1,6 +1,6 @@
 # cubical 模块
 
-[cubical.sp](cubical.sp) 定义第二阶段的 Cartesian-Minimal 立方路径与独立立方同一类型接口。该模块**不默认预加载**，调用方须显式写 `import cubical;`。本模块当前作为独立标准库模块演进，未来进入第二阶段完整立方内核后将整体迁回 [builtin 模块](builtin.md)。[模块作用域](../semantics.md#s-container-scope)
+[cubical.sp](cubical.sp) 定义第二阶段的实验性 Cartesian-Minimal 立方路径与独立立方同一类型接口。该模块**不默认预加载**，调用方须显式写 `import cubical;`，引入后在当前模块作用域中覆盖 [builtin 模块](builtin.md) 的 `Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`、`funext` 与 `~=` 绑定。本模块当前作为实验特性演进，未来进入第二阶段完整立方内核后将整体迁回 [builtin 模块](builtin.md)。[模块作用域](../semantics.md#s-container-scope)
 
 ## 立方路径与 Kan 契约
 

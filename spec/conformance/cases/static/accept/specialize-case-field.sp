@@ -1,8 +1,8 @@
 type Token {
     pub field code: Int;
     cases {
-        pub case End { pub property code: Int = 0; }
-        pub case Other;
+        case End { pub property code: Int = 0; }
+        case Other;
     }
 }
 static end: Token = Token.End {};

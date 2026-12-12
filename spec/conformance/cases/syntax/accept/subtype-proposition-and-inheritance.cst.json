@@ -62,7 +62,7 @@
                                               ]
                                             },
                                             {
-                                              "n": "NameBinder",
+                                              "n": "ValueBinder",
                                               "c": [
                                                 {
                                                   "n": "ident",
@@ -273,7 +273,7 @@
                                               ]
                                             },
                                             {
-                                              "n": "NameBinder",
+                                              "n": "ValueBinder",
                                               "c": [
                                                 {
                                                   "n": "ident",
@@ -455,7 +455,7 @@
                                               ]
                                             },
                                             {
-                                              "n": "NameBinder",
+                                              "n": "ValueBinder",
                                               "c": [
                                                 {
                                                   "n": "ident",

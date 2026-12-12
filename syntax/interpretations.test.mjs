@@ -49,15 +49,14 @@ function callees(tree) {
     .map((node) => node.children[0]);
 }
 
-test("as is contextual and only declaration targets accept unrestricted expressions", () => {
+test("as is a hard keyword and only declaration targets accept unrestricted expressions", () => {
   const { tree, text } = example("syntax/accept/interpretation-declarations");
   assert.deepEqual([...occurrences(tree, "AsDecl")].map(text), [
     "as Type = Int;",
     "as (Int -> Int) = x => x;",
     "as Int = 0;",
   ]);
-  assert.equal([...occurrences(tree, "ident")].at(-1).text, "as");
-  parse("type T { field as: Int; as (Int -> Int) = n => n + self.as; }");
+  assert.equal(parser.match("static as = 1;").accepted, false);
   for (const use of ["s as T", "s as _", "s as A as B", "x => x as _", "(f as _)(x)"])
     assert.equal(parser.match("static result = " + use + ";").accepted, false, use);
 });

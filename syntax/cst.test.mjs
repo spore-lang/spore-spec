@@ -34,8 +34,7 @@ const value = (source) => nodes(shape(source)).find((node) => node.n === "Initia
 
 test("a property binds levels on its name and implicit parameters in its type", () => {
   const declaration = "property@<u> keep: [A: Type@<u>] -> A -> A = a => a;";
-  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }
-    fn property(property: Int) -> Int { property }`;
+  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }`;
   const parser = createParser(grammar);
   const match = parser.match(source);
   assert.ok(match.accepted, match.diagnostic?.message);
@@ -58,6 +57,7 @@ test("a property binds levels on its name and implicit parameters in its type", 
     parser.match("type T { property@<u> keep[A: Type@<u>]: A -> A = a => a; }").accepted,
     false,
   );
+  assert.equal(parser.match("fn property(property: Int) -> Int { property }").accepted, false);
 });
 
 test("functions declare a single name and member selection stays qualified", () => {
@@ -149,7 +149,7 @@ function assertPublic(bindings, names, label) {
 test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["Id", "Id.inductor", "Id.refl"],
+    "builtin.sp": ["Id", "Id.inductor", "Id.refl", "Int", "Str"],
     "cubical.sp": [
       "Id",
       "Id.inductor",
@@ -462,7 +462,6 @@ test("where is contextual and every entry requires one complete judgment", () =>
     shape("type A: Type@<1>\nwhere # relations\n A: B,\n A <: C;"),
   );
   for (const source of [
-    "static where = 1; type where[T] where where[T]: C;",
     "type A where A: Type@<1>, A: B, A <: C, A <: D {}",
     "type F[T, U] where T: Type, U: Type, F[T, U]: Named, F[T, U] <: C[T];",
     "type@<u> F[T] where F@<u>[T]: (A <: B);",
@@ -546,11 +545,11 @@ test("level binders precede names while level arguments remain on references", (
     ),
   );
   for (const source of [
-    "type@<u> T[A: Type@<u>] { field@<v> map[B: Type@<v>]: B -> B; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
+    "type@<u> T[A: Type@<u>] { field@<v> map: [B: Type@<v>] -> B -> B; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
     "static@<u> value: [A: Type@<u>] -> A -> A = [A] => x => x;",
     "fn f() { let@<u> id = [A: Type@<u>] => (x: A) => x; id@<0>[Int](1) }",
     "axiom fn@<u> refl[A: Type@<u>](x: A) -> (x ~= x);",
-    "static record = T { @<u> map[A: Type@<u>]: (x: A) => x };",
+    "static record = T { @<u> map: [A: Type@<u>] => (x: A) => x };",
     "type@<u> F[A: Type@<u>] <: G[A]; @<u>[A: Type@<u>] F[A]: C[A];",
   ])
     assert.ok(recognize(source).accepted, source);
@@ -732,14 +731,19 @@ test("fn definitions require result blocks and declarations retain their annotat
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "BlockExpr").length, 1);
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
-    for (const body of ["= x;", "= { x };", "\n# body\n= x;"]) {
-      assert.equal(recognize(`${head} ${body}`).accepted, false, `${head} ${body}`);
+    for (const body of ["= x;", "\n# body\n= x;"]) {
+      assert.equal(recognize(`${head} ${body}`).accepted, true, `${head} ${body}`);
     }
+    const blockEq = recognize(`${head} = { x };`);
+    assert.equal(blockEq.accepted, true, `${head} = { x };`);
   }
   const declaration = recognize("fn f(x: Int) -> Int;");
   assert.ok(declaration.accepted, declaration.message);
   assert.equal(nodes(declaration.tree).filter((node) => node.n === "BlockExpr").length, 0);
-  for (const source of ["fn f(x: Int);", "fn f(x: Int) {}", "fn f(x: Int) { x; }"]) {
+  const exprStmt = recognize("fn f(x: Int) { x; }");
+  assert.ok(exprStmt.accepted, exprStmt.message);
+  assert.equal(nodes(exprStmt.tree).filter((node) => node.n === "ExprStmt").length, 1);
+  for (const source of ["fn f(x: Int);", "fn f(x: Int) {}"]) {
     assert.equal(recognize(source).accepted, false, source);
   }
 });
@@ -974,7 +978,7 @@ test("type and case replace the inductive modifier without reserving its old spe
 
 test("explicit fields keep declaration, parameter and construction roles distinct", () => {
   const parsed = recognize(
-    "type Box { pub field data: Int; field apply[A]: A -> A = x => x; fn keep(value: Int) -> Int { value } } static box = Box { data: 1 };",
+    "type Box { pub field data: Int; field apply: [A] -> A -> A = [A] => x => x; fn keep(value: Int) -> Int { value } } static box = Box { data: 1 };",
   );
   assert.ok(parsed.accepted, parsed.message);
   const fields = nodes(parsed.tree).filter((node) => node.n === "InstanceField");
@@ -983,11 +987,12 @@ test("explicit fields keep declaration, parameter and construction roles distinc
     fields.map(
       (node) =>
         nodes(node)
-          .find((child) => child.n === "NameBinder")
+          .find((child) => child.n === "ValueBinder")
           .c.find((child) => child.n === "ident").t,
     ),
     ["data", "apply"],
   );
+  assert.equal(recognize("type Box { field apply[A]: A -> A; }").accepted, false);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "DeclaredParam").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "FieldInit").length, 1);
   const membership = recognize("type Box { data: Int; }");
@@ -998,8 +1003,9 @@ test("explicit fields keep declaration, parameter and construction roles distinc
 
 test("cases preserve explicit emptiness and nested case declarations", () => {
   const tree = shape(
-    "type T { cases {} cases { pub case A: Kind.Left; case B { cases { case Leaf; } } } type Helper; }",
+    "type T { cases {} cases { case A: Kind.Left; case B { cases { case Leaf; } } } type Helper; }",
   );
+  assert.equal(recognize("type T { cases { pub case A; } }").accepted, false);
   assert.equal(nodes(tree).filter((node) => node.n === "CasesBlock").length, 3);
   assert.equal(nodes(tree).filter((node) => node.n === "TypeDecl").length, 2);
   assert.equal(nodes(tree).filter((node) => node.n === "CaseDecl").length, 3);

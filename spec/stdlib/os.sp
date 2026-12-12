@@ -58,12 +58,12 @@ pub type Error {
 pub type Result[Value: Type] {
     cases {
         ## 操作成功，保存返回值。
-        pub case Ok {
+        case Ok {
             ## 成功分支的返回值。
             pub field value: Value;
         }
         ## 操作失败，保存对应的错误。
-        pub case Err {
+        case Err {
             ## 导致本次操作失败的错误。
             pub field error: Error;
         }
@@ -89,14 +89,14 @@ pub fn current_dir() -> Result[Path];
 pub type PathInfo[path: Path] {
     cases {
         ## 目标是目录，同时记录检查时观察到的两项访问权限。
-        pub case Directory {
+        case Directory {
             ## 检查时该目录是否可读。
             pub field readable: Bool;
             ## 检查时是否可以通过该目录查找其中的名字。
             pub field searchable: Bool;
         }
         ## 检查时目标存在，且属于目录以外的类型。
-        pub case Other;
+        case Other;
     }
 }
 

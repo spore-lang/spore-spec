@@ -46,6 +46,7 @@ const KEEP = new Set([
   "Module",
   "ScopeBody",
   "BlockExpr",
+  "ExprStmt",
   "LetDecl",
   "StaticDecl",
   "NamedBinding",
@@ -207,9 +208,16 @@ function isNode(value) {
 function operatorDeclarations(node) {
   if (node.n === "OperatorDecl") return [node];
   if (
-    !["ModuleItem", "TypeItem", "BlockItem", "VisibleDecl", "ContainerDecl", "TypeMember"].includes(
-      node.n,
-    )
+    ![
+      "ModuleItem",
+      "TypeItem",
+      "BlockItem",
+      "BlockBody_result",
+      "BlockBody_statements",
+      "VisibleDecl",
+      "ContainerDecl",
+      "TypeMember",
+    ].includes(node.n)
   )
     return [];
   return node.c.flatMap(operatorDeclarations);

@@ -1,2 +1,2 @@
-type Closed { cases { pub case A; pub case B; } } type Wrapped <: Closed.A;
+type Closed { cases { case A; case B; } } type Wrapped <: Closed.A;
  static value: Closed = Wrapped {};

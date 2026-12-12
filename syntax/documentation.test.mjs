@@ -23,7 +23,7 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       "pub type T {",
       "  cases {",
       "    ## A leaf.",
-      "    pub case Leaf {",
+      "    case Leaf {",
       "      ## Its payload.",
       "      pub field value: T;",
       "    }",
@@ -42,7 +42,7 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       ]),
       [
         ["pub type T {", "A choice.\n\n  Example"],
-        ["pub case Leaf {", "A leaf."],
+        ["case Leaf {", "A leaf."],
         ["pub field value: T;", "Its payload."],
         ["pub(pkg.tools) import other.name;", "Re-export."],
       ],

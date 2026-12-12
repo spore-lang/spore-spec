@@ -1,5 +1,11 @@
 ## 默认预加载的基础类型、依赖归纳器和同一类型。程序中的 `a ~= b` 使用本模块的 `Id`。
 
+## 内建原语整数类型。
+pub primitive type Int;
+
+## 内建原语字符串类型。
+pub primitive type Str;
+
 ## 零元组的类型，唯一的值写作 `()`。
 pub type Unit {
     ## 对单元值作依赖归纳，返回为 `()` 给定的基例。
@@ -30,12 +36,12 @@ pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
 pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     cases {
         ## 选择左分支，携带一个 A 的值。
-        pub case Left {
+        case Left {
             ## 取出左分支携带的 A 值。
             pub field value: A;
         }
         ## 选择右分支，携带一个 B 的值。
-        pub case Right {
+        case Right {
             ## 取出右分支携带的 B 值。
             pub field value: B;
         }
@@ -59,9 +65,9 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
 pub type Bool {
     cases {
         ## 构造假的布尔值。
-        pub case False;
+        case False;
         ## 构造真的布尔值，布尔条件在这一分支成功。
-        pub case True;
+        case True;
     }
     match Bool.True {};
 
@@ -79,9 +85,9 @@ pub static true: Bool = Bool.True {};
 pub type Nat {
     cases {
         ## 自然数零，是自然数归纳的起点。
-        pub case Zero;
+        case Zero;
         ## 从前驱构造下一个自然数。
-        pub case Succ {
+        case Succ {
             ## 该后继的前驱，归纳步骤的假设建立在这个数上。
             pub field previous: Nat;
         }
@@ -103,9 +109,9 @@ pub type Nat {
 pub type@<u> List[A: Type@<u>] {
     cases {
         ## 构造没有元素的列表。
-        pub case Empty;
+        case Empty;
         ## 在已有列表的开头添加一个元素。
-        pub case Item {
+        case Item {
             ## 列表的首元素。
             pub field value: A;
             ## 去掉首元素后的尾部列表。
@@ -131,7 +137,7 @@ pub type@<u> List[A: Type@<u>] {
 pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     cases {
         ## 由一个标签及其全部直接子树构造节点。
-        pub case Sup {
+        case Sup {
             ## 节点的标签，决定可用的子树索引类型。
             pub field label: A;
             ## 按索引取得该节点的一棵直接子树。

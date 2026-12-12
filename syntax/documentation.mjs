@@ -35,7 +35,7 @@ export function publicDocumentation(source, module) {
   function visit(scope, previousEnd) {
     for (const item of scope.children) {
       const declared = item.kind === "VisibleDecl" ? item.children.at(-1) : item;
-      const visible = item.children?.[0]?.kind === "Visibility";
+      const visible = item.children?.[0]?.kind === "Visibility" || declared.kind === "CaseDecl";
       if (declared.kind === "CasesBlock") {
         visit(declared, declared.start);
       } else if (visible) {

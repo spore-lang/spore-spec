@@ -118,8 +118,8 @@ Square 只需提供 side。转换到 Rectangle 得到宽和高各 3，继承的�
 ```spore
 type Option[A: Type] {
     cases {
-        pub case None;
-        pub case Some { pub field value: A; }
+        case None;
+        case Some { pub field value: A; }
     }
 }
 
@@ -311,8 +311,8 @@ fn span(lo: Int, hi: Int) -> Int {
 ```spore
 type List[A: Type] {
     cases {
-        pub case End;
-        pub case Item { pub field value: A; pub field rest: List[A]; }
+        case End;
+        case Item { pub field value: A; pub field rest: List[A]; }
     }
 }
 static NonEmpty = List[Int] when (List[Int].Item { ... } = self);

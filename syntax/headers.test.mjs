@@ -180,7 +180,8 @@ test("a bound method and a function property satisfy the same field signature", 
 });
 
 test("a polymorphic property and method check the same inherited function", () => {
-  const prefix = "type A; type B; type Base { field run[A]: (A, Int) -> A; } type Impl <: Base ";
+  const prefix =
+    "type A; type B; type Base { field run: [A] -> (A, Int) -> A; } type Impl <: Base ";
   accepts(prefix + "{ method run[B](x: B, n: Int) -> B = x; }");
   accepts(prefix + "{ property run: [B] -> (B, Int) -> B = [B] => (x, n) => x; }");
   rejects(
@@ -203,7 +204,7 @@ test("a polymorphic property and method check the same inherited function", () =
 
 test("implicit function types bind their arguments in nested type applications", () => {
   const box = "type Box[T: Type] { field x: T; } ";
-  const view = box + "type Pack { field pack[A]: A -> Box[A]; } type View <: Pack ";
+  const view = box + "type Pack { field pack: [A] -> A -> Box[A]; } type View <: Pack ";
   accepts(view + "{ property pack: [B] -> B -> Box[B] = [B] => x => Box[B] { x: x }; }");
   accepts(view + "{ method pack[B](x: B) -> Box[B] = Box[B] { x: x }; }");
   const source =
@@ -246,8 +247,7 @@ test("specialized signatures respect local binders and all declared views", () =
 });
 
 test("case and type specializations keep the type and visibility of a public field", () => {
-  const family =
-    "type X[A] { pub field v: A; cases { pub case L; pub case R[B] { pub field tag: B; } } } ";
+  const family = "type X[A] { pub field v: A; cases { case L; case R[B] { pub field tag: B; } } } ";
   accepts(family + "type Item: X[Int].L { pub static v: Int = 1; }");
   assert.equal(check(family + "type View :> X[Int].L;").status, "unknown");
   accepts(
