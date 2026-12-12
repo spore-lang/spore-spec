@@ -91,7 +91,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `fn@<u> f` / `f@<u>` | 声明层级参数／引用处实例化 |
 | `Type@<u>` | 单一分层宇宙（语言内建构造）；省略层级时推断 |
 
-`fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。调用处约束不足时须补传。见 [S-generic-inference](semantics.md#s-generic-inference)。
+`fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处须有推断来源](semantics.md#s-implicit-parameter)。始终由调用者决定的输入写在 `()` 中，如 `choose(flag: Bool, x: Int, y: Int)`。单次调用约束不足时须补传或加注解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
 `type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型继承父契约，只有未特化的 field 进入新布局。超类型子句可以使用既有派生成员，不能补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 

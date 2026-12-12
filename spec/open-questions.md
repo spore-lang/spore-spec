@@ -8,7 +8,7 @@
 
 ## 泛型推断的接受边界
 
-调用处可省略隐式参数或按位置补传。待确定的是整条应用链如何收集约束、插入实参并求解，以及是否提供命名补传 `f[A = T]` 或交错参数组。可以用 `F.obj(?A)` 与 `F.obj(A)` 检验推断边界。若 `obj` 展开为常值且没有其他约束，调用方须补传 A。[S-generic-inference](semantics.md#s-generic-inference)
+[隐式输入](semantics.md#s-implicit-parameter)必须有推断来源。待细化的是如何判定高阶模式与依赖投影在归约后能提供哪些约束，如何在整条应用链中收集并求解，以及是否提供命名补传 `f[A = T]` 或交错参数组。若 `F.obj(A)` 恒等于 Int 且无其他来源，声明已不合法。若另有来源但本次调用约束不足，按 [S-generic-inference](semantics.md#s-generic-inference) 补传。
 
 ## 示例的模块依赖
 

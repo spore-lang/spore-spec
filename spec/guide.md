@@ -212,7 +212,20 @@ fn run() -> Int {
 | 普通类型／项参数 | `[A: Type@<u>, n: Nat]`、`(x: A)` | `f[A, n](x)` | 类型、值索引、普通输入 |
 | 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
-`[]` 绑定隐式参数，`()` 绑定显式参数。两组都可以传类型和值。调用处可从实参的类型、接收者或期望类型推断省略的参数。例如，若 x 的类型能确定 A，而 n 需要调用者选择，可以写 `f[_, size](x)`，让检查器推断 A，并用调用者给出的 size 作为 n。推断不会按名字搜索实例。
+`[]` 绑定隐式参数，`()` 绑定显式参数。两组都能传类型和值。隐式输入必须能从实参的类型、接收者或期望结果类型推断。以 `choose` 为例，两个整数及结果类型都不能告诉我们该选哪一个，所以 flag 必须显式传入。下面的 `empty` 则可以从期望结果推断元素类型。
+
+```spore
+fn choose(flag: Bool, x: Int, y: Int) -> Int {
+    if flag { x } else { y }
+}
+fn empty[A: Type]() -> List[A] { [] }
+
+static one = choose(true, 1, 2);
+static xs: List[Int] = empty();
+static ys = empty[Int]();
+```
+
+没有类型注解时，`static ys = empty();` 的这次调用缺少约束。按位置补传可以解决这种问题。对于从来没有推断来源的输入，补传不能使声明合法。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
 源语言统一使用单一分层宇宙 `Type@<u>`，省略层级时推断，不再维护独立的 `Prop` 宇宙。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 

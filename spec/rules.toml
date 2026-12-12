@@ -349,6 +349,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-implicit-parameter"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-generic-inference"
 layer = "static"
 status = "documented"

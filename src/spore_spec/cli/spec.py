@@ -44,7 +44,8 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     headers = [
         (spec.sources[0], "rejected" if spec.stop == "static/reject" else "ok")
         for spec in specs
-        if spec.layer == "static" and "S-where" in spec.rules
+        if spec.layer == "static"
+        and ("S-where" in spec.rules or "S-implicit-parameter" in spec.rules)
     ]
     stdlib = stdlib_files(ROOT)
     sources = example_files(examples) if examples is not None else []
@@ -120,7 +121,7 @@ def check(
 
 @app.command()
 def check_headers(source: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
-    """Check local type and case headers in one Spore source file."""
+    """Check local type, case and callable headers in one Spore source file."""
     try:
         item = next(iter_header_items([(source, "ok")]))
     except (OhmError, OSError) as error:
