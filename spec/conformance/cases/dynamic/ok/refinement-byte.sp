@@ -4,8 +4,8 @@ fn byte_range(x: Int) -> Bool {
 static Byte = Int when byte_range(self);
 type List[A: Type] {
     cases {
-        pub case End;
-        pub case Item { pub field value: A; pub field rest: List[A]; }
+        case End;
+        case Item { pub field value: A; pub field rest: List[A]; }
     }
 }
 fn as_byte(x: Int) -> Byte {

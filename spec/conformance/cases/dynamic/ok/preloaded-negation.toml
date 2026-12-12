@@ -1,0 +1,6 @@
+rules = ["S-bind", "D-lit"]
+
+[[binding]]
+name = "n"
+type = "Int"
+value = "-5"

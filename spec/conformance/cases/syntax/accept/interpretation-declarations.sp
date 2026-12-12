@@ -3,4 +3,3 @@ type Choice {
     as (Int -> Int) = x => x;
     as Int = 0;
 }
-static as = 1;

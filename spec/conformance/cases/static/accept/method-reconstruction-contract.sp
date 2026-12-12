@@ -1,5 +1,5 @@
 type Maybe {
-    cases { pub case None; pub case Some { pub field value: Int; } }
+    cases { case None; case Some { pub field value: Int; } }
 
     pub fn rebuild(value: Maybe) -> Maybe {
         match value {

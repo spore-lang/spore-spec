@@ -1,1 +1,1 @@
-static identity_functor: [C: Category] -> Functor[C,C] = [C] => Functor[C,C] { obj: x => x, map[X: C.Obj,Y: C.Obj]: f => f, identity[X: C.Obj]: builtin.refl(C.id[X]), composition[X: C.Obj,Y: C.Obj,Z: C.Obj]: (f,g) => builtin.refl(C.compose[X,Y,Z](g,f)), };
+static identity_functor: [C: Category] -> Functor[C,C] = [C] => Functor[C,C] { obj: x => x, map: [X: C.Obj, Y: C.Obj] => f => f, identity: [X: C.Obj] => builtin.refl(C.id[X]), composition: [X: C.Obj, Y: C.Obj, Z: C.Obj] => (f, g) => builtin.refl(C.compose[X,Y,Z](g,f)), };

@@ -70,9 +70,11 @@ fn no_arguments() -> List[Str] { [] }
 
 局部词法绑定 `let name: T = e` 只允许在函数体和表达式块中，要求 `e` 具有类型 `T`，并把 `name` 加入当前词法上下文。缺少注解时使用 `e` 的推断类型。该名字只在这个块及其嵌套词法作用域内可用，不能标注外部可见性，也不成为容器的可选择成员；返回其值或由闭包捕获不等于导出这个名字。
 
-容器侧的 `static name: T = e` 使用相同的初值类型检查规则，但名字属于容器成员域。lambda 若有函数类型注解，参数按该注解检查函数体。
+容器侧的 `static name: T = e` 使用相同的初值类型检查规则，但名字属于容器成员域。lambda 若有函数类型注解，参数按该注解检查函数体。块内的 `e;` 按顺序执行并丢弃结果。末尾表达式决定整个块的类型，只有声明或语句的非空块具有 `Unit` 类型。
 
 #### S-app
+
+普通数学函数 `A -> B` 保证对每个合法输入都纯且终止。具名函数、lambda、函数 field 和绑定接收者的方法都遵守同一约定，包括它们调用的回调。递归须有良基依据。无法保证终止的调用必须在函数契约中标注 `Diverge`，不能隐式当作普通箭头使用，也不能进入类型、证明或定义归约。宿主作用与运行时失败各有独立的约束，`Diverge` 只表示可能发散。
 
 应用 `f(a1, ..., an)` 先取得 f 的函数类型，再检查参数组、实参个数和依赖类型。若 f 本身不可调用，按 [S-interpretation](#s-interpretation) 检查被调用位置。将 `Int`、`Bool` 或 `Str` 当作函数调用属于类型错误。
 
@@ -117,19 +119,19 @@ fn no_arguments() -> List[Str] { [] }
 
 `cases { ... }` 只能直接属于类型正文，内部用 `case` 声明分支。分支自己的正文也可包含一个 `cases` 块。每个直接分支 `T.C` 都获得到 T 的分支注入并继承公共实例要求。普通嵌套 type 位于 cases 外时只组织名字，不自动建立这种关系，也不计入分支集合。
 
-cases 是透明分组，不引入绑定、可见性或新的词法作用域；其中的类型直接进入所属类型的容器侧名字域。每个类型的直接正文至多有一个 cases 块，重复块即使为空也拒绝；分支名字不能重复，也不能与 cases 外的辅助类型或其他容器侧绑定重名。可见性标在分支声明上，如 `cases { pub case C; }`，不标在 cases 块上。文法共享声明入口；cases 的所属和可见性限制是静态义务。
+cases 是透明分组，不引入绑定、可见性或新的词法作用域；其中的类型直接进入所属类型的容器侧名字域。每个类型的直接正文至多有一个 cases 块，重复块即使为空也拒绝；分支名字不能重复，也不能与 cases 外的辅助类型或其他容器侧绑定重名。`case` 不接受 `pub` 修饰符，直接继承所属类型的可见性。文法共享声明入口；cases 的所属是静态义务。
 
 在每个固定的参数／索引实例下，归纳类型由所有可适用分支覆盖且分支互斥。分支没有 cases 时是普通记录分支，有 cases 时是嵌套归纳分支；只有前者具有直接记录构造形式。每个值在同一归纳根下有唯一的分支归属，不能通过新增外部关系让它同时落入两个兄弟分支。
 
 归纳子根的全部分支须被父根覆盖；归纳父根须覆盖既有子根的全部分支。覆盖检查依据已建立的关系与索引，不按分支名称或数量判断，也不自动复制分支命名空间。`case C;` 引入新分支，不是 Existing 的别名。分支与其他类型的关系写在该 `case` 或类型的定义头上，如 `case C <: Existing;`、`case C :> Existing;` 或 `type Child <: Parent`；定义完成之后不能再补关系。新增父抽象的正文约束必须由既有能力或合法默认值满足。
 
-分支子类型可以增加字段和要求；父分支匹配接纳其子类型，向上使用不修改源值。匹配只提供当前分支视图的成员，不恢复隐藏的具体子类型。相等按判断所在的类型比较公开的独立 field 和分支。按这些组成重建可与原视图相等，见 S-equality / S-eq-refl。派生成员不另行比较。公共字段经多条路径到达同一要求时只保留一份一致解释，不生成重复成员。分支可被多个归纳根通过已核验关系接纳，但同一根内不得重叠；不能以先匹配哪个分支解决冲突。
+分支子类型可以增加字段和要求；父分支匹配接纳其子类型，向上使用不修改源值。匹配只提供当前分支视图的成员，不恢复隐藏的具体子类型。相等和重建采用[同一组分支与独立字段](#s-equality)。公共字段经多条路径到达同一要求时只保留一份一致解释，不生成重复成员。分支可被多个归纳根通过已核验关系接纳，但同一根内不得重叠；不能以先匹配哪个分支解决冲突。
 
 这里规定 Spore 的分支覆盖与构造模型，不据此引入未经定义的通用归纳原理、严格正性算法或构造器重建等式。现有 Nat 结构递归基础子集保持不变。
 
 #### S-match
 
-`match e { T.C { ... } => e_c, ... }` 从 e 的静态类型确定合法模式，并要求穷尽。对带 cases 的类型 T，依据该视图公开的完整分支集合检查，包括索引排除的不可能情况及公开的嵌套分支。普通记录可解构自身视图中的独立 field。可显式匹配 `e.p` 的结果，但记录模式不能把 property 或 method 当作构造字段。仅有 `S <: T` 不能把 S 当作 T 的可测试分支，即使有兜底也拒绝。模式字段必须公开属于当前视图；各臂结果类型相同。
+`match e { T.C { ... } => e_c, ... }` 从 e 的静态类型确定合法模式，并要求穷尽。对带 cases 的类型 T，依据该视图公开的完整分支集合检查，包括索引排除的不可能情况及公开的嵌套分支。普通记录可解构自身视图中的独立 field。可显式匹配 `e.p` 的结果，但记录模式不能把 property 或 method 当作构造字段。仅有 `S <: T` 不能把 S 当作 T 的可测试分支，即使有兜底也拒绝。模式只能点名当前视图中在此处可见的字段。各臂按同一结果族 `R` 检查，主语为 s 时整个匹配的类型为 `R(s)`。仅当结果族为常量时，各臂直接按同一固定类型检查。
 
 按源码顺序选择第一条成功的匹配臂。模式可以重叠，重叠臂的结果不要求相等；兄弟分支的类型互斥与匹配臂的重叠是不同判断。兜底只覆盖剩余输入，不扩大合法模式范围。完全不可达臂的诊断政策及带 guard 的覆盖规则仍见待定设计，不能把任意条件视作覆盖所有输入。
 
@@ -153,7 +155,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 省略模式时，先确定主语的静态类型，按定义相等展开透明别名，取得该类型自身的规则并代入参数。不得搜索父类型、隐藏子类型、同名构造器或转换函数。类型无法确定、缺少规则或规则不合法时拒绝。委托展开也必须可证有限，直接或间接回到同一未减小目标、无限增长的类型实例链以及通过条件或函数间接形成的未证终止递归均拒绝。检查覆盖声明本身，不能等到执行某条分支时才发现循环。
 
-标准库在 `Bool` 内声明 `match Bool.True {};`。裸条件不会自动调用判定器，`x ~= y` 与 `x ~~ y` 分别形成 Id 与 Path 类型，两者都不提供布尔判定。`==` 和其他普通中缀表达式按结果类型取得规则。
+标准库在 `Bool` 内声明 `match Bool.True {};`。预加载的布尔字面量是可遮蔽的透明定义，在 `Bool` 下有 `true ≡ Bool.True {}` 和 `false ≡ Bool.False {}`。静态类型已经是 `Bool.True` 或 `Bool.False` 时，分支自身的规则分别委托给标准库的 `true` 或 `false`，与先转为 `Bool` 再测试的结果一致。此约定不改变其他类型的默认匹配查找。裸条件不会自动调用判定器，`x ~= y` 与 `x ~~ y` 分别形成 Id 与 Path 类型，两者都不提供布尔判定。`==` 和其他普通中缀表达式按结果类型取得规则。
 
 #### S-if
 
@@ -170,6 +172,8 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 ```
 
 条件列表从左到右展开。首项成功臂继续展开余项，全部成功才进入 a。每项主语在该项新绑定建立前检查，成功绑定和索引精化供后续条件及 a 使用。各条失败路径在进入列表前的词法环境中检查同一个 b，并按 [S-condition-evidence](#s-condition-evidence) 提供可形成类型的整组反证。模式绑定只位于成功路径。`else if` 在该失败环境中开始新的条件列表。最终 `else` 必需，结果类型、覆盖及依赖消去均服从展开后的普通匹配规则。
+
+普通 `if` 与具名 `if h:` 共享同一个依赖结果族。若 `b: Bool` 且 `R(b)` 在真分支归约为 `Int`、假分支归约为 `Unit`，那么 `if b { 1 } else { () }` 与 `if h: b { 1 } else { () }` 都按 `R(b)` 检查。具名形式额外绑定本次匹配的证据。[对照案例](conformance/cases/static/accept/conditional-dependent-result.sp)
 
 #### S-view-elimination
 
@@ -262,7 +266,7 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(sel
 
 `type Z: T` 声明类型项 Z 具有类型 T，不推出 Z 的数据实例属于 T，也不推出 `Z <: T`。`:` 始终表示归属；是否需要以及如何补全结构，取决于目标类型和声明提供的定义。
 
-简写 `type A: B` 与 `type A where A: B` 对 A 产生相同的归属义务。`type A: Type@<1> where A: B, A: C` 同时检查 A 的宇宙层级与两份结构契约。每项归属独立核验，同名成员共享唯一兼容定义，见 [S-membership-completion](#s-membership-completion)。显式宇宙归属约束类型形成时推断的层级，见 [S-universe](#s-universe)。
+简写 `type A: B` 与 `type A where A: B` 对 A 产生相同的归属义务。`type A: Type@<1> where A: B, A: C` 同时检查 A 的宇宙层级与两份结构契约。各项归属先分别核验，再对同一目标检查[路径相干性](#s-path-coherence)。同名成员共享唯一兼容定义，见 [S-membership-completion](#s-membership-completion)。显式宇宙归属约束类型形成时推断的层级，见 [S-universe](#s-universe)。
 
 以具体结构 C 为目标时，Z 自己提供的容器侧 static 成员作为 C 的独立 field 所需的命名实参；fn 先展开为 static 函数。只收集所需成员，额外 static 不传入构造器；普通实例成员（包括证明成员）不能替代类型侧参数。C 的派生成员不要求同名实参。缺失字段可使用 C 的合法实例默认值，其余字段、实现与性质证据必须补齐并核验；不能沿 Z 的实例父类型查找 static 填补缺项。显式复用产生的自身绑定可以参与检查。构造 C 的结构不替换新类型 Z 的名义身份、实例定义或其他容器侧成员。
 
@@ -277,11 +281,11 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(sel
 不同分支类型项可以分别属于另一分类的不同分支，再统一作为其抽象父类型的项使用：
 
 ```spore
-type Kind { cases { pub case Left; pub case Right; } }
+type Kind { cases { case Left; case Right; } }
 type Item {
     cases {
-        pub case A: Kind.Left;
-        pub case B: Kind.Right;
+        case A: Kind.Left;
+        case B: Kind.Right;
     }
 }
 static a: Kind = Item.A;
@@ -335,9 +339,9 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin`（保留单数拼写，不改名 `builtins`）、`cubical` 和 `os`。`builtin` 按第一阶段的内涵 MLTT 设计，直接声明基础类型、`Refined`、`Id`、`UniqueId`、`squash` 与过渡期公设 `funext`。第二阶段的 Cartesian-Minimal 立方路径操作和独立立方 `Id` 暂置于非预加载模块 `cubical` 中，未来完整立方内核落地后将迁回 `builtin` 并以定理无缝替换 `builtin.funext`。[cubical 模块](stdlib/cubical.md)
 
-每个模块的外层默认作用域只预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字，以及预设类型 `Int`、`Str` 与内建宇宙 `Type`，供应 `List`、`Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。`builtin` 再导出 `Id.refl`，裸名 `refl(a)` 与 `Id.refl(a)` 指向同一声明。`cubical` 与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
+每个模块的外层默认作用域只预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字与内建宇宙 `Type`，供应 `Int`、`Str`、`List`、`Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。`builtin` 再导出 `Id.refl`，裸名 `refl(a)` 与 `Id.refl(a)` 指向同一声明。`cubical`（实验特性）与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
 
-模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Id` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `(:)` 与 `()` 指向标准库的零元组类型与值、`[]` 指向 `builtin.List`、`a ~= b` 指向 `builtin.Id`、`a ~~ b` 指向 `cubical.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。未来 `cubical` 迁回 `builtin` 后，`a ~~ b` 指向 `builtin.Path`。
+模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Id` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。实验性模块 `cubical` 通过 `import cubical;` 引入后，其导出的 `Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`、`funext` 与中缀 `~=` 在当前模块作用域中覆盖 `builtin` 的对应绑定。其余语法层固定展开的目标（如 `(:)` 与 `()` 指向标准库的零元组类型与值、`[]` 指向 `builtin.List`、`a ~~ b` 指向 `cubical.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。未来 `cubical` 迁回 `builtin` 后，`a ~~ b` 指向 `builtin.Path`。
 
 模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。模块也可按自身完整路径再导出已声明的公开类型成员，如 `pub import builtin.Id.refl;`。该路径在本模块已收集的声明中解析。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import builtin;` 绑定模块名 `builtin` 供 `builtin.*` 使用；`import cubical.Path;` 将 `cubical.Path` 绑定为局部名字 `Path`，`pub import cubical.Path;` 按同一原身份将其再导出。[包、库与模块](stdlib/README.md#包库与模块)
 
@@ -345,7 +349,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 `field`、`property`、`method` 只能直接位于类型或分支，不能直接位于模块或结果块。嵌套容器按自身类别检查，外围类型不会赋予内部模块实例能力，外围函数也不会使内部模块允许 `let`；成员函数体或初值中的结果块则重新允许局部 `let`。
 
-`fn` 是 `static` 函数绑定的语法糖，表面定义统一使用结果块：`fn f(x: A) -> B { body }` 对应 `static f: (x: A) -> B = (x: A) => { body };`。展开中的 static 初值使用 `=`，不提供 `fn ... = ...;` 表面形式。声明形式同样对应 `static f: (x: A) -> B;`；层级、泛型参数、可见性和递归绑定保持一致。它不是实例要求；实例函数要求写 `field f: A -> B;`。
+`fn` 是 `static` 函数绑定的语法糖：`fn f(x: A) -> B { body }` 与 `fn f(x: A) -> B = body;` 均对应 `static f: (x: A) -> B = (x: A) => body;`（块形式可视为 `= { body };` 的语法糖）。声明形式同样对应 `static f: (x: A) -> B;`；层级、泛型参数、可见性和递归绑定保持一致。它不是实例要求；实例函数要求写 `field f: A -> B;`。
 
 `property` 必须有类型和定义体，`method` 必须有方法体。先确定独立 field 与分支，再在声明处的词法作用域中检查派生定义。此处 `self` 指向完整实例。对影响其他字段类型的定义，须先按 [S-member-specialization](#s-member-specialization) 检查依赖，不能假设正在形成的实例已经可用。普通函数 field 不注入 self。
 
@@ -365,13 +369,15 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。标准库的 `builtin` 与 `cubical` 可以声明登记项。导入、透明别名和再导出保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
 
-`primitive type` 按普通类型声明绑定层级、参数与成员名。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
+`primitive type` 按普通类型声明绑定层级、参数与成员名。`Int` 与 `Str` 在 `builtin.sp` 中声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
 `builtin.Id`、`cubical.Id` 与 `cubical.Path` 的形成规则均为：给定 `T: Type@<k>` 和 `x, y: T`，族应用的类型为 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查；原语类型的正文不产生空记录构造或记录 η。两套 `Id` 各自登记 `Id.refl` 和 `Id.inductor`。立方路径的定义展开、归纳和计算见 [S-path](#s-path)。普通函数定义（例如常值路径）依照其正文计算。标准库的签名和接口见 [builtin](stdlib/builtin.md) 和 [cubical](stdlib/cubical.md)。
 
 #### S-visibility
 
-模块导入项及 `type`、`case`、`module`、`static`、`fn`、`field`、`property`、`method` 声明均可标注可见性，默认私有。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
+模块导入项及 `type`、`module`、`static`、`fn`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
+
+独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
 #### S-definition-completeness
 
@@ -440,6 +446,8 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 #### S-path-coherence
 
 同一起点、终点和参数实例化的所有 coercion 必须属于一个已证明的语义等价类。菱形本身不被禁止。基础记录投影的复合应当定义相等；归纳容器上的结构递归 coercion 只保证命题相等，其相干性证据在定义关系时检查。第一阶段可为每个输入 x 给出两次转换结果在目标视图下的 `Id`。缺少这条等价时报阻断构建的 `E_PATH_COHERENCE`。
+
+同一类型项经不同归属到达同一目标视图时也遵守这条规则。若 `One <: Label`，`type X where X: Label, X: One;` 同时要求直接构造的 Label 与从 One 投影的 Label 一致。若两边分别采用 `n = 0` 和 `n = 1`，则[拒绝](conformance/cases/static/reject/where-conflicting-projection.sp)。可以给出[共享的 static 实现](conformance/cases/static/accept/where-shared-projection.sp)，也可以只声明 `type X: One;`，再用 `X: Label;` 检查已有投影。同一归纳根下的[互斥分支](conformance/cases/static/reject/where-conflicting-branches.sp)不能同时成为该类型项的归属。
 
 比较的是 coercion 产生的 field、默认值、派生定义和绑定接收者后的函数值。同一要求经多条路径到达时只保留一份一致解释。另一条仍开放的路径不能重开已固定的成员。未解洞不能充当一致性证据。不得用最短路径、声明顺序或先找到的子句绕过检查。
 
@@ -529,7 +537,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-id
 
-对于 `A: Type@<u>` 和 `a, b: A`，第一阶段的 `a ~= b` 固定形成 `builtin.Id@<u>[A, a, b]: Type@<u>`，并作为全语言日常编程与接口契约的主相等类型。`refl(a)` 见证 `a ~= a`。给定动机 `C: (x: A, q: Id[A, a, x]) -> Type@<v>`、`d: C(a, refl(a))` 和 `p: Id[A, a, b]`，消去式 `Id.inductor[A, a, b](C, d, p)` 具有类型 `C(b, p)`。动机可以同时依赖另一端点和证据。
+对于 `A: Type@<u>` 和 `a, b: A`，`a ~= b` 默认形成 `builtin.Id@<u>[A, a, b]: Type@<u>`。在显式 `import cubical;` 的模块中改用 `cubical.Id@<u>[A, a, b]`，见 [S-path](#s-path)。以下规则对选定的同一类型族成立。`refl(a)` 见证 `a ~= a`。给定动机 `C: (x: A, q: Id[A, a, x]) -> Type@<v>`、`d: C(a, refl(a))` 和 `p: Id[A, a, b]`，消去式 `Id.inductor[A, a, b](C, d, p)` 具有类型 `C(b, p)`。动机可以同时依赖另一端点和证据。
 
 反身计算 `Id.inductor[A, a, a](C, d, refl(a)) ≡ d` 是内核的定义等式。由 `Id.inductor` 定义的 `transport(F, Id.refl(a), v) ≡ v` 在任意依赖族上成立，也适用于开放项。`≡` 是检查器的转换判断。持有 `p: a ~= b` 可以沿 p 运输，不能据此让转换检查器直接把 a 和 b 视为定义相等。
 
@@ -537,9 +545,9 @@ u \/ (u + 1)                 = u + 1
 
 #### S-path
 
-第二阶段在第一阶段的全部规则上增加 Cartesian 立方路径，暂置于非预加载模块 `cubical` 中（须显式 `import cubical;`），未来整体迁回 `builtin`。`a ~~ b` 固定形成 `cubical.Path@<u>[A, a, b]: Type@<u>`，按该原语族的定义等式展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`cubical.Path.refl(a)` 是常值路径 `@_ => a`。对于 `p: a ~~ b`，`p@0 ≡ a`、`p@1 ≡ b`。`@i => t` 的两个端点都须通过定义相等检查。[结构维度](dimensions.md)
+第二阶段作为实验特性在第一阶段的全部规则上增加 Cartesian 立方路径，暂置于非预加载模块 `cubical` 中（须显式 `import cubical;`），未来整体迁回 `builtin`。`a ~~ b` 固定形成 `cubical.Path@<u>[A, a, b]: Type@<u>`，按该原语族的定义等式展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`cubical.Path.refl(a)` 是常值路径 `@_ => a`。对于 `p: a ~~ b`，`p@0 ≡ a`、`p@1 ≡ b`。`@i => t` 的两个端点都须通过定义相等检查。[结构维度](dimensions.md)
 
-`Id` 与 `Path` 有不同的消去器。维度投射要求路径或其他维度函数。在 `cubical` 迁回 `builtin` 之前，`cubical` 模块内部维护一套与 `builtin` 接口完全一致、但具备 Kan 结构的独立同一类型族 `cubical.Id`（含 `refl`、`Id.inductor`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`）。`cubical.id_to_path` 与 `cubical.path_to_id` 是 `cubical.Id` 与 `cubical.Path` 之间的显式库函数，分别通过 `Id` 运输和沿路径在族 `x => Id[A, a, x]` 中运输定义，并由此证明普通定理 `cubical.funext`（不再依赖公设）。类型检查既不隐式插入这两个桥接函数，也不将两族定义等同。迁回 `builtin` 后，第二阶段须保持第一阶段的良类型项及其定义等式，包括 `Id.inductor` 的反身计算，并无缝以 `cubical.funext` 替换 `builtin.funext` 公设。[cubical 源码](stdlib/cubical.sp)
+`Id` 与 `Path` 有不同的消去器。维度投射要求路径或其他维度函数。在 `cubical` 迁回 `builtin` 之前，`cubical` 模块内部维护一套与 `builtin` 接口完全一致、但具备 Kan 结构的独立同一类型族 `cubical.Id`（含 `refl`、`Id.inductor`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`）。显式 `import cubical;` 后，`cubical` 的上述声明与 `~=` 在当前模块中覆盖 `builtin` 的对应绑定；未引入 `cubical` 的模块仍使用 `builtin.Id`。`cubical.id_to_path` 与 `cubical.path_to_id` 是 `cubical.Id` 与 `cubical.Path` 之间的显式库函数，分别通过 `Id` 运输和沿路径在族 `x => Id[A, a, x]` 中运输定义，并由此证明普通定理 `cubical.funext`（不再依赖公设）。类型检查既不隐式插入这两个桥接函数，也不将 `builtin.Id` 与 `cubical.Id` 定义等同。迁回 `builtin` 后，第二阶段须保持第一阶段的良类型项及其定义等式，包括 `Id.inductor` 的反身计算，并无缝以 `cubical.funext` 替换 `builtin.funext` 公设。[cubical 源码](stdlib/cubical.sp)
 
 声明头的 `@<u, v>` 只绑定宇宙层级，与名字后的 `[]` 和 `()` 项参数分开。引用处用 `@<...>` 实例化；省略时层级待推断，并且不会被读成维度投射。`static@<u> X = @i => x;` 时，`X@<0>` 指定层级，结果仍是路径；`X@0` 投射到端点 0；`X@<0>@1` 先定层级再投射。
 
@@ -551,21 +559,21 @@ u \/ (u + 1)                 = u + 1
 
 #### S-eq-refl
 
-第一阶段的 `refl(a)`（原声明 `builtin.Id.refl`，再导出名 `builtin.refl`）是 `Id[A, a, a]` 的构造子。第二阶段继续使用同一构造子。
+`refl(a)` 构造 `Id[A, a, a]`。默认使用 `builtin.Id.refl`，显式 `import cubical;` 后使用 `cubical.Id.refl`。两个族的反身计算规则一致，证据不可混用。
 
-将 `refl(a)` 检查为 `Id[A, a, b]` 时，a 和 b 须在比较类型 A 下定义相等。第二阶段将 `cubical.Path.refl(a)` 检查为 `cubical.Path[A, a, b]` 时也要求两端定义相等。本稿采用函数应用、显式定义与纯局部 `let` 绑定的展开、字段投影、合法匹配和结构递归的计算规则，以及当前类型视图中的记录／元组 eta。含效果的 `let` 绑定不参与定义展开。重建须保留该视图的全部独立 field；归纳视图还须保留分支。按这些 field 重建当前记录／分支即可使用该 eta 规则，不能由此恢复子类型额外 field。证明 field 仅有命题相等时须使用对应证据，不能把它升级为定义相等。`property` 与 `method` 不进入重建。其纯定义可以按接收者展开，不能把默认初值当作任意实例的定义。
+将 `refl(a)` 检查为 `Id[A, a, b]` 时，a 和 b 须在比较类型 A 下定义相等。第二阶段将 `cubical.Path.refl(a)` 检查为 `cubical.Path[A, a, b]` 时也要求两端定义相等。本稿采用函数应用、显式定义与纯局部 `let` 绑定的展开、字段投影、合法匹配和结构递归的计算规则，以及当前类型视图中的记录／元组 eta。含效果的 `let` 绑定不参与定义展开。重建须逐项保留 [S-equality](#s-equality) 所定的分支与全部独立 field，包括私有 field。每项与原投影定义相等时，重建的记录或分支才可用此 eta 规则。不能由此恢复子类型额外 field。证明 field 仅有命题相等时须使用对应证据，不能把它升级为定义相等。`property` 与 `method` 不进入重建。其纯定义可以按接收者展开，不能把默认初值当作任意实例的定义。
 
 这些规则不把任意“观察相同”、路径证明或外部定理自动登记成归约。函数 field 按该字段的值使用，不能把某个实例的函数值展开成所有实例的方程。归约系统的形式化、终止性和内核实现是[证明系统设计目标](proof-goals.md)，示例证明体不是内核验证结果。
 
 #### S-equality
 
-相等在确定的载体类型 T 下判断。`x ~= y` 对应 `builtin.Id[T, x, y]`（全语言日常主相等），`x ~~ y` 对应第二阶段的 `cubical.Path[T, x, y]`。证明中的 `x ~=_T y` 是注明载体的数学记号。两种源码写法都从操作数及期望类型确定 T。若存在不同解释而无法唯一确定，须用带类型的绑定明确两侧视图或写出类型族的完整应用。
+相等在确定的载体类型 T 下判断。`x ~= y` 对应 [S-id](#s-id) 选定的 `Id[T, x, y]`，`x ~~ y` 对应第二阶段的 `cubical.Path[T, x, y]`。证明中的 `x ~=_T y` 是注明载体的数学记号。两种源码写法都从操作数及期望类型确定 T。若存在不同解释而无法唯一确定，须用带类型的绑定明确两侧视图或写出类型族的完整应用。
 
-若 `S <: T` 且 x、y 在 S 下相等，则它们经 `coerce_{S <: T}` 后在 T 下也相等；T 下相等不推出 S 下相等。coercion 不修改被投影前的源值。普通记录比较该视图的公开独立 field，包括数据、函数和证明 field；归纳类型还区分在该根下公开的分支及相应 field。`property` 与 `method` 不独立参与比较。父视图不比较子类型额外 field，但必须比较转换为父 field 的派生值。例如 StoredReader 只需比较 stored，Reader 则比较 read 的函数值。Unit 没有 field，所有 Unit 视图相等。类型项在结构类型中相等，不推出其名义数据类型相等。
+若 `S <: T` 且 x、y 在 S 下相等，则它们经 `coerce_{S <: T}` 后在 T 下也相等；T 下相等不推出 S 下相等。coercion 不修改被投影前的源值。普通记录比较 T 的全部独立 field，包括私有字段、函数和证明。归纳类型还须保留该根下的分支，并比较对应分支的全部独立 field。可见性只决定谁能使用名字，同一 T 下的相等不随调用位置变化。`property` 与 `method` 按定义从这些分量计算，不独立参与比较。父视图不比较子类型额外 field，但必须比较转换为父 field 的派生值。例如 StoredReader 只需比较 stored，Reader 则比较 read 的函数值。Unit 没有 field，所有 Unit 视图相等。类型项在结构类型中相等，不推出其名义数据类型相等。
 
 函数 field 按普通函数值比较，代码地址和隐藏接收者的名义类型均不参与比较。第一阶段可将函数之间的 `Id` 沿求值映到具体参数上的 `Id`，并由过渡期公设 `builtin.funext` 从逐点 `Id` 构造一般函数 `Id`（不引入额外定义归约）。第二阶段 `cubical.function_path_from_pointwise(h) = @i => x => h(x)@i` 将逐点路径提升为函数路径，再经 `cubical.path_to_id` 将 `cubical.funext` 证明为无公设的普通定理。`==` 按作用域解析为普通运算符，含函数 field 的记录不会因此获得一般运行时相等判定器。依赖 field 须先对齐类型。
 
-该相等必须满足自反、对称、传递与合同性：接受 T 的合法观察／函数必须把 T 下相等的输入映射到结果类型下相等的输出。不能经隐藏子类型测试、向下恢复、类型反射或不一致的 coercion 重新观察父相等忽略的信息。派生成员的合同性由其定义对当前视图相等的保持给出。公开的派生观察不能暴露被该相等忽略的差异。依赖替换必须保留比较类型，不能把父相等当成更精细类型中的替换证据。
+该相等必须满足自反、对称、传递与合同性：接受 T 的合法观察／函数必须把 T 下相等的输入映射到结果类型下相等的输出。不能经隐藏子类型测试、向下恢复、类型反射或不一致的 coercion 重新观察父相等忽略的信息。派生成员的合同性由其定义对当前视图相等的保持给出。例如 `Flag` 只有一个私有字段 `bit: Bool`，公开属性 `enabled` 返回它。字段不同的两个 Flag 在模块内外都不能用 `refl` 判等。隐藏字段名不会使它们变成同一个值。[重建](conformance/cases/static/accept/private-field-reconstruction.sp)与[反例](conformance/cases/static/reject/private-field-equality.sp)分别检验这两点。依赖替换必须保留比较类型，不能把父相等当成更精细类型中的替换证据。
 
 #### S-refinement
 
@@ -590,9 +598,9 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `if h: C` 在成功分支绑定 `h: when (C)`，在失败分支绑定 `h: when (C) -> builtin.Empty`。原条件在引入 h 之前解析。可以传递、存入记录或返回 h，只要结果类型在其使用处良构。默认匹配成功的证据描述该匹配的结果。取得被匹配记录里的证据字段须用投影或显式字段模式。
 
-对求值一次后保存的主语 s，取 `F(v) = when (p = v)`，R 为该次匹配的期望结果。依赖消去使用动机 `M(v) = (F(v) -> F(s)) -> (F(s) -> F(v)) -> R`，将结果应用到两个恒等函数。在成功叶，前向函数作用于 `()` 得到 `F(s)`。在失败叶，反向函数给出 `F(s) -> Empty`。嵌套模式按实际决策树消去到能确定该模式成败的叶，原语整数字面量使用 [S-match](#s-match) 的残余消去。反证可以应用于同条件的正证据，得到可用空匹配消去的 `Empty`。要以它证明另一个判定（例如普通函数 `not` 的结果），还需相应的证据转换。
+对求值一次后保存的主语 s，取 `F(v) = when (p = v)`，取普通匹配的结果族 `R(v)`。依赖消去使用动机 `M(v) = (F(v) -> F(s)) -> (F(s) -> F(v)) -> R(v)`。匹配臂按该臂中的 v 检查结果。对 `M(s)` 的结果依次应用两个恒等函数，得到 `R(s)`。在成功叶，前向函数作用于 `()` 得到 `F(s)`。在失败叶，反向函数给出 `F(s) -> Empty`。嵌套模式按实际决策树消去到能确定该模式成败的叶，原语整数字面量使用 [S-match](#s-match) 的残余消去。反证可以应用于同条件的正证据，得到可用空匹配消去的 `Empty`。要以它证明另一个判定（例如普通函数 `not` 的结果），还需相应的证据转换。
 
-对 `if h: (C1, …, Cn)`，令每步的 F 在本步成功时返回余项的证据类型，在失败时返回 `Empty`。沿成功路径复合前向函数，在最后一步提升 `()` 得到整组证据。沿任一失败路径逐步限制整组证据，直到第一次失败得到 `Empty`。公共 `else` 因而得到整组的一个反证。未执行项的结果和成功模式绑定均不可用于公共失败分支。
+对 `if h: (C1, …, Cn)`，每一步都在此前成功臂中确定该步的结果族。令该步的 F 在成功时返回余项的证据类型，在失败时返回 `Empty`。沿成功路径复合前向函数，在最后一步提升 `()` 得到整组证据。沿任一失败路径逐步限制整组证据，直到第一次失败得到 `Empty`。公共 `else` 因而得到整组的一个反证。未执行项的结果和成功模式绑定均不可用于公共失败分支。
 
 单次运行条件可以有作用，证据只提及保存的稳定结果。在具名列表中，首项先保存主语，其后各项须能在前序成功模式下进入整组证据类型。将有作用的后续计算置于嵌套 `if` 的首项，可以保留原来的短路位置。普通无名列表仍允许有作用的后续项，已到达的成功臂可以逐项使用稳定结果。只有在公共环境中良构的整组类型才产生公共反证。
 
@@ -632,7 +640,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ## 动态语义
 
-求值只对通过静态检查的基础子集项进行。求值环境绑定已求值的闭项。执行结果块时，按顺序求值局部 `let` 的初值并扩展当前环境，随后求值块末尾的结果表达式；块外不能按名字引用这些局部绑定。`static` 表示容器侧声明，单凭这个关键字不要求初值在编译期求值。
+求值只对通过静态检查的基础子集项进行。求值环境绑定已求值的闭项。执行结果块时，按顺序求值局部 `let` 的初值并扩展当前环境，遇到 `e;` 则求值一次并丢弃其结果。最后求值块末尾的结果表达式，没有末尾表达式时返回 `()`。块外不能按名字引用这些局部绑定。`static` 表示容器侧声明，单凭这个关键字不要求初值在编译期求值。
 
 ### D-builtin-mltt
 
@@ -640,7 +648,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-lit
 
-整数、布尔、字符串字面量求值为自身。`Int` 上的 `+`、`-`、`*`、`/` 按数学整数计算。
+整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。`Int` 上的预设前缀 `-x` 求值一次后取相反数。中缀 `+`、`-`、`*`、`/` 按数学整数计算。
 
 ### D-list-literals
 

@@ -1,7 +1,13 @@
 @doc.module("""
 Spore preloads these basic types, dependent inductors and the identity type.
-The notation `a ~= b` refers to `Id` in this module.
+By default, `a ~= b` uses `Id` from this module.
 """)
+
+## Mathematical integers, including negative values.
+pub primitive type Int;
+
+## Unicode strings.
+pub primitive type Str;
 
 ## The type of the empty tuple. Its only value is `()`.
 pub type Unit {
@@ -35,12 +41,12 @@ pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
 pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     cases {
         ## Constructs the left branch with a value of type A.
-        pub case Left {
+        case Left {
             ## The value of type A carried by the left branch.
             pub field value: A;
         }
         ## Constructs the right branch with a value of type B.
-        pub case Right {
+        case Right {
             ## The value of type B carried by the right branch.
             pub field value: B;
         }
@@ -65,10 +71,10 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
 ## A type with two branches, true and false. In a condition, the default pattern is `Bool.True {}`.
 pub type Bool {
     cases {
-        ## Constructs the false Boolean value.
-        pub case False;
+        ## Constructs the false Boolean value. A condition on this branch always fails.
+        case False { match = false; }
         ## Constructs the true Boolean value. A Boolean condition succeeds on this branch.
-        pub case True;
+        case True { match = true; }
     }
     match Bool.True {};
 
@@ -91,9 +97,9 @@ pub static true: Bool = Bool.True {};
 pub type Nat {
     cases {
         ## Zero, the starting point for induction on natural numbers.
-        pub case Zero;
+        case Zero;
         ## Constructs the successor of a natural number.
-        pub case Succ {
+        case Succ {
             ## The predecessor. The induction hypothesis applies to this number.
             pub field previous: Nat;
         }
@@ -123,9 +129,9 @@ pub type Nat {
 pub type@<u> List[A: Type@<u>] {
     cases {
         ## Constructs the empty list.
-        pub case Empty;
+        case Empty;
         ## Prepends one element to an existing list.
-        pub case Item {
+        case Item {
             ## The first element of the list.
             pub field value: A;
             ## The list that remains after removing the first element.
@@ -167,7 +173,7 @@ pub type@<u> List[A: Type@<u>] {
 pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     cases {
         ## Constructs a node from a label and all its immediate subtrees.
-        pub case Sup {
+        case Sup {
             ## The node label, which determines the type of subtree indices.
             pub field label: A;
             ## Looks up an immediate subtree by its index.

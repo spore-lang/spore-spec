@@ -1,0 +1,1 @@
+static as = 1;

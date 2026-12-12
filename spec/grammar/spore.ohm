@@ -27,6 +27,10 @@ Spore {
   ifKw = "if" keywordBoundary
   elseKw = "else" keywordBoundary
   matchKw = "match" keywordBoundary
+  importKw = "import" keywordBoundary
+  propertyKw = "property" keywordBoundary
+  whereKw = "where" keywordBoundary
+  asKw = "as" keywordBoundary
   prefixKw = "prefix" keywordBoundary
   infixKw = "infix" keywordBoundary
   infixlKw = "infixl" keywordBoundary
@@ -35,7 +39,7 @@ Spore {
   keywordBoundary = ~identPart
   keyword = typeKw | moduleKw | casesKw | caseKw | letKw | staticKw
           | fnKw | fieldKw | methodKw | axiomKw | primitiveKw | pubKw | whenKw
-          | ifKw | elseKw | matchKw
+          | ifKw | elseKw | matchKw | importKw | propertyKw | whereKw | asKw
           | prefixKw | infixKw | infixlKw | infixrKw
 
   identStart = letter | "_"
@@ -173,7 +177,8 @@ Spore {
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
   TypeItem = DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
-  BlockItem = LetDecl | ~ImportDecl ModuleItem
+  BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt
+  ExprStmt = Expr ";"
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
   ModuleDoc = moduleDocHead "(" (attributeText | blockString) ")"
@@ -192,7 +197,6 @@ Spore {
   ScopePath = ident ScopePathStep*
   ScopePathStep = "." ident
   ImportDecl = Attribute* Visibility? importKw ScopePath ";"
-  importKw = "import" keywordBoundary  // Contextual at the head of a module item.
   // let belongs only to executable blocks; instance members require a type scope.
   // All declarations with visibility, including static, default to private.
 
@@ -200,13 +204,12 @@ Spore {
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
   TypeDecl = primitiveKw? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
-  CasesBlock = casesKw "{" VisibleDecl<CaseDecl>* "}"
-  CaseDecl = caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  CasesBlock = casesKw "{" CaseDecl* "}"
+  CaseDecl = Attribute* caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   // One shorthand judgment may follow the binder. Every where entry names its subject.
   TypeHeaderClause = colon HeaderTargetExpr --membership
                    | relationOp HeaderTargetExpr --relation
   WhereClause = whereKw NonemptyTrailingList<WhereJudgment>
-  whereKw = "where" keywordBoundary  // Contextual in type and case headers.
   WhereJudgment = WhereSubject TypeHeaderClause
   WhereSubject = NameReference ("[" NonemptyTrailingList<Expr> "]")?
   // A semicolon supplies an empty body; it is not a forward declaration.
@@ -221,9 +224,8 @@ Spore {
                    | Pattern --direct
                    | defineSign Expr --delegate
 
-  // The type owns these anonymous interpretations. Elsewhere "as" is a name.
+  // The type owns these anonymous interpretations.
   AsDecl = asKw Expr Initializer ";"
-  asKw = "as" keywordBoundary
 
   // A standalone judgment checks an existing item without introducing members.
   MembershipDecl = LevelParams? GenericParams? MembershipHead ";"
@@ -248,13 +250,13 @@ Spore {
   // 11. Callable bindings, independent fields and derived members.
   FnDecl = fnKw NameBinder TypedParams FnTail
   FnTail = ResultAnnotation<Expr> ";" --declaration
+         | ResultAnnotation<Expr>? Initializer ";" --expression
          | ResultAnnotation<HeaderExpr>? BlockExpr --block
   MethodDecl = methodKw NameBinder TypedParams MethodTail
   MethodTail = ResultAnnotation<Expr>? Initializer ";" --expression
              | ResultAnnotation<HeaderExpr>? BlockExpr --block
   ResultAnnotation<result> = arrow result
-  InstanceField = fieldKw NameBinder colon Expr Initializer? ";"
-  propertyKw = "property" keywordBoundary  // Contextual at the head of a type member.
+  InstanceField = fieldKw ValueBinder colon Expr Initializer? ";"
   PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
   // Only field admits an optional default. A method defines a function-valued property.
   // Source modifiers select an assumption or theory primitive on a signed fn/static.
@@ -269,17 +271,20 @@ Spore {
 
   // 13. Expressions and fixed, right-associative arrows.
   // A relation inside a header target needs grouping, so A: B <: C cannot chain.
-  Expr = Expression<OperatorChain<TrailedExpr, infixOp>> Refinement<OperatorChain<TrailedExpr, infixOp>>?
-  HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>> Refinement<OperatorChain<RestrictedTrailedExpr, infixOp>>?
-  HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>> Refinement<OperatorChain<RestrictedTrailedExpr, headerInfixOp>>?
+  Expr = Expression<OperatorChain<TrailedExpr, infixOp>>
+  HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>>
+  HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>>
   headerInfixOp = ~relationOp infixOp
   // A naked "=" after a type annotation always starts its initializer.
   // Group a pattern or a sequence to delimit it from an outer initializer/list.
   // In a larger expression, (a, b).0 still selects a field of a tuple.
-  Refinement<chain> = whenKw (GroupedConditions | RefinementMatch | Condition_default<Expression<chain>>)
+  // A refined operand is a full infix chain on either side of an arrow.
+  // Group a function or lambda to use it as the base or the condition.
+  RefinedOperand<chain> = chain Refinement<chain>
+  Refinement<chain> = whenKw (GroupedConditions | RefinementMatch | Condition_default<chain>)
   RefinementMatch = "(" Condition_match<Expr> ")"
-  GroupedConditions = "(" Condition<Expr> "," NonemptyTrailingList<Condition<Expr>> ")" ~(StructuralTrailer | infixOp | arrow)
-  Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | chain
+  GroupedConditions = "(" Condition<Expr> "," TrailingList<Condition<Expr>> ")" ~(StructuralTrailer | infixOp)
+  Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | RefinedOperand<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda
                  | DimBind arrow Expression<chain> Boundary? ~"@[" --arrow
   // A boundary belongs to this binder, never to an arbitrary trailing value.
@@ -287,7 +292,7 @@ Spore {
   Lambda<chain> = LambdaBind lambdaArrow Expression<chain>
   FunctionType<chain> = ArrowParams arrow Expression<chain> --parameterList
                      | GenericParams arrow Expression<chain> --implicitList
-                     | ~("[" "]") chain arrow Expression<chain> --domainExpr
+                     | ~("[" "]") (RefinedOperand<chain> | chain) arrow Expression<chain> --domainExpr
 
   // Preserve source-level parameter-list structure before removing grouping.
   // A bare (A, B) is a tuple expression; in (A, B) -> C it is a parameter list.
@@ -321,7 +326,7 @@ Spore {
                  | naturalLiteral --tuple
   NameReference = ident LevelArgs?
   CtorBody = "{" TrailingList<FieldInit> "}"
-  FieldInit = NameBinder colon Expr
+  FieldInit = ValueBinder colon Expr
   // Restricted heads leave the following brace for a declaration/control body.
   // Parentheses and trailer arguments re-enter full Expr.
 
@@ -330,7 +335,9 @@ Spore {
   // Only if starts a two-way condition. Armed match keeps its subject and
   // does not look up a default match rule, so match cannot start this form.
   IfExpr = ifKw (NamedCondition | NonemptyListOf<Condition<ControlExpr>, ",">) BlockExpr elseKw ElseBranch
-  NamedCondition = ident colon (Condition_match<ControlExpr> | GroupedConditions | RefinementMatch | Condition_default<ControlExpr>)
+  // A tuple pattern followed by "=" starts the list, even if it looks like a group.
+  NamedCondition = ident colon (~Condition_match<ControlExpr> GroupedConditions
+                               | RefinementMatch | NonemptyListOf<Condition<ControlExpr>, ",">)
   ConditionType = whenKw "(" NonemptyTrailingList<Condition<Expr>> ")"
   Condition<subject> = Condition_match<subject> | Condition_default<subject>
   Condition_match<subject> = Pattern defineSign subject
@@ -338,8 +345,10 @@ Spore {
   ElseBranch = IfExpr | BlockExpr
   MatchExpr = matchKw ControlExpr "{" TrailingList<MatchArm> "}"
   MatchArm = Pattern lambdaArrow Expr
-  BlockExpr = "{" BlockItem* Expr "}"
-  // Final else and block result remain required. No elif synonym or empty unit block.
+  BlockExpr = "{" BlockBody "}"
+  BlockBody = BlockItem* Expr --result
+            | BlockItem+ --statements
+  // Final else remains required. A nonempty statement-only block returns unit.
 
   // 17. Atomic expressions.
   Atom = explicitHole --explicitHole

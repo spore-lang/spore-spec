@@ -23,7 +23,7 @@
 uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
 ```
 
-检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。
+检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。多条归属到达同一视图时，检查同一归纳根的互斥分支及无后缀十进制整数默认值的冲突。共享同一字段定义或显式提供同一实现时无需比较默认值，需对独立计算的结果证明相干时报告 `unknown`。
 
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。计算类型项归属所需的字段时排除派生成员。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
 

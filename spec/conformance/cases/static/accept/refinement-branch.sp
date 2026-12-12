@@ -1,5 +1,5 @@
 type State {
-    cases { pub case Ready; pub case Waiting; }
+    cases { case Ready; case Waiting; }
     match State.Ready {};
 }
 static Ready = State when self;

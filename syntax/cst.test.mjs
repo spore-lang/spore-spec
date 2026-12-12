@@ -34,8 +34,7 @@ const value = (source) => nodes(shape(source)).find((node) => node.n === "Initia
 
 test("a property binds levels on its name and implicit parameters in its type", () => {
   const declaration = "property@<u> keep: [A: Type@<u>] -> A -> A = a => a;";
-  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }
-    fn property(property: Int) -> Int { property }`;
+  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }`;
   const parser = createParser(grammar);
   const match = parser.match(source);
   assert.ok(match.accepted, match.diagnostic?.message);
@@ -58,6 +57,7 @@ test("a property binds levels on its name and implicit parameters in its type", 
     parser.match("type T { property@<u> keep[A: Type@<u>]: A -> A = a => a; }").accepted,
     false,
   );
+  assert.equal(parser.match("fn property(property: Int) -> Int { property }").accepted, false);
 });
 
 test("functions declare a single name and member selection stays qualified", () => {
@@ -149,7 +149,7 @@ function assertPublic(bindings, names, label) {
 test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["Id", "Id.inductor", "Id.refl"],
+    "builtin.sp": ["Id", "Id.inductor", "Id.refl", "Int", "Str"],
     "cubical.sp": [
       "Id",
       "Id.inductor",
@@ -462,7 +462,6 @@ test("where is contextual and every entry requires one complete judgment", () =>
     shape("type A: Type@<1>\nwhere # relations\n A: B,\n A <: C;"),
   );
   for (const source of [
-    "static where = 1; type where[T] where where[T]: C;",
     "type A where A: Type@<1>, A: B, A <: C, A <: D {}",
     "type F[T, U] where T: Type, U: Type, F[T, U]: Named, F[T, U] <: C[T];",
     "type@<u> F[T] where F@<u>[T]: (A <: B);",
@@ -546,11 +545,11 @@ test("level binders precede names while level arguments remain on references", (
     ),
   );
   for (const source of [
-    "type@<u> T[A: Type@<u>] { field@<v> map[B: Type@<v>]: B -> B; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
+    "type@<u> T[A: Type@<u>] { field@<v> map: [B: Type@<v>] -> B -> B; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
     "static@<u> value: [A: Type@<u>] -> A -> A = [A] => x => x;",
     "fn f() { let@<u> id = [A: Type@<u>] => (x: A) => x; id@<0>[Int](1) }",
     "axiom fn@<u> refl[A: Type@<u>](x: A) -> (x ~= x);",
-    "static record = T { @<u> map[A: Type@<u>]: (x: A) => x };",
+    "static record = T { @<u> map: [A: Type@<u>] => (x: A) => x };",
     "type@<u> F[A: Type@<u>] <: G[A]; @<u>[A: Type@<u>] F[A]: C[A];",
   ])
     assert.ok(recognize(source).accepted, source);
@@ -732,14 +731,19 @@ test("fn definitions require result blocks and declarations retain their annotat
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "BlockExpr").length, 1);
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
-    for (const body of ["= x;", "= { x };", "\n# body\n= x;"]) {
-      assert.equal(recognize(`${head} ${body}`).accepted, false, `${head} ${body}`);
+    for (const body of ["= x;", "\n# body\n= x;"]) {
+      assert.equal(recognize(`${head} ${body}`).accepted, true, `${head} ${body}`);
     }
+    const blockEq = recognize(`${head} = { x };`);
+    assert.equal(blockEq.accepted, true, `${head} = { x };`);
   }
   const declaration = recognize("fn f(x: Int) -> Int;");
   assert.ok(declaration.accepted, declaration.message);
   assert.equal(nodes(declaration.tree).filter((node) => node.n === "BlockExpr").length, 0);
-  for (const source of ["fn f(x: Int);", "fn f(x: Int) {}", "fn f(x: Int) { x; }"]) {
+  const exprStmt = recognize("fn f(x: Int) { x; }");
+  assert.ok(exprStmt.accepted, exprStmt.message);
+  assert.equal(nodes(exprStmt.tree).filter((node) => node.n === "ExprStmt").length, 1);
+  for (const source of ["fn f(x: Int);", "fn f(x: Int) {}"]) {
     assert.equal(recognize(source).accepted, false, source);
   }
 });
@@ -848,8 +852,8 @@ test("axiom and primitive value bindings require one complete signature", () => 
 
 test("refinement expressions preserve grouping, precedence and declaration boundaries", () => {
   assert.deepEqual(shape("static T = A when p;"), shape("static T = (A when p);"));
-  assert.deepEqual(shape("static T = A -> B when p;"), shape("static T = (A -> B) when p;"));
-  assert.notDeepEqual(shape("static T = A -> B when p;"), shape("static T = A -> (B when p);"));
+  assert.deepEqual(shape("static T = A -> B when p;"), shape("static T = A -> (B when p);"));
+  assert.notDeepEqual(shape("static T = A -> B when p;"), shape("static T = (A -> B) when p;"));
   assert.deepEqual(shape("type T: A when p {}"), shape("type T: (A when p) {}"));
   const source =
     "type T: A when predicate { field value: Int; } fn f(x: A when p) -> A when q { x } static next = F[(A when p)];";
@@ -858,6 +862,37 @@ test("refinement expressions preserve grouping, precedence and declaration bound
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
+});
+
+test("when binds on both sides of arrows without swallowing the next binder", () => {
+  const parser = createParser(grammar);
+  const readShape = (source) => {
+    const m = parser.match(source);
+    assert.ok(m.accepted, m.diagnostic?.message);
+    return m.shape();
+  };
+  for (const [left, right] of [
+    ["A when p -> B", "(A when p) -> B"],
+    ["A when (p, q) -> B when (0 = self)", "(A when (p, q)) -> (B when (0 = self))"],
+    ["[T] -> T -> Int when self > 0", "[T] -> T -> (Int when self > 0)"],
+    ["(x: A) -> B when p -> C", "(x: A) -> ((B when p) -> C)"],
+    ["x => A when p(x)", "x => (A when p(x))"],
+    ["@i -> A when p", "@i -> (A when p)"],
+  ]) {
+    assert.deepEqual(readShape("static t = " + left + ";"), readShape("static t = " + right + ";"));
+  }
+  for (const wrap of [
+    (t) => "type T: " + t + " {}",
+    (t) => "fn f() -> " + t + " { g }",
+    (t) => "static f: " + t + " = g;",
+  ]) {
+    assert.deepEqual(
+      readShape(wrap("A -> B when (p, q)")),
+      readShape(wrap("A -> (B when (p, q))")),
+    );
+  }
+  const grouped = readShape("static x: T when (p, q) = v;");
+  assert.ok(nodes(grouped).some((n) => n.n === "GroupedConditions"));
 });
 
 test("when preserves the outer initializer and header body", () => {
@@ -974,7 +1009,7 @@ test("type and case replace the inductive modifier without reserving its old spe
 
 test("explicit fields keep declaration, parameter and construction roles distinct", () => {
   const parsed = recognize(
-    "type Box { pub field data: Int; field apply[A]: A -> A = x => x; fn keep(value: Int) -> Int { value } } static box = Box { data: 1 };",
+    "type Box { pub field data: Int; field apply: [A] -> A -> A = [A] => x => x; fn keep(value: Int) -> Int { value } } static box = Box { data: 1 };",
   );
   assert.ok(parsed.accepted, parsed.message);
   const fields = nodes(parsed.tree).filter((node) => node.n === "InstanceField");
@@ -983,11 +1018,12 @@ test("explicit fields keep declaration, parameter and construction roles distinc
     fields.map(
       (node) =>
         nodes(node)
-          .find((child) => child.n === "NameBinder")
+          .find((child) => child.n === "ValueBinder")
           .c.find((child) => child.n === "ident").t,
     ),
     ["data", "apply"],
   );
+  assert.equal(recognize("type Box { field apply[A]: A -> A; }").accepted, false);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "DeclaredParam").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "FieldInit").length, 1);
   const membership = recognize("type Box { data: Int; }");
@@ -998,8 +1034,9 @@ test("explicit fields keep declaration, parameter and construction roles distinc
 
 test("cases preserve explicit emptiness and nested case declarations", () => {
   const tree = shape(
-    "type T { cases {} cases { pub case A: Kind.Left; case B { cases { case Leaf; } } } type Helper; }",
+    "type T { cases {} cases { case A: Kind.Left; case B { cases { case Leaf; } } } type Helper; }",
   );
+  assert.equal(recognize("type T { cases { pub case A; } }").accepted, false);
   assert.equal(nodes(tree).filter((node) => node.n === "CasesBlock").length, 3);
   assert.equal(nodes(tree).filter((node) => node.n === "TypeDecl").length, 2);
   assert.equal(nodes(tree).filter((node) => node.n === "CaseDecl").length, 3);
@@ -1106,6 +1143,24 @@ test("literal tokens preserve exponents, suffixes, whitespace and escapes", () =
     ["1e-3em", "1e", "3", "1em2e3", "0xFFu8"],
   );
   assert.equal(nodes(parsed.tree).find((node) => node.n === "stringLiteral").t, 'sql"a  # b\n\\q"');
+});
+
+test("unary minus is preloaded, separate from subtraction and locally replaceable", () => {
+  assert.deepEqual(value("static x = -a * b - -c;"), value("static x = ((-a) * b) - (-c);"));
+  assert.equal(value('prefix:10 "-" => neg; static x = -a * b;').n, "Prefix");
+  assert.equal(value("static x = -1;").n, "Prefix");
+});
+
+test("successful programs must also resolve all operator chains", () => {
+  const parser = createParser(grammar);
+  for (const dir of ["static/accept", "dynamic/ok"]) {
+    const folder = new URL("../spec/conformance/cases/" + dir + "/", import.meta.url);
+    for (const name of readdirSync(folder).filter((file) => file.endsWith(".sp"))) {
+      const match = parser.match(readFileSync(new URL(name, folder), "utf8"));
+      assert.ok(match.accepted, name);
+      assert.doesNotThrow(() => match.shape(), name);
+    }
+  }
 });
 
 test("prefix binding powers can be lower than infix binding powers", () => {

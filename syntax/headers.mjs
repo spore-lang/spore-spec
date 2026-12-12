@@ -599,6 +599,63 @@ function checkRelation({ owner, dest, op, clause }, report) {
   }
 }
 
+// A suffix, a shadowed Int or an operator needs actual elaboration.
+function integerDefault(field) {
+  const value = ungroup(child(field.declaration, "Initializer")?.children.at(-1));
+  if (value?.kind !== "numberLiteral" || !/^[0-9]+$/u.test(value.text)) return;
+  const type = resolve(field.type, field.env);
+  if (type?.name === "Int" && !type.node && !type.parameter) return BigInt(value.text);
+}
+
+// Compare paths to the same instantiated view. Unrelated contracts can
+// supply different defaults for a field with the same spelling.
+function checkMembershipPaths(owner, report) {
+  if (owner.contracts.size < 2) return;
+  const branches = new Map();
+  const projections = new Map();
+  for (const contract of owner.contracts) {
+    const fields = instanceMembers(contract);
+    for (const view of ancestors(contract)) {
+      if (view.container) {
+        const branch = view.origin ?? view;
+        const prior = branches.get(view.container);
+        if (prior && prior !== branch) {
+          report(
+            owner.node,
+            "E_PATH_COHERENCE",
+            `${owner.name} cannot belong to both ${prior.name} and ${branch.name}`,
+          );
+          return;
+        }
+        branches.set(view.container, branch);
+      }
+      if (!projections.has(view)) projections.set(view, []);
+      projections.get(view).push(fields);
+    }
+  }
+  for (const [view, paths] of projections) {
+    if (paths.length < 2) continue;
+    for (const [name, required] of view.members) {
+      if (required.fixed) continue;
+      const fields = paths.map((path) => path.get(name));
+      if (fields.some((field) => !field)) continue; // Diagnosed by the relation check.
+      const [first] = fields;
+      if (
+        fields.every((field) => field.declaration === first.declaration && field.env === first.env)
+      )
+        continue;
+      if (owner.values.has(name) && fields.every((field) => !field.fixed)) continue;
+      const values = new Set(fields.map(integerDefault));
+      const unresolved = values.delete(undefined);
+      const path = `${owner.name} as ${view.name}.${name}`;
+      if (values.size > 1)
+        report(owner.node, "E_PATH_COHERENCE", `conflicting defaults for ${path}`);
+      else if (unresolved)
+        report(owner.node, "E_HEADER_UNKNOWN", `${path} needs a coherence proof`);
+    }
+  }
+}
+
 function checkMembership({ owner, dest, clause }, report) {
   if (dest.inductive || !dest.node) {
     report(clause, "E_HEADER_UNKNOWN", `membership in ${dest.name} needs additional evidence`);
@@ -791,6 +848,7 @@ export function checkHeaders(root) {
   const obligations = link(types, report);
   for (const owner of types) {
     checkFixedMembers(owner, report);
+    checkMembershipPaths(owner, report);
     checkFieldLevels(owner, report);
     checkInterpretations(owner, report);
   }

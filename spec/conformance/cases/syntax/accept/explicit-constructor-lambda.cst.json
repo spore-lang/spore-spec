@@ -424,7 +424,7 @@
                                                                                   "n": "FieldInit",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "NameBinder",
+                                                                                      "n": "ValueBinder",
                                                                                       "c": [
                                                                                         {
                                                                                           "n": "ident",

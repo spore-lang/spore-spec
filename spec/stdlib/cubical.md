@@ -1,6 +1,6 @@
 # cubical 模块
 
-[cubical.sp](cubical.sp) 定义第二阶段的 Cartesian-Minimal 立方路径与独立立方同一类型接口。该模块**不默认预加载**，调用方须显式写 `import cubical;`。本模块当前作为独立标准库模块演进，未来进入第二阶段完整立方内核后将整体迁回 [builtin 模块](builtin.md)。[模块作用域](../semantics.md#s-container-scope)
+[cubical.sp](cubical.sp) 定义第二阶段的实验性 Cartesian-Minimal 立方路径与独立立方同一类型接口。该模块**不默认预加载**，调用方须显式写 `import cubical;`，引入后在当前模块作用域中覆盖 [builtin 模块](builtin.md) 的 `Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`、`funext` 与 `~=` 绑定。本模块当前作为实验特性演进，未来进入第二阶段完整立方内核后将整体迁回 [builtin 模块](builtin.md)。[模块作用域](../semantics.md#s-container-scope)
 
 ## 立方路径与 Kan 契约
 
@@ -16,4 +16,4 @@
 - `id_to_path` 与 `path_to_id` 是 `cubical.Id` 与 `cubical.Path` 之间的显式库函数，分别由 `Id` 运输与沿路径运输 `Id` 族定义，互为逐点逆。
 - `cubical.funext` 是由 `function_path_from_pointwise`、`id_to_path` 与 `path_to_id` 证明的普通定理，不再依赖公设，且与 `builtin.funext` 保持相同签名。
 
-在 `cubical` 迁回 `builtin` 之前，`~=` 固定指向 `builtin.Id`，因此 [cubical.sp](cubical.sp) 内部显式使用 `Id[A, a, b]` 而不混用 `~=`。迁回完成后，`cubical.Id` 与 `cubical.funext` 将分别无缝替换 `builtin` 第一阶段的纯 MLTT 原语与 `axiom fn funext`，既有第一阶段程序的类型和定义等式保持成立。[同一类型](../semantics.md#s-id)
+[cubical.sp](cubical.sp) 内部直接写本模块的 `Id[A, a, b]`。在导入 `cubical` 的模块中，`a ~= b` 使用 `cubical.Id`。要同时引用第一阶段的同一类型，须导入 `builtin` 并写限定名 `builtin.Id`。迁回完成后，`cubical.Id` 与 `cubical.funext` 将分别无缝替换 `builtin` 第一阶段的纯 MLTT 原语与 `axiom fn funext`，既有第一阶段程序的类型和定义等式保持成立。[同一类型](../semantics.md#s-id)
