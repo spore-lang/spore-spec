@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import json
 import time
 from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import typer
 
+from spore_spec.catalog import load_cases
 from spore_spec.display import Reporter
-from spore_spec.documentation import stdlib_files
+from spore_spec.documentation import attach_evidence, read_reference, stdlib_files
 from spore_spec.models import CaseLoadError
 from spore_spec.ohm import OhmError
 from spore_spec.paths import ROOT, example_files
+from spore_spec.reference import render_html, render_text
 from spore_spec.syntax import (
     guide_sources,
     iter_case_items,
@@ -125,6 +129,39 @@ def check_headers(source: Annotated[Path, typer.Argument(exists=True, dir_okay=F
     if item.status == "fail":
         typer.echo(item.detail)
         raise typer.Exit(3 if item.word == "unknown" else 1)
+
+
+@app.command()
+def docs(
+    name: Annotated[str | None, typer.Argument(help="Public name or unique suffix")] = None,
+    format: Annotated[Literal["text", "json", "html"], typer.Option("--format", "-f")] = "text",
+    output: Annotated[Path | None, typer.Option("--output", "-o", dir_okay=False)] = None,
+) -> None:
+    """Look up a public declaration or build the standard library reference."""
+    try:
+        cases = load_cases()
+        ref, problems = read_reference(stdlib_files(ROOT), cases)
+        if problems:
+            raise ValueError(
+                "\n".join(f"{p}: {m}" for p, errors in problems.items() for m in errors)
+            )
+        attach_evidence(ref, cases)
+        entry = ref.lookup(name) if name else None
+        if format == "json":
+            if entry:
+                ref.entries = {entry.name: entry}
+                ref.examples = {key: ref.examples[key] for key in entry.examples}
+            result = json.dumps(asdict(ref), ensure_ascii=False, indent=2)
+        elif format == "html":
+            result = render_html(ref, entry)
+        else:
+            result = render_text(ref, entry)
+        if output:
+            output.write_text(result + "\n", encoding="utf-8")
+        else:
+            typer.echo(result)
+    except (CaseLoadError, OhmError, OSError, ValueError) as error:
+        usage_error(error)
 
 
 def main() -> None:

@@ -13,6 +13,17 @@
 | 让实现运行案例并提交观察 | [符合性套件](spec/conformance/README.md)与[接入协议](spec/conformance/protocol.md) |
 | 修改规范、维护案例或验证工具 | [贡献指南](CONTRIBUTING.md) |
 
+## 查阅标准库
+
+[准备本地环境](CONTRIBUTING.md#准备-checkout)后可直接查询声明，或生成一份带搜索的离线手册。
+
+```bash
+uv run --frozen spore-spec docs builtin.Id.inductor
+uv run --frozen spore-spec docs --format html -o stdlib.html
+```
+
+省略名称时列出模块。也可写 `List.inductor` 这样的唯一后缀。遇到 `Id.refl` 这样的同名项时，工具列出限定名供选择。离线手册用 `/` 搜索，按回车打开第一项，用标题链接定位声明。工具接入方式见[标准库文档](CONTRIBUTING.md#标准库文档)。
+
 ## 仓库分工
 
 | 仓库 | 角色 |
