@@ -1,5 +1,5 @@
 type Switch {
-    cases { pub case Off; pub case On; }
+    cases { case Off; case On; }
     match Switch.On {};
 }
 fn choose(x: Int, state: Switch) -> Int {

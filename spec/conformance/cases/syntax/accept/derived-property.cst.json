@@ -77,11 +77,11 @@
                                               ]
                                             },
                                             {
-                                              "n": "NameBinder",
+                                              "n": "ValueBinder",
                                               "c": [
                                                 {
                                                   "n": "ident",
-                                                  "t": "property"
+                                                  "t": "value"
                                                 }
                                               ]
                                             },
@@ -313,7 +313,7 @@
                                                                                   "c": [
                                                                                     {
                                                                                       "n": "ident",
-                                                                                      "t": "property"
+                                                                                      "t": "value"
                                                                                     }
                                                                                   ]
                                                                                 }
@@ -846,7 +846,7 @@
                                                                                                                                   "c": [
                                                                                                                                     {
                                                                                                                                       "n": "ident",
-                                                                                                                                      "t": "property"
+                                                                                                                                      "t": "value"
                                                                                                                                     }
                                                                                                                                   ]
                                                                                                                                 }

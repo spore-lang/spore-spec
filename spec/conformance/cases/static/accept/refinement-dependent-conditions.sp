@@ -1,5 +1,5 @@
 type Option[A: Type] {
-    cases { pub case None; pub case Some { pub field value: A; } }
+    cases { case None; case Some { pub field value: A; } }
 }
 static PositiveSome = Option[Int] when (Option[Int].Some { value: let n } = self, n > 0);
 fn witness(x: PositiveSome) -> when (Option[Int].Some { value: let n } = x.value, n > 0) {

@@ -138,6 +138,8 @@ export function sourceView(
         signature.kind = origin + "Signature_" + form;
         return node(ctx, children, undefined, origin + "Decl");
       }
+      // Keep the v1 refinement pair even when it is nested under an arrow.
+      if (ctx.ctorName === "RefinedOperand") return node(ctx, children, undefined, "Expr");
       if (children.length === 1 && !SOURCE_NODES.has(ctx.ctorName)) return children[0];
       return node(ctx, children);
     },

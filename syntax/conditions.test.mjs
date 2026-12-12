@@ -56,6 +56,28 @@ test("the Bool evidence family uses the default match on its argument", () => {
   assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
 });
 
+test("conditions on both Boolean branches delegate to the preloaded Bool values", () => {
+  const branches = find(bool, "CasesBlock").children.filter((n) => n.kind === "CaseDecl");
+  assert.equal(branches.length, 2);
+  for (const branch of branches) {
+    const name = find(branch, "ident").text;
+    const { expression } = defaultMatch(branch);
+    assert.equal(textOf(builtin, expression), name.toLowerCase());
+    const source = "static x = if (Bool." + name + " {}) { 1 } else { 0 };";
+    const node = find(parse(source).sourceTree(), "IfExpr");
+    const [input] = find(node, "Condition_default").children;
+    const facts = new Map([
+      [input, { type: branch }],
+      [expression, { type: bool, pure: true, total: true }],
+    ]);
+    const match = lowerConditional(node, facts);
+    assert.equal(match.subject.value, input);
+    assert.equal(match.subject.body, expression);
+    assert.equal(match.arms[0].owner, bool);
+    assert.equal(textOf(builtin, match.arms[0].pattern), "Bool.True {}");
+  }
+});
+
 test("Bool has no type interpretation in an annotation or a refinement family", () => {
   const annotation = parse(example("static/reject/bool-as-type")).sourceTree();
   const family = parse(example("static/reject/bool-as-family")).sourceTree();
@@ -138,6 +160,63 @@ test("prefix when lowers a pattern and its dependent guard to one evidence type"
   assert.equal(result.arms[1].body, suffix.arms[1].body);
   facts.delete(subject);
   assert.throws(() => lowerConditionType(conditionType, facts), { code: "E_REFINEMENT_TOTAL" });
+});
+
+test("plain and named conditions specialize the same dependent result family", () => {
+  const resultFamily = { kind: "Reference", binder: { name: "R" } };
+  for (const prefix of ["", "h: "]) {
+    const node = find(
+      parse("fn f(b: Bool) -> R(b) { if " + prefix + "b { 1 } else { () } }").sourceTree(),
+      "IfExpr",
+    );
+    const condition = find(node, "Condition_default");
+    const [input] = condition.children;
+    const facts = new Map([
+      [input, { type: bool }],
+      [condition, { resultFamily }],
+    ]);
+    const term = lowerConditional(node, facts);
+    if (!prefix) {
+      assert.equal(term.motive, resultFamily);
+      continue;
+    }
+    assert.equal(term.value, input);
+    const match = term.body.fn.fn;
+    assert.equal(match.subject.binder, term.binder);
+    const { binder, body } = match.motive;
+    const result = body.codomain.codomain;
+    assert.equal(result.kind, "Apply");
+    assert.equal(result.fn, resultFamily);
+    assert.equal(result.argument.binder, binder);
+    assert.equal(body.domain.domain.subject.binder, binder);
+    assert.equal(body.domain.codomain.subject.binder, term.binder);
+  }
+});
+
+test("an ungrouped initial pattern keeps the remaining named conditions and their motives", () => {
+  for (const pattern of ["0", "(0, 1)", "(let a, let b)"]) {
+    const node = find(
+      parse("static x = if h: " + pattern + " = pair, b { 1 } else { 0 };").sourceTree(),
+      "IfExpr",
+    );
+    const [first, second] = find(node, "NamedCondition").children.filter((part) =>
+      part.kind.startsWith("Condition_"),
+    );
+    const r = { kind: "Reference", binder: { name: "R" } };
+    const s = { kind: "Reference", binder: { name: "S" } };
+    const facts = new Map([
+      [first, { resultFamily: r }],
+      [second.children[0], { pure: true, total: true, type: bool }],
+    ]);
+    assert.throws(() => lowerConditional(node, facts), { code: "E_MATCH_TYPE" });
+    facts.set(second, { resultFamily: s });
+    const outer = lowerConditional(node, facts).body.fn.fn;
+    const inner = outer.arms[0].body.body.body.body.fn.fn;
+    assert.equal(outer.motive.body.codomain.codomain.fn, r);
+    assert.equal(inner.motive.body.codomain.codomain.fn, s);
+    // A match computing evidence is type-valued, independent of the user's result.
+    assert.equal(outer.motive.body.domain.domain.arms[0].body.motive, undefined);
+  }
 });
 
 test("a named condition passes ordinary proof terms along each reached path", () => {

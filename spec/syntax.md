@@ -10,7 +10,7 @@
 
 注释从 `#` 到行末，视同空白。行结束包括 LF、CRLF、CR、U+2028、U+2029；CRLF 是一次换行。字符串内的空白、换行和 `#` 都是内容。
 
-硬关键字为 `type module cases case let static fn field method axiom primitive pub when if else match prefix infix infixl infixr`。`sealed`、`inductive`、`law`、`def`、`impl`、`self`、`Self`、`Type`、`max`、`true`、`false` 是普通名字，绑定与上下文角色由后续检查决定。`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
+硬关键字为 `type module cases case let static fn field method property axiom primitive pub when if else match import where as prefix infix infixl infixr`。`sealed`、`inductive`、`law`、`def`、`impl`、`self`、`Self`、`Type`、`max`、`true`、`false` 是普通名字，绑定与上下文角色由后续检查决定。`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
 
 隐式 Self 不具备构造和静态成员能力，static/fn 不沿子类型关系继承，成员查找也不能更换接收者回退；这些约束见 [成员与类型项](semantics.md#成员与类型项)。识别 `Self { ... }` 或 `Child.member` 的表达式结构不表示通过这些静态检查。
 
@@ -89,13 +89,13 @@ static example = """"
 
 ## G-scope-declarations
 
-每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。模块项可用 `import` 加点分路径和分号引入末段名字。此处的 `import` 是上下文关键字，在其他名字位置仍可作标识符。[模块作用域](semantics.md#s-container-scope)
+每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。模块项可用 `import` 加点分路径和分号引入末段名字。[模块作用域](semantics.md#s-container-scope)
 
 声明按直接所在的作用域识别。模块使用 `ModuleItem`，类型和分支使用 `TypeItem`，结果块使用 `BlockItem`。`let` 只出现在函数体等可执行结果块中，文件顶层、嵌套模块体和类型体均不能直接声明 `let`。`field`、`property`、`method` 只出现在类型或分支中，模块和结果块不能直接声明它们。文法在模块、类型和结果块中均识别带来源修饰符的签名。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
 函数声明头使用单个名字。类型的容器侧函数在 `type` 或 `case` 正文中写作 `fn f`，调用时使用 `T.f(args)`。所有来源修饰符遵循同一文法。[关联函数](semantics.md#s-associated-function)
 
-嵌套声明重新确定作用域：函数里的嵌套模块也不能直接写 `let`；类型成员的函数体、property 定义体、字段默认值或 static 初值中的结果块则可写 `let`。结果块仍必须以结果表达式结束。
+嵌套声明重新确定作用域：函数里的嵌套模块也不能直接写 `let`；类型成员的函数体、property 定义体、字段默认值或 static 初值中的结果块则可写 `let`。非空结果块可用表达式给出结果，也可以仅含声明或语句。
 
 | 表面形式 | 角色 |
 | --- | --- |
@@ -113,19 +113,19 @@ static example = """"
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
 | `property x: T = e;` | 使用完整 self 的固定派生定义 |
 | `method f(x: A) -> B = e;` | 函数值 property 的简写，必须有方法体 |
-| `field p[X]: P;` | 实例必须提供的证明成员 |
+| `field p: [X] -> P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
 | `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
 
-`fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。
+`fn` 定义同时接受结果块与等号表达式：`fn f(x: A) -> B { expression }` 与 `fn f(x: A) -> B = expression;`（包括 `= { ... };`）均合法，返回注解可省略；前者可视为 `= { expression };` 的语法糖，且无 `=` 时返回注解使用 `HeaderExpr` 以免 `{` 被消费为构造体。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明。表达式块中允许以分号结尾的表达式语句 `expr;`（块末尾可为结果表达式或至少一条语句，但空块 `{}` 仍拒绝）；以 `{}` 结尾的声明体可省略分号。
 
-`property` 是类型和分支的成员声明头中的上下文关键字，其他位置仍可作标识符。`property ValueBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。隐式参数写在冒号右侧的函数类型中，如 `property map: [B] -> (A -> B) -> Option[B] = f => Option.monad.map(f)(self);`。文法拒绝 `property map[B]: ...`。层级参数仍紧跟关键字，如 `property@<u> id: [A: Type@<u>] -> A -> A = a => a;`。
+`property` 是硬关键字。`property ValueBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。隐式参数写在冒号右侧的函数类型中，如 `property map: [B] -> (A -> B) -> Option[B] = f => Option.monad.map(f)(self);`。文法拒绝 `property map[B]: ...`。层级参数仍紧跟关键字，如 `property@<u> id: [A: Type@<u>] -> A -> A = a => a;`。
 
 定义体可用结果块，如 `property area: Int = { let w = self.width; w * self.height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
 
 `method` 的隐式参数组写在名字后。单个表达式可直接写作 `method map[B](f: A -> B) -> Option[B] = Option.monad.map(f)(self);`。方法体也可使用结果块，如 `method twice(x: A) -> A { let y = self.run(x); self.run(y) }`。两种形式都可省略返回注解。没有方法体的 `method f() -> B;` 拒绝。
 
-实例 field 可以有默认值；证明要求使用普通 field。`field p[X]: P;` 与 `field p[X]: () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
+实例 field 可以有默认值；证明要求使用普通 field。`field p: [X] -> P;` 与 `field p: [X] -> () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
 
 `type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
@@ -133,7 +133,7 @@ static example = """"
 
 每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。普通类型没有 cases 时是记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
 
-cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在 case 声明上。所属、重复块及重复名字由静态规则检查，见 [S-inductive](semantics.md#s-inductive)。索引分支保留 `case Nil <: Vec[A, zero];` 的定义头子句，用于既有的所属索引约束；完整索引展开仍见待定设计。
+cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接受 `pub` 修饰符，直接继承所属类型的可见性。所属、重复块及重复名字由静态规则检查，见 [S-inductive](semantics.md#s-inductive)。索引分支保留 `case Nil <: Vec[A, zero];` 的定义头子句，用于既有的所属索引约束；完整索引展开仍见待定设计。
 
 旧 `inductive type`、cases 内的 `type`、独立 `law` 及 `case C = Existing` 声明不再使用。`inductive`、`law` 和 `sealed` 现在可以作普通名字；case 是关键字。
 
@@ -141,7 +141,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `type`、`module`、`static` 与其函数语法糖 `fn` 建立容器侧绑定，可递归嵌套。所有可标注可见性的声明默认私有，公开使用 `pub` 或 `pub(package.internal)`；`let` 只建立词法绑定，不接受 `pub`，不参与外部成员查找。可见性、定义完整性和继承默认值的合法性是静态义务。
 
-直接实例字段声明统一使用 `field NameBinder: Expr`，注解必需；类型和分支中都采用这一形式。裸 `name: T;` 不引入字段或新名字，而是对已有项的归属检查。函数参数、泛型参数、模式字段和构造体里的 `name: value` 不加 `field`；`data` 仍是普通名字。
+直接实例字段声明统一使用 `field ValueBinder: Expr`，注解必需；类型和分支中都采用这一形式。裸 `name: T;` 不引入字段或新名字，而是对已有项的归属检查。函数参数、泛型参数、模式字段和构造体里的 `name: value` 不加 `field`；`data` 仍是普通名字。
 
 ## G-membership
 
@@ -167,7 +167,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `TypeBinder = LevelParams? ident TypeGenericParams?` 专用于 `type` 与 `case` 声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
 
-`fn`、`method`、`field` 与字段初始化使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`property`、`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`，名字后不能附带 `[...]`。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
+`fn` 与 `method` 使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`field`、`字段初始化`、`property`、`static`、`let` 及带来源修饰符的 `static` 统一使用 `ValueBinder = LevelParams? ident`，名字后不能附带 `[...]`，隐式参数写在冒号右侧的函数类型中。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: A)` 中，A 和 n 是隐式参数，x 是显式参数；类型与值都可以放在显式或隐式参数组中。
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
@@ -179,7 +179,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-relations
 
-`where` 是 `type`／`case` 定义头中的上下文关键字，其他位置仍可用作名字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:`／`<:`／`:>` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A: B, A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A: B, A <: C {}`。
+`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:`／`<:`／`:>` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A: B, A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A: B, A <: C {}`。
 
 主语是名字引用，可带层级实参与一组隐式实参。`where` 引用已有绑定，主语的归属和作用域见 [S-where](semantics.md#s-where)。下例中 `T` 是参数，`Box[T]` 是当前定义的类型项。
 
@@ -230,11 +230,11 @@ type Ready <: Display {
 
 前缀 `when (C1, …, Cn)` 是表示条件成功证据类型的原子表达式。括号必需，至少一项，可带尾逗号。每一项是显式模式条件 `P = e` 或完整表达式 e。`when (a, b)` 顺序测试两项，`when ((a, b))` 以一个元组为主语。`when (C) -> Empty` 以该证据类型为函数的参数类型。前缀形式沿用当前位置的词法作用域。
 
-后缀 `A when C` 在条件内引入 `self: A`，形成精化。后缀低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[两路条件](#g-if-match-subject)的语法。括号外的逗号属于外围列表。
+后缀 `A when C` 在条件内引入 `self: A`，形成精化。后缀 `when` 比中缀运算符结合得松，比箭头结合得紧。`A when p -> B when q` 读作 `(A when p) -> (B when q)`，`x => A when p` 读作 `x => (A when p)`。精化整个函数类型写 `(A -> B) when q`。C 复用[两路条件](#g-if-match-subject)的语法。括号外的逗号属于外围列表。
 
-- 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
+- 省略模式写 `A when e`。e 可含完整的中缀链。用箭头表达式作条件时加括号，声明头中的复杂主语也须分组。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
 - 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。模式中的 `let` 可在后续条件中使用。
-- 一组条件写 `A when (C1, C2)`，两项或更多，可带尾逗号。这种写法形成一层精化。把元组值作为单个裸条件可写 `A when ((a, b))`。`A when (a, b).0` 的主语仍是字段选择。
+- 一组条件写 `A when (C1, C2)`，可带尾逗号，也接受单项 `A when (C1,)`。这种写法形成一层精化。把元组值作为单个裸条件可写 `A when ((a, b))`。`A when (a, b).0` 的主语仍是字段选择。
 
 在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
 
@@ -293,10 +293,11 @@ static value = -a ** b; # 即 -(a ** b)
 
 登记形式为 `prefix/infix/infixl/infixr: 自然数 "符号" => expression;`。同一作用域内以“拼写、角色”为键，重复登记冲突；内层作用域继承外层登记并可局部遮蔽，不能泄漏到兄弟或外层作用域。登记对整个当前作用域生效，不由操作数类型反向决定优先级。
 
-结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 和 `~~` 分别固定表示 `builtin.Id` 和 `cubical.Path`（未来 `cubical` 迁回 `builtin` 后 `~~` 指向 `builtin.Path`），它们与 `<:`／`:>` 均不可重定义；`==` 是普通的 prelude 比较运算符，可在局部作用域重定义。
+结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 默认指向 `builtin.Id`，显式 `import cubical;` 后在当前模块指向 `cubical.Id`，见[模块作用域](semantics.md#s-container-scope)。`~~` 指向 `cubical.Path`。两者与 `<:`／`:>` 均不可重定义。`==` 和前缀 `-` 都可在局部作用域重定义。
 
-| 中缀 | 优先级 | 结合性 |
+| 运算符 | 优先级 | 结合性 |
 | --- | ---: | --- |
+| `-`（前缀） | 70 | 先于同级中缀，`-a * b` 读作 `(-a) * b` |
 | `* / %` | 70 | 左结合 |
 | `+ -` | 60 | 左结合 |
 | `== != < > <= >=` | 50 | 左结合 |
@@ -309,7 +310,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 `()` 显式调用、非空 `[arg, ...]` 按位置补传隐式实参、`@` 维度应用、`.name`／`.0` 成员选择以及 `{ name: value }` 构造体是固定的结构尾随，从左到右结合。这些尾随的解释由文法给定，不能用运算符声明重定义。隐式实参可以应用到计算结果，例如 `p@i[A](x)`。独立的 `[...]` 按 G-list-literals 构造列表。层级组 `@<...>` 只属于名字引用或具名成员，不能直接应用到计算结果。`@[...]` 只属于维度类型，见下文。
 
-`NameBinder` 也用于字段初始化；没有声明关键字时，层级组直接置于名字前，可写 `T { @<u> f[A: Type@<u>]: x => x }`。上述归属不要求字符紧贴，组之间允许空白、注释和换行。
+`ValueBinder` 也用于字段初始化；没有声明关键字时，层级组直接置于名字前，可写 `T { @<u> f: [A: Type@<u>] => x => x }`。上述归属不要求字符紧贴，组之间允许空白、注释和换行。
 
 ### G-lambda-arrow
 
@@ -331,7 +332,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 声明中的 T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。CST 用 `AsDecl` 保留目标及 `Initializer`。
 
-`as` 只在解释声明头作上下文关键字。`field as: Int;` 和 `self.as` 中的 `as` 仍是名字。表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。目标类别、同类声明的唯一性和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查，例如 `as Int = 42;` 能通过文法识别，静态检查会拒绝这个目标。
+`as` 是硬关键字。表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。目标类别、同类声明的唯一性和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查，例如 `as Int = 42;` 能通过文法识别，静态检查会拒绝这个目标。
 
 ### G-default-match
 
@@ -347,7 +348,7 @@ P 沿用 [Pattern](#g-patterns)，e 使用完整 Expr。单独的 `match 0;` 中
 
 ### G-if-match-subject
 
-控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块可以包含作用域声明，但必须留下最后的结果表达式；`{}` 不表示空元组，需写 `{ () }`。
+控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块须非空。末尾表达式给出结果，只有声明或语句时返回 `()`。例如 `{ f() }` 取调用结果，`{ f(); }` 丢弃它。
 
 `if C { a } else { b }` 是唯一的两路条件。条件列表 C 用逗号分隔，每项是显式模式条件 `P = e` 或省略模式的 `e`，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留关键字、条件顺序和两类条件的区别。结构比较保留显式模式与省略模式的区别。`match` 不能引导这种条件，`match C { a } else { b }` 语法拒绝。
 
@@ -357,7 +358,7 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
 }
 ```
 
-具名形式 `if h: C` 将本次测试的证据绑定在两个分支中。给整组命名写 `if h: (C1, C2)`。冒号左侧是一个名字，单项可写成 `if h: 0 = x`。无括号的 `if h: C1, C2` 语法拒绝。普通 `if C1, C2` 仍按顺序测试两项。
+具名形式 `if h: C` 或 `if h: C1, C2` 将本次测试的证据绑定在两个分支中，也支持括号分组 `if h: (C1, C2)`。冒号左侧是一个名字。`A when (C1,)` 允许单项带尾逗号的条件列表。
 
 绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。guard、assert 和循环的退出及运行边界尚未确定。
 
@@ -371,7 +372,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 }
 ```
 
-记录模式的 `...` 忽略其余公开字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。模式中的已有值比较、替代模式、guard 以及普通 let 解构的完整静态约束仍见待定设计。
+记录模式的 `...` 忽略其余字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。模式中的已有值比较、替代模式、guard 以及普通 let 解构的完整静态约束仍见待定设计。
 
 ### G-level
 

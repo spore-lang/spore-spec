@@ -1,0 +1,5 @@
+id = "syntax-preloaded-negation"
+left = "preloaded-negation.sp"
+right = "preloaded-negation-paren.sp"
+same = true
+rules = ["G-operator-tokens", "G-precedence"]

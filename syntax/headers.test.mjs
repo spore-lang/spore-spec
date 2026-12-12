@@ -180,7 +180,8 @@ test("a bound method and a function property satisfy the same field signature", 
 });
 
 test("a polymorphic property and method check the same inherited function", () => {
-  const prefix = "type A; type B; type Base { field run[A]: (A, Int) -> A; } type Impl <: Base ";
+  const prefix =
+    "type A; type B; type Base { field run: [A] -> (A, Int) -> A; } type Impl <: Base ";
   accepts(prefix + "{ method run[B](x: B, n: Int) -> B = x; }");
   accepts(prefix + "{ property run: [B] -> (B, Int) -> B = [B] => (x, n) => x; }");
   rejects(
@@ -203,7 +204,7 @@ test("a polymorphic property and method check the same inherited function", () =
 
 test("implicit function types bind their arguments in nested type applications", () => {
   const box = "type Box[T: Type] { field x: T; } ";
-  const view = box + "type Pack { field pack[A]: A -> Box[A]; } type View <: Pack ";
+  const view = box + "type Pack { field pack: [A] -> A -> Box[A]; } type View <: Pack ";
   accepts(view + "{ property pack: [B] -> B -> Box[B] = [B] => x => Box[B] { x: x }; }");
   accepts(view + "{ method pack[B](x: B) -> Box[B] = Box[B] { x: x }; }");
   const source =
@@ -246,8 +247,7 @@ test("specialized signatures respect local binders and all declared views", () =
 });
 
 test("case and type specializations keep the type and visibility of a public field", () => {
-  const family =
-    "type X[A] { pub field v: A; cases { pub case L; pub case R[B] { pub field tag: B; } } } ";
+  const family = "type X[A] { pub field v: A; cases { case L; case R[B] { pub field tag: B; } } } ";
   accepts(family + "type Item: X[Int].L { pub static v: Int = 1; }");
   assert.equal(check(family + "type View :> X[Int].L;").status, "unknown");
   accepts(
@@ -270,6 +270,29 @@ test("multiple contracts check the same definition and allow defaults", () => {
   rejects(prefix + "type A: C where A: D { static x = 1; static x = 1; }", "E_HEADER_DUPLICATE");
   rejects("type P; type P;", "E_HEADER_DUPLICATE");
   rejects("type P[T,T];", "E_HEADER_DUPLICATE");
+});
+
+test("multiple memberships agree on a common view independently of clause order", () => {
+  const base = "type Label { pub field n: Int = 0; } ";
+  const one = "type One <: Label { pub field n: Int = 1; } ";
+  for (const clauses of ["X: Label, X: One", "X: One, X: Label"]) {
+    const head = base + one + "type X where " + clauses;
+    rejects(head + ";", "E_PATH_COHERENCE");
+    accepts(head + " { pub static n: Int = 7; }");
+    accepts(head.replace("= 1;", "= (0);") + ";");
+    accepts(head.replace(" <: Label", "") + ";");
+    assert.equal(check(head.replace("= 1;", "= f();") + ";").status, "unknown");
+    assert.equal(check("type Int; " + head + ";").status, "unknown");
+  }
+  accepts(base + one + "type X: One; X: Label;");
+  rejects(base + one + "type Zero <: Label; type X where X: One, X: Zero;", "E_PATH_COHERENCE");
+});
+
+test("a type item cannot select two sibling branches of one root", () => {
+  const root = "type K { cases { case Left; case Right; } } ";
+  rejects(root + "type X where X: K.Left, X: K.Right;", "E_PATH_COHERENCE");
+  accepts(root + "type X where X: K.Left, X: K.Left;");
+  accepts(root + "type J { cases { case Right; } } type X where X: K.Left, X: J.Right;");
 });
 
 test("level arguments constrain the same declaration or parameter", () => {

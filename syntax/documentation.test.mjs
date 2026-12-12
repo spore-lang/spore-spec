@@ -23,7 +23,7 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       "pub type T {",
       "  cases {",
       "    ## A leaf.",
-      "    pub case Leaf {",
+      "    case Leaf {",
       "      ## Its payload.",
       "      pub field value: T;",
       "    }",
@@ -42,12 +42,39 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       ]),
       [
         ["pub type T {", "A choice.\n\n  Example"],
-        ["pub case Leaf {", "A leaf."],
+        ["case Leaf {", "A leaf."],
         ["pub field value: T;", "Its payload."],
         ["pub(pkg.tools) import other.name;", "Re-export."],
       ],
     );
   }
+});
+
+test("documented cases inherit visibility through nested case groups", () => {
+  const source = `pub(pkg) type Tree {
+    cases {
+      @doc("A node.") case Node { cases { @doc("A leaf.") case Leaf; } }
+    }
+  }
+  type Hidden { cases { @doc("Private.") case Secret; } }`;
+  const { declarations } = documentation(source);
+  assert.deepEqual(
+    declarations.map(({ name, signature, visibility, docstring }) => [
+      name,
+      signature,
+      visibility,
+      docstring,
+    ]),
+    [
+      ["Tree", "pub(pkg) type Tree", "pub(pkg)", null],
+      ["Tree.Node", "case Node", "pub(pkg)", "A node."],
+      ["Tree.Node.Leaf", "case Leaf", "pub(pkg)", "A leaf."],
+    ],
+  );
+  assert.deepEqual(
+    parser.match(source).shape(),
+    parser.match(source.replace(/@doc\("[^"]+"\)/gu, "")).shape(),
+  );
 });
 
 test("only adjacent standalone doc lines attach to an exported declaration", () => {

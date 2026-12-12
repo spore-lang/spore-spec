@@ -30,7 +30,7 @@ identity 有宇宙层级参数 u、隐式类型参数 A 和显式输入 value。
 
 ## 2. 声明放在哪里，名字属于谁
 
-每个文件本身就是模块；`module` 可以再组织嵌套名字。模块与类型中的值用 `static`，函数用 `fn`；函数体里的临时名字用 `let`。结果块最后一个表达式就是返回值。
+每个文件本身就是模块；`module` 可以再组织嵌套名字。模块与类型中的值用 `static`，函数用 `fn`；函数体里的临时名字用 `let`。结果块末尾没有分号的表达式给出返回值。非空块以语句或声明结束时返回 `()`。
 
 ```spore
 module arithmetic {
@@ -119,8 +119,8 @@ Square 只需提供 side。转换到 Rectangle 得到宽和高各 3，继承的�
 ```spore
 type Option[A: Type] {
     cases {
-        pub case None;
-        pub case Some { pub field value: A; }
+        case None;
+        case Some { pub field value: A; }
     }
 }
 
@@ -137,7 +137,7 @@ static recovered: Int = value_or[Int](sample, 0);
 
 cases 不增加一层名字，因此写 `Option[Int].Some`。构造时必须选分支，不能写 `Option[Int] {}`。普通 `type Empty;` 是空记录类型；`type Never { cases {} }` 没有分支，是无值类型。
 
-模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定。模式只能观察当前视图公开的分支和独立 field，不能从父类型恢复隐藏子类型。要匹配派生值，先用点号选取它，如 `match p.sum { 42 => true, _ => false }`。
+模式中新绑定必须逐处写 `let`，裸名字（包括 true、false）不隐式绑定。模式只能点名当前视图中此处可见的分支和独立 field，不能从父类型恢复隐藏子类型。要匹配派生值，先用点号选取它，如 `match p.sum { 42 => true, _ => false }`。
 
 `if` 是两路条件。显式写 `if P = e` 时直接用 P 匹配 e。只写 `if e` 时，由 e 的静态类型补全匹配。带臂的 `match` 不使用这条默认匹配。
 
@@ -288,7 +288,7 @@ static result: Int = twice(inc, 40);
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x ~= y` | 第一阶段的 `builtin.Id[A, x, y]`，全语言日常主相等，证据用于依赖替换 |
+| `x ~= y` | 默认使用 `builtin.Id[A, x, y]`，显式 `import cubical;` 后使用 `cubical.Id[A, x, y]`。证据用于依赖替换 |
 | `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
 | `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
@@ -332,8 +332,8 @@ fn span(lo: Int, hi: Int) -> Int {
 ```spore
 type List[A: Type] {
     cases {
-        pub case End;
-        pub case Item { pub field value: A; pub field rest: List[A]; }
+        case End;
+        case Item { pub field value: A; pub field rest: List[A]; }
     }
 }
 static NonEmpty = List[Int] when (List[Int].Item { ... } = self);

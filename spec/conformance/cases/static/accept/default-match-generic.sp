@@ -1,7 +1,7 @@
 type Decision[P: Type] {
     cases {
-        pub case Yes { pub field proof: P; }
-        pub case No;
+        case Yes { pub field proof: P; }
+        case No;
     }
     match Decision[P].Yes { ... };
 }

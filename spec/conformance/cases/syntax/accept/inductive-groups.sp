@@ -1,11 +1,11 @@
 pub type@<u> Packet[A: Type@<u>] {
     field source: Str;
-    cases { pub case Closed; }
+    cases { case Closed; }
     type Helper;
     cases {
-        pub case Data {
+        case Data {
             field sequence: Nat;
-            cases { pub case Single { field payload: A; } }
+            cases { case Single { field payload: A; } }
         }
     }
 }

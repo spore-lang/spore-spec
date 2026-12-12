@@ -18,16 +18,17 @@
 | `type Empty { cases {} }` | 没有分支的无值类型，不等于空记录 |
 | `case C { cases { case Leaf; } }` | cases 中的嵌套分支 |
 | `static x: T = value;` | 容器侧绑定，类型可推断 |
-| `fn f(x: A) -> B { body }` | static 函数绑定的语法糖，无隐式接收者 |
+| `A -> B` | 普通数学函数保证纯且终止。可能发散须标注 `Diverge` |
+| `fn f(x: A) -> B { body }` / `fn f(x: A) -> B = e;` | static 函数绑定的语法糖，无隐式接收者 |
 | `type T { pub fn f(x: T) -> R { body } }` | 在类型声明体内定义关联函数，通过 `T.f(x)` 调用 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
 | `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 或 `cubical` 模块中声明，将签名绑定到理论原语 |
 | `pub` / `pub(package.internal)` | 公开／限定公开；声明默认私有 |
 
-每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。可见性标在 case 上。旧 inductive type、cases 内 type 和独立 law 声明已移除。
+每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。`case` 继承所属类型的可见性，不单独标注 `pub`。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 按第一阶段设计，提供 MLTT 基础、`Refined`、`Id`、`refl`、`Id.inductor`、`UniqueId`、`squash` 与过渡期公设 `funext`；预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明，使用 `builtin.*` 限定名须显式写 `import builtin;`。第二阶段的 `Path`、`Path.refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于非预加载模块 `cubical`（须显式 `import cubical;`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 按第一阶段设计，提供 `Int`、`Str`、MLTT 基础、`Refined`、`Id`、`refl`、`Id.inductor`、`UniqueId`、`squash` 与过渡期公设 `funext`；预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明，使用 `builtin.*` 限定名须显式写 `import builtin;`。第二阶段的 `Path`、`Path.refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于实验性非预加载模块 `cubical`（显式 `import cubical;` 后覆盖 `builtin` 的同一类型与 `~=`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
@@ -119,16 +120,17 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `(:)` / `(: A,)` / `(: A, : B)` | 零元组／单元素／多元素元组类型；实参不会自动拆包 |
 | `match pair { (let a, let b) => a }` | 逐处显式绑定，按顺序取首个成功臂 |
 | `if P = e, condition { a } else { b }` | 先显式匹配 e，再按 condition 的静态类型补全模式，依次短路 |
+| `true` / `false` | 在 `Bool` 下分别与 `Bool.True {}` / `Bool.False {}` 定义相等 |
 | `match Bool.True {};` | 类型直接指定成功模式 |
 | `match 0 = self.code;` | 类型指定要匹配的模式和表达式 |
 | `match = self.enabled;` | 委托给表达式的静态类型 |
-| `{ let x = value; result }` | 块末尾表达式是结果 |
+| `{ let x = value; result }` / `{ f(); }` | 前者返回 result，后者执行调用后返回 `()` |
 
-构造头引用已有定义，模式新绑定写 let，`_` 不绑定；`Some { value: let x }` 与构造用的 `Some { value: x }` 不同。记录模式的 `...` 忽略其余公开字段。裸 true／false 不是绑定模式。
+构造头引用已有定义，模式新绑定写 let，`_` 不绑定；`Some { value: let x }` 与构造用的 `Some { value: x }` 不同。记录模式的 `...` 忽略其余字段。裸 true／false 不是绑定模式。
 
 每个类型至多声明一条[默认匹配](semantics.md#s-default-match)，不写 `pub`。规则模式不能引入绑定，计算须纯且可证明终止。省略模式时必须能沿静态类型的声明找到显式模式。
 
-match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；不要求重叠臂结果一致。主语求值一次，只执行选中分支。记录模式只能解构当前视图公开的独立 field。匹配派生值写 `match e.p { ... }`。分支模式不能通过父视图恢复隐藏子类型，兜底不扩大权限。
+match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；不要求重叠臂结果一致。主语求值一次，只执行选中分支。记录模式只能点名当前视图中此处可见的独立 field。匹配派生值写 `match e.p { ... }`。分支模式不能通过父视图恢复隐藏子类型，兜底不扩大权限。
 
 条件右侧先在旧环境求值，成功绑定才供后续条件和成功正文使用；else 看不到它们。最终 else 必需。guard、assert、循环及提前退出的完整规则仍待设计。
 
@@ -140,7 +142,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 | 写法 | 能力 |
 | --- | --- |
-| `a ~= b` / `Id@<u>[A, a, b]` | 第一阶段的同一类型（`builtin.Id`，全语言主相等），位于 `Type@<u>` |
+| `a ~= b` / `Id@<u>[A, a, b]` | 默认使用 `builtin.Id`，显式 `import cubical;` 后使用 `cubical.Id`，均位于 `Type@<u>` |
 | `a ~~ b` / `cubical.Path@<u>[A, a, b]` | 第二阶段的立方路径（`import cubical;`），可作维度投射 |
 | `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
 | `refl(a)` / `cubical.Path.refl(a)` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
@@ -152,6 +154,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `cubical.id_to_path(p)` / `cubical.path_to_id(q)` | `cubical` 模块内独立立方 `Id` 与 `Path` 之间的显式转换 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
+| `A when p -> B when q` | 读作 `(A when p) -> (B when q)`。精化整个函数写 `(A -> B) when q` |
 | `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |
 | `A when (p = e)` | 显式匹配基础值，如 `Int when (47 = self)` |
 | `A when (C1, C2)` | 一层精化，前项的模式绑定可用于后项 |
@@ -160,9 +163,9 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
 | `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
 
-两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
+预设前缀 `-` 的优先级为 70，`-a * b` 读作 `(-a) * b`。中缀减法的优先级为 60。两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
-相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开的独立 field 和分支。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `cubical.UniquePath` 后通过 `squash` 或 `cubical.path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
+相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。相等与重建都保留当前视图的分支和全部独立 field，包括私有字段。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `cubical.UniquePath` 后通过 `squash` 或 `cubical.path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与精化值的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 

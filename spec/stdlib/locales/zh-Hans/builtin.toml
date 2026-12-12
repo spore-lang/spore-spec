@@ -5,8 +5,20 @@ module = "builtin"
 [[entry]]
 kind = "module"
 name = "builtin"
-based_on = "v1:sha256:7cced2b42a8841f14e633e3d69bde851dbb43640457286a36ba46bd505b50e90"
-text = "默认预加载的基础类型、依赖归纳器和同一类型。程序中的 `a ~= b` 使用本模块的 `Id`。"
+based_on = "v1:sha256:aeebd88b615937e7fd71426a077bd947aae3bb91ec92803495f5c80294b9e8fa"
+text = "默认预加载的基础类型、依赖归纳器和同一类型。默认情况下，`a ~= b` 使用本模块的 `Id`。"
+
+[[entry]]
+kind = "type"
+name = "builtin.Int"
+based_on = "v1:sha256:73ec26c4d49b27c616f196bcc9701e4d09deab688b30b277dae266dc4bf1561b"
+text = "数学整数，包括负数。"
+
+[[entry]]
+kind = "type"
+name = "builtin.Str"
+based_on = "v1:sha256:e9984485560fa71d485e673897f5b73777564ae629243ca1fa1b6f4e100e85a1"
+text = "Unicode 字符串。"
 
 [[entry]]
 kind = "type"
@@ -95,8 +107,8 @@ text = "具有真、假两个分支的类型。用作条件时，默认匹配 `B
 [[entry]]
 kind = "case"
 name = "builtin.Bool.False"
-based_on = "v1:sha256:6ce69cffc52767dea9f6eff9b4aca5d82ce7786f7bd0217487619f35cd552f12"
-text = "构造假的布尔值。"
+based_on = "v1:sha256:6d54292583bdadc9fb72fb72dd1e7c5488b6e3ee9d87356f8cbe188723b19b37"
+text = "构造假的布尔值，以该分支为条件时总是失败。"
 
 [[entry]]
 kind = "case"

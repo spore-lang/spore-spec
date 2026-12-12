@@ -122,10 +122,11 @@ export function publicDocumentation(source, module) {
   const slice = (start, end) => bytes.toString("utf8", start, end);
   const declarations = [];
   const errors = [];
-  function visit(scope, previousEnd, prefix) {
+  function visit(scope, previousEnd, prefix, ownerVisibility) {
     for (const item of scope.children) {
       const declared = item.kind === "VisibleDecl" ? item.children.at(-1) : item;
       const visibility = child(item, "Visibility");
+      const access = declared.kind === "CaseDecl" ? ownerVisibility : visibility;
       const doc = metadata(
         item,
         declarationDoc(slice(previousEnd, item.start), previousEnd === 0),
@@ -134,10 +135,10 @@ export function publicDocumentation(source, module) {
       if (declared.kind === "CasesBlock") {
         if (child(item, "Attribute"))
           errors.push({ start: item.start, message: "attach attributes to individual cases" });
-        visit(declared, declared.start, prefix);
-      } else if (visibility) {
+        visit(declared, declared.start, prefix, ownerVisibility);
+      } else if (access) {
         const end = signatureEnd(declared);
-        const signature = slice(visibility.start, end).trimEnd();
+        const signature = slice((visibility ?? child(declared, "caseKw")).start, end).trimEnd();
         const info = identity(declared, signature);
         const name = prefix + info.name;
         declarations.push({
@@ -145,13 +146,13 @@ export function publicDocumentation(source, module) {
           ...contract(declared, end),
           name,
           signature,
-          visibility: slice(visibility.start, visibility.end),
+          visibility: slice(access.start, access.end),
           start: item.start,
           end: item.end,
           ...doc,
         });
         const body = child(declared, "ScopeBody");
-        if (body) visit(body, body.start, name + ".");
+        if (body) visit(body, body.start, name + ".", access);
       }
       previousEnd = item.end;
     }

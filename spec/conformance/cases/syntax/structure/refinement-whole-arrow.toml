@@ -1,0 +1,5 @@
+id = "syntax-refinement-whole-arrow"
+left = "refinement-whole-arrow.sp"
+right = "refinement-whole-arrow-paren.sp"
+same = false
+rules = ["G-refinement-condition", "G-lambda-arrow"]

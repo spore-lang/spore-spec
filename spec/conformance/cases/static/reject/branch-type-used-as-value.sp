@@ -1,1 +1,1 @@
-type Flag { cases { pub case On; pub case Off; } } static wrong: Flag = Flag.On;
+type Flag { cases { case On; case Off; } } static wrong: Flag = Flag.On;
