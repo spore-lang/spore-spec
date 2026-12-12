@@ -66,14 +66,17 @@ test("only adjacent standalone doc lines attach to an exported declaration", () 
     "  ##",
     "pub type EmptyDoc;",
     "type Private { pub field hidden: Int; }",
-    "## Callable.",
-    "pub fn Public.f() { pub static local = 1; 0 }",
+    "## Public type.",
+    "pub type Public {",
+    "    ## Callable.",
+    "    pub fn f() { pub static local = 1; 0 }",
+    "}",
   ].join("\n");
   const { module, declarations } = documentation(source);
   assert.equal(module, null);
   assert.deepEqual(
     declarations.map((entry) => entry.docstring),
-    [null, null, null, null, null, "Callable."],
+    [null, null, null, null, null, "Public type.", "Callable."],
   );
 });
 

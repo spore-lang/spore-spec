@@ -241,7 +241,7 @@ static identified: HasId = User { id: 42 };
 
 第一条判断让 `metadata` 可以接收类型项 `User`，第二条让 `identified` 可以接收 `User` 的实例。两条判断都以 `User` 为主语。若还要指定宇宙，可以把 `: Type@<u>` 写在类型名后，或在列表里写 `User: Type@<u>`。具体写法见 [G-relations](syntax.md#g-relations)。
 
-既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
+类型的关联函数直接写在自己的声明体中。比如 `List.inductor` 在 `type List` 的正文中声明为 `fn inductor`。独立的 `F: C;` 只检查 F 已有的归属。要为一个类型族提供额外结构，可以在正文中放入具名的 `static` 值并按名字传递。[成员与关系](semantics.md#成员与类型项)
 
 一个普通值也可以同时用作类型和函数。下面的 `d` 描述一个类型及其上的一次操作。
 

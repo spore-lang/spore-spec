@@ -1,19 +1,21 @@
 ## 默认预加载的基础类型、依赖归纳器和同一类型。程序中的 `a ~= b` 使用本模块的 `Id`。
 
 ## 零元组的类型，唯一的值写作 `()`。
-pub static Unit: Type@<0> = (:);
-
-## 对单元值作依赖归纳，返回为 `()` 给定的基例。
-pub fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
-    at_unit
+pub type Unit {
+    ## 对单元值作依赖归纳，返回为 `()` 给定的基例。
+    pub fn@<v> inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
+        at_unit
+    }
 }
 
 ## 没有构造子的类型。对其证据作空匹配可以得到任意目标类型的项。
-pub type Empty { cases {} }
+pub type Empty {
+    cases {}
 
-## 从 `x: Empty` 消去到 `C(x)`，无需提供任何构造分支。
-pub fn@<v> Empty.inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
-    match x {}
+    ## 从 `x: Empty` 消去到 `C(x)`，无需提供任何构造分支。
+    pub fn@<v> inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
+        match x {}
+    }
 }
 
 ## 把基础值与该值满足类型族 `P` 的证据保存在一起。
@@ -38,18 +40,18 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
             pub field value: B;
         }
     }
-}
 
-## 根据和类型的分支调用 `at_left` 或 `at_right`，将该分支携带的值传给它。
-pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
-    C: Either[A, B] -> Type@<w>,
-    at_left: (x: A) -> C(Either[A, B].Left { value: x }),
-    at_right: (y: B) -> C(Either[A, B].Right { value: y }),
-    s: Either[A, B]
-) -> C(s) {
-    match s {
-        Either[A, B].Left { value: let x } => at_left(x),
-        Either[A, B].Right { value: let y } => at_right(y)
+    ## 根据和类型的分支调用 `at_left` 或 `at_right`，将该分支携带的值传给它。
+    pub fn@<i, j, w> inductor[X: Type@<i>, Y: Type@<j>](
+        C: Either[X, Y] -> Type@<w>,
+        at_left: (x: X) -> C(Either[X, Y].Left { value: x }),
+        at_right: (y: Y) -> C(Either[X, Y].Right { value: y }),
+        s: Either[X, Y]
+    ) -> C(s) {
+        match s {
+            Either[X, Y].Left { value: let x } => at_left(x),
+            Either[X, Y].Right { value: let y } => at_right(y)
+        }
     }
 }
 
@@ -62,16 +64,16 @@ pub type Bool {
         pub case True;
     }
     match Bool.True {};
+
+    ## 对 `false` 返回 `at_false`，对 `true` 返回 `at_true`。结果类型可依赖输入的布尔值。
+    pub fn@<v> inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
+        match b { Bool.False {} => at_false, Bool.True {} => at_true }
+    }
 }
 ## `Bool.False {}` 的预加载值。
 pub static false: Bool = Bool.False {};
 ## `Bool.True {}` 的预加载值。
 pub static true: Bool = Bool.True {};
-
-## 对 `false` 返回 `at_false`，对 `true` 返回 `at_true`。结果类型可依赖输入的布尔值。
-pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
-    match b { Bool.False {} => at_false, Bool.True {} => at_true }
-}
 
 ## 由零和后继生成的自然数。
 pub type Nat {
@@ -84,16 +86,16 @@ pub type Nat {
             pub field previous: Nat;
         }
     }
-}
 
-## 在零处返回 `zero`，在后继处把前驱及其归纳结果传给 `step`。
-pub fn@<v> Nat.inductor(
-    C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
-    step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
-) -> C(n) {
-    match n {
-        Nat.Zero {} => zero,
-        Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
+    ## 在零处返回 `zero`，在后继处把前驱及其归纳结果传给 `step`。
+    pub fn@<v> inductor(
+        C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
+        step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
+    ) -> C(n) {
+        match n {
+            Nat.Zero {} => zero,
+            Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
+        }
     }
 }
 
@@ -110,18 +112,18 @@ pub type@<u> List[A: Type@<u>] {
             pub field rest: List[A];
         }
     }
-}
 
-## 对空表返回 `empty`，对非空表将首元素、原尾部和尾部的归纳结果传给 `item`。
-pub fn@<u, v> List.inductor[A: Type@<u>](
-    C: List[A] -> Type@<v>, empty: C(List[A].Empty {}),
-    item: (x: A, tail: List[A], ih: C(tail)) -> C(List[A].Item { value: x, rest: tail }),
-    xs: List[A]
-) -> C(xs) {
-    match xs {
-        List[A].Empty {} => empty,
-        List[A].Item { value: let x, rest: let tail } =>
-            item(x, tail, List.inductor[A](C, empty, item, tail))
+    ## 对空表返回 `empty`，对非空表将首元素、原尾部和尾部的归纳结果传给 `item`。
+    pub fn@<i, v> inductor[X: Type@<i>](
+        C: List[X] -> Type@<v>, empty: C(List[X].Empty {}),
+        item: (x: X, tail: List[X], ih: C(tail)) -> C(List[X].Item { value: x, rest: tail }),
+        xs: List[X]
+    ) -> C(xs) {
+        match xs {
+            List[X].Empty {} => empty,
+            List[X].Item { value: let x, rest: let tail } =>
+                item(x, tail, List.inductor[X](C, empty, item, tail))
+        }
     }
 }
 
@@ -136,18 +138,18 @@ pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
             pub field children: B(label) -> W[A, B];
         }
     }
-}
 
-## 用 `step` 处理节点。除标签和子树函数外，步骤还能按索引取得对应子树的归纳结果。
-pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
-    C: W[A, B] -> Type@<w>,
-    step: (label: A, children: B(label) -> W[A, B], ih: (i: B(label)) -> C(children(i)))
-        -> C(W[A, B].Sup { label: label, children: children }),
-    tree: W[A, B]
-) -> C(tree) {
-    match tree {
-        W[A, B].Sup { label: let a, children: let branches } =>
-            step(a, branches, i => W.inductor[A, B](C, step, branches(i)))
+    ## 用 `step` 处理节点。除标签和子树函数外，步骤还能按索引取得对应子树的归纳结果。
+    pub fn@<i, j, w> inductor[X: Type@<i>, Y: X -> Type@<j>](
+        C: W[X, Y] -> Type@<w>,
+        step: (label: X, children: Y(label) -> W[X, Y], ih: (index: Y(label)) -> C(children(index)))
+            -> C(W[X, Y].Sup { label: label, children: children }),
+        tree: W[X, Y]
+    ) -> C(tree) {
+        match tree {
+            W[X, Y].Sup { label: let a, children: let branches } =>
+                step(a, branches, index => W.inductor[X, Y](C, step, branches(index)))
+        }
     }
 }
 

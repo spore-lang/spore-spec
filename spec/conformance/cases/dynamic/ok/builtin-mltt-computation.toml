@@ -11,6 +11,11 @@ type = "Int"
 value = "7"
 
 [[binding]]
+name = "from_unit_record"
+type = "Int"
+value = "11"
+
+[[binding]]
 name = "from_pair"
 type = "Int"
 value = "4"

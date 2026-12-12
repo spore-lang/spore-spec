@@ -1,0 +1,1 @@
+rules = ["G-tuples", "S-builtin-mltt", "S-associated-function", "S-eq-refl"]

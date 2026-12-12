@@ -12,6 +12,12 @@ fn@<v> from_empty[C: builtin.Empty -> Type@<v>](e: builtin.Empty) -> C(e) {
     builtin.Empty.inductor(C, e)
 }
 
+fn@<u, v> fold_list[A: Type@<u>, B: Type@<v>](
+    empty: B, item: (A, B) -> B, xs: builtin.List[A]
+) -> B {
+    builtin.List.inductor@<u, v>[A](_ => B, empty, (x, tail, result) => item(x, result), xs)
+}
+
 static one: builtin.Nat = builtin.Nat.Succ { previous: builtin.Nat.Zero {} };
 static rebuilt: builtin.Nat = builtin.Nat.inductor(
     n => builtin.Nat, builtin.Nat.Zero {}, (n, k) => builtin.Nat.Succ { previous: k }, one
