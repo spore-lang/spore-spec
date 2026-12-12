@@ -1,1 +1,1 @@
-rules = ["S-equality", "S-member-lookup"]
+rules = ["S-implicit-parameter", "S-equality", "S-member-lookup"]

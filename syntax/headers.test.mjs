@@ -464,6 +464,7 @@ test("method, implicit arrow, operation and parameter telescopes follow the same
   ])
     rejects(item, "E_IMPLICIT_UNINFERABLE");
   accepts("fn pass(f[X]: X -> X) -> Int { f(0) }");
+  accepts("fn pass[A: Type](f[x: A]: (x ~= x) -> Int) -> Int { 0 }");
   accepts("static Family: [A: Type] -> Type = [A] => List[A];");
 });
 
@@ -484,4 +485,97 @@ test("transparent constants lose their indices, blocked reductions stay unknown"
   ])
     assert.equal(check(source).status, "unknown", source);
   accepts("type F[b: Bool]; fn f[b: Bool](x: m.obj(b), y: F[b]) -> Int { 0 }");
+});
+
+const monoid = `
+  type Monoid {
+    pub field carrier: Type;
+    pub field unit: carrier;
+    pub field op: (carrier, carrier) -> carrier;
+    as type = self.carrier;
+    as fn = self.op;
+  }
+`;
+
+test("a carrier projection cannot recover the structure, even with an explicit call argument", () => {
+  for (const type of [
+    "m",
+    "m.carrier",
+    "(m).carrier",
+    "List[m]",
+    "(: m, : m)",
+    "m -> m",
+    "Id[m, m.unit, m.unit]",
+  ]) {
+    const signature = `fn choose[m: Monoid](x: ${type}) -> ${type} { x }`;
+    const diagnostic = rejects(monoid + signature, "E_IMPLICIT_UNINFERABLE");
+    assert.match(diagnostic.message, /infer m /);
+  }
+  for (const signature of [
+    "fn combine[m: Monoid](x: m, y: m) -> m { m(x, y) } fn use(t: Monoid, x: t) -> t { combine[t](x, x) }",
+    "fn unit[m: Monoid]() -> m { m.unit }",
+    "fn f[m: Monoid, u: m](p: u ~= u) -> m { u }",
+    "type T { method f[m: Monoid](x: m) -> m = x; }",
+    "type T { field f: [m: Monoid] -> m -> m; }",
+    "fn run(f[m: Monoid]: m -> m) -> Int { 0 }",
+    "effect E { fn read[m: Monoid]() -> m; }",
+    "axiom fn read[m: Monoid]() -> m;",
+  ])
+    rejects(monoid + signature, "E_IMPLICIT_UNINFERABLE");
+  accepts(monoid + "fn combine(m: Monoid, x: m, y: m) -> m { m(x,y) }");
+});
+
+test("value indices and equality endpoints retain the whole interpreted value", () => {
+  const prefix = monoid + "type Element[m: Monoid] { pub field value: m; }";
+  accepts(prefix + "fn get[m: Monoid](x: Element[m]) -> m { x.value }");
+  accepts(prefix + "fn pack[m: Monoid](x: m) -> Element[m] { Element[m] { value: x } }");
+  accepts(prefix + "fn pass[m: Monoid](f: Element[m] -> m) -> Element[m] -> m { f }");
+  accepts(prefix + "fn same[m: Monoid](p: m ~= m) -> Monoid { m }");
+  accepts(prefix + "fn same[m: Monoid](p: Id[Monoid, m, m]) -> Monoid { m }");
+  accepts(prefix + "fn same[m: Monoid](p: m ~~ m) -> Monoid { m }");
+  accepts(prefix + "fn pass[m: Monoid, t: Element[m]](p: t ~= t) -> m { t.value }");
+  accepts(prefix + "fn get[m: Type](x: m) -> m { x }");
+  rejects(
+    prefix + "fn f[m: Monoid](g: [m: Type] -> m -> m) -> m { m.unit }",
+    "E_IMPLICIT_UNINFERABLE",
+  );
+});
+
+test("a fixed interpretation drops its receiver and a formal can still expose a type", () => {
+  rejects("type T { as type: Type = Int; } fn f[t: T](x: t) -> t { x }", "E_IMPLICIT_UNINFERABLE");
+  const prefix = "type On[A: Type] { as type = A; } ";
+  const diagnostic = rejects(
+    prefix + "fn f[A: Type, m: On[A]](x: m) -> m { x }",
+    "E_IMPLICIT_UNINFERABLE",
+  );
+  assert.match(diagnostic.message, /infer m /);
+  accepts(prefix + "fn f[A: Type](m: On[A], x: m) -> m { x }");
+  const opaque = "type T { property carrier: Type = compute(self); as type = self.carrier; }";
+  for (const type of ["m", "m.carrier"])
+    assert.equal(check(opaque + `fn f[m: T](x: ${type}) -> Int { 0 }`).status, "unknown");
+});
+
+test("local, forward and applied nominal indices use the exact declared value type", () => {
+  const get = "fn get[m: Monoid](x: Element[m]) -> m { x.value }";
+  const element = "type Element[m: Monoid] { pub field value: m; }";
+  accepts(get + element + monoid);
+  accepts(monoid + element + "fn pass(g[m: Monoid]: Element[m] -> m) -> Int { 0 }");
+  accepts(
+    "type Indexed[A: Type, x: A] { fn f[B: Type](motive[x: B]: Indexed[B, x] -> Type) -> Int { 0 } }",
+  );
+  const on = "type On[A: Type] { as type = A; } type E[m: On[Int]]; ";
+  accepts(on + "fn f[m: On[Int]](x: E[m]) -> m { 0 }");
+  rejects(on + "fn f[m: On[Str]](x: E[m]) -> m { 0 }", "E_HEADER_BOUND");
+  rejects("fn f[m: Monoid](x: m) -> m { x }" + monoid, "E_IMPLICIT_UNINFERABLE");
+  rejects("type T { as type = Int -> Int; } fn f[m: T](x: m) -> m { x }", "E_IMPLICIT_UNINFERABLE");
+  assert.equal(check("fn f[m: External](x: m) -> m { x }").status, "unknown");
+});
+
+test("a nominal type slot demands the carrier, even when nested", () => {
+  const box = "type Box[T: Type]; ";
+  const source = monoid + box + "fn f[m: Monoid](x: Box[m]) -> Int { 0 }";
+  const result = check(source);
+  assert.equal(result.status, "rejected");
+  assert.equal(result.diagnostics[0].code, "E_IMPLICIT_UNINFERABLE");
+  accepts(monoid + box + "type E[m: Monoid]; fn f[m: Monoid](x: Box[E[m]]) -> Int { 0 }");
 });

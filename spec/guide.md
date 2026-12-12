@@ -295,12 +295,26 @@ type Arithmetic {
     };
 }
 
-fn combine(m: Monoid, x: m, y: m) -> m { m(x, y) }
+fn combine(m: Monoid, x: m, y: m) -> m {
+    m(x, y)
+}
 static sum: Int = combine(Arithmetic.additive, 6, 7);
 static product: Int = combine(Arithmetic.multiplicative, 6, 7);
+
+type Element[m: Monoid] { pub field value: m; }
+fn combine_elements[m: Monoid](x: Element[m], y: Element[m]) -> m {
+    m(x.value, y.value)
+}
+static six: Element[Arithmetic.additive] = Element[Arithmetic.additive] { value: 6 };
+static seven: Element[Arithmetic.additive] = Element[Arithmetic.additive] { value: 7 };
+static indexed_sum: Int = combine_elements(six, seven);
 ```
 
-`as type` 指定在类型位置取出载体，`as fn` 指定在直接调用时取出运算。`combine` 的三个 m 类型注解都展开为 `m.carrier`，函数体展开为 `m.op(x, y)`。上面两次调用分别得到 13 和 42。换成自定义的自然数时，可以直接在 `type Nat` 中定义 [`Nat.additive` 和 `Nat.multiplicative`](conformance/cases/dynamic/ok/named-monoids.sp)。
+`-> m` 是返回类型，后面的 `{ m(x, y) }` 是函数体。按 `as type` 展开，`x`、`y` 和返回值的类型都是 `m.carrier`。函数体最后一个表达式 `m(x, y)` 按 `as fn` 展开为 `m.op(x, y)`，它的值就是返回值。
+
+两次调用 `combine` 时，`x`、`y` 和结果的类型都是 `Int`。给定 6 和 7，加法得到 13，乘法得到 42。仅凭 `Int` 无法决定用哪份运算，所以 `m` 要显式传入。写成 `combine[m: Monoid](x: m, y: m) -> m` 会在声明处被拒绝，即使每次调用都写 `combine[Arithmetic.additive](6, 7)`。
+
+`combine_elements` 则能从 `Element[Arithmetic.additive]` 的索引确定 `m`。这里 `indexed_sum` 为 13。两个实参的索引必须一致，不能[混用两份结构](conformance/cases/static/reject/inconsistent-structure-indices.sp)。自定义自然数的完整例子见 [Nat 上的加法和乘法](conformance/cases/dynamic/ok/named-monoids.sp)。
 
 字段的类型已经写明，两个解释都可以省略结果注解。需要约束层级或为 lambda 指定参数类型时，也可以写成下面这样。
 
@@ -313,6 +327,8 @@ type Increment {
 fn twice(d: Increment, x: d) -> d { d(d(x)) }
 static result: Int = twice(Increment {}, 40);
 ```
+
+`twice` 的 `d` 也要显式传入。`x: d` 展开成 `x: Int`，签名里没有保留 `d` 的索引。
 
 普通值传递保留原结构。`let n = m;` 得到的仍是 Monoid。把运算传给高阶函数时要写 `m.op`。解释只在声明指定的位置展开一步，详见[解释选择](semantics.md#s-interpretation)。
 

@@ -23,13 +23,13 @@ text = "构造停在 a 的常值路径。"
 [[entry]]
 kind = "fn"
 name = "cubical.Path.inductor"
-based_on = "v1:sha256:4b9c2a73b1f3e7ebd07cd203de11a8a63e873795a36fec7dc6f39a0fcd8015e1"
-text = "沿路径作依赖归纳，返回 `motive(b, path)`。反身情形的计算见 `Path.inductor_refl`。"
+based_on = "v1:sha256:7f4910bd8279aad53b722e0c2b1462c5bcf4498dfa32707da7db67077b1811c7"
+text = "沿路径作依赖归纳，返回 `motive(path)`。反身情形的计算见 `Path.inductor_refl`。"
 
 [[entry]]
 kind = "fn"
 name = "cubical.Path.inductor_refl"
-based_on = "v1:sha256:145d162ef6f3f2d67a923ca38986a431e7f46def711ba195089fd9eb880eb0e2"
+based_on = "v1:sha256:7f2bdb25b7744455c0319b9864b2fb9bec59ef90e00eb4923fe8966d1e20fafb"
 text = '''
 给出 `Path.inductor(motive, base, Path.refl(a)) ~~ base` 的见证。
 对任意动机都能使用这条路径。两端按定义相等时也可以写常值路径。
@@ -76,7 +76,7 @@ text = "沿路径 p 把 `F(a)` 的值运到 `F(b)`，由立方 Kan 运算提供�
 [[entry]]
 kind = "fn"
 name = "cubical.path_transport_refl"
-based_on = "v1:sha256:4849403cb498ebfee627c8fa844c9ae61dfe5e7ac6b33ea2410d3bc1bd57c789"
+based_on = "v1:sha256:914fee2be13d8ebe875bd4bbdabf287857b99926958af43a71c7bcc7b114ed13"
 text = "给出从沿常值路径的运输结果到原值的路径。"
 
 [[entry]]
@@ -100,7 +100,7 @@ text = "构造 `cubical.Id[A, a, a]` 的反身证明。"
 [[entry]]
 kind = "fn"
 name = "cubical.Id.inductor"
-based_on = "v1:sha256:7669f5bf63bc77aa9bb22ede3a971221b2aa49aa5267f710d8dc7c2d8e4b443e"
+based_on = "v1:sha256:c646b5ad0f59e6742f61ac981fa28dc554eca8948eebb3e2b8ed9563c57a216f"
 text = "沿立方同一证明作依赖归纳。证明为本模块的 `Id.refl(a)` 时按定义返回 `base`。"
 
 [[entry]]
@@ -154,17 +154,17 @@ text = "给定 `UniqueId[A]`，构造同端点的两个立方同一证明之间�
 [[entry]]
 kind = "fn"
 name = "cubical.id_to_path"
-based_on = "v1:sha256:a0fc22e1a1ffbd2f3099413a4e91fea4b8ec03a80bea37e698061a23ab0ce834"
+based_on = "v1:sha256:2e9cbc2388a9036bf93b051b5186e065bbc7f8ed15a2afa80c66af63f266fb77"
 text = "把 `cubical.Id` 证明转为同端点的立方路径。"
 
 [[entry]]
 kind = "fn"
 name = "cubical.path_to_id"
-based_on = "v1:sha256:39574bd98cd1606f3c865e5c6d3f34f1213b06a6043deaa350d944af7db013e8"
+based_on = "v1:sha256:396ff4735a33078a17b549f3009df3f30baa05cfadf69d7dd14210ebd46ec46b"
 text = "沿路径运输反身证明，得到同端点的 `cubical.Id` 证明。"
 
 [[entry]]
 kind = "fn"
 name = "cubical.funext"
-based_on = "v1:sha256:da23208774822332d999c9e2bc29cf647b38d61181bbc349ea74af3f6930da58"
+based_on = "v1:sha256:58b3ddc9221a3ee901e7bc42e441a92126662a3e03b39be1dad77596228bcffb"
 text = "由逐点的立方同一证明得到依赖函数的同一证明。该定理由逐点路径构造。"

@@ -27,14 +27,14 @@ static succ_beta: builtin.Id[builtin.Nat, rebuilt, one] = builtin.refl(one);
 fn@<k> identity_type[T: Type@<k>](x: T, y: T) -> Type@<k> { Id[T, x, y] }
 
 fn@<u, v> apply_id_inductor[A: Type@<u>, a: A, b: A](
-    C: (x: A, q: builtin.Id[A, a, x]) -> Type@<v>,
-    base: C(a, builtin.refl(a)), p: builtin.Id[A, a, b]
-) -> C(b, p) { builtin.Id.inductor(C, base, p) }
+    C[x: A]: (q: builtin.Id[A, a, x]) -> Type@<v>,
+    base: C(builtin.refl(a)), p: builtin.Id[A, a, b]
+) -> C(p) { builtin.Id.inductor(C, base, p) }
 
 fn@<u, v> id_inductor_at_refl[A: Type@<u>, a: A](
-    C: (x: A, q: builtin.Id[A, a, x]) -> Type@<v>,
-    base: C(a, builtin.refl(a))
-) -> builtin.Id[C(a, builtin.refl(a)), builtin.Id.inductor[A, a, a](C, base, builtin.refl(a)), base] {
+    C[x: A]: (q: builtin.Id[A, a, x]) -> Type@<v>,
+    base: C(builtin.refl(a))
+) -> builtin.Id[C(builtin.refl(a)), builtin.Id.inductor[A, a, a](C, base, builtin.refl(a)), base] {
     refl(base)
 }
 

@@ -526,6 +526,8 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. 一个隐式输入可以确定后，它的类型也能为更早的参数提供约束。例如从 `p: a ~= b` 确定两个端点，也可确定端点的类型。按绑定身份追踪，嵌套作用域的同名参数不能提供外层约束。仅有隐式参数间的依赖而没有起点时不能推断。
 3. 必须能给出一种合法的局部求解途径。例如 `(x: A) -> B(x)` 可将对不同绑定变量的模式应用与期望函数类型对齐，抽象出族 B。若传入的显式族 F 可实例化为 `x => Tagged[x]`，则 `F(b)` 可展开到能确定 b 的索引。若 F 已固定为常值族，展开后 b 消失，该位置不提供约束。不得假设任意函数或投影可逆，也不得使用函数体中的分支、参数名、默认猜测或运行时需求作为来源。
 
+按 [S-interpretation](#s-interpretation) 先区分类型位置和值位置。若 `m: Monoid` 的 `as type = self.carrier;` 选择载体，则 [`x: m`](conformance/cases/static/reject/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/reject/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
+
 没有来源时在对应绑定处拒绝声明（`E_IMPLICIT_UNINFERABLE`），应将始终需要调用者选择的值移入普通参数组。例如 [choose 的 flag](conformance/cases/static/reject/implicit-selection-input.sp) 无法从两个 Int 输入或 Int 结果推断，须写成 [choose(flag, left, right)](conformance/cases/static/accept/explicit-selection-input.sp)。即使函数体不读取它也适用。
 
 #### S-generic-inference
@@ -581,7 +583,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-id
 
-对于 `A: Type@<u>` 和 `a, b: A`，`a ~= b` 默认形成 `builtin.Id@<u>[A, a, b]: Type@<u>`。在显式 `import cubical;` 的模块中改用 `cubical.Id@<u>[A, a, b]`，见 [S-path](#s-path)。以下规则对选定的同一类型族成立。`refl(a)` 见证 `a ~= a`。给定动机 `C: (x: A, q: Id[A, a, x]) -> Type@<v>`、`d: C(a, refl(a))` 和 `p: Id[A, a, b]`，消去式 `Id.inductor[A, a, b](C, d, p)` 具有类型 `C(b, p)`。动机可以同时依赖另一端点和证据。
+对于 `A: Type@<u>` 和 `a, b: A`，`a ~= b` 默认形成 `builtin.Id@<u>[A, a, b]: Type@<u>`。在显式 `import cubical;` 的模块中改用 `cubical.Id@<u>[A, a, b]`，见 [S-path](#s-path)。以下规则对选定的同一类型族成立。`refl(a)` 见证 `a ~= a`。给定动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>`、`d: C(refl(a))` 和 `p: Id[A, a, b]`，消去式 `Id.inductor[A, a, b](C, d, p)` 具有类型 `C(p)`。端点 `x` 由证据的类型推断，`C(p)` 展开为 `C[b](p)`。动机可以同时依赖另一端点和证据。
 
 反身计算 `Id.inductor[A, a, a](C, d, refl(a)) ≡ d` 是内核的定义等式。由 `Id.inductor` 定义的 `transport(F, Id.refl(a), v) ≡ v` 在任意依赖族上成立，也适用于开放项。`≡` 是检查器的转换判断。持有 `p: a ~= b` 可以沿 p 运输，不能据此让转换检查器直接把 a 和 b 视为定义相等。
 

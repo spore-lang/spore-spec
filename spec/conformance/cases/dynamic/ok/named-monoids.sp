@@ -31,3 +31,11 @@ static one: Nat = Nat.multiplicative.unit;
 static two: Nat.additive = combine(Nat.additive, one, one);
 static product: Nat = combine(Nat.multiplicative, two, one);
 static sum: Nat = combine(Nat.additive, two, one);
+
+type Element[m: Monoid] { pub field value: m; }
+fn combine_elements[m: Monoid](x: Element[m], y: Element[m]) -> m {
+    m(x.value, y.value)
+}
+static first: Element[Nat.additive] = Element[Nat.additive] { value: two };
+static second: Element[Nat.additive] = Element[Nat.additive] { value: one };
+static indexed_sum: Nat = combine_elements(first, second);

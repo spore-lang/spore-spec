@@ -8,7 +8,7 @@
 
 ## 泛型推断的接受边界
 
-[隐式输入](semantics.md#s-implicit-parameter)必须有推断来源。待细化的是如何判定高阶模式与依赖投影在归约后能提供哪些约束，如何在整条应用链中收集并求解，以及是否提供命名补传 `f[A = T]` 或交错参数组。若 `F.obj(A)` 恒等于 Int 且无其他来源，声明已不合法。若另有来源但本次调用约束不足，按 [S-generic-inference](semantics.md#s-generic-inference) 补传。
+[隐式输入](semantics.md#s-implicit-parameter)必须有推断来源。单凭结构的载体不能确定该结构，直接保留结构值的名义索引可以。待细化的是如何判定高阶模式与依赖投影在归约后能提供哪些约束，如何在整条应用链中收集并求解，以及是否提供命名补传 `f[A = T]` 或交错参数组。若 `F.obj(A)` 恒等于 Int 且无其他来源，声明已不合法。若另有来源但本次调用约束不足，按 [S-generic-inference](semantics.md#s-generic-inference) 补传。
 
 ## 示例的模块依赖
 

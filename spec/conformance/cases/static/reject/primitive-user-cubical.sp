@@ -3,11 +3,11 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
 
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
-        motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
-        base: motive(a, Path.refl(a)), path: Path[A, a, b]
-    ) -> motive(b, path);
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>,
+        base: motive(Path.refl(a)), path: Path[A, a, b]
+    ) -> motive(path);
 
     pub primitive fn@<u, v> inductor_refl[A: Type@<u>, a: A](
-        motive: (x: A, witness: Path[A, a, x]) -> Type@<v>, base: motive(a, Path.refl(a))
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>, base: motive(Path.refl(a))
     ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
 }
