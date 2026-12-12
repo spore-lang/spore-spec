@@ -852,8 +852,8 @@ test("axiom and primitive value bindings require one complete signature", () => 
 
 test("refinement expressions preserve grouping, precedence and declaration boundaries", () => {
   assert.deepEqual(shape("static T = A when p;"), shape("static T = (A when p);"));
-  assert.deepEqual(shape("static T = A -> B when p;"), shape("static T = (A -> B) when p;"));
-  assert.notDeepEqual(shape("static T = A -> B when p;"), shape("static T = A -> (B when p);"));
+  assert.deepEqual(shape("static T = A -> B when p;"), shape("static T = A -> (B when p);"));
+  assert.notDeepEqual(shape("static T = A -> B when p;"), shape("static T = (A -> B) when p;"));
   assert.deepEqual(shape("type T: A when p {}"), shape("type T: (A when p) {}"));
   const source =
     "type T: A when predicate { field value: Int; } fn f(x: A when p) -> A when q { x } static next = F[(A when p)];";
@@ -862,6 +862,37 @@ test("refinement expressions preserve grouping, precedence and declaration bound
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
+});
+
+test("when binds on both sides of arrows without swallowing the next binder", () => {
+  const parser = createParser(grammar);
+  const readShape = (source) => {
+    const m = parser.match(source);
+    assert.ok(m.accepted, m.diagnostic?.message);
+    return m.shape();
+  };
+  for (const [left, right] of [
+    ["A when p -> B", "(A when p) -> B"],
+    ["A when (p, q) -> B when (0 = self)", "(A when (p, q)) -> (B when (0 = self))"],
+    ["[T] -> T -> Int when self > 0", "[T] -> T -> (Int when self > 0)"],
+    ["(x: A) -> B when p -> C", "(x: A) -> ((B when p) -> C)"],
+    ["x => A when p(x)", "x => (A when p(x))"],
+    ["@i -> A when p", "@i -> (A when p)"],
+  ]) {
+    assert.deepEqual(readShape("static t = " + left + ";"), readShape("static t = " + right + ";"));
+  }
+  for (const wrap of [
+    (t) => "type T: " + t + " {}",
+    (t) => "fn f() -> " + t + " { g }",
+    (t) => "static f: " + t + " = g;",
+  ]) {
+    assert.deepEqual(
+      readShape(wrap("A -> B when (p, q)")),
+      readShape(wrap("A -> (B when (p, q))")),
+    );
+  }
+  const grouped = readShape("static x: T when (p, q) = v;");
+  assert.ok(nodes(grouped).some((n) => n.n === "GroupedConditions"));
 });
 
 test("when preserves the outer initializer and header body", () => {
@@ -1112,6 +1143,24 @@ test("literal tokens preserve exponents, suffixes, whitespace and escapes", () =
     ["1e-3em", "1e", "3", "1em2e3", "0xFFu8"],
   );
   assert.equal(nodes(parsed.tree).find((node) => node.n === "stringLiteral").t, 'sql"a  # b\n\\q"');
+});
+
+test("unary minus is preloaded, separate from subtraction and locally replaceable", () => {
+  assert.deepEqual(value("static x = -a * b - -c;"), value("static x = ((-a) * b) - (-c);"));
+  assert.equal(value('prefix:10 "-" => neg; static x = -a * b;').n, "Prefix");
+  assert.equal(value("static x = -1;").n, "Prefix");
+});
+
+test("successful programs must also resolve all operator chains", () => {
+  const parser = createParser(grammar);
+  for (const dir of ["static/accept", "dynamic/ok"]) {
+    const folder = new URL("../spec/conformance/cases/" + dir + "/", import.meta.url);
+    for (const name of readdirSync(folder).filter((file) => file.endsWith(".sp"))) {
+      const match = parser.match(readFileSync(new URL(name, folder), "utf8"));
+      assert.ok(match.accepted, name);
+      assert.doesNotThrow(() => match.shape(), name);
+    }
+  }
 });
 
 test("prefix binding powers can be lower than infix binding powers", () => {

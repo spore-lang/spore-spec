@@ -1,6 +1,6 @@
 @doc.module("""
 Spore preloads these basic types, dependent inductors and the identity type.
-The notation `a ~= b` refers to `Id` in this module.
+By default, `a ~= b` uses `Id` from this module.
 """)
 
 ## Mathematical integers, including negative values.
@@ -71,10 +71,10 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
 ## A type with two branches, true and false. In a condition, the default pattern is `Bool.True {}`.
 pub type Bool {
     cases {
-        ## Constructs the false Boolean value.
-        case False;
+        ## Constructs the false Boolean value. A condition on this branch always fails.
+        case False { match = false; }
         ## Constructs the true Boolean value. A Boolean condition succeeds on this branch.
-        case True;
+        case True { match = true; }
     }
     match Bool.True {};
 

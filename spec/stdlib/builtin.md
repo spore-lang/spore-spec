@@ -13,7 +13,7 @@
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.inductor(C, step, Sup(a, f))` 给出 `step(a, f, i => W.inductor(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
 | `Id[A, a, b] : Type@<u>`，其中 `a, b: A` | `refl(a): Id[A, a, a]` | `Id.inductor(C, d, p): C(b, p)`，`Id.inductor(C, d, Id.refl(a)) ≡ d`。 |
 
-消去器的动机 `C` 可以依赖被消去的值，其宇宙层级单独量化。表中的 `Succ(k)` 和 `Sup(a, f)` 简写对应源码里的具名字段构造。`Bool` 在声明中指定默认模式 `Bool.True {}`，`true` 与 `false` 都是库定义。[宇宙](../semantics.md#s-universe)、[归纳类型](../semantics.md#s-inductive)与[默认匹配](../semantics.md#s-default-match)
+消去器的动机 `C` 可以依赖被消去的值，其宇宙层级单独量化。表中的 `Succ(k)` 和 `Sup(a, f)` 简写对应源码里的具名字段构造。`Bool` 在声明中指定默认模式 `Bool.True {}`，在 `Bool` 下，预加载的字面量 `true` 与 `Bool.True {}` 定义相等，`false` 与 `Bool.False {}` 定义相等。两个分支的默认匹配分别委托给这两个值。[宇宙](../semantics.md#s-universe)、[归纳类型](../semantics.md#s-inductive)与[默认匹配](../semantics.md#s-default-match)
 
 `List` 是列表字面量、显式构造和 `os.Path.bytes` 共用的归纳族。`List.inductor[A](C, empty, item, xs)` 对原尾部递归一次，`item(x, tail, ih)` 中的归纳假设具有类型 `C(tail)`。空列表的元素类型由调用上下文给出。[列表字面量](../semantics.md#s-list-literals)
 
@@ -21,7 +21,7 @@
 
 ## 同一类型与相等
 
-`builtin` 的相等接口按第一阶段的内涵 MLTT 设计，不预加载立方路径名字。`Id` 是原语类型族。体内的 `Id.refl[A: Type](a: A)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。`a ~= b` 固定形成 `builtin.Id[A, a, b]`，作为全语言日常编程与契约的主相等类型。[同一类型](../semantics.md#s-id)
+`builtin` 的相等接口按第一阶段的内涵 MLTT 设计，不预加载立方路径名字。`Id` 是原语类型族。体内的 `Id.refl[A: Type](a: A)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。`a ~= b` 默认形成 `builtin.Id[A, a, b]`。显式 `import cubical;` 后使用[立方模块](cubical.md)的同一类型和相应操作。[同一类型](../semantics.md#s-id)
 
 `transport(F, p, v)` 以 `(x, _) => F(x)` 为动机使用 `Id.inductor`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `Id.refl(v)` 足以证明 `transport(F, Id.refl(a), v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `UniqueId[A]` 后，`squash(unique, p, q)` 构造 `p ~= q`。
 

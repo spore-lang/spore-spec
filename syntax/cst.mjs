@@ -137,6 +137,7 @@ const PUNCT = /^[()[\]{},:;]+$/;
 const SCOPES = new Set(["Module", "ScopeBody", "BlockExpr"]);
 const FIXED = new Set(["~=", "~~", "<:", ":>"]);
 const PRELUDE = new Map([
+  ["prefix:-", { precedence: 70n, fixity: "prefix" }],
   ...["*", "/", "%"].map((op) => [`infix:${op}`, { precedence: 70n, fixity: "infixl" }]),
   ...["+", "-"].map((op) => [`infix:${op}`, { precedence: 60n, fixity: "infixl" }]),
   ...["==", "!=", "<", ">", "<=", ">="].map((op) => [
@@ -333,7 +334,9 @@ function peel(node) {
     case "Expr":
     case "HeaderExpr":
     case "HeaderTargetExpr":
-      return kids.length === 1 ? kids[0] : { n: "RefinedExpr", c: kids };
+      return kids[0];
+    case "RefinedOperand":
+      return { n: "RefinedExpr", c: kids };
     case "Atom_tuple":
     case "Atom_emptyTuple":
       return { n: "Tuple", c: kids };

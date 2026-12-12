@@ -1,0 +1,1 @@
+rules = ["S-visibility", "S-equality", "S-eq-refl"]

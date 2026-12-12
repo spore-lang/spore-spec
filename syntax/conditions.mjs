@@ -147,10 +147,11 @@ export function lowerRefinementGap(pattern, facts) {
   };
 }
 
-function binaryMatch({ subject, pattern, owner }, success, failure, facts) {
+function binaryMatch({ subject, pattern, owner }, success, failure, facts, motive) {
   return {
     kind: "Match",
     subject,
+    ...(motive && { motive }),
     arms: [
       { pattern: lowerPattern(pattern, facts), owner, body: success },
       { pattern: { kind: "Pattern_wildcard" }, body: failure },
@@ -213,7 +214,9 @@ function lowerNamed(steps, binder, success, failure, resultType, facts) {
     const original = family(subject);
     const motive = lambda("v", (v) => {
       const current = family(v);
-      return arrow(arrow(current, original), arrow(arrow(original, current), resultType));
+      // Specialize the original result family at the same subject as the evidence.
+      const result = step.resultFamily ? apply(step.resultFamily, v) : resultType;
+      return arrow(arrow(current, original), arrow(arrow(original, current), result));
     });
     const yes = lambda("up", (up) =>
       lambda("down", (down) =>
@@ -232,7 +235,7 @@ function lowerNamed(steps, binder, success, failure, resultType, facts) {
         ),
       ),
     );
-    const match = { ...binaryMatch({ ...step, subject }, yes, no, facts), motive };
+    const match = binaryMatch({ ...step, subject }, yes, no, facts, motive);
     return { kind: "Let", binder: saved, value: step.subject, body: apply(apply(match, id), id) };
   }
   return visit(
@@ -247,16 +250,21 @@ function lowerNamed(steps, binder, success, failure, resultType, facts) {
 export function lowerConditional(node, facts) {
   if (node.kind !== "IfExpr") throw new TypeError("expected an if");
   const named = node.children.find((part) => part.kind === "NamedCondition");
-  const steps = conditionsOf(node).map((condition, i) =>
-    checkedStep(condition, facts, !!named && i > 0, !!named),
-  );
+  const steps = conditionsOf(node).map((condition, i) => ({
+    ...checkedStep(condition, facts, !!named && i > 0, !!named),
+    resultFamily: facts.get(condition)?.resultFamily,
+  }));
   const fallback = node.children.at(-1);
   const failure = fallback.kind === "IfExpr" ? lowerConditional(fallback, facts) : fallback;
   const success = node.children.at(-3);
   if (named) {
     const resultType = facts.get(node)?.resultType;
-    if (!resultType) fail(node, "E_MATCH_TYPE", "named condition needs its checked result type");
+    if (!resultType && steps.some((step) => !step.resultFamily))
+      fail(node, "E_MATCH_TYPE", "named condition needs a checked result at each step");
     return lowerNamed(steps, named.children[0], success, failure, resultType, facts);
   }
-  return steps.reduceRight((body, step) => binaryMatch(step, body, failure, facts), success);
+  return steps.reduceRight(
+    (body, step) => binaryMatch(step, body, failure, facts, step.resultFamily),
+    success,
+  );
 }

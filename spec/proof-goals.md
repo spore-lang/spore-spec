@@ -7,7 +7,7 @@
 - 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, Id.refl(a)) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
 - 第二阶段核验 `cubical.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `cubical.Id` 在维度上下文中的 Kan 结构。验证 `cubical` 迁回 `builtin` 后第一阶段的类型判断和定义等式仍成立，并核验 `cubical.id_to_path` 与 `cubical.path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
 - 证明定义相等在 beta、定义展开、字段投影、模式匹配与结构递归下保持类型，并给出记录／元组 eta 的适用条件。[S-eq-refl](semantics.md#s-eq-refl)
-- 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留可观察分支与全部独立字段，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)
+- 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留当前视图的分支与全部独立字段（包括私有字段），相等不依赖访问权限，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)
 - 核验 `path_transport_refl` 和 `Path.inductor_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，分别验证沿 `Id` 与 `Path` 对齐依赖字段的情形。[S-path](semantics.md#s-path)
 - 为返回 self、相互调用及递归对象的函数 field 给出良定义的相等模型；不能以循环比较闭包中的接收者作为算法，也不预设所有函数或对象具有可判定相等。
 
@@ -18,7 +18,7 @@
 - 对结构递归与一般良基递归分别给出可核验的递减义务，并形式化索引分支的核心展开。
 - 依赖模式匹配能细化类型及索引，并以证据排除不可能分支；空 match 需要无值性依据。
 - 证明 [条件展开](semantics.md#s-if) 保持类型、静态视图与求值顺序。分别核验规则表达式的纯性与全定义性、默认匹配委托链的有限性，以及未知主语上的中性匹配。
-- 验证[双向 Convoy 展开与证据合成](semantics.md#s-condition-evidence)保类型。分别检查单条件的两个方向、短路时的整体反证、依赖模式绑定和有序匹配的残余证据。证据值可以跨函数传递，类型中的每个名字都须有作用域。
+- 验证[双向 Convoy 展开与证据合成](semantics.md#s-condition-evidence)保类型。分别检查具名与普通条件共用的依赖结果族、单条件证据的两个方向、短路时的整体反证、依赖模式绑定和有序匹配的残余证据。证据值可以跨函数传递，类型中的每个名字都须有作用域。
 - 验证纯全条件的再消去只引用稳定主语，组合与提取终止，失败路径不执行跳过的条件。证明标准精化投影与现有 coercion 的路径一致性，以及弱化保留基础值。分别形式化归纳消去与原语整数字面量消去上证据的 `Subsingleton` 性质。擦除须另证可观察行为保持。
 - 证明[精化覆盖](semantics.md#s-refinement-coverage)在遗漏分支中对存储的 `valid` 做空类型消去时保持类型与求值顺序。证明须在分支上下文中完成，不能把中性证据类型当作空类型。
 - 形式化 S-view-elimination：从静态视图确定合法模式，匹配成功与提取的绑定都保持相等。隐藏子类型测试即使附带兜底也拒绝；类型内部或辅助函数不获豁免。

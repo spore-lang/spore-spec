@@ -272,6 +272,29 @@ test("multiple contracts check the same definition and allow defaults", () => {
   rejects("type P[T,T];", "E_HEADER_DUPLICATE");
 });
 
+test("multiple memberships agree on a common view independently of clause order", () => {
+  const base = "type Label { pub field n: Int = 0; } ";
+  const one = "type One <: Label { pub field n: Int = 1; } ";
+  for (const clauses of ["X: Label, X: One", "X: One, X: Label"]) {
+    const head = base + one + "type X where " + clauses;
+    rejects(head + ";", "E_PATH_COHERENCE");
+    accepts(head + " { pub static n: Int = 7; }");
+    accepts(head.replace("= 1;", "= (0);") + ";");
+    accepts(head.replace(" <: Label", "") + ";");
+    assert.equal(check(head.replace("= 1;", "= f();") + ";").status, "unknown");
+    assert.equal(check("type Int; " + head + ";").status, "unknown");
+  }
+  accepts(base + one + "type X: One; X: Label;");
+  rejects(base + one + "type Zero <: Label; type X where X: One, X: Zero;", "E_PATH_COHERENCE");
+});
+
+test("a type item cannot select two sibling branches of one root", () => {
+  const root = "type K { cases { case Left; case Right; } } ";
+  rejects(root + "type X where X: K.Left, X: K.Right;", "E_PATH_COHERENCE");
+  accepts(root + "type X where X: K.Left, X: K.Left;");
+  accepts(root + "type J { cases { case Right; } } type X where X: K.Left, X: J.Right;");
+});
+
 test("level arguments constrain the same declaration or parameter", () => {
   accepts("type A: Type@<1> { field X: Type@<0>; }");
   rejects("type A where A: Type@<0> { field X: Type@<0>; }", "E_HEADER_LEVEL");
