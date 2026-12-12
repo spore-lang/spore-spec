@@ -15,7 +15,7 @@
 
 ## 声明头检查
 
-`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where) 或 [S-implicit-parameter](../semantics.md#s-implicit-parameter) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
+`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where)、[S-implicit-parameter](../semantics.md#s-implicit-parameter) 或 [S-type-item-membership](../semantics.md#s-type-item-membership) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
 
 可以单独检查一个模块。
 
@@ -25,17 +25,17 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。可以识别简单常值族及同名遮蔽。无来源时定位到参数声明。需要推断结果类型、展开任意函数、确定外部声明或高阶统一时可报告 `unknown`。该检查不为调用处填入实参。
 
-检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。多条归属到达同一视图时，检查同一归纳根的互斥分支及无后缀十进制整数默认值的冲突。共享同一字段定义或显式提供同一实现时无需比较默认值，需对独立计算的结果证明相干时报告 `unknown`。
+检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。当前类型或分支的 `:` 只能约束宇宙。已知的非宇宙目标报 `E_TYPE_UNIVERSE`，即使正文提供了全部同名成员。参数仍能引用结构类型，子类型关系仍需核验实例字段。对有显式名义类型标注的本地静态值，检查器可以核验结构实参和独立断言。`F[Int].label` 与 `F[Str].label` 分别代入自己的参数，同一类型下的不同结构值也保留各自的身份。
 
 [作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
 
-对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。计算类型项归属所需的字段时排除派生成员。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
+对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
 
-限定函数声明和独立归属判断的正文在语法阶段拒绝。声明头检查器可以核验同一作用域内具名类型已声明的结构归属和父视图。需要求解层级、量化前缀或计算项时报告 `unknown`。
+限定函数声明和独立归属判断的正文在语法阶段拒绝。声明头检查器可以检查同一作用域内的类型项宇宙，以及带已知名义类型注解的具名成员和父视图。需要求解层级、量化前缀或计算项时报告 `unknown`。
 
 对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[桥接器接口](../../syntax/README.md#条件与精化展开)。
 
-对[解释声明](../semantics.md#s-interpretation)，声明头检查器按直接正文区分宇宙和函数类型，拒绝同类重复、已知的普通名义类型和抽象类型参数。透明别名等仍需归约的目标报告 `unknown`。例如 `spore-spec check-headers spec/conformance/cases/static/reject/interpretation-value-target.sp` 可以检查文法接受的 `as Int = 42;`。给定归约后的目标和接收者判断时，可用[解释展开](../../syntax/README.md#隐式解释展开)核对使用位置及转换冲突。
+对[解释声明](../semantics.md#s-interpretation)，声明头检查器按 `type`、`fn` 关键字查重，核对显式注解或简单投影可推断的结果类别。若可判定定义体和注解的类别不符，报告 `E_AS_BODY`。这项检查不比较完整的函数签名或宇宙层级。透明别名等仍需归约的目标报告 `unknown`。例如 `spore-spec check-headers spec/conformance/cases/static/reject/interpretation-value-target.sp` 会拒绝 `as type: Int = 42;`。给定归约后的目标和接收者判断时，可用[解释展开](../../syntax/README.md#隐式解释展开)核对使用位置及转换冲突。
 
 精化条件列表的模式绑定、具名证据和 `_` 的使用以静态案例登记。条件展开测试会对已给定的纯性、终止性和静态类型判断生成匹配及具名证据项。完整的作用域、证据项类型及投影关系须由实现检查。
 

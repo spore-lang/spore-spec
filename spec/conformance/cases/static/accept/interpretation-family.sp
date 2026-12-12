@@ -1,6 +1,6 @@
 type Pointed[F: (X: Type@<0>) -> Type@<0>] {
     pub field pure: [A: Type@<0>] -> A -> F(A);
-    as ((X: Type@<0>) -> Type@<0>) = F;
+    as fn: ((X: Type@<0>) -> Type@<0>) = F;
 }
 fn lift[F: (X: Type@<0>) -> Type@<0>, A: Type@<0>](m: Pointed[F], x: A) -> m(A) {
     m.pure(x)

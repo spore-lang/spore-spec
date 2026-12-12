@@ -1,4 +1,4 @@
 type Both {
-    as (Int -> Int) = n => n;
-    as (Str -> Str) = s => s;
+    as fn: (Int -> Int) = n => n;
+    as fn: (Str -> Str) = s => s;
 }

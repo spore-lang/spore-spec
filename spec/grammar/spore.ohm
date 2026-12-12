@@ -224,8 +224,8 @@ Spore {
                    | Pattern --direct
                    | defineSign Expr --delegate
 
-  // The type owns these anonymous interpretations.
-  AsDecl = asKw Expr Initializer ";"
+  // The position is explicit even when the result type is inferred.
+  AsDecl = asKw (typeKw | fnKw) ValueSignature? Initializer ";"
 
   // A standalone judgment checks an existing item without introducing members.
   MembershipDecl = LevelParams? GenericParams? MembershipHead ";"

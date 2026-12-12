@@ -1,1 +1,1 @@
-fn f() -> Int { as Int = 1; 0 }
+fn f() -> Int { as type = Int; 0 }

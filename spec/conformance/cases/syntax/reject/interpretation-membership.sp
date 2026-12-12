@@ -1,1 +1,1 @@
-T: C { as Int = 1; };
+T: C { as fn = f; };

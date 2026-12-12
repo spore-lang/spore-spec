@@ -2,7 +2,7 @@ type Switch {
     pub field enabled: Bool;
     pub field payload: Type@<0>;
     match = self.enabled;
-    as Type@<0> = self.payload;
+    as type = self.payload;
     pub method evidence_type() -> Type@<0> = when (self.enabled);
 }
 

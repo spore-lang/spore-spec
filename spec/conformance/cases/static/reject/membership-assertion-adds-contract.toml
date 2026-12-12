@@ -1,1 +1,1 @@
-rules = ["S-membership-completion", "S-where"]
+rules = ["S-membership-assertion", "S-where"]

@@ -1,0 +1,33 @@
+type Monoid {
+    pub field carrier: Type@<0>;
+    pub field unit: carrier;
+    pub field op: (carrier, carrier) -> carrier;
+    as type = self.carrier;
+    as fn = self.op;
+}
+
+type Nat {
+    cases { case Zero; case Succ { pub field previous: Nat; } }
+    pub fn add(x: Nat, y: Nat) -> Nat {
+        match x {
+            Nat.Zero {} => y,
+            Nat.Succ { previous: let k } => Nat.Succ { previous: add(k, y) }
+        }
+    }
+    pub fn multiply(x: Nat, y: Nat) -> Nat {
+        match x {
+            Nat.Zero {} => Nat.Zero {},
+            Nat.Succ { previous: let k } => add(y, multiply(k, y))
+        }
+    }
+    pub static additive: Monoid = Monoid { carrier: Nat, unit: Nat.Zero {}, op: add };
+    pub static multiplicative: Monoid = Monoid {
+        carrier: Nat, unit: Nat.Succ { previous: Nat.Zero {} }, op: multiply
+    };
+}
+
+fn combine(m: Monoid, x: m, y: m) -> m { m(x, y) }
+static one: Nat = Nat.multiplicative.unit;
+static two: Nat.additive = combine(Nat.additive, one, one);
+static product: Nat = combine(Nat.multiplicative, two, one);
+static sum: Nat = combine(Nat.additive, two, one);

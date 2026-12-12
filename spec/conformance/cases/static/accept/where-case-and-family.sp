@@ -3,9 +3,9 @@ type Container[T: Type] { pub field item: T; }
 type Choice {
     cases {
         case Selected[T]
-        where Selected[T] <: Container[T], T: Type, Selected[T]: Named,
+        where Selected[T] <: Container[T], T: Type, Selected[T]: Type,
         {
-            pub static name: Str = "selected";
+            pub static label: Named = Named { name: "selected" };
         }
     }
 }

@@ -1,1 +1,1 @@
-rules = ["S-type-item-membership", "S-membership-completion"]
+rules = ["S-applied-family", "S-membership-assertion"]

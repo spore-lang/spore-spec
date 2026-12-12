@@ -1,1 +1,1 @@
-as Int = 0;
+as type = Int;

@@ -2,12 +2,10 @@ type@<u> Box[T]: Type@<u>
 where
     T: Type@<u>,
     T <: Comparable,
-    Box[T]: Named,
-    Box[T]: Versioned,
     Box[T] <: Container[T],
     Box[T] <: Display,
 {
-    pub static name: Str = "Box";
+    pub static label: Named = Named { name: "Box" };
     pub field value: T;
     pub method render() -> Str { "Box" }
 }

@@ -1,1 +1,1 @@
-type Loop { as (Int -> Int) = x => self(x); }
+type Loop { as fn: (Int -> Int) = x => self(x); }

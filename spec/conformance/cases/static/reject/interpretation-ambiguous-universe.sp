@@ -1,4 +1,4 @@
 type Two {
-    as Type@<0> = Int;
-    as Type@<1> = Type@<0>;
+    as type: Type@<0> = Int;
+    as type: Type@<1> = Type@<0>;
 }

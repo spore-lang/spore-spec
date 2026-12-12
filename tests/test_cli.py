@@ -26,6 +26,11 @@ def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) ->
     path = tmp_path / "module.sp"
     for source, code, detail in [
         ("type A where A: Type;", 0, "ok"),
+        ("type C; type A: C;", 1, "E_TYPE_UNIVERSE"),
+        ("type C; type A { pub static c: C = C {}; } A.c: C;", 0, "ok"),
+        ("type S { field carrier: Type; as type = self.carrier; }", 0, "ok"),
+        ("type S { as Type = Int; }", 1, "syntax error"),
+        ("type S { as fn: Type = Int; }", 1, "E_AS_TARGET"),
         ("type A: B <: C;", 1, "syntax error"),
         ("type A where B <: A;", 1, "E_WHERE_SUBJECT [13, 14)"),
         ("type A where A: External;", 3, "E_HEADER_UNKNOWN"),

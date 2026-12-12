@@ -259,68 +259,62 @@ static ys = empty[Int]();
 
 ## 6. 归属、子类型、相等分别在说什么
 
-`x: A` 是归属；`Child <: Parent` 是已经核验的可替代关系；`static x = e` 是定义。它们不能互相推出。
-
-```spore
-type HasOrigin {
-    pub field origin: Int;
-}
-
-type Counter: HasOrigin {
-    pub static origin: Int = 0;
-    pub field value: Int;
-}
-
-type TaggedCounter <: Counter {
-    pub field tag: Int;
-}
-
-static type_origin: Int = Counter.origin;
-static counter: Counter = TaggedCounter { value: 3, tag: 7 };
-```
-
-`Counter: HasOrigin` 说的是类型项 Counter 提供了结构要求 origin。`counter: Counter` 说的是数据实例；它不会因此获得 counter.origin。`TaggedCounter <: Counter` 写在 TaggedCounter 的定义头上，保留父实例的使用能力，却不继承 Counter 的 static/fn；`TaggedCounter.origin` 不能回退到 `Counter.origin`。
-
-要让同一个类型同时承担这两种关系，可以用 `where` 逐条写出完整判断。
+每个完成展开的项有唯一的[主类型](semantics.md#s-principal-type)。类型项的主类型是宇宙。`Child <: Parent` 则描述子类型关系，允许把 Child 的实例按 Parent 使用。
 
 ```spore
 type Named { pub field name: Str; }
 type HasId { pub field id: Int; }
-
-type User
-where
-    User: Named,
-    User <: HasId,
-{
-    pub static name: Str = "User";
+type User: Type@<0> where User <: HasId {
+    pub static label: Named = Named { name: "User" };
 }
 
-static metadata: Named = User;
+User.label: Named;
+static metadata: Named = User.label;
 static identified: HasId = User { id: 42 };
 ```
 
-第一条判断让 `metadata` 可以接收类型项 `User`，第二条让 `identified` 可以接收 `User` 的实例。两条判断都以 `User` 为主语。若还要指定宇宙，可以把 `: Type@<u>` 写在类型名后，或在列表里写 `User: Type@<u>`。具体写法见 [G-relations](syntax.md#g-relations)。
+这里 `User` 是类型，`User.label` 是具名的结构值，`User { id: 42 }` 是实例。`User.label: Named;` 只检查已有的值。直接写 `type User: Named` 会被拒绝，提供同名的 `static name` 也无法改变 User 的类型。多个约束可以放在 [`where` 列表](syntax.md#g-relations)中。
 
-类型的关联函数直接写在自己的声明体中。比如 `List.inductor` 在 `type List` 的正文中声明为 `fn inductor`。独立的 `F: C;` 只检查 F 已有的归属。要为一个类型族提供额外结构，可以在正文中放入具名的 `static` 值并按名字传递。[成员与关系](semantics.md#成员与类型项)
-
-下面的 `Step` 用两条 `as` 声明指定载体和操作。对同一个 `d: Step`，可以写 `x: d` 声明载体中的元素，也可以写 `d(x)` 执行一次操作。
+同一个类型可以提供多种运算。下面用整数演示加法与乘法的选择，为突出用法省略了代数定律的证明字段。
 
 ```spore
-type Step {
+type Monoid {
     pub field carrier: Type@<0>;
-    pub field next: carrier -> carrier;
-    as Type@<0> = self.carrier;
-    as (self.carrier -> self.carrier) = self.next;
+    pub field unit: carrier;
+    pub field op: (carrier, carrier) -> carrier;
+    as type = self.carrier;
+    as fn = self.op;
 }
 
-fn twice(d: Step, x: d) -> d {
-    d(d(x))
+type Arithmetic {
+    pub static additive: Monoid = Monoid {
+        carrier: Int, unit: 0, op: (x, y) => x + y
+    };
+    pub static multiplicative: Monoid = Monoid {
+        carrier: Int, unit: 1, op: (x, y) => x * y
+    };
 }
-static inc: Step = Step { carrier: Int, next: n => n + 1 };
-static result: Int = twice(inc, 40);
+
+fn combine(m: Monoid, x: m, y: m) -> m { m(x, y) }
+static sum: Int = combine(Arithmetic.additive, 6, 7);
+static product: Int = combine(Arithmetic.multiplicative, 6, 7);
 ```
 
-`twice` 的两个类型注解都展开为 `d.carrier`，函数体展开为 `d.next(d.next(x))`。因此 `twice(inc, 40)` 得到 42。单独写 `let t = d;` 会保留整个 `Step`。要把操作传给高阶函数，写 `d.next`。见[解释选择](semantics.md#s-interpretation)。
+`as type` 指定在类型位置取出载体，`as fn` 指定在直接调用时取出运算。`combine` 的三个 m 类型注解都展开为 `m.carrier`，函数体展开为 `m.op(x, y)`。上面两次调用分别得到 13 和 42。换成自定义的自然数时，可以直接在 `type Nat` 中定义 [`Nat.additive` 和 `Nat.multiplicative`](conformance/cases/dynamic/ok/named-monoids.sp)。
+
+字段的类型已经写明，两个解释都可以省略结果注解。需要约束层级或为 lambda 指定参数类型时，也可以写成下面这样。
+
+```spore
+type Increment {
+    as type: Type@<0> = Int;
+    as fn: Int -> Int = x => x + 1;
+}
+
+fn twice(d: Increment, x: d) -> d { d(d(x)) }
+static result: Int = twice(Increment {}, 40);
+```
+
+普通值传递保留原结构。`let n = m;` 得到的仍是 Monoid。把运算传给高阶函数时要写 `m.op`。解释只在声明指定的位置展开一步，详见[解释选择](semantics.md#s-interpretation)。
 
 源码中与相等相关的写法如下。
 
@@ -331,7 +325,7 @@ static result: Int = twice(inc, 40);
 | `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
 | `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
-比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl(a)` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
 

@@ -1,1 +1,1 @@
-type T { as Int; }
+type T { as type: Type; }

@@ -1,0 +1,4 @@
+id = "syntax-interpretation-role"
+sources = ["interpretation-role-type.sp", "interpretation-role-fn.sp"]
+same = false
+rules = ["G-interpretation"]

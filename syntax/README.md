@@ -32,7 +32,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 ## 隐式解释展开
 
-[解释展开](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。对每个类型或分支调用 `interpretations(owner, facts)`，即使它没有使用处。每个 `AsDecl` 的目标节点通过 `facts.get(target).denotes` 提供声明环境中归约后的类型，定义体节点须有 `pure` 和 `total` 判断。返回的 Map 按 `Universe` 和 `FunctionType` 索引直接声明，其他目标或同类重复在声明处报错。
+[解释展开](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。对每个类型或分支调用 `interpretations(owner, facts)`，即使它没有使用处。每个 `AsDecl` 按 `typeKw` 或 `fnKw` 固定位置。定义体的判断给出 `type`（推断或检查后的类型）、`pure` 和 `total`。有显式注解时，`ValueSignature` 内的表达式还要用 `facts.get(target).denotes` 提供归约后的类型，与已检查的定义体类型共用对象。返回的 Map 按 `Universe` 和 `FunctionType` 索引直接声明。结果类别不符、缺少判断或同类重复都在声明处报错。
 
 `lowerInterpretation(subject, demand, facts)` 的 subject 是原源码中的接收者。需要类型时传 `"type"` 或已确定的宇宙对象，应用的被调用位置传 `"function"`。其他期望类型（包括函数值的类型）和未知目标 `undefined` 均不请求解释。接收者判断提供静态类型 `type`（实例通过 `declaration` 指向声明）、从规则到实例化目标的 `targets` 和可选的已核验子类型转换项 `coercion`。只需给出选中规则的实例化目标。定义相等的类型共用对象。
 

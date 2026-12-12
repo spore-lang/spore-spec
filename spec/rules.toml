@@ -159,6 +159,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-principal-type"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-type-item-membership"
 layer = "static"
 status = "documented"
@@ -344,7 +349,7 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
-id = "S-membership-completion"
+id = "S-membership-assertion"
 layer = "static"
 status = "documented"
 

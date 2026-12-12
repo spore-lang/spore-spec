@@ -1,2 +1,10 @@
 type Kind { pub field name: Str; cases { case Left; case Right; } }
-type Item { cases { case A: Kind.Left { pub static name: Str = "A"; } case B: Kind.Right { pub static name: Str = "B"; } } } static a: Kind = Item.A; static b: Kind = Item.B; static value: Item = Item.A {};
+type Item {
+    cases {
+        case A { pub static kind: Kind.Left = Kind.Left { name: "A" }; }
+        case B { pub static kind: Kind.Right = Kind.Right { name: "B" }; }
+    }
+}
+static a: Kind = Item.A.kind;
+static b: Kind = Item.B.kind;
+static value: Item = Item.A {};
