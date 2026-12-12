@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { sourceView } from "./source-tree.mjs";
 import { checkHeaders } from "./headers.mjs";
+import { publicDocumentation } from "./documentation.mjs";
 
 const ohm = await import("ohm-js").catch((error) => {
   process.stderr.write(`ohm-js not found; run npm ci --prefix syntax (${error.message})\n`);
@@ -52,7 +53,6 @@ const KEEP = new Set([
   "TypeBinder",
   "NameBinder",
   "ValueBinder",
-  "AssociatedNameBinder",
   "TypeDecl",
   "ModuleDecl",
   "FnDecl",
@@ -128,7 +128,7 @@ const KEEP = new Set([
 ]);
 const PUNCT = /^[()[\]{},:;]+$/;
 const SCOPES = new Set(["Module", "ScopeBody", "BlockExpr"]);
-const FIXED = new Set(["~=", "<:", ":>"]);
+const FIXED = new Set(["~=", "~~", "<:", ":>"]);
 const PRELUDE = new Map([
   ...["*", "/", "%"].map((op) => [`infix:${op}`, { precedence: 70n, fixity: "infixl" }]),
   ...["+", "-"].map((op) => [`infix:${op}`, { precedence: 60n, fixity: "infixl" }]),
@@ -137,7 +137,7 @@ const PRELUDE = new Map([
     { precedence: 50n, fixity: "infixl" },
   ]),
   ...["<:", ":>"].map((op) => [`infix:${op}`, { precedence: 40n, fixity: "infix" }]),
-  ["infix:~=", { precedence: 30n, fixity: "infix" }],
+  ...["~=", "~~"].map((op) => [`infix:${op}`, { precedence: 30n, fixity: "infix" }]),
 ]);
 
 function keepName(name) {
@@ -407,6 +407,7 @@ export function parserRevision() {
   for (const name of [
     "cst.mjs",
     "source-tree.mjs",
+    "documentation.mjs",
     "headers.mjs",
     "conditions.mjs",
     "package-lock.json",
@@ -440,6 +441,7 @@ export function createParser(grammarSource, grammarName = "Spore") {
         shape: () => combine(peel(root.project(rawView))),
         sourceTree: (limits) => root.project(sourceView(source, limits)),
         headers: () => checkHeaders(root.project(sourceView(source))),
+        documentation: () => publicDocumentation(source, root.project(sourceView(source))),
       };
     },
   };
@@ -464,7 +466,7 @@ function main() {
     if (request.version !== 1 || !Array.isArray(request.inputs))
       throw new Error("invalid syntax batch");
     const results = request.inputs.map(({ path, source, mode }) => {
-      if (!["recognize", "cst", "shape", "headers"].includes(mode))
+      if (!["recognize", "cst", "shape", "headers", "documentation"].includes(mode))
         throw new Error("unknown syntax projection");
       if (typeof path === "string" && source === undefined)
         return projectResult(parser, readFileSync(path, "utf8"), mode);

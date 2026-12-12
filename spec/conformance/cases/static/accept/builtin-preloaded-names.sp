@@ -1,20 +1,27 @@
-static constant_path: Path[Int, 1, 1] = refl[Int, 1];
+static witness = refl(1);
+static same: Id[Int, 1, 1] = witness;
 static flag: Bool = true;
 static zero: Nat = Nat.Zero {};
 static unit_value: Unit = ();
 
-fn@<u> reverse_path[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
+fn@<u> reverse_id[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Id[A, b, a] {
     symm(p)
 }
 
-fn@<u> join_paths[A: Type@<u>, a: A, b: A, c: A](
-    p: Path[A, a, b], q: Path[A, b, c]
-) -> Path[A, a, c] {
+fn@<u> join_ids[A: Type@<u>, a: A, b: A, c: A](
+    p: Id[A, a, b], q: Id[A, b, c]
+) -> Id[A, a, c] {
     compose(p, q)
 }
 
-fn@<u> merge_paths[A: Type@<u>, a: A, b: A](
-    unique_a: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
+fn@<u> merge_ids[A: Type@<u>, a: A, b: A](
+    unique_a: UniqueId[A], p: a ~= b, q: a ~= b
 ) -> (p ~= q) {
     squash(unique_a, p, q)
+}
+
+fn@<u, v> extensional[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](h: (x: A) -> (f(x) ~= g(x))) -> (f ~= g) {
+    funext(h)
 }

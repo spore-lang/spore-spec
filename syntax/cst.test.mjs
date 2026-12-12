@@ -49,23 +49,25 @@ test("a property preserves its binder and definition without reserving ordinary 
   assert.equal(Buffer.from(source).subarray(start, end).toString(), declaration);
 });
 
-test("associated function heads keep the owner and operation as distinct names", () => {
+test("functions declare a single name and member selection stays qualified", () => {
   const parser = createParser(grammar);
-  for (const head of ["fn", "pub primitive fn"]) {
-    const source = head + "@<u> Example.keep[A: Type@<u>](p: A) -> A;";
-    const match = parser.match(source);
-    assert.ok(match.accepted, match.message);
-    const binder = nodes(match.cst()).find((node) => node.n === "AssociatedNameBinder");
-    assert.deepEqual(
-      binder.c.filter((node) => node.n === "ident").map((node) => node.t),
-      ["Example", "keep"],
-    );
-    const visit = (node) =>
-      node.kind === "AssociatedNameBinder" ? node : node.children?.map(visit).find(Boolean);
-    const { start, end } = visit(match.sourceTree());
-    assert.equal(source.slice(start, end), "@<u> Example.keep[A: Type@<u>]");
+  const signature = "@<u> keep[A: Type@<u>](p: A) -> A";
+  const source = "type Example { pub fn" + signature + " { p } } static one = Example.keep(1);";
+  const match = parser.match(source);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  const parts = nodes(match.cst());
+  const binder = parts.find((node) => node.n === "NameBinder");
+  assert.deepEqual(identifiers(binder.c), ["keep"]);
+  assert.ok(parts.some((node) => node.n === "StructuralTrailer_member"));
+  for (const prefix of ["fn", "pub fn", "pub primitive fn", "axiom fn"]) {
+    for (const tail of [";", " { p }"]) {
+      assert.equal(
+        parser.match(prefix + signature.replace(" keep", " Example.keep") + tail).accepted,
+        false,
+      );
+    }
   }
-  assert.equal(parser.match("fn outer.Example.keep() {}").accepted, false);
+  assert.equal(parser.match("type T { fn T.f() -> Int { 1 } }").accepted, false);
 });
 
 const stdlib = new URL("../spec/stdlib/", import.meta.url);
@@ -92,35 +94,66 @@ test("an import path keeps each dot with the name it selects", () => {
 function moduleBindings(tree) {
   const declarations = new Map();
   const imports = new Map();
-  for (const item of tree.c) {
-    const parts = nodes(item);
-    const declaration = item.c[0];
-    if (declaration.n === "ImportDecl") {
-      const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
-      const visibility = declaration.c.find((node) => node.n === "Visibility");
-      imports.set(
-        path.join("."),
-        visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
-      );
-    } else {
+  function collect(scope, prefix) {
+    for (const item of scope.c) {
+      if (item.n !== "ModuleItem" && item.n !== "TypeItem") continue;
+      const declaration = item.c[0];
+      const parts = nodes(declaration);
+      if (declaration.n === "ImportDecl") {
+        const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
+        const visibility = declaration.c.find((node) => node.n === "Visibility");
+        imports.set(
+          path.join("."),
+          visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
+        );
+        continue;
+      }
       const binder = parts.find((node) =>
-        ["TypeBinder", "NameBinder", "ValueBinder", "AssociatedNameBinder"].includes(node.n),
+        ["TypeBinder", "NameBinder", "ValueBinder"].includes(node.n),
       );
-      if (binder) declarations.set(identifiers(binder.c).join("."), parts);
+      if (!binder) continue;
+      const name = [...prefix, ...identifiers(binder.c)];
+      const type = parts.find((node) => node.n === "TypeDecl");
+      const body = type?.c.at(-1).c.find((node) => node.n === "ScopeBody");
+      declarations.set(name.join("."), body ? parts.slice(0, parts.indexOf(body)) : parts);
+      if (body) collect(body, name);
     }
   }
+  collect(tree, []);
   return { declarations, imports };
 }
 
-test("standard library modules own their primitives and expose builtin path declarations", () => {
+function assertPublic(bindings, names, label) {
+  for (const name of names) {
+    const declaration = bindings.declarations.get(name)?.[0];
+    const visibility = declaration?.c.find((node) => node.n === "Visibility");
+    assert.deepEqual(
+      visibility?.c.map((token) => token.n),
+      ["pubKw"],
+      `${label}.${name}`,
+    );
+  }
+}
+
+test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["Path.inductor", "Path.inductor_refl", "transport", "transport_refl"],
+    "builtin.sp": ["Id", "Id.inductor", "Id.refl"],
+    "cubical.sp": [
+      "Id",
+      "Id.inductor",
+      "Id.refl",
+      "Path",
+      "Path.inductor",
+      "Path.inductor_refl",
+      "path_transport",
+      "path_transport_refl",
+    ],
   };
   const files = readdirSync(stdlib, { recursive: true })
     .filter((name) => name.endsWith(".sp"))
     .map((name) => name.replaceAll("\\", "/"));
-  assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp"]);
+  assert.deepEqual(files.toSorted(), ["builtin.sp", "cubical.sp", "os.sp"]);
   for (const file of files) {
     const tree = readModule(file, parser);
     const { declarations } = moduleBindings(tree);
@@ -131,47 +164,90 @@ test("standard library modules own their primitives and expose builtin path decl
     assert.deepEqual(primitives, primitiveOwners[file] ?? [], file);
     assert.equal(nodes(tree).filter((node) => node.n === "primitiveKw").length, primitives.length);
   }
-  const root = moduleBindings(readModule("builtin.sp", parser));
-  assert.equal(root.imports.size, 0);
-  for (const name of [
-    "Unit",
-    "Unit.inductor",
-    "Empty",
-    "Empty.inductor",
-    "Refined",
-    "Either.inductor",
-    "Bool.inductor",
-    "Nat.inductor",
-    "W.inductor",
-    "Path",
-    "refl",
-    "Subsingleton",
-    "UniquePath",
-    "squash",
-    "symm",
-    "congr_arg",
-    "funext",
+  const builtin = moduleBindings(readModule("builtin.sp", parser));
+  assert.deepEqual([...builtin.imports], [["builtin.Id.refl", "pub"]]);
+  const sharedIdNames = [
+    "Id",
+    "Id.refl",
+    "Id.inductor",
     "transport",
-    "transport_refl",
+    "symm",
     "compose",
-    "Path.inductor",
-    "Path.inductor_refl",
-  ]) {
-    assert.ok(
-      root.declarations.get(name).some((node) => node.n === "pubKw"),
-      name,
-    );
+    "congr_arg",
+    "Subsingleton",
+    "UniqueId",
+    "squash",
+    "funext",
+  ];
+  assertPublic(
+    builtin,
+    [
+      "Unit",
+      "Unit.inductor",
+      "Empty",
+      "Empty.inductor",
+      "Refined",
+      "Either",
+      "Either.inductor",
+      "Bool",
+      "Bool.inductor",
+      "false",
+      "true",
+      "Nat",
+      "Nat.inductor",
+      "List",
+      "List.inductor",
+      "W",
+      "W.inductor",
+      ...sharedIdNames,
+    ],
+    "builtin",
+  );
+  for (const cubicalOnly of ["Path", "Path.refl", "UniquePath", "path_squash", "path_transport"]) {
+    assert.equal(builtin.declarations.has(cubicalOnly), false, `builtin.${cubicalOnly}`);
   }
+  const cubical = moduleBindings(readModule("cubical.sp", parser));
+  assert.deepEqual([...cubical.imports], [["cubical.Id.refl", "pub"]]);
+  assertPublic(
+    cubical,
+    [
+      "Path",
+      "Path.refl",
+      "UniquePath",
+      "path_squash",
+      "path_symm",
+      "path_congr_arg",
+      "function_path_from_pointwise",
+      "path_transport",
+      "path_transport_refl",
+      "path_compose",
+      "Path.inductor",
+      "Path.inductor_refl",
+      ...sharedIdNames,
+      "id_to_path",
+      "path_to_id",
+    ],
+    "cubical",
+  );
 });
 
-test("builtin exposes cartesian path primitives and library-level UniquePath squash", () => {
-  const builtinTree = readModule("builtin.sp", createParser(grammar));
-  assert.ok(
-    !identifiers(nodes(builtinTree)).some((name) =>
-      ["Prop", "Eq", "to_eq", "IsProp", "IsSet"].includes(name),
-    ),
-  );
-  const { declarations } = moduleBindings(builtinTree);
+test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside Path", () => {
+  const parser = createParser(grammar);
+  const builtinTree = readModule("builtin.sp", parser);
+  const cubicalTree = readModule("cubical.sp", parser);
+  for (const [label, tree] of [
+    ["builtin.sp", builtinTree],
+    ["cubical.sp", cubicalTree],
+  ]) {
+    assert.ok(
+      !identifiers(nodes(tree)).some((name) =>
+        ["Prop", "Eq", "to_eq", "IsProp", "IsSet"].includes(name),
+      ),
+      label,
+    );
+  }
+  const { declarations: builtinDecls } = moduleBindings(builtinTree);
+  const { declarations: cubicalDecls } = moduleBindings(cubicalTree);
   const parameterNames = (parts, group, binding) => {
     const parameters = parts.find((node) => node.n === group);
     const list = nodes(parameters).find((node) => node.n === "NonemptyListOf");
@@ -179,28 +255,127 @@ test("builtin exposes cartesian path primitives and library-level UniquePath squ
       .filter((node) => node.n === binding)
       .map((node) => nodes(node.c[0]).find((token) => token.n === "ident").t);
   };
-  const transport = declarations.get("transport");
-  assert.ok(transport.some((node) => node.n === "primitiveKw"));
-  assert.deepEqual(parameterNames(transport, "GenericParams", "GenericParam"), ["A", "a", "b"]);
-  assert.deepEqual(parameterNames(transport, "TypedParams", "DeclaredParam"), ["F", "p", "value"]);
-  for (const name of ["Unit", "Subsingleton", "UniquePath", "squash"]) {
-    const parts = declarations.get(name);
+  for (const [decls, family] of [
+    [builtinDecls, "Id"],
+    [cubicalDecls, "Id"],
+    [cubicalDecls, "Path"],
+  ]) {
+    assert.deepEqual(parameterNames(decls.get(family), "TypeGenericParams", "TypeGenericParam"), [
+      "T",
+      "x",
+      "y",
+    ]);
+    const refl = decls.get(family + ".refl");
+    assert.deepEqual(parameterNames(refl, "GenericParams", "GenericParam"), ["A"]);
+    assert.deepEqual(parameterNames(refl, "TypedParams", "DeclaredParam"), ["a"]);
+    assert.deepEqual(identifiers(nodes(refl.find((node) => node.n === "ResultAnnotation"))), [
+      family,
+      "A",
+      "a",
+      "a",
+    ]);
+  }
+  assert.ok(cubicalDecls.get("Path.refl").some((node) => node.n === "DimForm_lambda"));
+  for (const [decls, name, family] of [
+    [builtinDecls, "transport", "Id"],
+    [cubicalDecls, "transport", "Id"],
+    [cubicalDecls, "path_transport", "Path"],
+  ]) {
+    const operation = decls.get(name);
+    assert.deepEqual(parameterNames(operation, "GenericParams", "GenericParam"), ["A", "a", "b"]);
+    assert.deepEqual(parameterNames(operation, "TypedParams", "DeclaredParam"), [
+      "F",
+      "p",
+      "value",
+    ]);
+    const proof = nodes(operation.find((node) => node.n === "TypedParams")).filter(
+      (node) => node.n === "DeclaredParam",
+    )[1];
+    assert.deepEqual(identifiers(nodes(proof)), ["p", family, "A", "a", "b"]);
+  }
+  for (const name of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
     assert.ok(
-      parts.some((node) => node.n === "pubKw"),
+      builtinDecls.get(name).some((node) => node.n === "TypeDecl"),
       name,
     );
-    assert.ok(!parts.some((node) => node.n === "primitiveKw"), name);
-  }
-  const squash = declarations.get("squash");
-  assert.deepEqual(parameterNames(squash, "GenericParams", "GenericParam"), ["A", "a", "b"]);
-  assert.deepEqual(parameterNames(squash, "TypedParams", "DeclaredParam"), ["unique", "p", "q"]);
-  const funext = declarations.get("funext");
-  assert.deepEqual(parameterNames(funext, "GenericParams", "GenericParam"), ["A", "B", "f", "g"]);
-  assert.deepEqual(parameterNames(funext, "TypedParams", "DeclaredParam"), ["h"]);
-  for (const name of ["symm", "compose"]) {
-    const body = declarations.get(name).find((node) => node.n === "BlockExpr");
+    const member = builtinDecls.get(name + ".inductor");
     assert.ok(
-      nodes(body).some((node) => node.n === "ident" && node.t === "transport"),
+      member.some((node) => node.n === "FnTail_block"),
+      name + ".inductor",
+    );
+  }
+  for (const name of ["Unit", "Subsingleton", "UniqueId", "squash"]) {
+    const parts = builtinDecls.get(name);
+    assert.ok(
+      parts.some((node) => node.n === "pubKw"),
+      `builtin.${name}`,
+    );
+    assert.ok(!parts.some((node) => node.n === "primitiveKw"), `builtin.${name}`);
+  }
+  for (const name of ["UniquePath", "path_squash", "Subsingleton", "UniqueId", "squash"]) {
+    const parts = cubicalDecls.get(name);
+    assert.ok(
+      parts.some((node) => node.n === "pubKw"),
+      `cubical.${name}`,
+    );
+    assert.ok(!parts.some((node) => node.n === "primitiveKw"), `cubical.${name}`);
+  }
+  assert.ok(builtinDecls.get("funext").some((node) => node.n === "axiomKw"));
+  assert.ok(!cubicalDecls.get("funext").some((node) => node.n === "axiomKw"));
+  assert.ok(!nodes(cubicalTree).some((node) => node.t === "~="));
+  const cubicalFunextBody = cubicalDecls.get("funext").find((node) => node.n === "BlockExpr");
+  assert.ok(nodes(cubicalFunextBody).some((node) => node.n === "ident" && node.t === "path_to_id"));
+  assert.ok(
+    nodes(cubicalFunextBody).some(
+      (node) => node.n === "ident" && node.t === "function_path_from_pointwise",
+    ),
+  );
+  for (const name of [
+    "Id.inductor",
+    "transport",
+    "symm",
+    "compose",
+    "congr_arg",
+    "squash",
+    "funext",
+  ]) {
+    assert.deepEqual(
+      parameterNames(cubicalDecls.get(name), "GenericParams", "GenericParam"),
+      parameterNames(builtinDecls.get(name), "GenericParams", "GenericParam"),
+      `generic params parity: ${name}`,
+    );
+    assert.deepEqual(
+      parameterNames(cubicalDecls.get(name), "TypedParams", "DeclaredParam"),
+      parameterNames(builtinDecls.get(name), "TypedParams", "DeclaredParam"),
+      `typed params parity: ${name}`,
+    );
+  }
+  const pathSquash = cubicalDecls.get("path_squash");
+  assert.deepEqual(parameterNames(pathSquash, "GenericParams", "GenericParam"), ["A", "a", "b"]);
+  assert.deepEqual(parameterNames(pathSquash, "TypedParams", "DeclaredParam"), [
+    "unique",
+    "p",
+    "q",
+  ]);
+  const functionPath = cubicalDecls.get("function_path_from_pointwise");
+  assert.deepEqual(parameterNames(functionPath, "GenericParams", "GenericParam"), [
+    "A",
+    "B",
+    "f",
+    "g",
+  ]);
+  assert.deepEqual(parameterNames(functionPath, "TypedParams", "DeclaredParam"), ["pointwise"]);
+  for (const [decls, name, transport] of [
+    [builtinDecls, "symm", "transport"],
+    [builtinDecls, "compose", "transport"],
+    [cubicalDecls, "symm", "transport"],
+    [cubicalDecls, "compose", "transport"],
+    [cubicalDecls, "path_symm", "path_transport"],
+    [cubicalDecls, "path_compose", "path_transport"],
+  ]) {
+    const body = decls.get(name).find((node) => node.n === "BlockExpr");
+    assert.ok(
+      nodes(body).some((node) => node.n === "ident" && node.t === transport),
       name,
     );
   }
@@ -558,6 +733,25 @@ test("fn definitions require result blocks and declarations retain their annotat
   }
 });
 
+test("primitive types retain an ordinary type header and member body in the source tree", () => {
+  const parser = createParser(grammar);
+  const declaration =
+    "type@<u> F[T: Type@<u>] where F[T]: Type@<u> {" +
+    " pub primitive fn f[A: Type](a: A) -> A; pub fn g[A: Type](a: A) -> A { a } }";
+  const read = (source) => {
+    const match = parser.match(source);
+    assert.ok(match.accepted, match.diagnostic?.message);
+    return match.sourceTree().children[0];
+  };
+  const ordinary = read(declaration);
+  const marked = read("primitive " + declaration);
+  assert.equal(marked.kind, "TypeDecl");
+  const [modifier, ...parts] = marked.children;
+  assert.equal(modifier.kind, "primitiveKw");
+  const shapeOf = (node) => [node.kind, node.text, node.children?.map(shapeOf)];
+  assert.deepEqual(parts.map(shapeOf), ordinary.children.map(shapeOf));
+});
+
 test("source modifiers retain the declaration kind, signature and visibility", () => {
   const parser = createParser(grammar);
   for (const source of ["axiom", "primitive"]) {
@@ -599,7 +793,7 @@ test("source modifiers retain the declaration kind, signature and visibility", (
   assert.notDeepEqual(shape("axiom fn p() -> P;"), shape("axiom fn p(x: ()) -> P;"));
 });
 
-test("a source modifier requires one complete fn or static signature", () => {
+test("axiom and primitive value bindings require one complete signature", () => {
   const parser = createParser(grammar);
   for (const source of ["axiom", "primitive"]) {
     for (const tail of [
@@ -623,7 +817,7 @@ test("a source modifier requires one complete fn or static signature", () => {
       "let p: P;",
       "field p: P;",
       "method p() -> P;",
-      "type T;",
+      ...(source === "axiom" ? ["type T;"] : ["primitive type T;"]),
     ]) {
       const input = source + " " + tail;
       assert.equal(parser.match(input).accepted, false, input);
@@ -960,7 +1154,7 @@ test("local fixities shadow outer declarations", () => {
 });
 
 test("fixed relations and duplicate registrations cannot be redefined", () => {
-  for (const op of ["~=", "<:", ":>"]) {
+  for (const op of ["~=", "~~", "<:", ":>"]) {
     const source = `infixl:90 "${op}" => custom;`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /reserved operator/);
@@ -973,7 +1167,14 @@ test("fixed relations and duplicate registrations cannot be redefined", () => {
 });
 
 test("same-precedence conflicts require parentheses even through weak prefixes", () => {
-  for (const expr of ["a ~= b ~= c", "a <: b :> c", "a ~= - b ~= c"]) {
+  for (const expr of [
+    "a ~= b ~= c",
+    "a ~~ b ~~ c",
+    "a ~= b ~~ c",
+    "a ~~ b ~= c",
+    "a <: b :> c",
+    "a ~= - b ~= c",
+  ]) {
     const source = `prefix:10 "-" => negate; static x = ${expr};`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /explicit parentheses/);
@@ -986,6 +1187,8 @@ test("same-precedence conflicts require parentheses even through weak prefixes",
   assert.ok(shape(`${declarations} static x = a ++ (-b ** c);`));
   assert.ok(shape(`${declarations} static x = a ++ b == c ** d;`));
   assert.ok(shape("static x = (a ~= b) ~= c;"));
+  assert.ok(shape("static x = (a ~= b) ~~ c;"));
+  assert.notDeepEqual(shape("static x = a ~~ b;"), shape("static x = a ~= b;"));
 });
 
 test("recognition preserves unresolved operator roles", () => {
@@ -1006,15 +1209,18 @@ test("operator priorities retain the full natural number", () => {
   assert.ok(shape('prefix:999999999999999999999999999 "-" => negate; static x = -a + b;'));
 });
 
-test("membership references an existing item and keeps its body separate from constructors", () => {
-  const declaration =
-    "type F[A]; F: C { pub static obj = X => F[X]; pub fn id[A](x: A) -> A { x } }; [A] F[A]: D[A]; static value: C = C { obj: X => F[X] };";
-  const tree = shape(declaration);
+test("a membership assertion references an existing item and has no body", () => {
+  const tree = shape("type F[A]; F: C; [A] F[A]: D[A]; static value: C = C { obj: X => F[X] };");
   assert.equal(nodes(tree).filter((node) => node.n === "MembershipDecl").length, 2);
-  assert.equal(nodes(tree).filter((node) => node.n === "MembershipHead").length, 2);
-  assert.equal(nodes(tree).filter((node) => node.n === "FieldInit").length, 1);
   const heads = nodes(tree).filter((node) => node.n === "MembershipHead");
+  assert.equal(heads.length, 2);
   assert.equal(nodes(heads[0]).filter((node) => node.n === "NameBinder").length, 0);
+  assert.equal(nodes(tree).filter((node) => node.n === "FieldInit").length, 1);
+  for (const subject of ["F", "[A: Type] F[A]", "(F[Int])", "other.F"]) {
+    for (const body of ["{}", "{ pub fn id[A](a: A) { a } }", "{ static x = 1; }"]) {
+      assert.equal(recognize(subject + ": C " + body + ";").accepted, false);
+    }
+  }
 });
 
 test("type and case binders accept + and - variance without affecting functions or list literals", () => {

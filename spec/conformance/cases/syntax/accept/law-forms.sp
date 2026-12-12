@@ -1,3 +1,3 @@
 type Evidence {
-    field p[X]: (X ~= X); field q[X]: (X ~= X) = builtin.refl; method r[X]() -> (X ~= X) { builtin.refl }
+    field p[X]: (X ~= X); field q[X]: (X ~= X) = builtin.refl(X); method r[X]() -> (X ~= X) { builtin.refl(X) }
 }

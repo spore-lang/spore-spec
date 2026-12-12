@@ -55,7 +55,7 @@ Spore {
   lambdaArrow = "=>" ~opChar
   defineSign = "=" ~opChar
   colon = ":" ~opChar
-  equivalence = "~=" ~opChar
+  equivalence = ("~=" | "~~") ~opChar
   subtype = "<:" ~opChar
   supertype = ":>" ~opChar
   relationOp = subtype | supertype
@@ -71,7 +71,7 @@ Spore {
   opChar = "+" | "-" | "*" | "/" | "%" | "=" | "<" | ">" | "!"
          | ":" | "&" | "|" | "^" | "?" | "$"
   // Reserve exact tokens, not every extension: ::, :=, <:>, :>>, ->> are custom.
-  // ~ is absent, keeping ~= non-extensible. # . @ \ and delimiters stay structural.
+  // ~ is reserved for the exact identity and path tokens.
 
   // 04. Numbers: closed naturals for levels/selectors; open numeric literals.
   naturalLiteral = digit+ ~identPart
@@ -153,7 +153,6 @@ Spore {
   TypeBinder = LevelParams? ident TypeGenericParams?
   NameBinder = LevelParams? ident GenericParams?
   ValueBinder = LevelParams? ident
-  AssociatedNameBinder = LevelParams? ident "." ident GenericParams?
   TypeGenericParams = "[" NonemptyTrailingList<TypeGenericParam> "]"
   TypeGenericParam = Variance? ident ParamConstraint?
   Variance = ("+" | "-") ~opChar
@@ -186,7 +185,7 @@ Spore {
   // 09. Types, modules, cases, and relationships between existing types.
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
-  TypeDecl = typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  TypeDecl = primitiveKw? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   CasesBlock = casesKw "{" VisibleDecl<CaseDecl>* "}"
   CaseDecl = caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   // One shorthand judgment may follow the binder. Every where entry names its subject.
@@ -212,17 +211,14 @@ Spore {
   AsDecl = asKw Expr Initializer ";"
   asKw = "as" keywordBoundary
 
-  // Membership completes an existing item; it never binds the left-hand name.
-  // Its body adds container-side definitions, not instance requirements.
-  MembershipDecl = LevelParams? GenericParams? MembershipHead ScopeBody<MembershipItem>? ";"
+  // A standalone judgment checks an existing item without introducing members.
+  MembershipDecl = LevelParams? GenericParams? MembershipHead ";"
   MembershipHead = RestrictedTrailedExpr colon HeaderExpr
-  MembershipItem = VisibleDecl<MembershipMember>
-  MembershipMember = StaticDecl | FnDecl
 
   // 10. Lexical bindings and container-side bindings.
   LetDecl = letKw Binding
   StaticDecl = staticKw NamedBinding
-  ModifiedDecl = SourceModifier fnKw (AssociatedNameBinder | NameBinder) FunctionSignature ";" --function
+  ModifiedDecl = SourceModifier fnKw NameBinder FunctionSignature ";" --function
                | SourceModifier staticKw ValueBinder ValueSignature ";"  --value
   SourceModifier = axiomKw | primitiveKw
   FunctionSignature = TypedParams ResultAnnotation<Expr>
@@ -236,7 +232,7 @@ Spore {
   // Keep complete alternatives: let R[A] { value: let x } = r; is a pattern binding.
 
   // 11. Callable bindings, independent fields and derived members.
-  FnDecl = fnKw (AssociatedNameBinder | NameBinder) TypedParams FnTail
+  FnDecl = fnKw NameBinder TypedParams FnTail
   FnTail = ResultAnnotation<Expr> ";" --declaration
          | ResultAnnotation<HeaderExpr>? BlockExpr --block
   MethodDecl = methodKw NameBinder TypedParams MethodTail

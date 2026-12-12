@@ -53,13 +53,13 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 模块可以声明原语。不写 `import` 时，`builtin` 内的公开名字（`Path`、`refl`、`funext`、`UniquePath`、`squash`、`Bool`、`true`、`false`、`Refined` 等）已默认加载为裸名；需要写 `builtin.Path`、`builtin.refl` 等限定形式或避免被本地同名绑定遮蔽时，显式写 `import builtin;`。`Path` 是全语言唯一的相等类型族（中缀写作 `x ~= y`），`refl[A, a]` 构造常值路径，`funext` 直接由维度抽象导出函数外延性。`UniquePath` 是库级谓词，配合 `squash` 构造同端点路径之间的路径，不把同端点路径变成定义相等。[builtin 模块源码](stdlib/builtin.sp)
+只有标准库的 `builtin` 与 `cubical` 模块可以声明原语。第一阶段 `builtin` 把同一类型写成 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`，并由过渡期公设 `funext` 提供函数外延性。这些名字默认可用，显式 `import builtin;` 后可通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
 
 ```spore
 import builtin;
 
-fn@<u> same[A: Type@<u>](x: A) -> builtin.Path@<u>[A, x, x] {
-    builtin.refl@<u>[A, x]
+fn@<u> same[A: Type@<u>](x: A) -> builtin.Id@<u>[A, x, x] {
+    builtin.Id.refl@<u>[A](x)
 }
 ```
 
@@ -241,7 +241,7 @@ static identified: HasId = User { id: 42 };
 
 第一条判断让 `metadata` 可以接收类型项 `User`，第二条让 `identified` 可以接收 `User` 的实例。两条判断都以 `User` 为主语。若还要指定宇宙，可以把 `: Type@<u>` 写在类型名后，或在列表里写 `User: Type@<u>`。具体写法见 [G-relations](syntax.md#g-relations)。
 
-既有类型项也可单独补全归属：`F: C { ... };`，补全体提供 static/fn，不能覆盖已有定义。`type F[A]: C` 约束每个 F[A]，`F: C` 约束整个族。这些完整规则与路径一致性、所有权要求见[成员与关系](semantics.md#成员与类型项)。一般普通值补全的边界仍待确定。
+类型的关联函数直接写在自己的声明体中。比如 `List.inductor` 在 `type List` 的正文中声明为 `fn inductor`。独立的 `F: C;` 只检查 F 已有的归属。要为一个类型族提供额外结构，可以在正文中放入具名的 `static` 值并按名字传递。[成员与关系](semantics.md#成员与类型项)
 
 下面的 `d` 描述一个类型及其上的一次操作。使用者可以通过 `as` 分别取出它们。
 
@@ -263,17 +263,18 @@ static result: Int = twice(inc, 40);
 
 `twice` 的两个注解都选择 `d.carrier`。`step` 的签名选出 `d.next`，它对 40 加两次 1，得到 42。也可以用 `(d as _)(x)` 调用唯一的函数解释。在 `let t = d as _;` 中，使用处没有提供目标，须写出所需类型。见[解释选择](semantics.md#s-interpretation)。
 
-源码的三个相等相关记号：
+源码中与相等相关的写法如下。
 
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x ~= y` | `Type` 中唯一的相等类型 `builtin.Path`，保留具体路径，不是 `Bool` 判定 |
+| `x ~= y` | 第一阶段的 `builtin.Id[A, x, y]`，全语言日常主相等，证据用于依赖替换 |
+| `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
 | `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
 
-比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条路径不自动定义相等；只有给出 `builtin.UniquePath` 证据时，才能通过 `builtin.squash` 构造它们之间的路径。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等；类型项在一个结构中的相等，也不推出它们定义的数据类型相同。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl[A, a]` 给出常值 `Path`，`builtin.funext` 直接由维度抽象给出函数外延性。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl(a)` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
 
 精化类型把基础值和证据放在一起。`when` 与 `if` 共用模式和短路条件列表。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
@@ -323,7 +324,7 @@ fn head(xs: NonEmpty) -> Int {
 
 假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。因此可以通过空类型消去排除这一情形。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。字段 `.valid` 直接给出 `P(value)` 的项。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
 
-## 7. 路径与边界：读懂已确定的立方表面
+## 7. 第二阶段的路径与边界
 
 ```spore
 static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
@@ -334,7 +335,7 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 }
 ```
 
-Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `builtin.symm` 经 `transport` 给出，不在维度里写对径。
+Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `cubical.path_symm` 经 `cubical.path_transport` 给出，不在维度里写对径。第二阶段的这些定义当前放在非预加载模块 [cubical](stdlib/cubical.md) 中，未来将整体迁回 `builtin`。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 

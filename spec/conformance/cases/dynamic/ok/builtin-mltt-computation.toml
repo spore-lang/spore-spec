@@ -1,9 +1,19 @@
-rules = ["S-builtin-mltt", "D-builtin-mltt"]
+rules = ["S-builtin-mltt", "S-id", "D-builtin-mltt"]
+
+[[binding]]
+name = "from_id"
+type = "Int"
+value = "9"
 
 [[binding]]
 name = "from_unit"
 type = "Int"
 value = "7"
+
+[[binding]]
+name = "from_unit_record"
+type = "Int"
+value = "11"
 
 [[binding]]
 name = "from_pair"
@@ -21,6 +31,11 @@ type = "Int"
 value = "8"
 
 [[binding]]
+name = "from_left"
+type = "Int"
+value = "12"
+
+[[binding]]
 name = "from_right"
 type = "Int"
 value = "11"
@@ -34,3 +49,23 @@ value = "8"
 name = "from_tree"
 type = "Int"
 value = "2"
+
+[[binding]]
+name = "from_empty_list"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "from_items"
+type = "Int"
+value = "321"
+
+[[binding]]
+name = "empty_head"
+type = "Unit"
+value = "()"
+
+[[binding]]
+name = "first_head"
+type = "Int"
+value = "7"

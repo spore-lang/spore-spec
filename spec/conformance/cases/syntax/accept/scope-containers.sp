@@ -1,1 +1,1 @@
-module Outer { pub module Inner { static local = 1; pub static value = local; } type T { fn helper(x: Int) -> Int { x } method get() -> Int = 1; method valid() -> (1 ~= 1) = builtin.refl; field entry: Int = 1; } }
+module Outer { pub module Inner { static local = 1; pub static value = local; } type T { fn helper(x: Int) -> Int { x } method get() -> Int = 1; method valid() -> (1 ~= 1) = builtin.refl(1); field entry: Int = 1; } }

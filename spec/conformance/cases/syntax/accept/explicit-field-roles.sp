@@ -6,4 +6,4 @@ type@<u> Operations[A: Type@<u>] {
     pub field@<v> choose[B: Type@<v>]: (B, B) -> B = (a, b) => a;
     method apply(value: A) -> A { self.transform(value) }
 }
-static operations: Operations[Int] = Operations[Int] { data: 1, identity: builtin.refl };
+static operations: Operations[Int] = Operations[Int] { data: 1, identity: builtin.refl(1) };

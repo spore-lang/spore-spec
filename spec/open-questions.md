@@ -4,11 +4,7 @@
 
 ## 类型族与结构字段的对应
 
-`Option` 的 `obj` 已有对应要求。对任意用户契约，仍需选择怎样指定这个投影、传入载体参数或提供显式对应证据。仅凭字段名 `obj` 无法确定类型族的含义。[S-family-obj](semantics.md#s-family-obj)
-
-## 普通具名值的归属补全
-
-对 `static x: C = C { ... };` 补全另一契约 D 时，哪些既有字段可满足 D？补全附着于值还是绑定？这将决定别名与函数传递后还能访问哪些成员。类型项与类型族的既有做法见 [S-membership-completion](semantics.md#s-membership-completion)。
+`Option.monad.obj(X)` 在具名结构的定义中给出 `Option[X]`。对任意用户契约，仍需选择怎样指定这个投影、传入载体参数或提供显式对应证据。仅凭字段名 `obj` 无法确定类型族的含义。[S-family-obj](semantics.md#s-family-obj)
 
 ## 泛型推断的接受边界
 
@@ -20,11 +16,11 @@
 
 ## 单宇宙与 Path
 
-尚待选择的是证据与辅助参数的擦除标注，以及 elaborator 如何传播 `UniquePath` 证据。擦除需要说明哪些位置允许省略值并保持可观察行为。当前的宇宙形成与路径规则分别见 [S-universe](semantics.md#s-universe) 和 [S-path](semantics.md#s-path)。
+尚待选择的是证据与辅助参数的擦除标注，以及 elaborator 如何传播 `UniqueId`／`UniquePath` 证据。擦除需要说明哪些位置允许省略值并保持可观察行为。第二阶段完成后，非预加载模块 `cubical` 将整体迁回 `builtin` 并以立方 `Id` 与 `funext` 定理替换第一阶段的声明与公设。当前的宇宙形成、同一类型和路径规则见 [S-universe](semantics.md#s-universe)、[S-id](semantics.md#s-id) 和 [S-path](semantics.md#s-path)。
 
 ## 完整立方计算
 
-Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录、归纳类型、`W`、`Path` 与 `Type@<u>` 上还需逐项给出计算规则。已有的端点与代入方程见[结构维度](dimensions.md#d-dimension)，保赋型与 Canonicity 的验证义务见[证明系统目标](proof-goals.md#结构维度的后续验证)。
+Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录、归纳类型、`W`、`Id`、`Path` 与 `Type@<u>` 上还需逐项给出计算规则。其中 `cubical.path_to_id` 需要沿路径运输具备 Kan 结构的 `Id` 族；为带面信息的立方 `Id` 提供满足 η 的原语提升 `ap_id`，还可将 `Id` 变型从第一阶段的命题级复合升级为定义级复合。已有的端点与代入方程见[结构维度](dimensions.md#d-dimension)，保赋型与 Canonicity 的验证义务见[证明系统目标](proof-goals.md#结构维度的后续验证)。
 
 ## 字面量扩展与解码
 

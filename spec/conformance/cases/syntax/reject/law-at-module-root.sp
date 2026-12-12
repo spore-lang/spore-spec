@@ -1,1 +1,1 @@
-law proof -> (1 ~= 1) { builtin.refl }
+law proof -> (1 ~= 1) { builtin.refl(1) }

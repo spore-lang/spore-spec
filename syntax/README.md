@@ -4,9 +4,11 @@
 
 [cst.mjs](cst.mjs) 导出的 `createParser(grammarSource)` 编译一次文法。对每份源码调用 `match(source, "Module")`。成功后可从同一次匹配取得原始金树 `cst()`、运算符消解后的 `shape()`，或带半开 UTF-8 字节区间的 `sourceTree({ maxNodes, maxDepth })`。失败结果携带 `diagnostic`。Proof 用带区间的树展开声明并重检证书。解析器提供实际引擎版本和文法 SHA-256。
 
-带来源修饰符的签名在 CST 中按 `fn` 或 `static` 分支，保留 `SourceModifier`。供 Proof 使用的 v1 `sourceTree()` 按语义来源投影为 `AxiomDecl` 或 `PrimitiveDecl`，各自保留值／函数签名和源码区间。
+`primitive type` 在 CST 与 `sourceTree()` 中使用普通的 `TypeDecl`，直接子节点 `primitiveKw` 标明来源。其类型头和成员仍可按普通类型读取。函数和值的带来源签名在 CST 中按 `fn` 或 `static` 分支，保留 `SourceModifier`。供 Proof 使用的 v1 `sourceTree()` 按语义来源投影为 `AxiomDecl` 或 `PrimitiveDecl`，各自保留值／函数签名和源码区间。
 
 Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"inputs":[{"source":"type T;","mode":"recognize"}]}`，也可用 `path` 指定源码文件。`results` 按输入顺序返回每份源码的 `accepted`、`message` 和 `tree`。`recognize` 跳过树投影，`cst` 和 `shape` 分别用于金树与结构对。语法拒绝是一项结果，工具故障使整个批次失败。
+
+对模块调用 `match.documentation()`，或在批量请求中选 `documentation`，可按[文档注释的归属](../spec/syntax.md#文档注释)取得文件说明 `module` 和按源码顺序排列的 `declarations`。每项包含整个声明的 UTF-8 字节区间 `[start, end)` 与 `docstring`。缺少文字时对应值为 `null`。公开及受限公开声明会列入结果，工具沿可见容器和透明的分支组访问成员。`spore-spec check` 对随仓库供应的标准库模块检查这些文档。
 
 ## 声明头检查
 

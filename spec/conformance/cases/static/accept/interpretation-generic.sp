@@ -12,4 +12,4 @@ fn id[A: Type](a: A) -> A { a }
 fn flag(box: Box[Bool]) -> Bool { if box as Bool { true } else { false } }
 static original = id(number);
 static stored: Int = original.value;
-static same: Path[Box[Int], original, number] = refl;
+static same: Id[Box[Int], original, number] = refl(original);

@@ -136,11 +136,7 @@ function readMembers(owner, body, reject) {
           tail.kind === "BindingTail_annotated" ? tail.children[1] : undefined,
         );
       }
-    } else if (
-      item.kind === "FnDecl" &&
-      child(item, "NameBinder") &&
-      !child(item, "FnTail_declaration")
-    ) {
+    } else if (item.kind === "FnDecl" && !child(item, "FnTail_declaration")) {
       define(signature(item).name, item, item);
     }
   }
@@ -162,6 +158,7 @@ function symbol(name) {
 function collect(root, reject) {
   const types = [];
   const uses = [];
+  const assertions = [];
   function visit(node, env, enclosing) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
@@ -212,17 +209,11 @@ function collect(root, reject) {
             owner.env.set(name, { ...symbol(name), parameter: true });
           }
           for (const part of item.children) visit(part, owner.env, owner);
+        } else if (item.kind === "MembershipDecl") {
+          // A nested lexical scope can also bind values and patterns. Only its
+          // own nominal declarations are sufficient evidence for this check.
+          assertions.push({ declaration: item, env: node === root ? scope : local });
         } else {
-          if (item.kind === "MembershipDecl") {
-            const clause = child(item, "MembershipHead");
-            const [subject, , target] = clause.children;
-            const owner = local.get(nameOf(subject));
-            // A family-level completion does not apply to each instantiation.
-            if (owner && !owner.params.length && !child(item, "GenericParams")) {
-              owner.judgments.push({ subject: owner.name, op: ":", target, clause });
-              readMembers(owner, child(item, "ScopeBody"), reject);
-            }
-          }
           visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing);
         }
       }
@@ -247,8 +238,18 @@ function collect(root, reject) {
   const builtins = new Map(
     ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0" }]),
   );
+  // Imports and ordinary module bindings can hide the three preloaded names.
+  for (const item of members(root)) {
+    const binder =
+      child(child(item, "NamedBinding"), "ValueBinder") ??
+      child(item, "NameBinder") ??
+      child(item, "ValueBinder") ??
+      child(item, "ScopePath")?.children.at(-1) ??
+      item;
+    builtins.delete(child(binder, "ident")?.text);
+  }
   visit(root, builtins);
-  return { types, uses };
+  return { types, uses, assertions };
 }
 
 function nameOf(expr) {
@@ -618,6 +619,37 @@ function checkMembership({ owner, dest, clause }, report) {
   }
 }
 
+// Check nominal assertions against already linked declarations. A shadowing
+// value, an import or a quantified subject needs ordinary expression elaboration.
+function checkAssertion({ declaration, env }, report) {
+  const clause = child(declaration, "MembershipHead");
+  const [subject, , target] = clause.children;
+  if (child(declaration, "GenericParams") || child(declaration, "LevelParams")) {
+    report(clause, "E_HEADER_UNKNOWN", "quantified membership assertion requires elaboration");
+    return;
+  }
+  const checkApplication = (use) => checkUse(use, report);
+  const actual = resolve(subject, env, checkApplication);
+  const dest = resolve(target, env, checkApplication);
+  if (!actual?.node || !dest?.node) {
+    report(clause, "E_HEADER_UNKNOWN", "membership assertion requires elaboration");
+    return;
+  }
+  for (const type of [actual, dest, ...actual.contracts]) {
+    const unresolved = [...ancestors(type)].some((ancestor) => {
+      const declared = ancestor.origin ?? ancestor;
+      return declared.incomplete || declared.levels?.length;
+    });
+    if (unresolved) {
+      report(clause, "E_HEADER_UNKNOWN", "membership depends on unresolved types or levels");
+      return;
+    }
+  }
+  if ((actual.formals?.length && !actual.origin) || !satisfies(actual, ":", dest)) {
+    report(clause, "E_HEADER_MEMBERSHIP", "membership is not established by the declaration");
+  }
+}
+
 function checkUse({ owner, instance, args, actuals, levels, node }, report) {
   if (levels.length && levels.length !== owner.levels.length) {
     report(node, "E_HEADER_LEVEL", `expected ${owner.levels.length} levels for ${owner.name}`);
@@ -718,7 +750,7 @@ export function checkHeaders(root) {
   function report({ start, end }, code, message) {
     diagnostics.push({ start, end, code, message });
   }
-  const { types, uses } = collect(root, report);
+  const { types, uses, assertions } = collect(root, report);
   const obligations = link(types, report);
   for (const owner of types) {
     checkFixedMembers(owner, report);
@@ -731,6 +763,7 @@ export function checkHeaders(root) {
   for (const obligation of obligations) {
     if (obligation.op === ":") checkMembership(obligation, report);
   }
+  for (const assertion of assertions) checkAssertion(assertion, report);
   for (const { node, env } of uses) resolve(node, env, (use) => checkUse(use, report));
   const failed = diagnostics.some((issue) => issue.code !== "E_HEADER_UNKNOWN");
   return { status: failed ? "rejected" : diagnostics.length ? "unknown" : "ok", diagnostics };

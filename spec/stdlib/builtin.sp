@@ -1,142 +1,215 @@
-pub static Unit: Type@<0> = (:);
+## 默认预加载的基础类型、依赖归纳器和同一类型。程序中的 `a ~= b` 使用本模块的 `Id`。
 
-pub fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
-    at_unit
+## 零元组的类型，唯一的值写作 `()`。
+pub type Unit {
+    ## 对单元值作依赖归纳，返回为 `()` 给定的基例。
+    pub fn@<v> inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
+        at_unit
+    }
 }
 
-pub type Empty { cases {} }
+## 没有构造子的类型。对其证据作空匹配可以得到任意目标类型的项。
+pub type Empty {
+    cases {}
 
-pub fn@<v> Empty.inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
-    match x {}
+    ## 从 `x: Empty` 消去到 `C(x)`，无需提供任何构造分支。
+    pub fn@<v> inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
+        match x {}
+    }
 }
 
+## 把基础值与该值满足类型族 `P` 的证据保存在一起。
 pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
+    ## 取出精化记录的基础值，也是向基础类型投影时返回的值。
     pub field value: A;
+    ## 所存基础值的证据，类型为 `P(value)`。
     pub field valid: P(value);
 }
 
+## 保存左、右两种值之一。分支决定所携带值的类型。
 pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     cases {
-        pub case Left { pub field value: A; }
-        pub case Right { pub field value: B; }
+        ## 选择左分支，携带一个 A 的值。
+        pub case Left {
+            ## 取出左分支携带的 A 值。
+            pub field value: A;
+        }
+        ## 选择右分支，携带一个 B 的值。
+        pub case Right {
+            ## 取出右分支携带的 B 值。
+            pub field value: B;
+        }
     }
-}
 
-pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
-    C: Either[A, B] -> Type@<w>,
-    at_left: (x: A) -> C(Either[A, B].Left { value: x }),
-    at_right: (y: B) -> C(Either[A, B].Right { value: y }),
-    s: Either[A, B]
-) -> C(s) {
-    match s {
-        Either[A, B].Left { value: let x } => at_left(x),
-        Either[A, B].Right { value: let y } => at_right(y)
-    }
-}
-
-## `true as Type` 的证据可写作 `()`，`false as Type` 归约为 `Empty`。
-pub type Bool {
-    cases { pub case False; pub case True; }
-    match Bool.True {};
-    as Type@<0> = when (self);
-}
-pub static false: Bool = Bool.False {};
-pub static true: Bool = Bool.True {};
-
-pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
-    match b { Bool.False {} => at_false, Bool.True {} => at_true }
-}
-
-pub type Nat {
-    cases {
-        pub case Zero;
-        pub case Succ { pub field previous: Nat; }
-    }
-}
-
-pub fn@<v> Nat.inductor(
-    C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
-    step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
-) -> C(n) {
-    match n {
-        Nat.Zero {} => zero,
-        Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
-    }
-}
-
-pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
-    cases {
-        pub case Sup {
-            pub field label: A;
-            pub field children: B(label) -> W[A, B];
+    ## 根据和类型的分支调用 `at_left` 或 `at_right`，将该分支携带的值传给它。
+    pub fn@<i, j, w> inductor[X: Type@<i>, Y: Type@<j>](
+        C: Either[X, Y] -> Type@<w>,
+        at_left: (x: X) -> C(Either[X, Y].Left { value: x }),
+        at_right: (y: Y) -> C(Either[X, Y].Right { value: y }),
+        s: Either[X, Y]
+    ) -> C(s) {
+        match s {
+            Either[X, Y].Left { value: let x } => at_left(x),
+            Either[X, Y].Right { value: let y } => at_right(y)
         }
     }
 }
 
-pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
-    C: W[A, B] -> Type@<w>,
-    step: (label: A, children: B(label) -> W[A, B], ih: (i: B(label)) -> C(children(i)))
-        -> C(W[A, B].Sup { label: label, children: children }),
-    tree: W[A, B]
-) -> C(tree) {
-    match tree {
-        W[A, B].Sup { label: let a, children: let branches } =>
-            step(a, branches, i => W.inductor[A, B](C, step, branches(i)))
+## 具有真、假两个分支的类型。用作条件时，默认匹配 `Bool.True {}`。
+## `true as Type` 的证据可写作 `()`，`false as Type` 归约为 `Empty`。
+pub type Bool {
+    cases {
+        ## 构造假的布尔值。
+        pub case False;
+        ## 构造真的布尔值，布尔条件在这一分支成功。
+        pub case True;
+    }
+    match Bool.True {};
+    as Type@<0> = when (self);
+
+    ## 对 `false` 返回 `at_false`，对 `true` 返回 `at_true`。结果类型可依赖输入的布尔值。
+    pub fn@<v> inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
+        match b { Bool.False {} => at_false, Bool.True {} => at_true }
+    }
+}
+## `Bool.False {}` 的预加载值。
+pub static false: Bool = Bool.False {};
+## `Bool.True {}` 的预加载值。
+pub static true: Bool = Bool.True {};
+
+## 由零和后继生成的自然数。
+pub type Nat {
+    cases {
+        ## 自然数零，是自然数归纳的起点。
+        pub case Zero;
+        ## 从前驱构造下一个自然数。
+        pub case Succ {
+            ## 该后继的前驱，归纳步骤的假设建立在这个数上。
+            pub field previous: Nat;
+        }
+    }
+
+    ## 在零处返回 `zero`，在后继处把前驱及其归纳结果传给 `step`。
+    pub fn@<v> inductor(
+        C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
+        step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
+    ) -> C(n) {
+        match n {
+            Nat.Zero {} => zero,
+            Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
+        }
     }
 }
 
-pub static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
-    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
+## 同一元素类型的有限列表。列表字面量构造此类型。
+pub type@<u> List[A: Type@<u>] {
+    cases {
+        ## 构造没有元素的列表。
+        pub case Empty;
+        ## 在已有列表的开头添加一个元素。
+        pub case Item {
+            ## 列表的首元素。
+            pub field value: A;
+            ## 去掉首元素后的尾部列表。
+            pub field rest: List[A];
+        }
+    }
 
-pub static@<u> refl: [A: Type@<u>, a: A] -> Path[A, a, a] =
-    [A, a] => @_ => a;
+    ## 对空表返回 `empty`，对非空表将首元素、原尾部和尾部的归纳结果传给 `item`。
+    pub fn@<i, v> inductor[X: Type@<i>](
+        C: List[X] -> Type@<v>, empty: C(List[X].Empty {}),
+        item: (x: X, tail: List[X], ih: C(tail)) -> C(List[X].Item { value: x, rest: tail }),
+        xs: List[X]
+    ) -> C(xs) {
+        match xs {
+            List[X].Empty {} => empty,
+            List[X].Item { value: let x, rest: let tail } =>
+                item(x, tail, List.inductor[X](C, empty, item, tail))
+        }
+    }
+}
 
-# 截断留在库里：证据不进入定义相等，宇宙也不必是集合。
+## 良基树。每个节点带有标签 `a`，其直接子树由 `B(a)` 索引。
+pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
+    cases {
+        ## 由一个标签及其全部直接子树构造节点。
+        pub case Sup {
+            ## 节点的标签，决定可用的子树索引类型。
+            pub field label: A;
+            ## 按索引取得该节点的一棵直接子树。
+            pub field children: B(label) -> W[A, B];
+        }
+    }
+
+    ## 用 `step` 处理节点。除标签和子树函数外，步骤还能按索引取得对应子树的归纳结果。
+    pub fn@<i, j, w> inductor[X: Type@<i>, Y: X -> Type@<j>](
+        C: W[X, Y] -> Type@<w>,
+        step: (label: X, children: Y(label) -> W[X, Y], ih: (index: Y(label)) -> C(children(index)))
+            -> C(W[X, Y].Sup { label: label, children: children }),
+        tree: W[X, Y]
+    ) -> C(tree) {
+        match tree {
+            W[X, Y].Sup { label: let a, children: let branches } =>
+                step(a, branches, index => W.inductor[X, Y](C, step, branches(index)))
+        }
+    }
+}
+
+## 载体 A 上从 a 到 b 的内涵同一类型，表面写作 `a ~= b`。
+pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
+    ## 给出从 a 到自身的同一证明，两端按定义相等时也可使用。
+    pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
+
+    ## 沿同一证明进行依赖归纳。证明为 `Id.refl(a)` 时按定义归约为 `base`。
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
+        base: motive(a, Id.refl(a)), proof: Id[A, a, b]
+    ) -> motive(b, proof);
+}
+
+## 以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。
+pub import builtin.Id.refl;
+
+## 沿同一证明把 `F(a)` 的值运到 `F(b)`。沿 `Id.refl(a)` 运输按定义得到原值。
+pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
+) -> F(b) {
+    Id.inductor[A, a, b]((x, _) => F(x), value, p)
+}
+
+## 反转同一证明的方向，从 `a ~= b` 得到 `b ~= a`。
+pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a) {
+    transport[A, a, b](x => x ~= a, p, Id.refl(a))
+}
+
+## 按先 p 后 q 的顺序连接两个同一证明，得到从 a 到 c 的证明。
+pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c) {
+    transport[A, b, c](x => a ~= x, q, p)
+}
+
+## 将函数 f 作用于同一证明的两端，得到 `f(a) ~= f(b)`。
+pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    f: A -> B, p: a ~= b
+) -> (f(a) ~= f(b)) {
+    transport[A, a, b](x => f(a) ~= f(x), p, Id.refl(f(a)))
+}
+
+## 要求 A 中任意两个值都有同一证明。
 pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Path[A, a, b];
-pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Subsingleton[Path[A, a, b]];
+    [A] => (a: A, b: A) -> (a ~= b);
 
+## 要求 A 中同一对端点之间的任意两个同一证明自身也相等。
+pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
+    [A] => (a: A, b: A) -> Subsingleton[a ~= b];
+
+## 用 `UniqueId[A]` 的证据证明同端点的 p 和 q 相等。
 pub fn@<u> squash[A: Type@<u>, a: A, b: A](
-    unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
-) -> Path[Path[A, a, b], p, q] {
+    unique: UniqueId[A], p: a ~= b, q: a ~= b
+) -> (p ~= q) {
     unique(a, b)(p, q)
 }
 
-# 维度没有对径。反转是把常值路径沿 p 运到另一端。
-pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
-    transport[A, a, b](x => Path[A, x, a], p, refl[A, a])
-}
-
-pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
-    f: A -> B, p: Path[A, a, b]
-) -> Path[B, f(a), f(b)] { @i => f(p@i) }
-
-pub fn@<u, v> funext[A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)](
-    h: (x: A) -> Path[B(x), f(x), g(x)]
-) -> Path[(x: A) -> B(x), f, g] {
-    @i => (x: A) => h(x)@i
-}
-
-# 表面不提供任意端点 coe。transport、transport_refl、Path.inductor 与 Path.inductor_refl 是 coe、hcom 与 fhcom 须实现的契约。
-pub primitive fn@<u, v> transport[A: Type@<u>, a: A, b: A](
-    F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
-) -> F(b);
-
-pub primitive fn@<u, v> transport_refl[A: Type@<u>, a: A](
-    F: A -> Type@<v>, value: F(a)
-) -> Path[F(a), transport[A, a, a](F, refl[A, a], value), value];
-
-pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
-    p: Path[A, a, b], q: Path[A, b, c]
-) -> Path[A, a, c] {
-    transport[A, b, c](x => Path[A, a, x], q, p)
-}
-
-pub primitive fn@<u, v> Path.inductor[A: Type@<u>, a: A, b: A](
-    C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a]), p: Path[A, a, b]
-) -> C(b, p);
-
-pub primitive fn@<u, v> Path.inductor_refl[A: Type@<u>, a: A](
-    C: (x: A, q: Path[A, a, x]) -> Type@<v>, base: C(a, refl[A, a])
-) -> Path[C(a, refl[A, a]), Path.inductor[A, a, a](C, base, refl[A, a]), base];
+## 第一阶段的函数外延性公设，由逐点同一得到依赖函数之间的同一。
+pub axiom fn@<u, v> funext[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);

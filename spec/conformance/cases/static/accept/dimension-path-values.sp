@@ -8,7 +8,7 @@ static@<u> Square = [
     j = 0 => bottom@i, j = 1 => top@i
 ];
 
-fn@<u, v> apd[A: Type@<u>, B: A -> Type@<v>, a: A, b: A](
+fn@<u, v> map_dependent_path[A: Type@<u>, B: A -> Type@<v>, a: A, b: A](
     f: (x: A) -> B(x), p: Path[A, a, b]
 ) -> (@i -> B(p@i) @[i = 0 => f(a), i = 1 => f(b)]) {
     @i => f(p@i)

@@ -92,7 +92,7 @@ test("membership and instance inheritance cannot discharge each other's obligati
   }
   rejects(prefix + "type A <: Parent; type Need[T: C]; static x = Need[A];", "E_HEADER_BOUND");
   rejects(prefix + "type Need[T <: C]; static x = Need[Parent];", "E_HEADER_BOUND");
-  accepts(prefix + "type A where A: C; A: C { static x: Int = 1; };");
+  accepts(prefix + "type A where A: C { static x: Int = 1; } A: C;");
   accepts("type Ops { field f: Int -> Int; } type A where A: Ops { fn f(x: Int) { x } }");
   rejects(
     "type Ops { field f: Int -> Int; } type A: Ops { fn f(x: Int) -> Int; }",
@@ -100,12 +100,24 @@ test("membership and instance inheritance cannot discharge each other's obligati
   );
 });
 
-test("local completions supply checked membership without granting it to an entire family", () => {
-  const needs = "type C {field x: Int;} type Need[T] where T: C; ";
-  accepts(needs + "type A; A: C {static x: Int = 1;}; static yes = Need[A];");
-  rejects(needs + "type A; A: C; static bad = Need[A];", "E_HEADER_MEMBER");
-  rejects(needs + "type A: C { fn x() -> Int { 1 } }", "E_HEADER_MEMBER");
-  rejects(needs + "type F[T]; F: C {static x = 1;}; static bad = Need[F[Int]];", "E_HEADER_BOUND");
+test("membership assertions check declared views without granting contracts", () => {
+  const needs = "type C {field x: Int;} type Rich <: C; ";
+  accepts(needs + "type A: Rich { static x: Int = 1; } A: C; A: Rich;");
+  rejects(needs + "type A {static x: Int = 1;} A: C;", "E_HEADER_MEMBERSHIP");
+  rejects(needs + "type A: C {fn x() -> Int {1}}", "E_HEADER_MEMBER");
+  const family = needs + "type F[T]: C {static x: Int = 1;} ";
+  accepts(family + "F[Int]: C;");
+  rejects(family + "F: C;", "E_HEADER_MEMBERSHIP");
+  for (const shadow of ["static Int = 1;", "import external.Int;"]) {
+    assert.equal(check(family + shadow + "F[Int]: C;").status, "unknown");
+  }
+  assert.equal(check(family + "[T] F[T]: C;").status, "unknown");
+  const nested = needs + "type Outer { pub type F[T]: C {static x: Int = 1;} } ";
+  accepts(nested + "Outer.F[Int]: C;");
+  rejects(nested + "Outer.F: C;", "E_HEADER_MEMBERSHIP");
+  assert.equal(check("type A; module m {type C; static A: C = C {}; A: C;}").status, "unknown");
+  assert.equal(check("type C; type D <: External; type A: D; A: C;").status, "unknown");
+  assert.equal(check("type@<u> C; type A: C@<0>; A: C@<1>;").status, "unknown");
 });
 
 test("reverse relations check existing storage and lower bounds remain local", () => {
