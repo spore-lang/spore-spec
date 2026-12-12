@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from langcodes import Language, LanguageTagError
 from markdown_it import MarkdownIt
 
 from spore_spec.catalog import relative_source
@@ -29,6 +30,8 @@ class Entry:
     start: int
     end: int
     docstring: str
+    tokens: list[str] = field(default_factory=list)
+    definition: bool = False
     signature: str = ""
     visibility: str = "pub"
     origin: str | None = None
@@ -58,6 +61,7 @@ class Reference:
     entries: dict[str, Entry] = field(default_factory=dict)
     examples: dict[str, Example] = field(default_factory=dict)
     version: int = 1
+    translations: list[str] = field(default_factory=list)
     source_language: str = "und"
     groups: dict[str, str] = field(default_factory=dict)
     order: dict[str, int] = field(default_factory=dict)
@@ -65,29 +69,55 @@ class Reference:
     def lookup(self, query: str) -> Entry:
         if query in self.entries:
             return self.entries[query]
-        matches = [name for name in self.entries if name.endswith("." + query)]
+        kind, _, suffix = query.rpartition(":")
+        if kind and suffix in self.entries and self.entries[suffix].kind == kind:
+            return self.entries[suffix]
+        matches = [
+            key
+            for key, e in self.entries.items()
+            if (not kind or e.kind == kind) and (e.name == suffix or e.name.endswith("." + suffix))
+        ]
         if not matches:
             raise ValueError(f"unknown public name: {query}")
         if len(matches) > 1:
             raise ValueError(f"ambiguous name {query}: {', '.join(matches)}")
         return self.entries[matches[0]]
 
+    def key(self, entry: Entry) -> str:
+        return entry.name if entry.name in self.entries else f"{entry.kind}:{entry.name}"
+
+    def parent(self, name: str) -> Entry | None:
+        if not name:
+            return None
+        return self.entries.get(name) or next(
+            (
+                item
+                for item in self.entries.values()
+                if item.name == name and item.kind in {"module", "case", "type"}
+            ),
+            None,
+        )
+
     def members(self, name: str) -> list[Entry]:
         children = [e for e in self.entries.values() if e.name.rpartition(".")[0] == name]
-        return sorted(children, key=lambda e: self.order.get(e.name, len(self.order)))
+        return sorted(children, key=lambda e: self.order.get(self.key(e), len(self.order)))
 
 
 def stdlib_files(root: Path) -> list[Path]:
     folder = root / "spec/stdlib"
     required = {folder / name for name in ("builtin.sp", "cubical.sp", "os.sp")}
-    return sorted(required.union(folder.rglob("*.sp")))
+    return sorted(
+        required.union(
+            path for path in folder.rglob("*.sp") if folder / "locales" not in path.parents
+        )
+    )
 
 
 def markdown() -> MarkdownIt:
     return MarkdownIt("commonmark", {"html": False}).disable("image")
 
 
-def _entries(path: Path, tree: dict[str, Any]) -> Iterator[Entry]:
+def _entries(path: Path, tree: dict[str, Any], errors: list[str]) -> Iterator[Entry]:
     data = path.read_bytes()
     module = path.stem
     file = relative_source(path)
@@ -104,11 +134,29 @@ def _entries(path: Path, tree: dict[str, Any]) -> Iterator[Entry]:
     )
     # Offsets in the bridge are UTF-8 bytes. A CRLF is a single line break.
     breaks = [m.end() for m in re.finditer(rb"\r\n|[\n\r]|\xe2\x80[\xa8\xa9]", data)]
+    hidden: set[str] = set()
     for decl in tree["declarations"]:
+        if decl["visibility"] != "pub" or decl["name"].rpartition(".")[0] in hidden:
+            if not decl["docstring"]:
+                errors.append(f"missing docstring at byte {decl['start']}: {decl['name']}")
+            hidden.add(decl["name"])
+            continue
         line = bisect_right(breaks, decl["start"]) + 1
         item = Entry(**decl, module=module, file=file, line=line)
         item.name = f"{module}.{item.name}"
         yield item
+
+
+def language_tag(tag: str) -> str:
+    if not isinstance(tag, str) or not re.fullmatch(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*", tag):
+        raise ValueError(f"invalid language tag: {tag}")
+    try:
+        language = Language.get(tag)
+        if language.is_valid():
+            return language.to_tag()
+    except LanguageTagError:
+        pass
+    raise ValueError(f"invalid language tag: {tag}")
 
 
 def _catalog(ref: Reference, directory: Path) -> None:
@@ -117,11 +165,33 @@ def _catalog(ref: Reference, directory: Path) -> None:
         return
     config = tomllib.loads(path.read_text(encoding="utf-8"))
     groups = config.get("groups", {})
-    if config.get("format") != 1 or not isinstance(groups, dict):
+    if (
+        type(config.get("format")) is not int
+        or config["format"] != 1
+        or not isinstance(groups, dict)
+        or set(config) - {"format", "groups", "source_language", "translations"}
+    ):
         raise ValueError("invalid docs.toml catalog")
-    ref.source_language = config.get("source_language", "und")
+    ref.source_language = language_tag(config.get("source_language", "und"))
+    languages = config.get("translations", [])
+    if not isinstance(languages, list):
+        raise ValueError("invalid translation list")
+    if languages and ref.source_language in {"zh", "und"}:
+        raise ValueError("translations require an unambiguous source language")
+    seen = {ref.source_language}
+    for tag in languages:
+        canonical = language_tag(tag)
+        if canonical in seen or canonical in {"zh", "und"}:
+            raise ValueError(f"duplicate or ambiguous language: {tag}")
+        seen.add(canonical)
+        ref.translations.append(canonical)
     for key, group in groups.items():
-        if not isinstance(group, dict) or not isinstance(group.get("members"), list):
+        if (
+            not re.fullmatch(r"[a-z][a-z0-9_]*", key)
+            or not isinstance(group, dict)
+            or set(group) != {"title", "members"}
+            or not isinstance(group.get("members"), list)
+        ):
             raise ValueError(f"invalid members in group {key}")
         title = group.get("title")
         if not isinstance(title, str) or not title.strip():
@@ -135,11 +205,53 @@ def _catalog(ref: Reference, directory: Path) -> None:
             ref.order[member] = len(ref.order)
             ref.entries[member].group_id = key
     for entry in ref.entries.values():
-        parent = ref.entries.get(entry.name.rpartition(".")[0])
+        parent = ref.parent(entry.name.rpartition(".")[0])
         if parent and not entry.group_id:
             entry.group_id = parent.group_id
         if entry.group_id:
             entry.group = ref.groups[entry.group_id]
+
+
+def _public_entries(
+    path: Path, tree: dict[str, Any], errors: list[str]
+) -> Iterator[tuple[str, Entry]]:
+    # Container and instance members occupy separate namespaces. Only a signature
+    # and one matching definition can occupy the same slot.
+    names: dict[str, dict[bool, Entry]] = defaultdict(dict)
+    for item in _entries(path, tree, errors):
+        slots = names[item.name]
+        instance = item.kind in {"field", "property", "method"}
+        other = slots.get(instance)
+        if other is None:
+            slots[instance] = item
+            continue
+        declaration, body = (other, item) if item.definition else (item, other)
+        if (
+            item.kind != other.kind
+            or item.kind not in {"fn", "static"}
+            or declaration.definition
+            or not body.definition
+            or declaration.origin
+            or body.origin
+            or declaration.tokens != body.tokens
+        ):
+            errors.append(f"duplicate public name: {item.name} at lines {other.line}, {item.line}")
+            continue
+        for field_name in ("docstring", "doc_offsets", "since", "deprecated", "examples"):
+            value = getattr(body, field_name)
+            if not value:
+                continue
+            if getattr(declaration, field_name):
+                errors.append(
+                    f"duplicate {field_name}: {item.name} at lines {other.line}, {item.line}"
+                )
+            else:
+                setattr(declaration, field_name, value)
+        declaration.definition = True
+        slots[instance] = declaration
+    for name, slots in names.items():
+        for item in slots.values():
+            yield (name if len(slots) == 1 else f"{item.kind}:{name}"), item
 
 
 def read_reference(
@@ -158,8 +270,8 @@ def read_reference(
         tree = result.tree
         for error in tree.get("errors", []):
             problems[path].append(f"{error['message']} at byte {error['start']}")
-        for entry in _entries(path, tree):
-            name = entry.name
+        errors = []
+        for name, entry in _public_entries(path, tree, errors):
             if name in ref.entries:
                 problems[path].append(f"duplicate public name: {name}")
             ref.entries[name] = entry
@@ -176,6 +288,8 @@ def read_reference(
                     fences.append((path, name, token.content, entry.doc_offsets[start:]))
             for key in entry.examples:
                 examples[key].append((path, name))
+        if errors:
+            problems[path].extend(errors)
 
     if paths:
         try:
@@ -202,6 +316,7 @@ def read_reference(
                 )
                 break
             seen.add(target)
+            entry.target = target
             target = ref.entries[target].target
 
     selected = {key.partition("#")[0] for key in examples}

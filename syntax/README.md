@@ -12,6 +12,8 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 [词法扫描](block-strings.mjs)在 Ohm 匹配之前配对等宽的块分隔符并检查缩进。CST 保留原文，`shape()` 按值比较，`sourceTree()` 中的 `blockString` 还提供宽度 `width`、正文 `value` 和去缩进后每行开头在源码中的 UTF-8 字节偏移 `offsets`。
 
+声明还提供用于[译文复核](../spec/stdlib/translations.md#复核什么)的 `tokens` 和区分签名与实现的 `definition`。显示签名可能省略字段默认值或公开值的初始化表达式，复核时使用词法单元。
+
 原始 CST 保留 `ModuleDoc` 和 `Attribute`，`shape()` 与默认的 `sourceTree()` 省略它。批量模式 `bindings` 单独提供案例顶层的 `fn` 和 `static` 名字及字节区间。选择示例时可借此定位没有公开导出的绑定，无需把私有声明加入公开索引。
 
 ## 声明头检查

@@ -1,5 +1,6 @@
 format = 1
 source_language = "zh-Hans"
+translations = ["en"]
 
 [groups.basic]
 title = "基础类型"

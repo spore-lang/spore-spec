@@ -46,6 +46,28 @@ function signatureEnd(node) {
   return node.end;
 }
 
+// Collect public tokens from the same tree as the display signature. A field
+// default and an inferred value can change the contract beyond the displayed head.
+function contract(decl, end) {
+  const tokens = [];
+  const binding = child(decl, "NamedBinding");
+  const inferred = binding && child(binding, "BindingTail_inferred");
+  const full = decl.kind === "InstanceField" || inferred;
+  let definition = false;
+  function visit(node) {
+    if (node.kind === "Attribute" || node.kind === "ModuleDoc") return;
+    if (node.start >= end && ["BlockExpr", "Initializer"].includes(node.kind)) definition = true;
+    if (node.children) node.children.forEach(visit);
+    else if ((full || node.end <= end) && node.text !== ";") tokens.push(node);
+  }
+  visit(decl);
+  tokens.sort((a, b) => a.start - b.start);
+  return {
+    tokens: tokens.map((n) => (n.kind === "blockString" ? JSON.stringify(n.value) : n.text)),
+    definition,
+  };
+}
+
 function identity(decl, signature) {
   if (decl.kind === "ImportDecl") {
     const path = child(decl, "ScopePath");
@@ -114,11 +136,13 @@ export function publicDocumentation(source, module) {
           errors.push({ start: item.start, message: "attach attributes to individual cases" });
         visit(declared, declared.start, prefix);
       } else if (visibility) {
-        const signature = slice(visibility.start, signatureEnd(declared)).trimEnd();
+        const end = signatureEnd(declared);
+        const signature = slice(visibility.start, end).trimEnd();
         const info = identity(declared, signature);
         const name = prefix + info.name;
         declarations.push({
           ...info,
+          ...contract(declared, end),
           name,
           signature,
           visibility: slice(visibility.start, visibility.end),

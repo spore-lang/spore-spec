@@ -1,0 +1,168 @@
+format = 1
+language = "en"
+module = "cubical"
+
+[[entry]]
+kind = "module"
+name = "cubical"
+based_on = "v1:sha256:5bd71b4fde756a19168860064c1c12578a3c9574b9c567e38dbc015b46bb7b51"
+text = "Write `import cubical;` to use cubical paths, transport along paths and this module's identity type."
+
+[[entry]]
+kind = "type"
+name = "cubical.Path"
+based_on = "v1:sha256:3a9ba9d3dc92a6d706bb4146528a683447529882fa0a9c1506841bbe965c0ae7"
+text = "A cubical path from a to b, written `a ~~ b`. Its values at the two ends of the dimension are a and b respectively."
+
+[[entry]]
+kind = "fn"
+name = "cubical.Path.refl"
+based_on = "v1:sha256:3b04e47a2a6df0412a40059bb522f0fe597a55aeb6d1b8e6659e2359844771ba"
+text = "Constructs the constant path at a."
+
+[[entry]]
+kind = "fn"
+name = "cubical.Path.inductor"
+based_on = "v1:sha256:d2a9e824ee3b8fca07e193b9b55e9ee603a1a76f23ac5f960a09c6c3fd5bc989"
+text = "Performs dependent induction on a path and returns `motive(b, path)`. See `Path.inductor_refl` for computation at reflexivity."
+
+[[entry]]
+kind = "fn"
+name = "cubical.Path.inductor_refl"
+based_on = "v1:sha256:f0aba09fed3daf469f78fa066ea7d69d9a5dea8b1768c28d2066d3534f5a0c92"
+text = '''
+Witnesses `Path.inductor(motive, base, Path.refl(a)) ~~ base` for any motive. A constant path also works when the endpoints are definitionally equal.
+
+In general, this computation needs an explicit path witness. The computation rule for `builtin.Id.inductor` holds definitionally. The counterexample shows why `Path.refl(d)` alone would require an additional definitional equality.'''
+
+[[entry]]
+kind = "static"
+name = "cubical.UniquePath"
+based_on = "v1:sha256:a000956059a61bd8dfe58f5df076db5737afd709803b4a6ea2bc1531d7e77e07"
+text = "Requires a path between any two paths with the same endpoints in A."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_squash"
+based_on = "v1:sha256:0fd7003a3a9364448d66bd9640a9c7cec8e15bce3148d35d732eac175fedfef6"
+text = "Uses evidence of `UniquePath[A]` to construct a path from p to q."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_symm"
+based_on = "v1:sha256:56152ad6ff8e27a66ddf32f2316d5628545484f7d98e57ae52c5856caeca431d"
+text = "Reverses a path to go from b to a."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_congr_arg"
+based_on = "v1:sha256:08b4bfef23c45a6abb7714cde8e5c0ba0b7accaa9ce52cbd8f985a707900a37f"
+text = "Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`."
+
+[[entry]]
+kind = "fn"
+name = "cubical.function_path_from_pointwise"
+based_on = "v1:sha256:5cd21abf8ac2fed146591082fc972080fff1978a8d89999f1b3e1f57dba4ddae"
+text = "Assembles paths at each input into a path between dependent functions."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_transport"
+based_on = "v1:sha256:9be1d107a1095d94bcbf1ca2830a226814353b65fb13b3aa767222fc592e11e2"
+text = "Uses the cubical Kan operation to transport a value of `F(a)` to `F(b)` along p."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_transport_refl"
+based_on = "v1:sha256:4837416b2c8f38b8f432a6ef8032483164f817b321c748917276f1d99cdf9e5f"
+text = "Gives a path from the result of transport along a constant path to the original value."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_compose"
+based_on = "v1:sha256:2efe40b05dfa13cdb268b8aea14cd070a90ed9b9960b36bcc758e42f33a94d6f"
+text = "Follows p and then q to construct a path from a to c."
+
+[[entry]]
+kind = "type"
+name = "cubical.Id"
+based_on = "v1:sha256:7076a47ad04ac553521c3e5aebbc8d1c4ace7137a02d1a42f6cc42afabed50e8"
+text = "The identity type with Kan structure. In this module, write it explicitly as `Id[A, a, b]`."
+
+[[entry]]
+kind = "fn"
+name = "cubical.Id.refl"
+based_on = "v1:sha256:bbec2afc02d441d04b6180e56df8f670be2643196c5a768714dc93080c623f60"
+text = "Constructs the reflexivity proof of `cubical.Id[A, a, a]`."
+
+[[entry]]
+kind = "fn"
+name = "cubical.Id.inductor"
+based_on = "v1:sha256:21eb05339d0d72d4fbf01f2706a92af0f19a6951b7e2b7faa4ca882cca4574ad"
+text = "Performs dependent induction on a cubical identity proof. On this module's `Id.refl(a)` the result is `base` by definition."
+
+[[entry]]
+kind = "import"
+name = "cubical.refl"
+based_on = "v1:sha256:29243b1d37616ffdccd514ffbe4cfed1ec8f3d24b1c0c995404439ded490acc2"
+text = "Constructs a cubical identity proof using the module shorthand. It refers to the same declaration as `Id.refl(a)`."
+
+[[entry]]
+kind = "fn"
+name = "cubical.transport"
+based_on = "v1:sha256:493f19aa379056fdddd70031b828ce2e368cfb999b63510c67933452162176f1"
+text = "Transports a dependent value along a cubical identity proof. Transport along `Id.refl(a)` returns the original value by definition."
+
+[[entry]]
+kind = "fn"
+name = "cubical.symm"
+based_on = "v1:sha256:280c87cdf9474cc85e711e105a750ff3870aa3dfbf9bcd09c86ae977f896f2eb"
+text = "Swaps the endpoints of a cubical identity proof."
+
+[[entry]]
+kind = "fn"
+name = "cubical.compose"
+based_on = "v1:sha256:ede5930d90cb461e21d9a0fbcb2bc889e4cfa5c21c127f4dbab12bb451ea0c37"
+text = "Composes two cubical identity proofs, first p and then q."
+
+[[entry]]
+kind = "fn"
+name = "cubical.congr_arg"
+based_on = "v1:sha256:1e5cdf917db1bfab0d1f9d9b749051d9a5c9bc5b5741eb50d8378f0604319424"
+text = "Applies a function to both endpoints of a cubical identity proof to obtain an identity proof between the outputs."
+
+[[entry]]
+kind = "static"
+name = "cubical.Subsingleton"
+based_on = "v1:sha256:f24a3e2684f7fd7920033f561a568a4e220fe9dce73dc5e105a9831de22bf951"
+text = "Requires a proof of cubical identity between any two values of A."
+
+[[entry]]
+kind = "static"
+name = "cubical.UniqueId"
+based_on = "v1:sha256:ee3a6c28170df559b5d5f4eb34dece85910fea23f4193626e8c605ee8b2b07a4"
+text = "Requires any two cubical identity proofs with the same endpoints to be identical."
+
+[[entry]]
+kind = "fn"
+name = "cubical.squash"
+based_on = "v1:sha256:665f2f2c95a208dd855fa54891c92f5abc3e00364e8a5a637a2d4711fa7bce37"
+text = "Given `UniqueId[A]`, proves that two cubical identity proofs with the same endpoints are identical."
+
+[[entry]]
+kind = "fn"
+name = "cubical.id_to_path"
+based_on = "v1:sha256:93ffcecc4848718b5a8ec8a25a25dffe2023d2452a1c3e2004f98d470c042c43"
+text = "Converts a `cubical.Id` proof into a cubical path with the same endpoints."
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_to_id"
+based_on = "v1:sha256:1497d3787c4b82069e656b6bec58c9cc2a28b62901ba868589c99e3ae8e4c27d"
+text = "Transports reflexivity along a path to obtain a `cubical.Id` proof with the same endpoints."
+
+[[entry]]
+kind = "fn"
+name = "cubical.funext"
+based_on = "v1:sha256:8c3a8857a226195ea79812f2ad70903012aa09ed17945650515a49c98177930c"
+text = "Derives identity of dependent functions from pointwise cubical identity. The proof constructs a function path from pointwise paths."

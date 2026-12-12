@@ -19,8 +19,11 @@
 
 ```bash
 uv run --frozen spore-spec docs builtin.Id.inductor
+uv run --frozen spore-spec docs builtin.symm -l zh-TW -l en
 uv run --frozen spore-spec docs --format html -o stdlib.html
 ```
+
+默认读中文原文。上例依次请求繁体中文和英文，缺少合适的译文时显示原文。可用 `--ui zh-Hans` 固定中文界面。离线手册可以随时切换语言。
 
 省略名称时列出模块。也可写 `List.inductor` 这样的唯一后缀。遇到 `Id.refl` 这样的同名项时，工具列出限定名供选择。离线手册用 `/` 搜索，按回车打开第一项，用标题链接定位声明。工具接入方式见[标准库文档](CONTRIBUTING.md#标准库文档)。
 
