@@ -15,13 +15,15 @@
 
 ## 声明头检查
 
-`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where) 或 [S-type-item-membership](../semantics.md#s-type-item-membership) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
+`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where)、[S-implicit-parameter](../semantics.md#s-implicit-parameter) 或 [S-type-item-membership](../semantics.md#s-type-item-membership) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
 
 可以单独检查一个模块。
 
 ```bash
 uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
 ```
+
+对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。可以识别简单常值族及同名遮蔽。无来源时定位到参数声明。需要推断结果类型、展开任意函数、确定外部声明或高阶统一时可报告 `unknown`。该检查不为调用处填入实参。
 
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。当前类型或分支的 `:` 只能约束宇宙。已知的非宇宙目标报 `E_TYPE_UNIVERSE`，即使正文提供了全部同名成员。参数仍能引用结构类型，子类型关系仍需核验实例字段。对有显式名义类型标注的本地静态值，检查器可以核验结构实参和独立断言。`F[Int].label` 与 `F[Str].label` 分别代入自己的参数，同一类型下的不同结构值也保留各自的身份。
 

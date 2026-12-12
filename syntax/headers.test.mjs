@@ -227,11 +227,11 @@ test("a polymorphic property and method check the same inherited function", () =
   );
   rejects(prefix + "{ property run: [B] -> B -> B = x => x; }", "E_RELATION_INCOMPLETE");
   rejects(
-    prefix + "{ property run: [B, C] -> (B, Int) -> B = (x, n) => x; }",
+    prefix + "{ property run: [B, C] -> (B, C) -> B = (x, n) => x; }",
     "E_RELATION_INCOMPLETE",
   );
   rejects(
-    "type Base { field count: Int; } type Impl <: Base { property count: [B] -> Int = 1; }",
+    "type Base { field count: Int; } type Impl <: Base { property count: [B] -> B -> Int = x => 1; }",
     "E_RELATION_INCOMPLETE",
   );
   accepts(
@@ -372,6 +372,9 @@ test("interpretations infer direct projections and check explicit signatures by 
   accepts("type T[A: Type] { as type = A; as fn: A -> A = a => a; }");
   accepts("type T { as type = Int; method id(x: Int) -> Int = x; as fn = self.id; }");
   accepts("type T { as type = Int -> Int; }");
+  accepts("type T[Type: Type@<0>] { as type = Type; }");
+  rejects("type T[Type: Type@<0>]: Type;", "E_TYPE_UNIVERSE");
+  accepts("type K; type T[K: K] { field v: Int; } static k: K = K {}; static t = T[k];");
   for (const source of [
     "type T { as type: Int = 42; }",
     "type T { as type = 42; }",
@@ -420,4 +423,65 @@ test("unresolved results still reserve their position", () => {
     result.diagnostics.map((issue) => issue.code),
     ["E_HEADER_UNKNOWN", "E_AS_AMBIGUOUS"],
   );
+});
+
+test("an implicit input needs a source in its signature, even when supplied", () => {
+  const prefix = "fn 选择[";
+  const diagnostic = rejects(
+    prefix +
+      "flag: Bool](x: Int, y: Int) -> Int { if flag { x } else { y } } static one = 选择[true](1, 2);",
+    "E_IMPLICIT_UNINFERABLE",
+  );
+  assert.equal(diagnostic.start, Buffer.byteLength(prefix));
+  assert.equal(diagnostic.end, Buffer.byteLength(prefix + "flag: Bool"));
+  assert.match(diagnostic.message, /flag.*explicit/);
+  rejects("fn select[A, chosen: A](fallback: A) -> A { chosen }", "E_IMPLICIT_UNINFERABLE");
+  accepts("fn choose(flag: Bool, x: Int, y: Int) -> Int { if flag { x } else { y } }");
+  accepts("fn empty[A]() -> List[A] { [] }");
+  accepts("fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }");
+  accepts("type Tagged[b: Bool]; fn get[b: Bool](x: Tagged[b]) -> Bool { b }");
+  accepts("fn f[A, a: A](x: Id[A, a, a]) -> A { a }");
+  accepts("fn reverse[A, a: A, b: A](p: a ~= b) -> (b ~= a) { symm(p) }");
+  rejects("fn unused[E: Effects]() -[E]-> Int { 0 }", "E_IMPLICIT_UNINFERABLE");
+  const blocked = check("fn disconnected[A, n: A](x: Int) -> Int { x }");
+  assert.deepEqual(
+    blocked.diagnostics.map((d) => d.code),
+    ["E_IMPLICIT_UNINFERABLE", "E_IMPLICIT_UNINFERABLE"],
+  );
+});
+
+test("method, implicit arrow, operation and parameter telescopes follow the same rule", () => {
+  for (const item of [
+    "type T { method choose[b: Bool](x: Int) -> Int { x } }",
+    "type T { field f: [b: Bool] -> Int -> Int; }",
+    "type T { property f: [b: Bool] -> Int -> Int = x => x; }",
+    "effect E { fn get[b: Bool]() -> Int; }",
+    "axiom fn get[b: Bool]() -> Int;",
+    "fn check(f[b: Bool]: Int -> Int) -> Int { f[true](0) }",
+    "fn shadow[A](f: [A] -> A -> A) -> Int { 0 }",
+    "fn shadow[A](f: (A: Type, x: A) -> A) -> Int { 0 }",
+    "fn shadow[A](f[A]: A -> A) -> Int { 0 }",
+  ])
+    rejects(item, "E_IMPLICIT_UNINFERABLE");
+  accepts("fn pass(f[X]: X -> X) -> Int { f(0) }");
+  accepts("static Family: [A: Type] -> Type = [A] => List[A];");
+});
+
+test("transparent constants lose their indices, blocked reductions stay unknown", () => {
+  for (const source of [
+    "static K = [b: Bool] => Int; fn f[b: Bool](x: K[b]) -> Int { x }",
+    "static K = b => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
+    "fn K(b: Bool) -> Type { Int } fn f[b: Bool](x: K(b)) -> Int { x }",
+  ])
+    rejects(source, "E_IMPLICIT_UNINFERABLE");
+  for (const source of [
+    "fn f[b: Bool](x: F(b)) -> Int { 0 }",
+    "fn f[b: Bool](x: m.obj(b)) -> Int { 0 }",
+    "fn f[A](x: Other[A]) -> Int { 0 }",
+    "fn f[A](x: Int) { x }",
+    "import other.List; fn f[A](x: List[A]) -> Int { 0 }",
+    "static List = [A] => A; fn f[A](x: List[A]) -> Int { 0 }",
+  ])
+    assert.equal(check(source).status, "unknown", source);
+  accepts("type F[b: Bool]; fn f[b: Bool](x: m.obj(b), y: F[b]) -> Int { 0 }");
 });

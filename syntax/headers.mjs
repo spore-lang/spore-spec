@@ -1,4 +1,5 @@
 import { defaultMatch } from "./conditions.mjs";
+import { checkParameterSources, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { ungroup } from "./source-tree.mjs";
 
@@ -156,14 +157,25 @@ function symbol(name) {
   };
 }
 
+// Retain the declared type of a local primitive index without treating the
+// term itself as a type, e.g. b in Tagged[b] for b: Bool.
+function bindValue(env, param) {
+  const name = child(param, "ident")?.text;
+  const annotation = child(param, "ParamConstraint_membership")?.children[1];
+  const type = annotation && env.get(nameOf(annotation));
+  if (type?.primitive) env.set(name, { ...symbol(name), valueType: type });
+  else env.delete(name);
+}
+
 function collect(root, reject) {
   const types = [];
   const uses = [];
   const assertions = [];
-  function visit(node, env, enclosing) {
+  function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
       const items = members(node);
+      heads = familyHeads(items, heads);
       const local = new Map();
       for (const item of items) {
         // An ordinary binding may hide the universe or another outer type.
@@ -220,25 +232,34 @@ function collect(root, reject) {
           const owner = local.get(signature(item).name);
           if (owner.node !== item) continue;
           owner.env = new Map(scope);
+          // A parameter is not in scope in its own annotation. In particular
+          // [Type: Type@<0>] shadows the universe only after the colon target.
+          owner.paramScopes = new Map();
           const bound = new Set([owner.name]);
           for (const param of owner.params) {
             const name = child(param, "ident").text;
             if (bound.has(name)) reject(param, "E_HEADER_DUPLICATE", `ambiguous parameter ${name}`);
             bound.add(name);
+            const constraint = param.children.find((part) =>
+              part.kind.startsWith("ParamConstraint"),
+            );
+            if (constraint) owner.paramScopes.set(constraint, new Map(owner.env));
             owner.env.set(name, { ...symbol(name), parameter: true });
           }
-          for (const part of item.children) visit(part, owner.env, owner);
+          const nested = shadow(heads, owner.formals);
+          for (const part of item.children) visit(part, owner.env, owner, nested);
         } else if (item.kind === "MembershipDecl") {
           // A nested lexical scope can also bind values and patterns. Only its
           // own nominal declarations are sufficient evidence for this check.
           assertions.push({ declaration: item, env: node === root ? scope : local });
         } else {
-          visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing);
+          visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing, heads);
         }
       }
       return;
     }
     if (node.kind === "WhereSubject") return;
+    heads = checkParameterSources(node, heads, reject);
     const binder = child(node, "NameBinder");
     if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
       env = new Map(env);
@@ -247,20 +268,21 @@ function collect(root, reject) {
         const annotation = child(param, "ParamConstraint_membership")?.children[1];
         // Keep B distinct from an outer declaration in Box[B]. A value
         // parameter needs elaboration before it can stand for a type.
-        if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) env.delete(name);
+        if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
       for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
-        env.delete(child(param, "ident")?.text);
+        bindValue(env, param);
+        heads = shadow(heads, [child(param, "ident")?.text]);
       }
     }
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
-    for (const part of node.children ?? []) visit(part, env, enclosing);
+    for (const part of node.children ?? []) visit(part, env, enclosing, heads);
   }
   const builtins = new Map(
-    ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0" }]),
+    ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0", primitive: true }]),
   );
   // Imports and ordinary module bindings can hide the three preloaded names.
   for (const item of members(root)) {
@@ -363,6 +385,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
     if (allowValue && !path) return declaredValue(type.value, type.scope);
     return;
   }
+  if (type?.valueType && (!allowValue || path)) return;
   if (!path) return type;
   let levels = levelArgs(head);
   for (const trailer of trailers) {
@@ -510,12 +533,13 @@ function link(types, report) {
       const { subject, op, target, clause } = judgment;
       const parameter = subject !== owner.name;
       const source = parameter ? owner.env.get(subject) : owner;
-      if (op === ":" && isUniverse(target, owner.env)) {
+      const scope = owner.paramScopes.get(clause) ?? owner.env;
+      if (op === ":" && isUniverse(target, scope)) {
         checkUniverse(owner, source, judgment, report);
         if (parameter) owner.bounds.push({ ...judgment, universe: true });
         continue;
       }
-      const dest = resolve(target, owner.env);
+      const dest = resolve(target, scope);
       if (!parameter && op === ":" && (dest || ungroup(target).kind === "FunctionType")) {
         report(
           target,
@@ -800,11 +824,11 @@ function checkInterpretations(owner, report) {
     const name = nameOf(node);
     if (owner.values.has(name) || owner.members.has(name)) return;
     if (isUniverse(node, owner.env)) return "Universe";
-    const decl = owner.nested.get(name) ?? resolve(node, owner.env);
+    const decl = owner.nested.get(name) ?? resolve(node, owner.env, undefined, true);
+    if (decl?.valueType) return "Other";
     if (decl?.parameter) {
       const bound = owner.bounds.find((constraint) => constraint.subject === name);
       if (bound?.universe || (bound && bound.op !== ":")) return "Universe";
-      if (decl.valueType) return "Other";
     } else if (decl && (!decl.formals?.length || decl.origin)) return "Universe";
   }
 
