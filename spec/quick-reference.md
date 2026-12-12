@@ -43,13 +43,14 @@ field、property 和 method 只能直接出现在类型或分支中。初值／�
 | `field x: T = value;` | 可覆盖的字段默认初值 |
 | `field f: A -> B;` | 普通函数字段，调用不额外注入 self |
 | `property x: T = e;` | 在完整的 self 上计算的固定派生值，不能作为构造实参 |
-| `method f(x: A) -> B { body }` | 函数值 property 的简写，`obj.f` 绑定接收者，`obj.f(x)` 执行 |
+| `property map: [B] -> (A -> B) -> Option[B] = e;` | 函数值的隐式参数写在冒号右侧 |
+| `method map[B](f: A -> B) -> Option[B] = e;` | 隐式参数写在方法名后，`obj.map` 绑定接收者，`obj.map(f)` 执行 |
 | `field p: P;` / `field p: () -> P;` | 证明值／零参证明函数要求 |
-| `method p() -> P { proof }` | 类型封闭后检查的证明方法，不参与对象相等 |
+| `method p() -> P = proof;` | 类型封闭后检查的证明方法，不参与对象相等 |
 
-field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。`method f() -> T { e }` 相当于 `property f: () -> T = () => e;`，与直接产生 T 的 `property f: T = e;` 有不同的类型。
+field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。单表达式方法写成 `method f() -> T = e;`，相当于 `property f: () -> T = () => e;`。需要局部绑定时可写结果块。[声明语法](syntax.md#g-scope-declarations)和[成员选择](semantics.md#s-member-lookup)
 
-只有继承来的独立 field 可改写默认值或[特化](semantics.md#s-member-specialization)。例如父类型的 `field read: () -> Int;` 可由子类型的 `method read() -> Int { self.stored }` 满足。特化后不再要求构造者提供 read，后代也不能再用任何实例声明改写它。允许独立选择的行为保留为函数 field。
+只有继承来的独立 field 可改写默认值或[特化](semantics.md#s-member-specialization)。例如父类型的 `field read: () -> Int;` 可由子类型的 `method read() -> Int = self.stored;` 满足。特化后不再要求构造者提供 read，后代也不能再用任何实例声明改写它。允许独立选择的行为保留为函数 field。
 
 `obj.member` 只查当前接收者的契约，缺失时不换成它的类型项查找。隐式 Self 只提供接收者类型身份，不能用 `Self { ... }` 构造或选择 `Self.make`。需要保留实参类型时可写 `fn keep[T <: Base](x: T) -> T { x }`。
 

@@ -23,12 +23,10 @@ pub type Path {
     @doc.example("os-path-bytes#empty_absolute")
     @doc.example("os-path-bytes#slash_absolute")
     @doc.example("os-path-bytes#byte_relative")
-    pub method is_absolute() -> Bool {
-        match self.bytes {
-            List[Byte].Item { value: 47, rest: _ } => true,
-            _ => false
-        }
-    }
+    pub method is_absolute() -> Bool = match self.bytes {
+        List[Byte].Item { value: 47, rest: _ } => true,
+        _ => false
+    };
 
     @doc("""
     在绝对基路径后拼接相对路径。相对路径为空时返回基路径。
@@ -88,22 +86,18 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#mapped")
     @doc.example("os-result-branches#mapped_error")
-    pub method map[Next: Type](transform: Value -> Next) -> Result[Next] {
-        match self {
-            Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
-            Result[Value].Err { error: let error } => Result[Next].Err { error: error }
-        }
-    }
+    pub method map[Next: Type](transform: Value -> Next) -> Result[Next] = match self {
+        Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
+        Result[Value].Err { error: let error } => Result[Next].Err { error: error }
+    };
 
     ## 成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。
     @doc.example("os-result-branches#chained")
     @doc.example("os-result-branches#chained_error")
-    pub method and_then[Next: Type](next: Value -> Result[Next]) -> Result[Next] {
-        match self {
-            Result[Value].Ok { value: let value } => next(value),
-            Result[Value].Err { error: let error } => Result[Next].Err { error: error }
-        }
-    }
+    pub method and_then[Next: Type](next: Value -> Result[Next]) -> Result[Next] = match self {
+        Result[Value].Ok { value: let value } => next(value),
+        Result[Value].Err { error: let error } => Result[Next].Err { error: error }
+    };
 }
 
 ## 从宿主读取进程当前目录，成功时返回绝对字节路径，读取失败时返回 `Err`。

@@ -32,21 +32,32 @@ function nodes(node) {
 }
 const value = (source) => nodes(shape(source)).find((node) => node.n === "Initializer").c[1];
 
-test("a property preserves its binder and definition without reserving ordinary names", () => {
-  const declaration = "property@<u> keep[A: Type@<u>]: A -> A = a => a;";
+test("a property binds levels on its name and implicit parameters in its type", () => {
+  const declaration = "property@<u> keep: [A: Type@<u>] -> A -> A = a => a;";
   const source = `type 枝 { cases { case Tip { pub ${declaration} } } }
     fn property(property: Int) -> Int { property }`;
-  const match = createParser(grammar).match(source);
+  const parser = createParser(grammar);
+  const match = parser.match(source);
   assert.ok(match.accepted, match.diagnostic?.message);
   const property = nodes(match.shape()).find((node) => node.n === "PropertyDecl");
-  const kinds = nodes(property).map((node) => node.n);
-  for (const kind of ["NameBinder", "LevelParams", "GenericParams", "Initializer", "Lambda"]) {
-    assert.ok(kinds.includes(kind), kind);
-  }
+  const [, binder, type, initializer] = property.c;
+  assert.equal(binder.n, "ValueBinder");
+  assert.deepEqual(
+    binder.c.map((node) => node.n),
+    ["LevelParams", "ident"],
+  );
+  assert.equal(type.n, "ImplicitFunctionType");
+  assert.equal(type.c[0].n, "GenericParams");
+  assert.equal(initializer.c[1].n, "Lambda");
   const find = (node) =>
     node.kind === "PropertyDecl" ? node : node.children?.map(find).find(Boolean);
-  const { start, end } = find(match.sourceTree());
+  const { start, end, children } = find(match.sourceTree());
   assert.equal(Buffer.from(source).subarray(start, end).toString(), declaration);
+  assert.equal(children[1].kind, "ValueBinder");
+  assert.equal(
+    parser.match("type T { property@<u> keep[A: Type@<u>]: A -> A = a => a; }").accepted,
+    false,
+  );
 });
 
 test("functions declare a single name and member selection stays qualified", () => {

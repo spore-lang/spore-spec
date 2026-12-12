@@ -1792,7 +1792,7 @@
                                               "n": "MethodTail",
                                               "c": [
                                                 {
-                                                  "n": "MethodTail_block",
+                                                  "n": "MethodTail_expression",
                                                   "c": [
                                                     {
                                                       "n": "ResultAnnotation",
@@ -1804,7 +1804,7 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "HeaderExpr",
+                                                          "n": "Expr",
                                                           "c": [
                                                             {
                                                               "n": "Expression",
@@ -1816,20 +1816,25 @@
                                                                       "n": "PrefixOperand",
                                                                       "c": [
                                                                         {
-                                                                          "n": "RestrictedTrailedExpr",
+                                                                          "n": "TrailedExpr",
                                                                           "c": [
                                                                             {
-                                                                              "n": "Atom",
+                                                                              "n": "PrimaryExpr",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "Atom_name",
+                                                                                  "n": "Atom",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "NameReference",
+                                                                                      "n": "Atom_name",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "ident",
-                                                                                          "t": "A"
+                                                                                          "n": "NameReference",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "ident",
+                                                                                              "t": "A"
+                                                                                            }
+                                                                                          ]
                                                                                         }
                                                                                       ]
                                                                                     }
@@ -1850,9 +1855,14 @@
                                                       ]
                                                     },
                                                     {
-                                                      "n": "BlockExpr",
+                                                      "n": "Initializer",
                                                       "c": [
-                                                        "{",
+                                                        {
+                                                          "n": "defineSign",
+                                                          "c": [
+                                                            "="
+                                                          ]
+                                                        },
                                                         {
                                                           "n": "Expr",
                                                           "c": [
@@ -2002,10 +2012,10 @@
                                                               ]
                                                             }
                                                           ]
-                                                        },
-                                                        "}"
+                                                        }
                                                       ]
-                                                    }
+                                                    },
+                                                    ";"
                                                   ]
                                                 }
                                               ]
