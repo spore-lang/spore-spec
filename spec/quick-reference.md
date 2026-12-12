@@ -10,6 +10,7 @@
 
 | 写法 | 含义 |
 | --- | --- |
+| `## A distance in meters.`、`@doc("A distance in meters.")` | 在声明头之前写[文档和属性](syntax.md#声明属性) |
 | `import builtin;` / `pub import cubical.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
 | `module m { ... }` / `module m;` | 模块；分号表示空体 |
 | `type T { ... }` / `type T;` | 普通类型，省略 cases 时有记录构造形式 |

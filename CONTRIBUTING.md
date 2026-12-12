@@ -20,6 +20,24 @@ mise run check
 
 `mise run test` 与 CI 运行 CST／运算符测试、pytest、`spore-spec check` 和 `spore-conform check`。`mise run check` 校验 mise 任务定义并运行只读 prek hooks（Ruff、ty、deptry、Import Linter、Tombi、Oxlint、Oxfmt、Knip、rumdl、Vale、Lychee、typos、ast-grep、Semgrep、jactionlint、zizmor、Gitleaks）；格式修正显式执行 `mise run format`。
 
+## 标准库文档
+
+维护标准库公开接口时，在同一份 `.sp` 源码里用英文写[声明说明与示例](spec/stdlib/README.md#示例与反例)。用 `uv run --frozen spore-spec check` 检查文档，再[查阅生成结果](README.md#查阅标准库)。只在已经确定版本或迁移路径时添加 `@since` 或 `@deprecated`。生成物留在本地。
+
+命令行和离线手册共用 `uv run --frozen spore-spec docs --format json` 导出的索引。指定名称时 JSON 只包含选中的条目及其示例。版本 1 包含以下字段。
+
+| 字段 | 读法 |
+| --- | --- |
+| `version` | 索引格式版本，当前为整数 `1` |
+| `entries` | 按完整限定名索引模块与公开声明。`file` 相对仓库根目录，`line` 从 1 起算，`[start, end)` 以 UTF-8 字节计。再导出的 `target` 指向原声明 |
+| `examples` | 以条目中引用的案例或绑定为键。`source` 给出完整程序，`snippet` 定位选中的绑定，`stop`、`type` 和 `value` 表示预期，`verified_by` 列出在目标层通过判定的实现版本 |
+
+### 翻译与读者接口
+
+维护译文时按[标准库译文](spec/stdlib/translations.md)提取材料、对照接口变化和检查覆盖。原文、分组、示例和发布状态各有自己的维护位置。
+
+`docs -f json` 始终输出上述原文索引。显式加 `-l` 选择版本 2，例见 `uv run --frozen spore-spec docs builtin.symm -f json -l zh-Hans`。`package`、`snapshot` 和 `source_language` 标识当前原文索引，`requested` 记录偏好。每条声明保留原文 `docstring`，另有 `localized`、`resolved_language`、`selection` 和 `skipped`。`based_on` 是复核依据，`revision` 标识所选文字。展示端应使用同一条选择结果，缓存需区分快照、偏好、界面语言及各所选译本的修订。
+
 ## 修改规范与案例
 
 1. 先按[阅读顺序与权威](spec/README.md#阅读顺序与权威)找到负责该要求的正文。导览用完整程序解释用法，速览列常用拼写，两者都引用对应规则。

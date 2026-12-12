@@ -1,4 +1,4 @@
-# 用户包的 builtin.sp 声明了标准库 builtin.Id 的完整签名。
+# A user package declares the full signature of builtin.Id in its own builtin.sp.
 pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
 

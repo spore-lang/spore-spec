@@ -3,7 +3,7 @@
 // fixities, types, visibility, implementations, coherence, or proofs.
 Spore {
   // 00. Entry point. Keep the default start rule before lexical rules.
-  Module = ModuleItem*
+  Module = ModuleDoc? ModuleItem*
 
   // 01. Whitespace and comments.
   space += comment | lineEnd
@@ -109,7 +109,12 @@ Spore {
   // 05. Strings: optional non-keyword letters, immediately followed by a quote.
   stringStart = stringPrefix? "\""
   stringPrefix = ~keyword letter+
-  stringLiteral = stringPrefix? "\"" stringChar* "\""
+  // The lexical scan pairs equal-width delimiters and checks closing indentation.
+  blockQuotes = "\"" "\"" "\"" "\""*
+  blockSpace = (" " | "\t")*
+  blockLine = ~(blockSpace blockQuotes) (~lineEnd any)* lineEnd
+  blockString = blockQuotes blockSpace lineEnd blockLine* blockSpace blockQuotes
+  stringLiteral = stringPrefix? ~blockQuotes "\"" stringChar* "\""
   stringChar = stringEscape --escape
              | ~("\"" | "\\") any --plain
   stringEscape = "\\" (lineEnd | any)
@@ -174,7 +179,16 @@ Spore {
   TypeItem = DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
   BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt
   ExprStmt = Expr ";"
-  VisibleDecl<decl> = Visibility? decl
+  VisibleDecl<decl> = Attribute* Visibility? decl
+  // Documentation metadata is inert. No expression arguments or user-defined attributes.
+  ModuleDoc = moduleDocHead "(" (attributeText | blockString) ")"
+  moduleDocHead = "@doc.module" keywordBoundary
+  Attribute = attributeHead "(" attributeText ")" | docHead "(" blockString ")"
+  docHead = "@doc" keywordBoundary
+  attributeHead = "@" ("doc.example" | "doc" | "since" | "deprecated") keywordBoundary
+  attributeText = ~blockQuotes "\"" attributeChar* "\""
+  attributeChar = "\\" ("\\" | "\"") --escape
+                | ~("\"" | "\\" | lineEnd) any --plain
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
                 | FnDecl | ModifiedDecl | OperatorDecl | MembershipDecl
   TypeMember = InstanceField | PropertyDecl | MethodDecl | ContainerDecl
@@ -182,7 +196,7 @@ Spore {
   Visibility = pubKw ("(" ScopePath ")")?
   ScopePath = ident ScopePathStep*
   ScopePathStep = "." ident
-  ImportDecl = Visibility? importKw ScopePath ";"
+  ImportDecl = Attribute* Visibility? importKw ScopePath ";"
   // let belongs only to executable blocks; instance members require a type scope.
   // All declarations with visibility, including static, default to private.
 
@@ -191,7 +205,7 @@ Spore {
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
   TypeDecl = primitiveKw? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   CasesBlock = casesKw "{" CaseDecl* "}"
-  CaseDecl = caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  CaseDecl = Attribute* caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   // One shorthand judgment may follow the binder. Every where entry names its subject.
   TypeHeaderClause = colon HeaderTargetExpr --membership
                    | relationOp HeaderTargetExpr --relation
@@ -335,7 +349,7 @@ Spore {
   Atom = explicitHole --explicitHole
        | underscore --hole
        | numberLiteral --number
-       | stringLiteral --string
+       | (blockString | stringLiteral) --string
        | ListLiteral
        | TupleType --tupleType
        | "(" Expr "," TrailingList<Expr> ")" --tuple
