@@ -38,21 +38,17 @@ export function publicDocumentation(source, module) {
       const visible = item.children?.[0]?.kind === "Visibility";
       if (declared.kind === "CasesBlock") {
         visit(declared, declared.start);
-      } else {
-        if (visible) {
-          declarations.push({
-            start: item.start,
-            end: item.end,
-            docstring: declarationDoc(
-              bytes.toString("utf8", previousEnd, item.start),
-              previousEnd === 0,
-            ),
-          });
-        }
-        if (visible || declared.kind === "MembershipDecl") {
-          const body = declared.children?.find((node) => node.kind === "ScopeBody");
-          if (body) visit(body, body.start);
-        }
+      } else if (visible) {
+        declarations.push({
+          start: item.start,
+          end: item.end,
+          docstring: declarationDoc(
+            bytes.toString("utf8", previousEnd, item.start),
+            previousEnd === 0,
+          ),
+        });
+        const body = declared.children?.find((node) => node.kind === "ScopeBody");
+        if (body) visit(body, body.start);
       }
       previousEnd = item.end;
     }

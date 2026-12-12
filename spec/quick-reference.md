@@ -18,7 +18,7 @@
 | `case C { cases { case Leaf; } }` | cases 中的嵌套分支 |
 | `static x: T = value;` | 容器侧绑定，类型可推断 |
 | `fn f(x: A) -> B { body }` | static 函数绑定的语法糖，无隐式接收者 |
-| `fn T.f(x: T) -> R { body }` | 模块为自己定义的类型族声明关联函数，在签名和正文中可直接引用同级类型 |
+| `type T { pub fn f(x: T) -> R { body } }` | 在类型声明体内定义关联函数，通过 `T.f(x)` 调用 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
 | `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 或 `cubical` 模块中声明，将签名绑定到理论原语 |
@@ -64,7 +64,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `type A: Type@<1> where A: B { ... }` | 显式检查 A 的宇宙层级和结构归属 |
 | `type F[T] where T <: Base, F[T]: C { ... }` | T 的上界限制实参，F[T] 的归属由定义满足 |
 | `type F[A]: C` | 每个应用后的类型项 F[A] 属于 C |
-| `F: C { ... };` | 补全既有项／类型族 F 的归属，只补缺少的 static/fn |
+| `F: C;` | 检查既有项 F 可按 C 使用 |
 | `type Child <: Parent { ... }` / `type Parent :> Child { ... }` | 定义时声明的同向关系，由 coercion 展开 |
 | `type Box[+A: Type]` / `type Sink[-A: Type]` | 声明端显式协变／逆变参数；不标 `+`／`-` 默认不变 |
 | `[T <: Base]` / `[T :> Base]` | 类型参数的上界／下界，不登记全局关系 |
@@ -87,7 +87,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
 | `as Int = self.value;` | `let n: Int = s;` | `let n: Int = s.value;` |
 
-族级 `F: C` 与逐实例化 `F[A]: C` 分别核验。已有成员与采用的默认值不得在后续归属中重定义。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
+整个族可通过自身的具名结构值提供接口，例如 `Option.monad`。逐实例化的契约在 `type F[A]: C` 的定义处核验。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
 
 普通类型进入归纳家族须指向具体分支；归纳根之间核验完整覆盖。索引分支目前保留 `case Nil <: Vec[A, zero];` 的定义头子句，其最终展开仍在设计中。coercion 的一致性与成员义务见 [S-relation-completeness](semantics.md#s-relation-completeness)。
 

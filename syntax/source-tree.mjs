@@ -5,7 +5,6 @@ const SOURCE_NODES = new Set([
   "TypeBinder",
   "NameBinder",
   "ValueBinder",
-  "AssociatedNameBinder",
   "TypeDecl",
   "ModuleDecl",
   "StaticDecl",

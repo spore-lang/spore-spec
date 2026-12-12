@@ -26,7 +26,7 @@
 
 类型注解与类型值使用普通表达式语法；注解是否得到合法类型仍须静态检查。类型别名在结果块中使用 `let T = expression;`，在容器侧使用 `static T = expression;`，不产生新名义类型。`static X = n + 1;` 可以只是普通值绑定；名字大写不改变其类型。
 
-元组的表面结构、参数列表和元数由 [G-tuples](syntax.md#g-tuples) 规定。`()`、`(a,)`、`(a, b)` 构造对应元数的元组表达式，不能仅凭注解上下文或额外分组就将它们视为元组类型。零元组类型写作 `(:)`，单元素类型写作 `(: A,)`，多元素类型写作 `(: A, : B)`，依赖字段可以命名。`(:): Type@<0>`、`(): (:)`，同类型零元组项满足 η 相等；标准库 `builtin.Unit` 是 `(:)` 的透明别名。分组 `(a)` 不创建元组。元组类型和值的检查与求值尚不属于已覆盖的基础子集，不能由 Ohm 接受推定成立。
+元组的表面结构、参数列表和元数由 [G-tuples](syntax.md#g-tuples) 规定。`()`、`(a,)`、`(a, b)` 构造对应元数的元组表达式，不能仅凭注解上下文或额外分组就将它们视为元组类型。零元组类型写作 `(:)`，单元素类型写作 `(: A,)`，多元素类型写作 `(: A, : B)`，依赖字段可以命名。`(:): Type@<0>`、`(): (:)`，零元组记号固定指向标准库声明。`(:)` 展开为普通空记录类型 `builtin.Unit`，`()` 展开为 `builtin.Unit {}`。空记录 η 给出任意 `x: (:)` 与 `()` 的定义相等，局部同名类型仍有自己的声明身份。分组 `(a)` 不创建元组。元组类型和值的检查与求值尚不属于已覆盖的基础子集，不能由 Ohm 接受推定成立。
 
 内置 `Unit` 与用户另外声明的同名 nominal 记录是独立结构；无隐式转换。函数实参数量与元组元数分开：零参调用 `f()` 不等于 `f(())`，一个元组实参不会自动拆成多个实参。模式中的 `_` 不引入绑定；新名字模式必须写 `let name`；命名的零字段构造器必须用花括号。
 
@@ -213,9 +213,9 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 #### S-associated-function
 
-模块顶层的 `fn T.f` 为本模块拥有的普通具名类型或类型族 T 声明容器侧函数。声明的身份由包、模块、T 和 f 确定。类型体内已有的同名静态声明也属于这个名字域，重复定义按 S-static-unique 检查。参数、结果与定义体使用模块的词法作用域，函数自行绑定所需层级与参数。模块先收集声明头，再按依赖检查签名和定义，因此后写的同级声明也能被引用。例如，`builtin` 为同文件定义的 `Unit` 与 `Nat` 声明 `Unit.inductor` 和 `Nat.inductor`。给其他模块的具名类型起透明别名仍保留原归属。相互可见仍要求类型形成良构、递归定义满足终止规则。
+关联函数由所属类型或分支在自己的正文中以 `fn f` 声明。其身份由包、模块、容器路径和 f 确定，调用写作 `T.f(args)`。普通类型和原语类型共用这条规则。模块与类型先收集同一作用域的声明头，再核验签名和定义体，因此签名可引用后写的同级类型，函数可按终止规则递归。
 
-类型侧调用写作 `T.f(args)`。模块 `builtin` 提供 `Id` 的 `refl`、`compose`、`transport`、`funext` 等操作；模块 `cubical` 提供第二阶段的 `Path.refl`、`path_compose`、`path_transport` 等路径操作与独立立方 `Id` 族。普通名义接收者按自己的实例契约查找，关联函数通过其类型族选择，没有全局同名函数搜索。
+族级函数自行绑定所用层级和参数，可在整个族上选取。例如 `List.inductor[A](C, empty, item, xs)` 的 A 是归纳器的隐式参数。成员的签名或实现若依赖外层类型实参（含经其他成员产生的依赖），选取它时须确定这些实参，如 `Box[Int].make`。容器侧函数只在原声明的作用域中完成定义。语法拒绝后写的 `fn T.f` 声明头和带正文的归属判断。导入、再导出与透明别名按原声明路径选取既有成员。
 
 #### S-static-unique
 
@@ -255,7 +255,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 `Child <: Parent` 与 `Parent: C` 不推出 `Child: C`。相反，若 `Parent: C` 且 `C <: D`，同一个类型项 Parent 可以按 D 使用；后者保持同一个接收者，不是把 Parent 的结构复制给 Child。
 
-参数化声明中的归属约束应用后的类型项。`type Z[A: Type]: C` 与 `type Z[A] where A: Type, Z[A]: C` 都要求每个合法 A 对应的 Z[A] 属于 C。C 可以依赖 A，规则不因目标名为 Monad 或 Functor 而改变。整个类型族的结构归属以 Z 自身为主语，写 `Z: C { ... };`，不能由逐实例化归属推出。
+参数化声明中的归属约束应用后的类型项。`type Z[A: Type]: C` 与 `type Z[A] where A: Type, Z[A]: C` 都要求每个合法 A 对应的 Z[A] 属于 C。C 可以依赖 A，规则不因目标名为 Monad 或 Functor 而改变。要给整个族提供跨参数的结构，可在 Z 的正文中定义一个具名结构值，如 `static monad: Monad = ...;`，使用处选取 `Z.monad`。
 
 本规范中的抽象／具体描述直接本体构造能力：归纳根及归纳分支没有本体构造器，普通记录类型有构造形式，但仍可能需要字段或证据。这个分类不等于有值／无值，也不将宇宙误当成归纳类型。结构契约 C 的层级不决定 T 的层级。类型族参数在名字后的 [] 中声明，不能用 `type Fin: Nat -> Type` 给一个未声明参数的类型补出泛型应用能力。
 
@@ -286,15 +286,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-membership-completion
 
-`F: C { ... };` 为已有项 F 补全归属，不创建、遮蔽或重新赋值 F。左侧必须解析到当前模块拥有的类型项、类型族或具名容器侧项；普通局部变量、临时表达式和外部模块的项不能通过此形式扩充。透明别名不能改变所有权或绕过重复检查。泛型前缀绑定补全所需参数，如 `[A: Type] F[A]: C[A] { ... };`；不带参数的 F 只指整个族。
+类型或分支的定义头确定它要满足的结构契约。定义处收集正文中唯一且兼容的 `static`／`fn` 实现和契约允许的默认值，一次核验所需的全部字段与证据。签名与实现可以在同一正文中分别写出。成员集合随正文结束而固定，重复定义按 [S-static-unique](#s-static-unique) 检查。
 
-补全体只声明 F 自己的 static/fn。它与 F 的既有容器侧成员合并，不增加 F 数据实例的 field、property、method 或 cases，也不引入隐式 self。补全体不能捕获另一个声明中绑定的泛型参数；F 的应用结果不会因此获得 F 的成员。
+独立的 `F: C;` 只断言已有项 F 可按 C 使用。核验依据来自原声明、当前参数约束及已建立的视图。断言可重复，调整断言次序也不改变可用成员或其他项的类型。`type F { static x: Int = 1; }` 与 C 的字段同名，本身不足以使 `F: C;` 成立。对 `[A: Type] F[A]: C[A];`，检查器在前缀绑定的每个合法 A 下核验既有归属。
 
-补全使用既有成员满足 C 的要求，只为缺少定义的成员提供唯一兼容定义。目标默认值仅用于尚未定义的成员，一旦选定也成为既有定义。已有具体成员无论来自原声明、先前补全还是已采用的默认值，都不得再次定义；即使第二次写出相同表达式也拒绝，不静默忽略或覆盖。带签名的待补声明仍可按 S-definition-completeness 完成，但不能用后来的声明改写其签名。
-
-若先有 `F: C`，再有 `F: B`，所有同名成员必须共享同一实现，并分别满足两份契约。若 `B <: C`，补全只提供 B 新增且缺失的成员与证据；C 的已有成员须满足细化后的约束，否则拒绝。无子类型关系的两个契约也遵守同一规则：不因签名不同而创建重载，不得以路径唯一性掩盖数据或实现冲突。重复继承路径按 S-path-coherence 检查。
-
-这些声明是对不可变定义的检查与补全，不是运行时修改；所属模块中的先前定义与已采用默认值保持不变，不能按导入顺序选择定义。泛型补全和特化补全重叠时也不得重定义同一成员。省略补全体的 `F: C;` 按相同规则复用已有定义及合法默认值；仍有缺失实现或证据时拒绝。所有归属义务完成前，不能把 F 当作已经通过检查的 C 项。
+同一类型需要提供另一份结构时，可在原正文中定义带类型的具名值，例如 `static versioned: Versioned = Versioned { version: 1 };`。调用者按 `F.versioned` 传递这份结构。
 
 #### S-data-not-structure
 
@@ -302,9 +298,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-family-obj
 
-obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X => Option[X]`，map/pure/bind 独立量化 X/Y；这整份结构描述 Option 族。固定的 Option[Int] 数据载体本身不能代替它。把结构归属于 Option 时，需要核验 obj 与数据族的应用对应，不能用另一份不相干的映射冒充 Option 结构。
-
-族级补全须使 `Option.obj(A)` 与 `Option[A]` 定义相等。普通构造的结构值仍按所写契约检查，不因字段名为 obj 就与某个数据族建立归属关系。
+`obj` 是结构契约中的普通字段。为 Option 提供的具名结构 `Option.monad: Monad` 显式取 `obj = X => Option[X]`，map、pure 和 bind 各自量化元素类型。使用该结构时，`Option.monad.obj(A)` 按定义展开为 `Option[A]`。若泛型契约需要保证 `obj` 与指定数据族一致，应通过共享的族参数或显式对应证据表达这项要求。
 
 #### S-hom-not-fn
 
@@ -320,7 +314,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 ### 作用域、默认值与可见性
 
-`<:` / `:>` 只出现在类型或分支的定义头，没有独立补全体。`F: C` 的归属补全另按 S-membership-completion 限定为 static/fn。
+`<:` / `:>` 只出现在类型或分支的定义头，没有独立补全体。独立归属判断按 [S-membership-completion](#s-membership-completion) 检查已有项。
 
 #### S-container-scope
 
@@ -330,7 +324,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 每个模块的外层默认作用域只预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字，以及预设类型 `Int`、`Str` 与内建宇宙 `Type`，供应 `List`、`Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。`builtin` 再导出 `Id.refl`，裸名 `refl(a)` 与 `Id.refl(a)` 指向同一声明。`cubical` 与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
 
-模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Id` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `[]` 指向 `builtin.List`、`a ~= b` 指向 `builtin.Id`、`a ~~ b` 指向 `cubical.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。未来 `cubical` 迁回 `builtin` 后，`a ~~ b` 指向 `builtin.Path`。
+模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Id` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。语法层固定展开的目标（如 `(:)` 与 `()` 指向标准库的零元组类型与值、`[]` 指向 `builtin.List`、`a ~= b` 指向 `builtin.Id`、`a ~~ b` 指向 `cubical.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。未来 `cubical` 迁回 `builtin` 后，`a ~~ b` 指向 `builtin.Path`。
 
 模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。模块也可按自身完整路径再导出已声明的公开类型成员，如 `pub import builtin.Id.refl;`。该路径在本模块已收集的声明中解析。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import builtin;` 绑定模块名 `builtin` 供 `builtin.*` 使用；`import cubical.Path;` 将 `cubical.Path` 绑定为局部名字 `Path`，`pub import cubical.Path;` 按同一原身份将其再导出。[包、库与模块](stdlib/README.md#包库与模块)
 
@@ -358,7 +352,7 @@ obj 是结构契约中的普通字段。Option 的结构显式提供 `obj = X =>
 
 原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。标准库的 `builtin` 与 `cubical` 可以声明登记项。导入、透明别名和再导出保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
 
-`primitive type` 按普通类型声明绑定层级、参数与成员名。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语类型的成员随原声明确定，在体外以限定声明或归属补全追加成员是静态错误。对已有原语类型的归属判断只能核验已确定的类型。
+`primitive type` 按普通类型声明绑定层级、参数与成员名。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
 `builtin.Id`、`cubical.Id` 与 `cubical.Path` 的形成规则均为：给定 `T: Type@<k>` 和 `x, y: T`，族应用的类型为 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查；原语类型的正文不产生空记录构造或记录 η。两套 `Id` 各自登记 `Id.refl` 和 `Id.inductor`。立方路径的定义展开、归纳和计算见 [S-path](#s-path)。普通函数定义（例如常值路径）依照其正文计算。标准库的签名和接口见 [builtin](stdlib/builtin.md) 和 [cubical](stdlib/cubical.md)。
 

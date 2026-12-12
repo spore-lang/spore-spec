@@ -49,24 +49,25 @@ test("a property preserves its binder and definition without reserving ordinary 
   assert.equal(Buffer.from(source).subarray(start, end).toString(), declaration);
 });
 
-test("associated function heads keep the owner and operation as distinct names", () => {
+test("functions declare a single name and member selection stays qualified", () => {
   const parser = createParser(grammar);
-  const source = "fn@<u> Example.keep[A: Type@<u>](p: A) -> A;";
+  const signature = "@<u> keep[A: Type@<u>](p: A) -> A";
+  const source = "type Example { pub fn" + signature + " { p } } static one = Example.keep(1);";
   const match = parser.match(source);
-  assert.ok(match.accepted, match.message);
-  const binder = nodes(match.cst()).find((node) => node.n === "AssociatedNameBinder");
-  assert.deepEqual(
-    binder.c.filter((node) => node.n === "ident").map((node) => node.t),
-    ["Example", "keep"],
-  );
-  const visit = (node) =>
-    node.kind === "AssociatedNameBinder" ? node : node.children?.map(visit).find(Boolean);
-  const { start, end } = visit(match.sourceTree());
-  assert.equal(source.slice(start, end), "@<u> Example.keep[A: Type@<u>]");
-  for (const modifier of ["primitive", "axiom"]) {
-    assert.equal(parser.match(modifier + " " + source).accepted, false);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  const parts = nodes(match.cst());
+  const binder = parts.find((node) => node.n === "NameBinder");
+  assert.deepEqual(identifiers(binder.c), ["keep"]);
+  assert.ok(parts.some((node) => node.n === "StructuralTrailer_member"));
+  for (const prefix of ["fn", "pub fn", "pub primitive fn", "axiom fn"]) {
+    for (const tail of [";", " { p }"]) {
+      assert.equal(
+        parser.match(prefix + signature.replace(" keep", " Example.keep") + tail).accepted,
+        false,
+      );
+    }
   }
-  assert.equal(parser.match("fn outer.Example.keep() {}").accepted, false);
+  assert.equal(parser.match("type T { fn T.f() -> Int { 1 } }").accepted, false);
 });
 
 const stdlib = new URL("../spec/stdlib/", import.meta.url);
@@ -108,7 +109,7 @@ function moduleBindings(tree) {
         continue;
       }
       const binder = parts.find((node) =>
-        ["TypeBinder", "NameBinder", "ValueBinder", "AssociatedNameBinder"].includes(node.n),
+        ["TypeBinder", "NameBinder", "ValueBinder"].includes(node.n),
       );
       if (!binder) continue;
       const name = [...prefix, ...identifiers(binder.c)];
@@ -291,6 +292,17 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
       (node) => node.n === "DeclaredParam",
     )[1];
     assert.deepEqual(identifiers(nodes(proof)), ["p", family, "A", "a", "b"]);
+  }
+  for (const name of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
+    assert.ok(
+      builtinDecls.get(name).some((node) => node.n === "TypeDecl"),
+      name,
+    );
+    const member = builtinDecls.get(name + ".inductor");
+    assert.ok(
+      member.some((node) => node.n === "FnTail_block"),
+      name + ".inductor",
+    );
   }
   for (const name of ["Unit", "Subsingleton", "UniqueId", "squash"]) {
     const parts = builtinDecls.get(name);
@@ -1160,15 +1172,18 @@ test("operator priorities retain the full natural number", () => {
   assert.ok(shape('prefix:999999999999999999999999999 "-" => negate; static x = -a + b;'));
 });
 
-test("membership references an existing item and keeps its body separate from constructors", () => {
-  const declaration =
-    "type F[A]; F: C { pub static obj = X => F[X]; pub fn id[A](x: A) -> A { x } }; [A] F[A]: D[A]; static value: C = C { obj: X => F[X] };";
-  const tree = shape(declaration);
+test("a membership assertion references an existing item and has no body", () => {
+  const tree = shape("type F[A]; F: C; [A] F[A]: D[A]; static value: C = C { obj: X => F[X] };");
   assert.equal(nodes(tree).filter((node) => node.n === "MembershipDecl").length, 2);
-  assert.equal(nodes(tree).filter((node) => node.n === "MembershipHead").length, 2);
-  assert.equal(nodes(tree).filter((node) => node.n === "FieldInit").length, 1);
   const heads = nodes(tree).filter((node) => node.n === "MembershipHead");
+  assert.equal(heads.length, 2);
   assert.equal(nodes(heads[0]).filter((node) => node.n === "NameBinder").length, 0);
+  assert.equal(nodes(tree).filter((node) => node.n === "FieldInit").length, 1);
+  for (const subject of ["F", "[A: Type] F[A]", "(F[Int])", "other.F"]) {
+    for (const body of ["{}", "{ pub fn id[A](a: A) { a } }", "{ static x = 1; }"]) {
+      assert.equal(recognize(subject + ": C " + body + ";").accepted, false);
+    }
+  }
 });
 
 test("type and case binders accept + and - variance without affecting functions or list literals", () => {

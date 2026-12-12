@@ -53,7 +53,6 @@ const KEEP = new Set([
   "TypeBinder",
   "NameBinder",
   "ValueBinder",
-  "AssociatedNameBinder",
   "TypeDecl",
   "ModuleDecl",
   "FnDecl",

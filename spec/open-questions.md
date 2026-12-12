@@ -4,11 +4,7 @@
 
 ## 类型族与结构字段的对应
 
-`Option` 的 `obj` 已有对应要求。对任意用户契约，仍需选择怎样指定这个投影、传入载体参数或提供显式对应证据。仅凭字段名 `obj` 无法确定类型族的含义。[S-family-obj](semantics.md#s-family-obj)
-
-## 普通具名值的归属补全
-
-对 `static x: C = C { ... };` 补全另一契约 D 时，哪些既有字段可满足 D？补全附着于值还是绑定？这将决定别名与函数传递后还能访问哪些成员。类型项与类型族的既有做法见 [S-membership-completion](semantics.md#s-membership-completion)。
+`Option.monad.obj(X)` 在具名结构的定义中给出 `Option[X]`。对任意用户契约，仍需选择怎样指定这个投影、传入载体参数或提供显式对应证据。仅凭字段名 `obj` 无法确定类型族的含义。[S-family-obj](semantics.md#s-family-obj)
 
 ## 泛型推断的接受边界
 

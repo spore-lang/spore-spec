@@ -57,7 +57,7 @@ pub type Distance {
 
 声明按直接所在的作用域识别。模块使用 `ModuleItem`，类型和分支使用 `TypeItem`，结果块使用 `BlockItem`。`let` 只出现在函数体等可执行结果块中，文件顶层、嵌套模块体和类型体均不能直接声明 `let`。`field`、`property`、`method` 只出现在类型或分支中，模块和结果块不能直接声明它们。文法在模块、类型和结果块中均识别带来源修饰符的签名。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
-`F: C { ... };` 是独立的归属补全形式，其正文只接受普通 `static`／`fn` 来补全定义，见 G-membership。它不声明子类型关系。
+函数声明头使用单个名字。类型的容器侧函数在 `type` 或 `case` 正文中写作 `fn f`，调用时使用 `T.f(args)`。所有来源修饰符遵循同一文法。[关联函数](semantics.md#s-associated-function)
 
 嵌套声明重新确定作用域：函数里的嵌套模块也不能直接写 `let`；类型成员的函数体、property 定义体、字段默认值或 static 初值中的结果块则可写 `let`。结果块仍必须以结果表达式结束。
 
@@ -105,11 +105,9 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-membership
 
-`F: C;` 或 `F: C { ... };` 引用既有项 F 并检查、补全其结构归属。补全体只接受可带可见性的 static/fn 声明，沿用普通定义写法；不接受 field、property、method、type、case、cases 或局部 let。末尾分号必需。补全不产生 NameBinder；左侧的调用、路径及参数是否指向合法目标由静态规则检查。它不能用来补一个 `<:`／`:>` 关系。
+独立归属判断写作 `F: C;`。左侧引用既有项，右侧使用 HeaderExpr，末尾分号必需。可在前面绑定层级和项参数，例如 `@<u>[A: Type@<u>] F[A]: C[A];`。参数只在该判断内有效。文法拒绝 `F: C { ... };`，包括空正文。
 
-允许层级和泛型前缀，例如 `[A: Type] F[A]: C[A] { ... };`。前缀绑定参数，左侧 F[A] 引用应用后的项；`F: C { ... };` 则引用族本身。`type F[A]: C` 的冒号只约束逐个 F[A]，不约束 F。右侧使用 HeaderExpr，括号可包含完整类型表达式。
-
-该形式与 `static F: C = expression;` 的新绑定、`C { member: value }` 的构造表达式分别解析；名字必须已存在、成员不能重复定义及归属必须完整等要求见 [S-membership-completion](semantics.md#s-membership-completion)。
+在定义处声明契约时写 `type F: C { ... }`，定义具名结构值可写 `static view: C = C { ... };`。独立判断的核验见 [S-membership-completion](semantics.md#s-membership-completion)。
 
 ## G-axiom
 
@@ -117,7 +115,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 `axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
 
-普通函数声明头允许一个类型族限定名，如 `fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明指向本模块拥有的普通类型。带来源修饰符的函数使用单个声明名。原语类型的成员在所属类型的正文内声明。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
+原语或公设的函数签名也在所属容器中使用单个声明名。
 
 ## G-primitive
 
@@ -160,7 +158,7 @@ where
 
 简写和列表条目的目标都使用 `HeaderTargetExpr`。顶层的 `<:` 和 `:>` 只能引入一次判断，关系命题作为目标时需加括号，如 `type A: (B <: C);`。文法拒绝 `type A: B <: C;`、`type A: B, C;` 和 `type A where A: B, <: C;`。结果块 `{ A <: B }` 中仍可直接写关系表达式。原始 CST 保留每条判断的主语和书写方向。
 
-`impl` 是普通名字。`impl A <: B;` 不再是声明。`<:`／`:>` 在参数约束和关系命题中保持原义。归属补全 `F: C { ... };` 也保持原写法，但不能补子类型。定义头关系受 [S-relation-completeness](semantics.md#s-relation-completeness)、[S-path-coherence](semantics.md#s-path-coherence) 与 [S-variance](semantics.md#s-variance) 约束。
+`impl` 是普通名字。`impl A <: B;` 不再是声明。`<:`／`:>` 在参数约束和关系命题中保持原义。定义头关系受 [S-relation-completeness](semantics.md#s-relation-completeness)、[S-path-coherence](semantics.md#s-path-coherence) 与 [S-variance](semantics.md#s-variance) 约束。
 
 ```spore
 type Display {
@@ -199,7 +197,7 @@ type Ready <: Display {
 
 ### G-tuples
 
-`(x)` 是分组，`()`、`(x,)`、`(x, y)` 是不同元数的元组表达式。元组和参数列表允许尾逗号；`(,)`、`(x,,)` 拒绝。不能仅凭出现在注解中或多套一层括号，就把元组表达式断言为元组类型；零元组类型写作 `(:)`，单元素类型写作 `(: A,)`，多元素类型写作 `(: A, : B)`；冒号标出字段类型，单元素保留尾逗号。依赖字段可以命名，如 `(A: Type, value: A)`。`(): (:)`；标准库 `builtin.Unit` 是 `(:)` 的透明别名，`()` 本身仍是项。
+`(x)` 是分组，`()`、`(x,)`、`(x, y)` 是不同元数的元组表达式。元组和参数列表允许尾逗号；`(,)`、`(x,,)` 拒绝。不能仅凭出现在注解中或多套一层括号，就把元组表达式断言为元组类型；零元组类型写作 `(:)`，单元素类型写作 `(: A,)`，多元素类型写作 `(: A, : B)`；冒号标出字段类型，单元素保留尾逗号。依赖字段可以命名，如 `(A: Type, value: A)`。`(:)` 表示标准库类型 `builtin.Unit`，`()` 是它的零元组项。
 
 紧邻箭头的括号按参数列表解释：`() -> R` 零参，`(A, B) -> R` 两参，`(pair: (: A, : B)) -> R` 单个元组参数。`((A, B)) -> R` 在 CST 中仍保留一个参数及其内部元组表达式，是否为合法域由静态检查判断。`f()`、`f(())`、`f((a,b))` 不自动拆包或打包。`(:)`／`builtin.Unit` 与用户另行声明的同名 nominal 记录保持身份区别。
 
@@ -276,7 +274,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[默认解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块、`cases` 列表和归属补全体均不接受该声明。
+`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[默认解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块和 `cases` 列表均不接受该声明。
 
 T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。`as` 仅在这条声明开头是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。CST 用 `AsDecl` 保留目标表达式和 `Initializer`，不在语法层按目标形状分类。
 
@@ -322,7 +320,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 
 层级包括名字、洞 `_`、十进制自然数、`+` 自然数偏移、合层 `\/` 和分组。声明与引用都允许普通名字 `max`，合层不再使用单词 `max`。`+` 高于 `\/`；`@<u + 1 \/ v>` 与 `@<(u + 1) \/ v>` 同构。层级不是运行时数值，不接受后缀、科学记数法、函数调用或变量偏移。层级和泛型列表均非空，允许尾逗号。
 
-声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。归属补全仍把层级组置于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
+声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。独立归属判断的层级组位于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
 
 ### G-dimension
 
