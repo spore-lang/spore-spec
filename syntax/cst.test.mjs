@@ -1457,3 +1457,34 @@ test("endpoint token boundaries do not consume following whitespace or keywords"
     assert.equal(recognize(`static x = p@${endpoint}name;`).accepted, false);
   }
 });
+
+const effectType = (type) => value(`static F = ${type};`);
+const handledRequest = (arm) =>
+  shape(`fn run() -> Int {
+    handle { perform io.Ask[Int].get() } with {
+      return(let x) => x, on io.Ask[Int].get() ${arm}
+    }
+  }`);
+
+test("effect rows stay with their arrow and leave subtraction and dimensions intact", () => {
+  assert.deepEqual(effectType("A -[E]-> B -[F]-> C"), effectType("(A) -[E]-> (B -[F]-> C)"));
+  assert.notDeepEqual(effectType("A -[E]-> B -> C"), effectType("A -> B -[E]-> C"));
+  assert.notDeepEqual(effectType("[A] -[E]-> A"), effectType("[A] -> A"));
+  assert.notDeepEqual(effectType("(x: A) -[E]-> B(x)"), effectType("(x: A) -[F]-> B(x)"));
+  assert.deepEqual(effectType("x-[a]"), effectType("x - [a]"));
+  assert.deepEqual(effectType("A -[E]-> T when c"), effectType("A -[E]-> (T when c)"));
+  assert.notDeepEqual(effectType("A -[E]-> T when c"), effectType("(A -[E]-> T) when c"));
+  assert.deepEqual(effectType("A when c -[E]-> T"), effectType("(A when c) -[E]-> T"));
+  assert.equal(recognize("fn f(n: Nat) -[E]-> Int decreases n = 0;").accepted, true);
+  assert.equal(recognize("static F = @i -[E]-> A;").accepted, false);
+  assert.equal(recognize("fn f() -[E]-> Int decreases 0;").accepted, false);
+});
+
+test("handlers keep operation paths, reply bindings and omitted resumptions distinct", () => {
+  assert.notDeepEqual(handledRequest("=> 5"), handledRequest("resume _ => 5"));
+  const tree = nodes(handledRequest("resume k => k(5)"));
+  assert.equal(tree.filter((n) => n.n === "OperationRef").length, 2);
+  assert.equal(tree.filter((n) => n.n === "Resumption").length, 1);
+  assert.equal(recognize("effect Ask { fn get() -> Int { 0 } }").accepted, false);
+  assert.equal(recognize("fn f() -> Int { perform get() }").accepted, false);
+});

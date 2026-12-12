@@ -316,6 +316,16 @@ static value = -a ** b; # 即 -(a ** b)
 
 `->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。`~~` 遵循同一规则。结构消解要求为 `a ~= b ~~ c` 等同优先级混合链显式加括号。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
 
+### G-effects
+
+普通函数类型、显式或隐式参数组、`fn` 与 `method` 的结果注解可把 `->` 换成 `-[E, F]->`。两种箭头优先级相同且右结合。`A -[E]-> B -> C` 的作用标在第一次调用，`A -> B -[E]-> C` 标在第二次。维度绑定仍只写 `@i -> A`。参数值与隐式参数的应用写法不变。
+
+`-[` 和 `]->` 各自连续。中间是可空、可带尾逗号的限定名字列表，每项可带一组非空实参，如 `io.State[Int]`。完整箭头优先于减号和列表，`x-[a]` 仍可表示减法。CST 和结构比较保留标签、参数、顺序及所属箭头，集合相等另按 [S-effects](semantics.md#s-effects) 判断。
+
+`effect Ask[A: Type] { fn get() -> A; }` 在容器中声明一个或多个操作。每个操作只写签名，外层箭头固定为 `->`，应答本身可以是函数。请求写作 `perform Ask[Int].get()`。操作前必须有作用名。处理表达式为 `handle { e } with { on Ask[Int].get() resume k => k(42), return(let x) => x }`。臂之间用逗号，操作参数和返回臂使用普通模式。`resume k` 可省略，`resume _` 显式放弃续延。两者的行为不同，见 [D-handler](semantics.md#d-handler)。
+
+有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`perform`、`handle`、`with`、`return`、`on`、`resume`、`decreases` 均为上下文关键字。
+
 ### G-interpretation
 
 `as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块和 `cases` 列表均不接受该声明。

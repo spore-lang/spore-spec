@@ -35,10 +35,10 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 
 `guard` 的失败分支应退出哪个目标？`assert` 在不同构建模式下怎样报告失败？还需定义 `return`、`break` 和 `continue` 的作用域。
 
-对于 `while P = e`，需要规定每轮检查和成功绑定的范围。`for P in values` 可要求模式一定成功，也可允许跳过失配元素。其选择影响迭代协议、循环体、结果和累积状态。可能无限的循环如何与证明所需的终止性共存，也是待决边界。
+对于 `while P = e`，需要规定每轮检查和成功绑定的范围。`for P in values` 可要求模式一定成功，也可允许跳过失配元素。其选择影响迭代协议、循环体、结果和累积状态。未证终止的循环须遵守 [S-termination](semantics.md#s-termination)。循环不变式与度量的具体写法仍待定。
 
 ## 状态、字段默认值与计算属性
 
 - 语言如何区分不可变值、局部受控状态和共享可变引用？涉及依赖字段时，更新须说明别名与证据的有效期。
 - 依赖字段类型下，默认项及其证据在哪个环境中检查？默认计算的纯性、顺序、次数、共享和失败如何规定？现有字段初始化约束见 [S-member-defaults](semantics.md#s-member-defaults)。
-- 选择派生成员时，如何核验相互依赖的定义都能终止？一般效果系统如何表示取得函数值后再调用它的效果？[S-member-specialization](semantics.md#s-member-specialization)、[D-record](semantics.md#d-record)
+- 一般良基关系与递减证据如何显式传入？跨模块的递归组如何复用已核验证据？[S-termination](semantics.md#s-termination)、[S-member-specialization](semantics.md#s-member-specialization)、[D-record](semantics.md#d-record)

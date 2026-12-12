@@ -34,6 +34,21 @@
 
 `type T;` 是完整空记录定义；`static x: T;`、`let x: T;`、`fn f(x: A) -> B;` 仍须补齐唯一兼容定义。已有定义不能覆盖，未解洞或缺失证明不自动成为公设。
 
+### 作用与终止
+
+| 写法 | 读法 |
+| --- | --- |
+| `A -> B`、`A -[]-> B` | 纯全函数 |
+| `A -[E]-> B -[F]-> C` | 第一次调用允许 E，第二次允许 F |
+| `fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用 |
+| `effect Ask { fn get() -> Int; }` | 声明请求与应答类型 |
+| `handle { perform Ask.get() } with { on Ask.get() => 42 }` | 应答后自动恢复 |
+| `on Ask.get() resume k => k(42)`、`on Ask.get() resume _ => 42` | 显式恢复、直接结束 |
+| `decreases n`、`decreases (m, n)` | 在定义体前给出下降度量 |
+| `A -[Diverge]-> B` | 调用可能发散，普通处理器无法消除 |
+
+缺少必要作用时报错。有体 `fn`、`method` 自己的显式作用多余时报告 `unused_effect` 警告。[语法](syntax.md#g-effects)与[判断规则](semantics.md#s-effects)
+
 ## 2. 实例成员
 
 field、property 和 method 只能直接出现在类型或分支中。初值／函数体内的结果块可以使用局部 let。

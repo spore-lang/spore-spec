@@ -257,6 +257,8 @@ def _load_program(path: Path, stop: Stop, source: Path, rules: RuleIndex) -> Cas
     failure = data.get("failure")
     if stop == "static/accept" and any(item.type_name is None for item in bindings):
         raise CaseLoadError(f"{path}: static accept binding needs a type")
+    if stop != "static/accept" and any(item.unused_effects is not None for item in bindings):
+        raise CaseLoadError(f"{path}: unused_effects belongs on a static/accept binding")
     valued = any(item.value is not None for item in bindings)
     if stop in {"static/reject", "static/accept"} and valued:
         raise CaseLoadError(f"{path}: value belongs on a dynamic/ok case")
@@ -293,11 +295,19 @@ def _bindings(path: Path, raw: object) -> tuple[Binding, ...]:
         if name in seen:
             raise CaseLoadError(f"{path}: duplicate binding {name}")
         seen.add(name)
+        unused = item.get("unused_effects")
+        if unused is not None and (
+            not isinstance(unused, list)
+            or any(not isinstance(label, str) or not label.strip() for label in unused)
+            or len(set(unused)) != len(unused)
+        ):
+            raise CaseLoadError(f"{path}: unused_effects needs unique effect labels")
         found.append(
             Binding(
                 name=name,
                 type_name=None if item.get("type") is None else str(item["type"]),
                 value=None if item.get("value") is None else str(item["value"]),
+                unused_effects=None if unused is None else tuple(unused),
             )
         )
     return tuple(found)

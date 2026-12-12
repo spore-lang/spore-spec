@@ -23,6 +23,7 @@ cases/dynamic/ok/         跑完动态；每个 binding 同时给出类型和值
 | `left` / `right` / `same` | 结构对的两份源码及预期是否同构；源码相对该 TOML |
 | `rules` | 案例引用的已登记规则 ID |
 | `[[binding]]` | `name`，以及适用的 `type` / `value`。类型属于静态观察，值属于动态观察 |
+| `[[binding]]` 内的 `unused_effects` | 可选，限 `static/accept`，按源码顺序列出应收到 `unused_effect` 警告的不同标签。空数组明确要求没有该警告 |
 | `failure` | `dynamic/fail` 中规范规定的运行期失败种类 |
 | `requirement` | `must`（缺省）、`may` 或 `implementation-defined`；后两者只约束选择点观察 |
 | `choice` / `allowed` / `consistency` | 选择点、允许结果与一致性约定。选择点写在该程序的 toml 里，不另开目录 |
@@ -85,10 +86,12 @@ checker.revision          产生观察的实现版本
 | --- | --- |
 | 语法接受或拒绝 | `accepted`：布尔值，状态相应为 `ok` 或 `rejected` |
 | 语法结构 | `same`：两份源码是否同构 |
-| 静态类型 | `type`：指定绑定的类型字符串 |
+| 静态类型 | `type` 为指定绑定的类型字符串。案例要求时同时提供 `unused_effects` 数组，按标签源码拼写与顺序精确比较，缺字段不能代替空数组 |
 | 动态值 | `value`：指定绑定的值字符串 |
 | 运行期失败 | `failure`：失败种类字符串 |
 | 符合性选择 | `choice`：选择结果字符串 |
+
+[警告案例](cases/static/accept/effect-unused-definition.toml)按绑定报告。给出 `unused_effects` 的观察仍用 `claim.kind = "type"` 和 `result.status = "ok"`，警告不改变签名。未实现检查时提交 `unknown`。
 
 当前类型与值使用案例中的打印表示。例如 `"42"`、`"Nat.Zero {}"`、`"Point { x: 1, y: 2 }"`。套件对字符串精确比较，不执行源码或归一化任意表达式；数字 `42` 不能代替字符串 `"42"`。实现应提供观察值，`matched` 标志不参与值判定。
 

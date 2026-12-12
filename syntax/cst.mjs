@@ -63,6 +63,17 @@ const KEEP = new Set([
   "TypeDecl",
   "ModuleDecl",
   "FnDecl",
+  "EffectDecl",
+  "EffectOperation",
+  "EffectArrow",
+  "EffectRef",
+  "OperationRef",
+  "Decreases",
+  "PerformExpr",
+  "HandleExpr",
+  "Resumption",
+  "HandlerArm_operation",
+  "HandlerArm_return",
   "PropertyDecl",
   "MethodDecl",
   "CaseDecl",
@@ -349,11 +360,16 @@ function peel(node) {
     case "ArrowParams":
       return { n: "Parameters", c: kids };
     case "FunctionType_parameterList":
-      return { n: "FunctionType", c: [kids[0], kids[2]] };
     case "FunctionType_implicitList":
-      return { n: "ImplicitFunctionType", c: [kids[0], kids[2]] };
-    case "FunctionType_domainExpr":
-      return { n: "FunctionType", c: [{ n: "Parameters", c: [kids[0]] }, kids[2]] };
+    case "FunctionType_domainExpr": {
+      const domain =
+        node.n === "FunctionType_domainExpr" ? { n: "Parameters", c: [kids[0]] } : kids[0];
+      const effects = kids[1]?.n === "EffectArrow" ? [kids[1]] : [];
+      return {
+        n: node.n === "FunctionType_implicitList" ? "ImplicitFunctionType" : "FunctionType",
+        c: [domain, ...effects, kids[2]],
+      };
+    }
     case "LambdaBind_params":
       return { n: "LambdaParams", c: kids };
     case "LambdaBind_implicit":
