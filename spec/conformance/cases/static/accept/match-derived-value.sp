@@ -11,4 +11,4 @@ fn is_answer(p: Point) -> Bool {
 fn project(view: HasSum) -> Int {
     match view { HasSum { sum: let n } => n }
 }
-fn agree(p: Point) -> (project(p) ~= p.sum) { refl }
+fn agree(p: Point) -> (project(p) ~= p.sum) { refl(p.sum) }

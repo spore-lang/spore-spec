@@ -1,0 +1,1 @@
+rules = ["S-primitive", "S-path", "S-eq-refl", "D-dimension"]

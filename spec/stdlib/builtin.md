@@ -1,0 +1,28 @@
+# builtin 模块
+
+[builtin.sp](builtin.sp) 定义预加载的公开名字。类型 T 的依赖归纳器统一写作 `T.inductor`，例如 `List.inductor`。每个归纳器的定义与公开说明都在所属类型的正文中。`Type`、函数和元组的绑定与投影由语言提供，零元组类型记号 `(:)` 与值记号 `()` 分别指向库中声明的普通空记录类型 `Unit` 和它的唯一值。[模块作用域](../semantics.md#s-container-scope)
+
+## MLTT 基础
+
+| 类型及其形成 | 构造 | 消去与计算 |
+| --- | --- | --- |
+| `Unit`（记作 `(:)`）、`Empty` 均在 `Type@<0>` | `()` 是 `(:)`／`Unit` 的唯一项，`Empty` 的构造子集合为空 | `Unit.inductor(C, d, ())` 给出 `d`。对 `x : Empty` 的 `match x {}` 给出 `C(x)`，没有构造子计算分支。 |
+| `Either[A, B] : Type@<u \/ v>` | `Left` 携带 A，`Right` 携带 B | `Either.inductor` 选中对应分支，用其中的值调用该分支函数。 |
+| `Bool`、`Nat` 均在 `Type@<0>` | Bool 的两支给出 `false`、`true`。Nat 用 `Zero` 和 `Succ` | `Bool.inductor` 分别返回两端的证明或值。`Nat.inductor(C, z, s, Zero)` 给出 `z`，在 `Succ(k)` 上给出 `s(k, Nat.inductor(C, z, s, k))`。 |
+| `List[A] : Type@<u>`，其中 `A : Type@<u>` | `Empty {}` 与 `Item { value: x, rest: xs }` | `List.inductor(C, e, step, [])` 得到 `e`。在 `Item` 上把首项、原尾部及尾部的归纳结果传给 `step`。 |
+| `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.inductor(C, step, Sup(a, f))` 给出 `step(a, f, i => W.inductor(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
+| `Id[A, a, b] : Type@<u>`，其中 `a, b: A` | `refl(a): Id[A, a, a]` | `Id.inductor(C, d, p): C(b, p)`，`Id.inductor(C, d, Id.refl(a)) ≡ d`。 |
+
+消去器的动机 `C` 可以依赖被消去的值，其宇宙层级单独量化。表中的 `Succ(k)` 和 `Sup(a, f)` 简写对应源码里的具名字段构造。`Bool` 在声明中指定默认模式 `Bool.True {}`，`true` 与 `false` 都是库定义。[宇宙](../semantics.md#s-universe)、[归纳类型](../semantics.md#s-inductive)与[默认匹配](../semantics.md#s-default-match)
+
+`List` 是列表字面量、显式构造和 `os.Path.bytes` 共用的归纳族。`List.inductor[A](C, empty, item, xs)` 对原尾部递归一次，`item(x, tail, ih)` 中的归纳假设具有类型 `C(tail)`。空列表的元素类型由调用上下文给出。[列表字面量](../semantics.md#s-list-literals)
+
+`Refined[A, P]` 通过 `value` 和 `valid` 分别保存基础值与类型为 `P(value)` 的证据。证据也可以是程序读取的普通数据。[精化与引入](../semantics.md#s-refinement)
+
+## 同一类型与相等
+
+`builtin` 的相等接口按第一阶段的内涵 MLTT 设计，不预加载立方路径名字。`Id` 是原语类型族。体内的 `Id.refl[A: Type](a: A)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。`a ~= b` 固定形成 `builtin.Id[A, a, b]`，作为全语言日常编程与契约的主相等类型。[同一类型](../semantics.md#s-id)
+
+`transport(F, p, v)` 以 `(x, _) => F(x)` 为动机使用 `Id.inductor`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `Id.refl(v)` 足以证明 `transport(F, Id.refl(a), v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `UniqueId[A]` 后，`squash(unique, p, q)` 构造 `p ~= q`。
+
+第一阶段以显式公设 `pub axiom fn funext` 提供函数外延性，避免依赖立方内核。第二阶段将 [cubical 模块](cubical.md)迁回 `builtin` 后，`Id` 升级为具备 Kan 结构的立方内核表示，`funext` 保持同一签名并无缝替换为由 `Path` 推导的普通定理。[cubical 接口](cubical.md)与[公设规则](../semantics.md#s-axiom)

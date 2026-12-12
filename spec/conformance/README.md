@@ -11,7 +11,7 @@
 | [evidence/](evidence/) | 与预期一致的观察记录 |
 | [progress/](progress/) | 各实现对设计示例的四层进度基线 |
 
-`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头和示例语法。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
+`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头和示例语法。`stdlib` 组用同一文法识别标准库的 `builtin.sp`、`cubical.sp` 与 `os.sp`。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
 
 ## 声明头检查
 
@@ -26,6 +26,8 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。
 
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。计算类型项归属所需的字段时排除派生成员。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
+
+限定函数声明和独立归属判断的正文在语法阶段拒绝。声明头检查器可以核验同一作用域内具名类型已声明的结构归属和父视图。需要求解层级、量化前缀或计算项时报告 `unknown`。
 
 对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[桥接器接口](../../syntax/README.md#条件与精化展开)。
 

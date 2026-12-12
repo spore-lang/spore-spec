@@ -7,4 +7,4 @@ type Token {
 }
 static end: Token = Token.End {};
 static other: Token = Token.Other { code: 2 };
-static zero: (end.code ~= 0) = refl;
+static zero: (end.code ~= 0) = refl(0);

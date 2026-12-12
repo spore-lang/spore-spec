@@ -384,6 +384,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-id"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-path"
 layer = "static"
 status = "documented"
@@ -400,6 +405,16 @@ status = "documented"
 
 [[rule]]
 id = "D-builtin-mltt"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-os-path"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-os-result"
 layer = "dynamic"
 status = "documented"
 

@@ -1,1 +1,1 @@
-axiom static proof: (1 ~= 1) = builtin.refl;
+axiom static proof: (1 ~= 1) = builtin.refl(1);

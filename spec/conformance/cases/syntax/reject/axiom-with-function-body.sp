@@ -1,1 +1,1 @@
-axiom fn proof() -> (1 ~= 1) { builtin.refl }
+axiom fn proof() -> (1 ~= 1) { builtin.refl(1) }

@@ -3,4 +3,4 @@ type Rich <: Unit { pub field hidden: Int; pub method read() -> Int { self.hidde
 
 static left: Unit = Rich { hidden: 1 };
 static right: Unit = Rich { hidden: 2 };
-static same: (left ~= right) = refl;
+static same: (left ~= right) = refl(left);

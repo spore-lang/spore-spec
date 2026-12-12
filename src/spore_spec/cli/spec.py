@@ -14,9 +14,9 @@ from spore_spec.paths import ROOT, example_files
 from spore_spec.syntax import (
     guide_sources,
     iter_case_items,
-    iter_example_items,
     iter_guide_items,
     iter_header_items,
+    iter_module_items,
     iter_shape_items,
 )
 
@@ -40,9 +40,12 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
         for spec in specs
         if spec.layer == "static" and "S-where" in spec.rules
     ]
+    stdlib_dir = ROOT / "spec/stdlib"
+    required = {stdlib_dir / name for name in ("builtin.sp", "cubical.sp", "os.sp")}
+    stdlib = sorted(required.union(stdlib_dir.rglob("*.sp")))
     sources = example_files(examples) if examples is not None else []
     guide = guide_sources(ROOT / "spec/guide.md")
-    total = len(shape) + len(specs) + len(headers) + len(sources) + len(guide)
+    total = len(shape) + len(specs) + len(headers) + len(stdlib) + len(sources) + len(guide)
     reporter = Reporter("spec session starts", total)
     try:
         if shape:
@@ -66,7 +69,8 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
             )
         for group, items in (
             ("headers", iter_header_items(headers)),
-            ("examples", iter_example_items(sources)),
+            ("stdlib", iter_module_items(stdlib, require_docstrings=True)),
+            ("examples", iter_module_items(sources)),
             ("guide", iter_guide_items(guide)),
         ):
             for index, item in enumerate(items):
@@ -103,7 +107,7 @@ def check(
         ),
     ] = None,
 ) -> None:
-    """verify cases, grammar, declaration headers, guide modules, and optional examples"""
+    """verify cases, grammar, headers, standard library, guide modules, and optional examples"""
     try:
         raise typer.Exit(run_spec_check(write=write, examples=examples))
     except (CaseLoadError, OhmError, OSError, ValueError) as error:

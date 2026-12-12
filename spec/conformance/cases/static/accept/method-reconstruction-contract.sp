@@ -18,5 +18,5 @@ fn rebuild_identity(value: Maybe, witness: Maybe.rebuild(value) ~= value) -> (Ma
     witness
 }
 static concrete: Maybe = Maybe.Some { value: 1 };
-static witness: (Maybe.rebuild(concrete) ~= concrete) = refl;
+static witness: (Maybe.rebuild(concrete) ~= concrete) = refl(concrete);
 static verified: (Maybe.rebuild(concrete) ~= concrete) = rebuild_identity(concrete, witness);

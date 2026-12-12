@@ -5,4 +5,4 @@ type Stored <: Reader {
 }
 static left: Reader = Stored { stored: 1 };
 static right: Reader = Stored { stored: 2 };
-static wrong: (left ~= right) = refl;
+static wrong: (left ~= right) = refl(left);

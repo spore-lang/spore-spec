@@ -15,5 +15,5 @@ type Maybe {
 }
 
 fn wrong(value: Maybe, proof: Maybe.rebuild(value) ~= value) -> (Maybe.rebuild(value) ~= value) {
-    refl
+    refl(value)
 }
