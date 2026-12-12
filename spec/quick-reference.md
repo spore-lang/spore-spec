@@ -168,4 +168,6 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与精化值的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 
+[隐式擦除](semantics.md#s-erasure)无额外语法。参数分组决定调用写法，运行时用途决定值是否需要传递。即便 `ignore` 不读取参数，`ignore(perform Ask.get())` 仍须按[原顺序](semantics.md#d-erasure)发出请求。
+
 维度不是普通值。`@<u>` 指定层级，`@i` 投射维度，`X@<0>@1` 先实例化再投射；边界属于维度 binder。完整维度规则见[结构维度](dimensions.md)，剩余内核工作见[证明系统目标](proof-goals.md)。

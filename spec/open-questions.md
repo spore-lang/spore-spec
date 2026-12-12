@@ -16,7 +16,7 @@
 
 ## 单宇宙与 Path
 
-尚待选择的是证据与辅助参数的擦除标注，以及 elaborator 如何传播 `UniqueId`／`UniquePath` 证据。擦除需要说明哪些位置允许省略值并保持可观察行为。第二阶段完成后，非预加载模块 `cubical` 将整体迁回 `builtin` 并以立方 `Id` 与 `funext` 定理替换第一阶段的声明与公设。当前的宇宙形成、同一类型和路径规则见 [S-universe](semantics.md#s-universe)、[S-id](semantics.md#s-id) 和 [S-path](semantics.md#s-path)。
+[隐式擦除](semantics.md#s-erasure)已按运行时用途确定。仍需决定 elaborator 如何传播 `UniqueId`／`UniquePath` 证据，哪些特定运输能在保持行为的证明下省去输入，以及是否让高阶函数按回调的需求特化调用约定。第二阶段完成后，非预加载模块 `cubical` 将整体迁回 `builtin` 并以立方 `Id` 与 `funext` 定理替换第一阶段的声明与公设。当前的宇宙形成、同一类型和路径规则见 [S-universe](semantics.md#s-universe)、[S-id](semantics.md#s-id) 和 [S-path](semantics.md#s-path)。
 
 ## 完整立方计算
 

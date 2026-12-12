@@ -1,0 +1,21 @@
+rules = ["S-erasure", "D-erasure", "S-generic-inference", "D-app", "D-record"]
+
+[[binding]]
+name = "enabled"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "disabled"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "from_field"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "from_index"
+type = "Bool"
+value = "true"

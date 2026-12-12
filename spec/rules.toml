@@ -527,3 +527,13 @@ status = "checked"
 id = "D-handler"
 layer = "dynamic"
 status = "documented"
+
+[[rule]]
+id = "S-erasure"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-erasure"
+layer = "dynamic"
+status = "documented"

@@ -1,0 +1,6 @@
+rules = ["S-erasure", "D-erasure", "D-app"]
+
+[[binding]]
+name = "answer"
+type = "Int"
+value = "42"
