@@ -8,7 +8,7 @@
 
 当前基础子集覆盖整数、布尔和字符串类型、绑定、函数与应用、记录、归纳分支、成员字段选择、模式匹配，以及基于 Nat 的结构递归。这里给出了这些构造的静态规则、动态规则和跨层要求。
 
-基础子集的文件级具名值使用 `static` 绑定，函数体和表达式块中的局部值使用 `let`。该子集不含作用处理器、一般良基递归、宇宙多态、`Self` / `property` / `method`、类型侧结构补全、证明成员 / `axiom`、`~=` / `~~`、精化、泛型索引或嵌套模块系统。与其中部分构造相关的静态规则已作为 `documented` 登记，并在下文按概念归类；实现可以报告 `unknown`，不能将其判为符合或拒绝。
+基础子集的文件级具名值使用 `static` 绑定，函数体和表达式块中的局部值使用 `let`。该子集不含作用处理器、一般良基递归、宇宙多态、`Self` / `property` / `method`、默认解释、证明成员 / `axiom`、`~=` / `~~`、精化、泛型索引或嵌套模块系统。与其中部分构造相关的静态规则已作为 `documented` 登记，并在下文按概念归类；实现可以报告 `unknown`，不能将其判为符合或拒绝。
 
 基础子集与已登记规则之外的构造，Ohm 只判定语法，语义覆盖由实现观察；[规则状态](README.md#规则状态与验证边界)不等于形式化程度，不划分新的语言 profile。
 
@@ -66,6 +66,14 @@ fn no_arguments() -> List[Str] { [] }
 
 ### 绑定与应用
 
+#### S-principal-type
+
+在固定的上下文、参数及层级实例下，完成展开的项有唯一的主类型，按定义相等比较。名字使用声明或推断得到的类型。对仍需期望类型的源码（如空列表或未标参的 lambda），这条规则不保证可以脱离上下文推断类型。
+
+检查同一项的其他判断时，可以使用定义相等。若需已核验的子类型转换或[默认解释](#s-interpretation)，展开结果显式包含对应的转换或函数应用，原项保留自己的主类型。独立断言、成员同名、字段形状和声明顺序都不能给它增加一份无关的主类型。
+
+例如 `Nat` 由类型形成规则确定宇宙，`Nat.additive` 和 `Nat.multiplicative` 是分别定义的结构值。给定 `m: Monoid` 和 `as type = self.carrier;`，注解 `x: m` 中的类型是 `m.carrier`。单独绑定 `let n = m;` 得到的 n 仍具有类型 Monoid。详见[两种运算](conformance/cases/dynamic/ok/named-monoids.sp)。
+
 #### S-bind
 
 局部词法绑定 `let name: T = e` 只允许在函数体和表达式块中，要求 `e` 具有类型 `T`，并把 `name` 加入当前词法上下文。缺少注解时使用 `e` 的推断类型。该名字只在这个块及其嵌套词法作用域内可用，不能标注外部可见性，也不成为容器的可选择成员；返回其值或由闭包捕获不等于导出这个名字。
@@ -116,16 +124,20 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-interpretation
 
-在类型或分支 S 的直接正文中，[`as T = e;`](syntax.md#g-interpretation) 定义一个普通依赖函数 `(self: S) -> T(self)`，其函数体为 e。字段与分支收集完毕后，在声明处的词法作用域、层级、参数和索引下检查规则。T 和 e 都可以引用当前实例 `self`。
+在类型或分支 S 的直接正文中，[`as type` 或 `as fn`](syntax.md#g-interpretation) 定义一个普通依赖函数 `(self: S) -> T(self)`，其函数体为 e。这里的 `self` 是实例。字段与分支收集完毕后，按声明处的词法作用域、层级、参数和索引核验 T 与 e。两者都可引用 `self`。
 
-在声明处检查 T 是良构类型，按定义归约后的外层构造分类。当前只允许下面两类解释，每个类型或分支在自己的正文中每类至多声明一条。同类声明即使宇宙层级、参数组或签名不同，也在重复声明处报歧义，无须等到使用时。
+关键字指定使用位置。每个类型或分支在自己的正文中每类至多声明一条。即使省略注解、注解仍待归约，或两条规则的层级、参数组和签名不同，同类声明也在重复声明处报歧义。
 
-| 类别 | 声明目标 | 启用位置 | 例子 |
+| 声明 | T 按定义归约后的外层构造 | 启用位置 | 展开例子 |
 | --- | --- | --- | --- |
-| 类型解释 | 宇宙 `Type@<u>` | 要求一个类型的位置，包括注解和已知要求宇宙的实参 | `as Type@<0> = self.Obj;` 使 `x: c`、`List[c]` 分别按 `x: c.Obj`、`List[c.Obj]` 检查 |
-| 函数解释 | 函数类型，含依赖函数和显式或隐式参数组 | 应用中直接被调用的项 | `as (self.Domain -> self.Codomain) = self.apply;` 使 `f(x)` 按 `f.apply(x)` 检查 |
+| `as type = self.Obj;` | 宇宙 `Type@<u>` | 要求一个类型的位置，包括注解和已知要求宇宙的实参 | `x: c`、`List[c]` 分别按 `x: c.Obj`、`List[c.Obj]` 检查 |
+| `as fn = self.apply;` | 函数类型，含依赖函数和显式或隐式参数组 | 应用中直接被调用的项 | `f(x)` 按 `f.apply(x)` 检查 |
 
-省略的宇宙层级按 [S-universe](#s-universe) 推断。透明别名可以展开为上述目标。`as Int = 42;` 的目标是普通数据类型，须拒绝。对于任意 `A: Type`，`as A = self.value;` 也须拒绝，不能等实例化后才确定类别。每条规则都须独立核验类型、纯性和全定义性，含传递调用。即使从未使用，也拒绝循环论证、未解目标和可能失败的计算。例如 `type Loop { as (Int -> Int) = x => self(x); }` 循环使用正在检查的规则。
+有注解时检查 T 良构，再按 T 检查 e。例如 `as type: Type@<u> = self.Obj;` 限定载体层级，`as fn: Int -> Int = x => x + 1;` 为 lambda 提供参数类型。省略注解时在声明处推断 e 的类型作为 T，不能靠使用处的调用或实参求解。`as fn = x => x;` 缺少确定参数类型的依据时须拒绝。省略的宇宙层级按 [S-universe](#s-universe) 推断。
+
+两种写法都须核验 T 与指定位置相符。透明别名可以按定义展开。`as type = Int -> Int;` 的结果是一个类型，`as fn: Int -> Int = x => x;` 的结果是函数。`as type: Int = 42;`、`as fn: Type = Int;` 以及对任意 `A: Type` 声明的 `as type: A = self.value;` 都须拒绝，不能等实例化后才确定类别。声明不串联解释来满足目标。
+
+每条规则都须独立核验类型、纯性和全定义性，含传递调用。即使从未使用，也拒绝循环论证、未解目标和可能失败的计算。例如 `type Loop { as fn: Int -> Int = x => self(x); }` 循环使用正在检查的规则。
 
 规则随 S 可见，不引入名字、构造参数、独立的相等分量或 `<:` 关系。公开解释须保持[当前视图的相等](#s-equality)，依赖目标在第一阶段沿同一性证据运输，第二阶段也可沿相应的路径运输后比较。类型中的计算仍须满足纯性和终止要求。
 
@@ -262,7 +274,7 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(sel
 
 例如 `c: Counter` 时，`c.value`、`c.next()` 使用实例成员，`Counter.step` 使用 Counter 类型项自己的成员；不能把 `c.step` 改查为 `Counter.step`。两个成员域可以有同名成员，但不互相回退。
 
-类型项本身也是项。若 `Nat: Monoid[Nat]` 已成立，则 `Nat.op` 以及 `m: Monoid[Nat]` 时的 `m.op` 都访问当前结构项自己的 op 字段；这不让 `n: Nat` 获得 `n.op`。成员是否可用取决于接收者的契约，不取决于变量名大小写。
+类型项本身也是项。`Nat.additive` 查找 Nat 正文中的容器侧绑定，`Nat.additive.op` 和 `m: Monoid` 时的 `m.op` 查找结构值的实例成员。二者都不会给 `Nat` 或 `n: Nat` 添加 op。成员是否可用取决于接收者的契约，名字的大小写不影响查找。
 
 #### S-associated-function
 
@@ -300,50 +312,36 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(sel
 
 #### S-type-item-membership
 
-`type Z: T` 声明类型项 Z 具有类型 T，不推出 Z 的数据实例属于 T，也不推出 `Z <: T`。`:` 始终表示归属；是否需要以及如何补全结构，取决于目标类型和声明提供的定义。
+每个已应用的名义类型项及分支类型项的[主类型](#s-principal-type)是由[类型形成](#s-universe)确定的宇宙。定义头 `type Z: T`、`case Z: T` 或等价的 `where Z: T` 只能约束这个宇宙。T 必须在声明环境中按定义归约到适当的 `Type@<u>`。省略时推断层级，多次约束须一致。`type F[A: Type]: Type` 约束的是每个合法 A 下的 `F[A]`。不能用 `type Fin: Nat -> Type` 引入未绑定的参数。
 
-简写 `type A: B` 与 `type A where A: B` 对 A 产生相同的归属义务。`type A: Type@<1> where A: B, A: C` 同时检查 A 的宇宙层级与两份结构契约。各项归属先分别核验，再对同一目标检查[路径相干性](#s-path-coherence)。同名成员共享唯一兼容定义，见 [S-membership-completion](#s-membership-completion)。显式宇宙归属约束类型形成时推断的层级，见 [S-universe](#s-universe)。
+普通记录、归纳根、分支、原语类型和应用后的类型族遵守同一规则。`type Nat: Monoid[Nat]`、`type A: Type where A: B`（B 为结构类型）及 `case K: Kind.Left` 都必须静态拒绝。即使目标为空记录、只有一个分支、每个字段都有默认值或[同名成员齐全](conformance/cases/static/reject/type-item-complete-structure.sp)，也不从 `static` 或 `fn` 自动构造另一份结构。实例子类型另按 [S-relation-completeness](#s-relation-completeness) 检查。
 
-以具体结构 C 为目标时，Z 自己提供的容器侧 static 成员作为 C 的独立 field 所需的命名实参；fn 先展开为 static 函数。只收集所需成员，额外 static 不传入构造器；普通实例成员（包括证明成员）不能替代类型侧参数。C 的派生成员不要求同名实参。缺失字段可使用 C 的合法实例默认值，其余字段、实现与性质证据必须补齐并核验；不能沿 Z 的实例父类型查找 static 填补缺项。显式复用产生的自身绑定可以参与检查。构造 C 的结构不替换新类型 Z 的名义身份、实例定义或其他容器侧成员。
-
-`Child <: Parent` 与 `Parent: C` 不推出 `Child: C`。相反，若 `Parent: C` 且 `C <: D`，同一个类型项 Parent 可以按 D 使用；后者保持同一个接收者，不是把 Parent 的结构复制给 Child。
-
-参数化声明中的归属约束应用后的类型项。`type Z[A: Type]: C` 与 `type Z[A] where A: Type, Z[A]: C` 都要求每个合法 A 对应的 Z[A] 属于 C。C 可以依赖 A，规则不因目标名为 Monad 或 Functor 而改变。要给整个族提供跨参数的结构，可在 Z 的正文中定义一个具名结构值，如 `static monad: Monad = ...;`，使用处选取 `Z.monad`。
-
-本规范中的抽象／具体描述直接本体构造能力：归纳根及归纳分支没有本体构造器，普通记录类型有构造形式，但仍可能需要字段或证据。这个分类不等于有值／无值，也不将宇宙误当成归纳类型。结构契约 C 的层级不决定 T 的层级。类型族参数在名字后的 [] 中声明，不能用 `type Fin: Nat -> Type` 给一个未声明参数的类型补出泛型应用能力。
-
-抽象类型可以作为归属目标。完整定义仍须提供合法结构值或已核验的归属依据，使每个实际值具有明确分支；分支可以对使用者隐藏，不能不存在。只有公共 static 字段而没有分支依据时，归属义务尚未完成，完整程序须拒绝；不能因只有一个候选、成员形状相似或声明顺序而自动选择分支。本轮不新增给类型项提供任意结构表达式的初始化入口，也不把 `type Z: Abstract { ... }` 一律作为非法句法。
-
-不同分支类型项可以分别属于另一分类的不同分支，再统一作为其抽象父类型的项使用：
+在原正文中声明普通的具名结构值，即可同时提供多种结构。每个初值独立核验必填字段、合法默认值、分支选择和证明。调用者按名字选取，既不进行全局实例搜索，也不从期望结构回推某个成员。
 
 ```spore
 type Kind { cases { case Left; case Right; } }
 type Item {
     cases {
-        case A: Kind.Left;
-        case B: Kind.Right;
+        case A { pub static kind: Kind = Kind.Left {}; }
+        case B { pub static kind: Kind = Kind.Right {}; }
     }
 }
-static a: Kind = Item.A;
-static b: Kind = Item.B;
+static a: Kind = Item.A.kind;
+static b: Kind = Item.B.kind;
 static value: Item = Item.A {};
 ```
 
-这里 `Item.A <: Item` 与 `Item.A: Kind.Left` 作用于不同层面；不推出 `Item: Kind`、`Item <: Kind` 或 `Item.A {}: Kind`。两分支也可属于不同目标家族，只有已核验的共同归属才能让它们被同一抽象类型接收。左侧自身的 cases 列表不自动为左侧类型项提供右侧的分支身份。
+这里 `Item.A <: Item` 说明实例可以向上使用，`Item.A.kind: Kind` 说明具名值的类型。`Item.A`、`Item` 和 `Item.A {}` 均不能直接当作 Kind 使用。
 
 #### S-applied-family
 
 Functor 是参数化的类型族，Functor[types, types] 是其应用得到的函子结构类型；Applicative、Selective、Monad 通过子类型关系逐步增加要求。types 是范畴结构项，其 Obj 字段为 Type，不与宇宙 Type 本身混同。
 
-Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。Option[Int] 是应用得到的数据类型，不因 Option 的 Monad 结构而自动成为 Monad 的项，数据值也不是这份结构。`type Option[A: Type]: Monad` 只能表达每个 Option[A] 的归属义务，不能表达 Option 整族的归属。族本身的归属与实例化后类型项的归属分别核验，不采用目标类型决定冒号作用层级的特例。
+Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。族级的 `Option.monad` 独立绑定自己的参数。逐实例提供的值可以引用外围参数，例如 `F[Int].applied`，见[族与应用后的成员](conformance/cases/static/accept/membership-pointwise.sp)。`type Option[A: Type]: Monad` 的目标不是宇宙，须拒绝。`Option[Int]` 和其中的数据值均不获得 Monad 归属。
 
-#### S-membership-completion
+#### S-membership-assertion
 
-类型或分支的定义头确定它要满足的结构契约。定义处收集正文中唯一且兼容的 `static`／`fn` 实现和契约允许的默认值，一次核验所需的全部字段与证据。签名与实现可以在同一正文中分别写出。成员集合随正文结束而固定，重复定义按 [S-static-unique](#s-static-unique) 检查。
-
-独立的 `F: C;` 只断言已有项 F 可按 C 使用。核验依据来自原声明、当前参数约束及已建立的视图。断言可重复，调整断言次序也不改变可用成员或其他项的类型。`type F { static x: Int = 1; }` 与 C 的字段同名，本身不足以使 `F: C;` 成立。对 `[A: Type] F[A]: C[A];`，检查器在前缀绑定的每个合法 A 下核验既有归属。
-
-同一类型需要提供另一份结构时，可在原正文中定义带类型的具名值，例如 `static versioned: Versioned = Versioned { version: 1 };`。调用者按 `F.versioned` 传递这份结构。
+独立判断 `v: C;` 只检查已有项 v 在当前上下文中可按 C 使用。它可以检查具名值、已有子类型视图或宇宙归属，不能创建名字、引入关系、提供字段或改变 v 的主类型。断言可重复，顺序不影响成员和类型。`[A: Type] F[A].applied: Descriptor[A];` 在每个合法 A 下检查该成员。即使 F 拥有同名成员，`F: C;` 也不能使类型项 F 属于结构类型 C。
 
 #### S-data-not-structure
 
@@ -363,11 +361,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-structure-not-data-eq
 
-类型项满足同一结构，或在该结构中相等，不推出它们定义的数据类型或实例相等。若结构 S 公开 `as Type = self.carrier;`，则 `p: Id[S, a, b]` 经 `congr_arg` 得到 `a.carrier ~= b.carrier`。第二阶段从 `p: cubical.Path[S, a, b]` 通过 `cubical.path_congr_arg` 得到 `a.carrier ~~ b.carrier`。两种证据都联系解释结果，不能代替定义相等。仅有载体相等也不足以恢复结构的其他字段相等。
+两个类型提供的具名结构值相等，不推出提供它们的名义类型相等。若结构 S 公开 `as type = self.carrier;`，则 `p: Id[S, a, b]` 经 `congr_arg` 得到 `a.carrier ~= b.carrier`。第二阶段从 `p: cubical.Path[S, a, b]` 通过 `cubical.path_congr_arg` 得到 `a.carrier ~~ b.carrier`。两种证据都联系解释结果，不能代替定义相等。仅有载体相等也不足以恢复结构的其他字段相等。
 
 ### 作用域、默认值与可见性
 
-`<:` / `:>` 只出现在类型或分支的定义头，没有独立补全体。独立归属判断按 [S-membership-completion](#s-membership-completion) 检查已有项。
+`<:` / `:>` 只出现在类型或分支的定义头，没有独立补全体。独立归属判断按 [S-membership-assertion](#s-membership-assertion) 检查已有项。
 
 #### S-container-scope
 
@@ -417,7 +415,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-definition-completeness
 
-`type T;`、`case C;`、`module m;` 都是完整的空体定义，等价于 `{}`，不等待后续补体。类型项归属及已建立的实例要求仍须检查。没有额外要求的普通 `type T;` 定义空记录；无值类型须显式写 `type T { cases {} }`。再次定义同名容器是重复定义。
+`type T;`、`case C;`、`module m;` 都是完整的空体定义，等价于 `{}`，不等待后续补体。类型项的宇宙约束及实例要求仍须检查。没有额外要求的普通 `type T;` 定义空记录；无值类型须显式写 `type T { cases {} }`。再次定义同名容器是重复定义。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
@@ -446,13 +444,13 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 `x: A` 引入项参数，`B <: A` 引入有上界的类型参数，`B :> A` 引入有下界的类型参数。关系证据参数写 `_: (A <: B)`。这些约束不向全局注册关联，也不与普通归属混同。
 
-以本次声明的参数为主语时，`where` 判断与参数组内的约束共同限制合法实参。例如 `type F[T] where T: Type, T <: Base, F[T]: C` 要求每个实参都属于某个宇宙且满足上界 Base。检查 F 的定义时可使用这些前提，应用 F 时须逐项核验。它们不会给实参类型新增关系。
+以本次声明的参数为主语时，`where` 判断与参数组内的约束共同限制合法实参。例如 `type F[T] where T: Type, T <: Base` 要求 T 为满足上界 Base 的类型。`type G[m: Monoid]` 则接收结构值。多条归属须有唯一的主类型，其他判断可由定义相等或已核验的视图导出，不能假设 `T: Type, T: Monoid` 同时成立。检查定义时可使用这些前提，应用时须逐项核验。
 
 #### S-where
 
 `type`／`case` 的 `where` 在声明的层级与参数作用域内解析。每条判断的主语须解析到本次声明绑定的参数，或当前类型／分支本身。参数按 [S-parameter-constraints](#s-parameter-constraints) 检查。当前定义用本地名及按声明顺序给出的自身参数指代，如 `F[T, U]` 或 `case Cons[k: Nat]` 中的 `Cons[k]`。省略层级组时沿用当前声明的层级参数。显式实参须对应当前定义，不能借此约束其他实例、未应用的族或无关的已有类型。例如 `type A where B <: C` 中，若 B 是外部类型，则拒绝该声明。
 
-以当前定义为主语时，判断是定义必须满足的义务。检查器先收集参数约束，再在这些前提下核验当前类型项的归属和子类型关系，列表顺序不改变判断的角色。当前定义的义务不能充当其自身的证明。
+以当前定义为主语时，判断是定义必须满足的义务。检查器先收集参数约束，再在这些前提下核验当前类型项的[宇宙约束](#s-type-item-membership)和子类型关系，列表顺序不改变判断的角色。当前定义的义务不能充当其自身的证明。
 
 ### 关联完整性、一致性与所有权
 
@@ -473,7 +471,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 | 普通记录／普通分支 | 带 cases 的根 | 不能直接声明；应指向其具体分支 |
 | 带 cases 的类型 | 带 cases 的根 | 核验子类型全部分支均被父根覆盖 |
 
-`type Box[T] where Box[T]: Named, Box[T] <: Container[T]` 分别检查类型项的 Named 归属与实例到 Container[T] 的关系。每条判断的主语由该条显式给出，前一条的目标不会成为下一条的主语。改变书写方向不改变正文属于哪个类型，也不为已有实例补加存储 field。
+`type Box[T] where Box[T]: Type, Box[T] <: Container[T]` 分别检查类型项的宇宙与实例到 Container[T] 的关系。每条判断的主语由该条显式给出，前一条的目标不会成为下一条的主语。改变书写方向不改变正文属于哪个类型，也不为已有实例补加存储 field。
 
 已建立的关系使源值可按目标契约使用。内核没有原生子类型：源类型 S 与期望类型 T 都已确定，且二者定义不相等时，检查边界插入 `coerce_{S <: T} : S -> T`。对 T 的每个独立 field，按已核验的成员对应从完整 S 值投影字段、求派生值或取得绑定函数，必要时采用合法默认值或按 S-variance 提升。T 自己的派生定义不传参。例如 `s: StoredReader` 的转换展开为 `Reader { read: s.read }`，不会先调用 `s.read()` 或重新采用 Reader 的默认值。转换结果不提供恢复隐藏源类型的能力。统一只求解类型相等，不把 `<:` 当成待解元变量的约束。绑定注解、实参检查与返回类型检查中的向上使用都须有已核验的关系，不能把显式组装另一结构的函数自动当作关联。
 
@@ -483,7 +481,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 同一起点、终点和参数实例化的所有 coercion 必须属于一个已证明的语义等价类。菱形本身不被禁止。基础记录投影的复合应当定义相等；归纳容器上的结构递归 coercion 只保证命题相等，其相干性证据在定义关系时检查。第一阶段可为每个输入 x 给出两次转换结果在目标视图下的 `Id`。缺少这条等价时报阻断构建的 `E_PATH_COHERENCE`。
 
-同一类型项经不同归属到达同一目标视图时也遵守这条规则。若 `One <: Label`，`type X where X: Label, X: One;` 同时要求直接构造的 Label 与从 One 投影的 Label 一致。若两边分别采用 `n = 0` 和 `n = 1`，则[拒绝](conformance/cases/static/reject/where-conflicting-projection.sp)。可以给出[共享的 static 实现](conformance/cases/static/accept/where-shared-projection.sp)，也可以只声明 `type X: One;`，再用 `X: Label;` 检查已有投影。同一归纳根下的[互斥分支](conformance/cases/static/reject/where-conflicting-branches.sp)不能同时成为该类型项的归属。
+同一结构值通过多条子类型路径到达共同视图时也遵守这条规则。例如[共享的字段投影](conformance/cases/static/accept/where-shared-projection.sp)可沿两条路径得到同一个 n。[独立且冲突的派生值](conformance/cases/static/reject/incoherent-derived-diamond.sp)无法给出一致的投影。两个分别具名的结构值没有彼此相等的要求。
 
 比较的是 coercion 产生的 field、默认值、派生定义和绑定接收者后的函数值。同一要求经多条路径到达时只保留一份一致解释。另一条仍开放的路径不能重开已固定的成员。未解洞不能充当一致性证据。不得用最短路径、声明顺序或先找到的子句绕过检查。
 
@@ -540,7 +538,7 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 #### S-universe
 
-本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as Type = self.carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
+本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as type = self.carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
 
 源码使用单一分层宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
 
@@ -605,7 +603,7 @@ u \/ (u + 1)                 = u + 1
 
 相等在确定的载体类型 T 下判断。`x ~= y` 对应 [S-id](#s-id) 选定的 `Id[T, x, y]`，`x ~~ y` 对应第二阶段的 `cubical.Path[T, x, y]`。证明中的 `x ~=_T y` 是注明载体的数学记号。两种源码写法都从操作数及期望类型确定 T。若存在不同解释而无法唯一确定，须用带类型的绑定明确两侧视图或写出类型族的完整应用。
 
-若 `S <: T` 且 x、y 在 S 下相等，则它们经 `coerce_{S <: T}` 后在 T 下也相等；T 下相等不推出 S 下相等。coercion 不修改被投影前的源值。普通记录比较 T 的全部独立 field，包括私有字段、函数和证明。归纳类型还须保留该根下的分支，并比较对应分支的全部独立 field。可见性只决定谁能使用名字，同一 T 下的相等不随调用位置变化。`property` 与 `method` 按定义从这些分量计算，不独立参与比较。父视图不比较子类型额外 field，但必须比较转换为父 field 的派生值。例如 StoredReader 只需比较 stored，Reader 则比较 read 的函数值。Unit 没有 field，所有 Unit 视图相等。类型项在结构类型中相等，不推出其名义数据类型相等。
+若 `S <: T` 且 x、y 在 S 下相等，则它们经 `coerce_{S <: T}` 后在 T 下也相等；T 下相等不推出 S 下相等。coercion 不修改被投影前的源值。普通记录比较 T 的全部独立 field，包括私有字段、函数和证明。归纳类型还须保留该根下的分支，并比较对应分支的全部独立 field。可见性只决定谁能使用名字，同一 T 下的相等不随调用位置变化。`property` 与 `method` 按定义从这些分量计算，不独立参与比较。父视图不比较子类型额外 field，但必须比较转换为父 field 的派生值。例如 StoredReader 只需比较 stored，Reader 则比较 read 的函数值。Unit 没有 field，所有 Unit 视图相等。两个具名结构值的相等不推出提供它们的名义类型相等。
 
 函数 field 按普通函数值比较，代码地址和隐藏接收者的名义类型均不参与比较。第一阶段可将函数之间的 `Id` 沿求值映到具体参数上的 `Id`，并由过渡期公设 `builtin.funext` 从逐点 `Id` 构造一般函数 `Id`（不引入额外定义归约）。第二阶段 `cubical.function_path_from_pointwise(h) = @i => x => h(x)@i` 将逐点路径提升为函数路径，再经 `cubical.path_to_id` 将 `cubical.funext` 证明为无公设的普通定理。`==` 按作用域解析为普通运算符，含函数 field 的记录不会因此获得一般运行时相等判定器。依赖 field 须先对齐类型。
 

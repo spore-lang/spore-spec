@@ -1,7 +1,7 @@
 type@<u> Box[A: Type@<u>] {
     pub field value: A;
-    as Type@<u> = A;
-    as (A -> A) = x => x;
+    as type: Type@<u> = A;
+    as fn: (A -> A) = x => x;
 }
 
 static number = Box[Int] { value: 42 };

@@ -1,1 +1,1 @@
-type T { pub as Type = Int; }
+type T { pub as type = Int; }

@@ -69,7 +69,7 @@ uv run --frozen spore-spec check
 
 ## 修改套件与质量验证
 
-修改语法桥接器时，输入、返回值与调用前提见[桥接器接口](syntax/README.md)。修改 `where` 判断时，为相应静态案例登记 `S-where`，再用 `spore-spec check-headers FILE` 核对诊断。
+修改语法桥接器时，输入、返回值与调用前提见[桥接器接口](syntax/README.md)。修改 `where` 判断或类型项的宇宙约束时，为相应静态案例登记 `S-where` 或 `S-type-item-membership`，再用 `spore-spec check-headers FILE` 核对诊断。
 
 Python 的 `catalog` 加载规则和案例，`syntax` 组织语法与声明头检查，`conformance` 判定与保存实现观察。CLI 组织参数和报告。Node CST 桥接器与声明头检查器位于 `syntax/`，自定义静态分析与变异测试配置位于 `.config/`。
 

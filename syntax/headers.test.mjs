@@ -75,49 +75,86 @@ test("specialization substitutes dependent bounds without merging distinct insta
     type Need[T,U] where U <: Base[T];`;
   accepts(source + "static pass = Need[Int,Derived[Int]];");
   rejects(source + "static fail = Need[Int,Derived[Str]];", "E_HEADER_BOUND");
-  const contract = "type C[U] { field x: U; } ";
-  accepts(contract + "type A where A: C[Int] { static x: Int = 1; }");
-  rejects(contract + "type A where A: C[Str] { static x: Int = 1; }", "E_HEADER_MEMBER");
 });
 
-test("membership and instance inheritance cannot discharge each other's obligations", () => {
-  const prefix = "type C { field x: Int; } type Parent: C { static x: Int = 1; } ";
-  for (const body of [
-    ";",
-    "{ field x: Int; }",
-    "{ static x: Int; }",
-    "{ method x() -> Int { 1 } }",
+test("only a universe may constrain a type, branch or applied family", () => {
+  const prefix = "type C { pub field x: Int; } ";
+  for (const declaration of [
+    "type A: C;",
+    "type A: C { pub static x: Int = 1; }",
+    "type A: C { pub field x: Int; }",
+    "type A: Type where A: C { pub static x: Int = 1; }",
+    "type A[T: Type] where A[T]: C;",
+    "type A { cases { case K: C; } }",
+    "type A { cases { case K[T] where K[T]: C; } }",
+    "type A: (Int -> Type);",
+    "type A: Int;",
+    "type A[T: Type]: T;",
+    "type Type; type A: Type;",
+    "type K { cases { case Left; } } type A: K.Left;",
+    "type Monoid[T: Type] { pub field unit: T; } type A: Monoid[A] { pub static unit = A {}; }",
   ]) {
-    rejects(prefix + "type A where A <: Parent, A: C " + body, "E_HEADER_MEMBER");
+    rejects(prefix + declaration, "E_TYPE_UNIVERSE");
   }
-  rejects(prefix + "type A <: Parent; type Need[T: C]; static x = Need[A];", "E_HEADER_BOUND");
-  rejects(prefix + "type Need[T <: C]; static x = Need[Parent];", "E_HEADER_BOUND");
-  accepts(prefix + "type A where A: C { static x: Int = 1; } A: C;");
-  accepts("type Ops { field f: Int -> Int; } type A where A: Ops { fn f(x: Int) { x } }");
-  rejects(
-    "type Ops { field f: Int -> Int; } type A: Ops { fn f(x: Int) -> Int; }",
-    "E_HEADER_MEMBER",
+  accepts(prefix + "type A: Type@<0> where A <: C { pub static named: C = C { x: 1 }; }");
+  accepts("type F[A: Type]: Type { cases { case K: Type; } }");
+  accepts(
+    "type Ops { pub field f: Int -> Int; } type A { pub fn f(x: Int) { x } pub static ops: Ops = Ops { f: f }; }",
   );
 });
 
-test("membership assertions check declared views without granting contracts", () => {
-  const needs = "type C {field x: Int;} type Rich <: C; ";
-  accepts(needs + "type A: Rich { static x: Int = 1; } A: C; A: Rich;");
-  rejects(needs + "type A {static x: Int = 1;} A: C;", "E_HEADER_MEMBERSHIP");
-  rejects(needs + "type A: C {fn x() -> Int {1}}", "E_HEADER_MEMBER");
-  const family = needs + "type F[T]: C {static x: Int = 1;} ";
-  accepts(family + "F[Int]: C;");
-  rejects(family + "F: C;", "E_HEADER_MEMBERSHIP");
-  for (const shadow of ["static Int = 1;", "import external.Int;"]) {
-    assert.equal(check(family + shadow + "F[Int]: C;").status, "unknown");
+test("an assertion checks the named value or universe without inventing an instance", () => {
+  const prefix =
+    "type C { pub field x: Int; } type Rich <: C; type A: Type@<0> { pub static x: Int = 1; pub static named: Rich = Rich { x: 1 }; } ";
+  accepts(prefix + "A: Type; A: Type@<0>; A.named: Rich; A.named: C;");
+  rejects(prefix + "A: C;", "E_HEADER_MEMBERSHIP");
+  rejects(prefix + "A: Type@<1>;", "E_HEADER_LEVEL");
+  rejects(prefix + "type D; A.named: D;", "E_HEADER_MEMBERSHIP");
+  rejects(prefix + "type F[T: Type]; F[Int]: C;", "E_HEADER_MEMBERSHIP");
+  rejects(prefix + "type F[T: Type]; F: Type;", "E_HEADER_MEMBERSHIP");
+  rejects(prefix + "type Outer { pub type F[T: Type]; } Outer.F[Int]: C;", "E_HEADER_MEMBERSHIP");
+  for (const source of [
+    "type F[T]; [T] F[T]: C;",
+    "type F[T]; static Int = 1; F[Int]: C;",
+    "type F[T]; import external.Int; F[Int]: C;",
+    "module m {type D; static A: D = D {}; A: D;}",
+  ])
+    assert.equal(check(prefix + source).status, "unknown", source);
+});
+
+test("value parameters keep their ordinary type and may project to a verified view", () => {
+  const prefix = "type Base; type Rich <: Base; type Other; type Need[m: Base]; ";
+  for (const clauses of ["m: Rich, m: Base", "m: Base, m: Rich"]) {
+    accepts(prefix + "type Pack[m] where " + clauses + " { field value: Need[m]; }");
   }
-  assert.equal(check(family + "[T] F[T]: C;").status, "unknown");
-  const nested = needs + "type Outer { pub type F[T]: C {static x: Int = 1;} } ";
-  accepts(nested + "Outer.F[Int]: C;");
-  rejects(nested + "Outer.F: C;", "E_HEADER_MEMBERSHIP");
-  assert.equal(check("type A; module m {type C; static A: C = C {}; A: C;}").status, "unknown");
-  assert.equal(check("type C; type D <: External; type A: D; A: C;").status, "unknown");
-  assert.equal(check("type@<u> C; type A: C@<0>; A: C@<1>;").status, "unknown");
+  accepts(prefix + "type Pack[m: Rich] { field value: Need[m]; }");
+  rejects(prefix + "static bad = Need[Rich];", "E_HEADER_BOUND");
+  rejects(prefix + "type Pack[m: Other] { field value: Need[m]; }", "E_HEADER_BOUND");
+  for (const clauses of ["m: Type, m: Base", "m: Base, m <: Rich", "m: Base, m: Other"]) {
+    rejects(prefix + "type Pack[m] where " + clauses + ";", "E_HEADER_BOUND");
+  }
+});
+
+test("named structure arguments preserve identity and instantiated signatures", () => {
+  const source = `type C; type R <: C; type Other; type Label[A: Type];
+    type Nat {
+      pub static additive: C = C {};
+      pub static multiplicative: R = R {};
+      pub static invalid: Other = Other {};
+    }
+    static named: R = Nat.multiplicative;
+    type Family[A: Type] { pub static label: Label[A] = Label[A] {}; }
+    type Need[m: C]; type Wanted[l: Label[Int]];
+    type Pair[m: C, T] where T <: Need[m]; `;
+  accepts(source + "named: C; static v = Need[named]; static w = Need[Nat.multiplicative];");
+  accepts(source + "Family[Int].label: Label[Int]; static v = Wanted[Family[Int].label];");
+  accepts(source + "static v = Pair[Nat.additive, Need[Nat.additive]];");
+  rejects(source + "static v = Pair[Nat.additive, Need[Nat.multiplicative]];", "E_HEADER_BOUND");
+  rejects(source + "static v = Need[Nat.invalid];", "E_HEADER_BOUND");
+  rejects(source + "static v = Need[Nat];", "E_HEADER_BOUND");
+  rejects(source + "static v = Wanted[Family[Str].label];", "E_HEADER_BOUND");
+  rejects(source + "Family[Str].label: Label[Int];", "E_HEADER_MEMBERSHIP");
+  assert.equal(check("type Rec[m: Type]; static a: Rec[a] = a; a: Rec[a];").status, "unknown");
 });
 
 test("reverse relations check existing storage and lower bounds remain local", () => {
@@ -224,8 +261,8 @@ test("fixed definitions supply views but disappear from independent requirements
   rejects(retroactive + "type Child <: Source { field size: Int; }", "E_MEMBER_FIXED");
   rejects(existing + "type View :> Source { field size: Str; }", "E_RELATION_INCOMPLETE");
   const shape = "type Shape { field x: Int; } type Fixed <: Shape { property x: Int = 1; } ";
-  accepts(shape + "type Child <: Fixed; type Item: Child;");
-  rejects(shape + "type Item: Shape { property x: Int = 1; }", "E_HEADER_MEMBER");
+  accepts(shape + "type Child <: Fixed; static item: Child = Child {};");
+  rejects(shape + "type Item: Shape { property x: Int = 1; }", "E_TYPE_UNIVERSE");
   accepts(
     "type Base { field A: Type@<0>; } type S: Type@<0> where S <: Base { property A: Type@<0> = Int; }",
   );
@@ -248,7 +285,7 @@ test("specialized signatures respect local binders and all declared views", () =
 
 test("case and type specializations keep the type and visibility of a public field", () => {
   const family = "type X[A] { pub field v: A; cases { case L; case R[B] { pub field tag: B; } } } ";
-  accepts(family + "type Item: X[Int].L { pub static v: Int = 1; }");
+  rejects(family + "type Item: X[Int].L { pub static v: Int = 1; }", "E_TYPE_UNIVERSE");
   assert.equal(check(family + "type View :> X[Int].L;").status, "unknown");
   accepts(
     family + 'type S <: X[Int].R[Str] { pub property v: Int = 1; pub property tag: Str = "r"; }',
@@ -264,35 +301,27 @@ test("case and type specializations keep the type and visibility of a public fie
   }
 });
 
-test("multiple contracts check the same definition and allow defaults", () => {
-  const prefix = 'type C {field x: Int;} type D {field x: Int; field y: Str = "";} ';
-  accepts(prefix + "type A: C where A: D { static x: Int = 1; }");
-  rejects(prefix + "type A: C where A: D { static x = 1; static x = 1; }", "E_HEADER_DUPLICATE");
+test("independent named values can share implementations but cannot redefine a name", () => {
+  const prefix = "type C { pub field x: Int; } type D { pub field x: Int; } ";
+  accepts(
+    prefix +
+      "type A { pub static a: C = C { x: 1 }; pub static b: D = D { x: a.x }; } A.a: C; A.b: D;",
+  );
+  rejects(prefix + "type A { static x = 1; static x = 1; }", "E_HEADER_DUPLICATE");
   rejects("type P; type P;", "E_HEADER_DUPLICATE");
   rejects("type P[T,T];", "E_HEADER_DUPLICATE");
 });
 
-test("multiple memberships agree on a common view independently of clause order", () => {
-  const base = "type Label { pub field n: Int = 0; } ";
-  const one = "type One <: Label { pub field n: Int = 1; } ";
-  for (const clauses of ["X: Label, X: One", "X: One, X: Label"]) {
-    const head = base + one + "type X where " + clauses;
-    rejects(head + ";", "E_PATH_COHERENCE");
-    accepts(head + " { pub static n: Int = 7; }");
-    accepts(head.replace("= 1;", "= (0);") + ";");
-    accepts(head.replace(" <: Label", "") + ";");
-    assert.equal(check(head.replace("= 1;", "= f();") + ";").status, "unknown");
-    assert.equal(check("type Int; " + head + ";").status, "unknown");
+test("even compatible, repeated or sibling structure judgments are rejected independently", () => {
+  const root = "type K { cases { case Left; case Right; } } type C; type D <: C; ";
+  for (const clauses of ["X: K.Left, X: K.Right", "X: D, X: C", "X: C, X: D", "X: C, X: C"]) {
+    const { status, diagnostics } = check(root + "type X where " + clauses + ";");
+    assert.equal(status, "rejected");
+    assert.deepEqual(
+      diagnostics.map((d) => d.code),
+      ["E_TYPE_UNIVERSE", "E_TYPE_UNIVERSE"],
+    );
   }
-  accepts(base + one + "type X: One; X: Label;");
-  rejects(base + one + "type Zero <: Label; type X where X: One, X: Zero;", "E_PATH_COHERENCE");
-});
-
-test("a type item cannot select two sibling branches of one root", () => {
-  const root = "type K { cases { case Left; case Right; } } ";
-  rejects(root + "type X where X: K.Left, X: K.Right;", "E_PATH_COHERENCE");
-  accepts(root + "type X where X: K.Left, X: K.Left;");
-  accepts(root + "type J { cases { case Right; } } type X where X: K.Left, X: J.Right;");
 });
 
 test("level arguments constrain the same declaration or parameter", () => {
@@ -318,10 +347,10 @@ test("local declarations shadow outer names and incomplete evidence is reported"
   for (const source of [
     "type A where A: External;",
     "type P; type F[T <: P]; type A <: External; static a = F[A];",
-    "type C {field x:Int;} type A: C {static x: External = x;}",
+    "static U = Type@<0>; type A: U;",
     "type A where A: (B <: C);",
     "type P; type F[T <: P]; static a = F[_];",
-    "type Any {cases { case X; }} type A: Any;",
+    "static Type = External; type A: Type;",
   ]) {
     const { status, diagnostics } = check(source);
     assert.equal(status, "unknown", source);
@@ -332,23 +361,39 @@ test("local declarations shadow outer names and incomplete evidence is reported"
   }
 });
 
-test("interpretation targets are checked after parsing, once per type or case", () => {
+test("interpretations infer direct projections and check explicit signatures by position", () => {
   accepts(`type Choice {
-    cases { case Left { as Type@<0> = Int; } }
-    as Type@<0> = Int;
-    as (Int -> Int) = x => x;
+    cases { case Left { as type: Type@<0> = Int; } }
+    pub field carrier: Type@<0>;
+    pub field op: (carrier, carrier) -> carrier;
+    as type = self.carrier;
+    as fn = self.op;
   }`);
+  accepts("type T[A: Type] { as type = A; as fn: A -> A = a => a; }");
+  accepts("type T { as type = Int; method id(x: Int) -> Int = x; as fn = self.id; }");
+  accepts("type T { as type = Int -> Int; }");
   for (const source of [
-    "type T { as Int = 42; }",
-    "type Number; type T { as Number = Number {}; }",
-    "type T[A: Type] { field value: A; as A = self.value; }",
-    "type T[Type: Type@<0>] { field x: Type; as Type = self.x; }",
-  ]) {
+    "type T { as type: Int = 42; }",
+    "type T { as type = 42; }",
+    "type T { as fn: Type = Int; }",
+    "type T { as type: Int -> Int = x => x; }",
+    "type T { field x: Int; as type = self.x; }",
+    "type T { field x: Type; as fn = self.x; }",
+    "type T { field x: Int -> Int; as type = self.x; }",
+    "type Number; type T { as type: Number = Number {}; }",
+    "type T[A: Type] { field value: A; as type: A = self.value; }",
+    "type T[Type: Type@<0>] { field x: Type; as type: Type = self.x; }",
+  ])
     rejects(source, "E_AS_TARGET");
-  }
+  for (const source of [
+    "type Wrong { as type: Type@<0> = 42; }",
+    "type Wrong { as fn: Int -> Int = Int; }",
+    "type Wrong { field op: Int -> Int; as type: Type = self.op; }",
+  ])
+    rejects(source, "E_AS_BODY");
   for (const [first, second] of [
-    ["as Type = Int;", "as Type@<1> = Type@<0>;"],
-    ["as (Int -> Int) = n => n;", "as Str -> Str = s => s;"],
+    ["as type = Int;", "as type: Type@<1> = Type@<0>;"],
+    ["as fn: Int -> Int = n => n;", "as fn: Str -> Str = s => s;"],
   ]) {
     const source = `type T { ${first} ${second} }`;
     const issue = rejects(source, "E_AS_AMBIGUOUS");
@@ -356,10 +401,11 @@ test("interpretation targets are checked after parsing, once per type or case", 
   }
 });
 
-test("unresolved interpretation targets need elaboration, never syntax-based rejection", () => {
+test("unresolved results still reserve their position", () => {
   for (const source of [
-    "static Endo = Int -> Int; type T { as Endo = n => n; }",
-    "type T { field Domain: Type; as self.Domain = 0; }",
+    "static Endo = Int -> Int; type T { as fn: Endo = n => n; }",
+    "type T { field Domain: Type; as type: self.Domain = 0; }",
+    "type T { as fn = x => x; }",
   ]) {
     const result = check(source);
     assert.equal(result.status, "unknown");
@@ -368,4 +414,10 @@ test("unresolved interpretation targets need elaboration, never syntax-based rej
       ["E_HEADER_UNKNOWN"],
     );
   }
+  const result = check("type T { as fn = missing; as fn: Int -> Int = n => n; }");
+  assert.equal(result.status, "rejected");
+  assert.deepEqual(
+    result.diagnostics.map((issue) => issue.code),
+    ["E_HEADER_UNKNOWN", "E_AS_AMBIGUOUS"],
+  );
 });

@@ -1,5 +1,1 @@
-rules = ["S-member-lookup", "S-type-item-membership", "S-static-no-inheritance"]
-
-[[binding]]
-name = "answer"
-type = "Int"
+rules = ["S-member-lookup", "S-principal-type", "S-static-no-inheritance"]

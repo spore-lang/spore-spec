@@ -1,1 +1,1 @@
-type Mapper { as (Int -> Int) = (n => n + 1); }
+type Mapper { as fn: (Int -> Int) = (n => n + 1); }

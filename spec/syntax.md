@@ -129,7 +129,7 @@ static example = """"
 
 `type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
-`type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: B` 表示类型项归属，`type A <: C` 表示子类型，`type A :> D` 表示超类型。多条判断写作 `type A where A: B, A <: C, A :> D { ... }`。分支也可以写 `case K where K: Kind, K <: Base;`。详见 [G-relations](#g-relations)。
+`type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: Type@<u>` 约束宇宙，`type A <: C` 表示子类型，`type A :> D` 表示超类型。多条判断写作 `type A where A: Type, A <: C, A :> D { ... }`。分支也可以写 `case K where K: Type, K <: Base;`。详见 [G-relations](#g-relations)。
 
 每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。普通类型没有 cases 时是记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
 
@@ -145,9 +145,9 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 ## G-membership
 
-独立归属判断写作 `F: C;`。左侧引用既有项，右侧使用 HeaderExpr，末尾分号必需。可在前面绑定层级和项参数，例如 `@<u>[A: Type@<u>] F[A]: C[A];`。参数只在该判断内有效。文法拒绝 `F: C { ... };`，包括空正文。
+独立归属判断写作 `F: C;`。左侧引用既有项，右侧使用 HeaderExpr，末尾分号必需。可在前面绑定层级和项参数，例如 `@<u>[A: Type@<u>] F[A].view: C[A];`。参数只在该判断内有效。文法拒绝 `F: C { ... };`，包括空正文。
 
-在定义处声明契约时写 `type F: C { ... }`，定义具名结构值可写 `static view: C = C { ... };`。独立判断的核验见 [S-membership-completion](semantics.md#s-membership-completion)。
+具名结构值写作 `static view: C = C { ... };`。独立判断 `F.view: C;` 的核验见 [S-membership-assertion](semantics.md#s-membership-assertion)。
 
 ## G-axiom
 
@@ -179,7 +179,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 ## G-relations
 
-`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:`／`<:`／`:>` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A: B, A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A: B, A <: C {}`。
+`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:`／`<:`／`:>` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
 
 主语是名字引用，可带层级实参与一组隐式实参。`where` 引用已有绑定，主语的归属和作用域见 [S-where](semantics.md#s-where)。下例中 `T` 是参数，`Box[T]` 是当前定义的类型项。
 
@@ -188,15 +188,14 @@ type@<u> Box[T]: Type@<u>
 where
     T: Type@<u>,
     T <: Comparable,
-    Box[T]: Named,
     Box[T] <: Container[T],
 {
-    pub static name: Str = "Box";
+    pub static label: Named = Named { name: "Box" };
     pub field value: T;
 }
 ```
 
-简写和列表条目的目标都使用 `HeaderTargetExpr`。顶层的 `<:` 和 `:>` 只能引入一次判断，关系命题作为目标时需加括号，如 `type A: (B <: C);`。文法拒绝 `type A: B <: C;`、`type A: B, C;` 和 `type A where A: B, <: C;`。结果块 `{ A <: B }` 中仍可直接写关系表达式。原始 CST 保留每条判断的主语和书写方向。
+简写和列表条目的目标都使用 `HeaderTargetExpr`。顶层的 `<:` 和 `:>` 只能引入一次判断，关系命题作为目标时需加括号，如 `type F[p] where p: (B <: C);`。文法能识别 `type A: B;`，当 B 是普通结构类型时，[宇宙约束](semantics.md#s-type-item-membership)会静态拒绝。文法拒绝 `type A: B <: C;`、`type A: B, C;` 和 `type A where A: B, <: C;`。结果块 `{ A <: B }` 中仍可直接写关系表达式。原始 CST 保留每条判断的主语和书写方向。
 
 `impl` 是普通名字。`impl A <: B;` 不再是声明。`<:`／`:>` 在参数约束和关系命题中保持原义。定义头关系受 [S-relation-completeness](semantics.md#s-relation-completeness)、[S-path-coherence](semantics.md#s-path-coherence) 与 [S-variance](semantics.md#s-variance) 约束。
 
@@ -328,11 +327,24 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块和 `cases` 列表均不接受该声明。
+在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。`as` 后必须出现小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
 
-声明中的 T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。CST 用 `AsDecl` 保留目标及 `Initializer`。
+```spore
+type Step {
+    pub field carrier: Type@<0>;
+    pub field next: carrier -> carrier;
+    as type = self.carrier;
+    as fn = self.next;
+}
+type Increment {
+    as type: Type@<0> = Int;
+    as fn: Int -> Int = x => x + 1;
+}
+```
 
-`as` 是硬关键字。表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。目标类别、同类声明的唯一性和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查，例如 `as Int = 42;` 能通过文法识别，静态检查会拒绝这个目标。
+T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = self.f;` 与 `as fn: A -> B = self.f;` 的结构相同。CST 的 `AsDecl` 保留位置关键字、可选的 `ValueSignature` 和 `Initializer`。`as Type@<0> = self.carrier;` 与 `as (A -> B) = self.f;` 在语法阶段拒绝。
+
+表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。位置唯一性、结果类型和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查。例如 `as type: Int = 42;` 能通过文法识别，静态检查会拒绝该注解。
 
 ### G-default-match
 

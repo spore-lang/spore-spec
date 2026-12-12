@@ -77,12 +77,11 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | 写法 | 含义 |
 | --- | --- |
 | `x: A` | 项 x 具有类型 A；A 本身须有宇宙归属 |
-| `type T: C { static member: A = value; }` | 类型项 T 属于 C，自身 static 提供 C 的 field 值 |
-| `type A where A: B, A <: C { ... }` | A 自身属于 B，A 的实例可按 C 使用 |
-| `type A: Type@<1> where A: B { ... }` | 显式检查 A 的宇宙层级和结构归属 |
-| `type F[T] where T <: Base, F[T]: C { ... }` | T 的上界限制实参，F[T] 的归属由定义满足 |
-| `type F[A]: C` | 每个应用后的类型项 F[A] 属于 C |
-| `F: C;` | 检查既有项 F 可按 C 使用 |
+| `type T: Type@<u> { ... }` | 约束类型项 T 的宇宙，省略时推断层级 |
+| `type A where A: Type, A <: C { ... }` | 检查 A 的宇宙和实例到 C 的子类型关系 |
+| `type F[T] where T <: Base, F[T]: Type { ... }` | 约束 T 的上界及应用后 F[T] 的宇宙 |
+| `type F { pub static view: C = C { ... }; }` | F 提供一个具名结构值 `F.view` |
+| `F.view: C;` | 检查既有项的类型，不增加成员 |
 | `type Child <: Parent { ... }` / `type Parent :> Child { ... }` | 定义时声明的同向关系，由 coercion 展开 |
 | `type Box[+A: Type]` / `type Sink[-A: Type]` | 声明端显式协变／逆变参数；不标 `+`／`-` 默认不变 |
 | `[T <: Base]` / `[T :> Base]` | 类型参数的上界／下界，不登记全局关系 |
@@ -95,16 +94,16 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 
 `type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型继承父契约，只有未特化的 field 进入新布局。超类型子句可以使用既有派生成员，不能补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 
-`type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
+`type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。类型项与分支的 `:` 只约束宇宙。`type Nat: Monoid[Nat]` 会被拒绝。见 [G-relations](syntax.md#g-relations)。
 
 每个类型或分支最多声明一条[类型解释和一条函数解释](semantics.md#s-interpretation)。只在需要类型或直接调用时隐式展开一步。普通值传递保留原项，传递函数值用具名成员。
 
 | 声明 | 用法 | 展开 |
 | --- | --- | --- |
-| `as Type@<0> = self.target;` | `x: s`、`List[s]` | `x: s.target`、`List[s.target]` |
-| `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
+| `as type = self.target;` | `x: s`、`List[s]` | `x: s.target`、`List[s.target]` |
+| `as fn = self.apply;` | `s(x)` | `s.apply(x)` |
 
-整个族可通过自身的具名结构值提供接口，例如 `Option.monad`。逐实例化的契约在 `type F[A]: C` 的定义处核验。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
+可选的结果注解写在冒号后，例如 `as type: Type@<0> = self.target;`、`as fn: A -> B = self.apply;`。省略时须能在声明处推断。`Nat.additive` 与 `Nat.multiplicative` 是两个具名值，调用者明确选择其中之一。族级值如 `Option.monad`，依赖类型参数的值如 `F[Int].applied`。子类型不继承父类型的 static。
 
 普通类型进入归纳家族须指向具体分支；归纳根之间核验完整覆盖。索引分支目前保留 `case Nil <: Vec[A, zero];` 的定义头子句，其最终展开仍在设计中。coercion 的一致性与成员义务见 [S-relation-completeness](semantics.md#s-relation-completeness)。
 

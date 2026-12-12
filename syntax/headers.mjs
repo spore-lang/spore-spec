@@ -110,7 +110,7 @@ function readMembers(owner, body, reject) {
     if (owner.values.has(name)) {
       reject(item, "E_HEADER_DUPLICATE", `duplicate definition of ${owner.name}.${name}`);
     } else {
-      owner.values.set(name, type);
+      owner.values.set(name, { name, type, instances: new WeakMap() });
     }
   }
   for (const part of body?.children ?? []) {
@@ -149,7 +149,6 @@ function symbol(name) {
     name,
     parents: new Set(),
     views: new Set(),
-    contracts: new Set(),
     lowers: new Set(),
     members: new Map(),
     values: new Map(),
@@ -166,6 +165,24 @@ function collect(root, reject) {
       const scope = new Map(env);
       const items = members(node);
       const local = new Map();
+      for (const item of items) {
+        // An ordinary binding may hide the universe or another outer type.
+        const binding = child(item, "NamedBinding");
+        const binder =
+          child(binding, "ValueBinder") ?? child(item, "NameBinder") ?? child(item, "ValueBinder");
+        const name =
+          child(binder, "ident")?.text ?? child(item, "ScopePath")?.children.at(-1)?.text;
+        if (name) {
+          const tail = child(binding, "BindingTail_annotated");
+          // An explicit nominal signature supplies evidence for a value
+          // argument. Keep its identity distinct from the annotated type.
+          const value =
+            item.kind === "StaticDecl" && child(tail, "Initializer")
+              ? { name, type: tail.children[1], instances: new WeakMap() }
+              : undefined;
+          scope.set(name, value ? { value, scope } : undefined);
+        }
+      }
       for (const item of items) {
         if (item.kind !== "TypeDecl" && item.kind !== "CaseDecl") continue;
         const header = signature(item);
@@ -324,21 +341,43 @@ function selectNested(owner, name) {
   return instance;
 }
 
-function resolve(expr, env, onApplication) {
+// Cache per declaration and instantiated container, never by the result type.
+// The sentinel also stops recursion through a self-referential signature.
+function declaredValue(binding, env, prefix = "") {
+  if (!binding?.type || !env) return;
+  if (binding.instances.has(env)) return binding.instances.get(env);
+  binding.instances.set(env, undefined);
+  const valueType = resolve(binding.type, env);
+  if (!valueType || valueType.valueType) return;
+  const value = { ...symbol(prefix + binding.name), valueType };
+  binding.instances.set(env, value);
+  return value;
+}
+
+function resolve(expr, env, onApplication, allowValue = false) {
   const node = ungroup(expr);
-  if (!["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind)) return env.get(nameOf(node));
-  const [head, ...trailers] = node.children;
+  const path = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind);
+  const [head, ...trailers] = path ? node.children : [node];
   let type = env.get(nameOf(head));
+  if (type?.value) {
+    if (allowValue && !path) return declaredValue(type.value, type.scope);
+    return;
+  }
+  if (!path) return type;
   let levels = levelArgs(head);
   for (const trailer of trailers) {
     if (trailer.kind === "StructuralTrailer_member") {
       const selector = child(trailer, "MemberSelector_named") ?? trailer;
-      type = selectNested(type, child(selector, "ident")?.text);
+      const name = child(selector, "ident")?.text;
       levels = levelArgs(selector);
+      if (allowValue && trailer === trailers.at(-1) && !levels.length && type?.values.has(name)) {
+        return declaredValue(type.values.get(name), type.env, type.name + ".");
+      }
+      type = selectNested(type, name);
     } else if (trailer.kind === "StructuralTrailer_generic") {
       if (!type?.node || type.origin) return;
       const args = argumentsOf(trailer);
-      const actuals = args.map((arg) => resolve(arg, env));
+      const actuals = args.map((arg) => resolve(arg, env, undefined, true));
       const instance = apply(type, actuals);
       onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer });
       type = instance;
@@ -418,7 +457,11 @@ function subtype(actual, target) {
 function satisfies(actual, op, target) {
   if (op === "<:") return subtype(actual, target);
   if (op === ":>") return subtype(target, actual);
-  return [...actual.contracts].some((contract) => subtype(substitute(actual, contract), target));
+  return !!actual.valueType && subtype(actual.valueType, target);
+}
+
+function isUniverse(node, env) {
+  return nameOf(node) === "Type" && !env.has("Type");
 }
 
 function checkUniverse(owner, source, judgment, report) {
@@ -467,12 +510,20 @@ function link(types, report) {
       const { subject, op, target, clause } = judgment;
       const parameter = subject !== owner.name;
       const source = parameter ? owner.env.get(subject) : owner;
-      if (op === ":" && nameOf(target) === "Type" && !owner.env.has("Type")) {
+      if (op === ":" && isUniverse(target, owner.env)) {
         checkUniverse(owner, source, judgment, report);
         if (parameter) owner.bounds.push({ ...judgment, universe: true });
         continue;
       }
       const dest = resolve(target, owner.env);
+      if (!parameter && op === ":" && (dest || ungroup(target).kind === "FunctionType")) {
+        report(
+          target,
+          "E_TYPE_UNIVERSE",
+          `${owner.name} requires a universe, use a named static value for a structure`,
+        );
+        continue;
+      }
       if (!dest) {
         source.incomplete = true;
         report(
@@ -483,13 +534,31 @@ function link(types, report) {
         continue;
       }
       if (parameter) owner.bounds.push({ ...judgment, dest });
-      if (op === ":") {
-        if (source.contracts.has(dest)) continue;
-        source.contracts.add(dest);
-      } else if (op === "<:") source.parents.add(dest);
+      if (op === ":") continue;
+      if (op === "<:") source.parents.add(dest);
       else if (parameter) source.lowers.add(dest);
       else if (canLinkView(owner, dest)) dest.views.add(owner);
       if (!parameter) obligations.push({ owner, dest, op, clause });
+    }
+  }
+  // Choose a parameter's declared type only after all subtype edges exist.
+  // The other judgments must be consequences, regardless of clause order.
+  for (const owner of types) {
+    for (const name of owner.formals) {
+      const bounds = owner.bounds.filter((bound) => bound.subject === name);
+      const terms = bounds.filter((bound) => bound.op === ":" && !bound.universe);
+      if (!terms.length) continue;
+      const principal = terms.find(({ dest }) => terms.every((bound) => subtype(dest, bound.dest)));
+      if (!principal || terms.length !== bounds.length) {
+        const uncertain = terms.some(({ dest }) => dest.incomplete || dest.parameter);
+        report(
+          terms[0].clause,
+          uncertain ? "E_HEADER_UNKNOWN" : "E_HEADER_BOUND",
+          `expected one principal type for ${name}`,
+        );
+      } else {
+        owner.env.get(name).valueType = principal.dest;
+      }
     }
   }
   return obligations;
@@ -599,134 +668,36 @@ function checkRelation({ owner, dest, op, clause }, report) {
   }
 }
 
-// A suffix, a shadowed Int or an operator needs actual elaboration.
-function integerDefault(field) {
-  const value = ungroup(child(field.declaration, "Initializer")?.children.at(-1));
-  if (value?.kind !== "numberLiteral" || !/^[0-9]+$/u.test(value.text)) return;
-  const type = resolve(field.type, field.env);
-  if (type?.name === "Int" && !type.node && !type.parameter) return BigInt(value.text);
-}
-
-// Compare paths to the same instantiated view. Unrelated contracts can
-// supply different defaults for a field with the same spelling.
-function checkMembershipPaths(owner, report) {
-  if (owner.contracts.size < 2) return;
-  const branches = new Map();
-  const projections = new Map();
-  for (const contract of owner.contracts) {
-    const fields = instanceMembers(contract);
-    for (const view of ancestors(contract)) {
-      if (view.container) {
-        const branch = view.origin ?? view;
-        const prior = branches.get(view.container);
-        if (prior && prior !== branch) {
-          report(
-            owner.node,
-            "E_PATH_COHERENCE",
-            `${owner.name} cannot belong to both ${prior.name} and ${branch.name}`,
-          );
-          return;
-        }
-        branches.set(view.container, branch);
-      }
-      if (!projections.has(view)) projections.set(view, []);
-      projections.get(view).push(fields);
-    }
-  }
-  for (const [view, paths] of projections) {
-    if (paths.length < 2) continue;
-    for (const [name, required] of view.members) {
-      if (required.fixed) continue;
-      const fields = paths.map((path) => path.get(name));
-      if (fields.some((field) => !field)) continue; // Diagnosed by the relation check.
-      const [first] = fields;
-      if (
-        fields.every((field) => field.declaration === first.declaration && field.env === first.env)
-      )
-        continue;
-      if (owner.values.has(name) && fields.every((field) => !field.fixed)) continue;
-      const values = new Set(fields.map(integerDefault));
-      const unresolved = values.delete(undefined);
-      const path = `${owner.name} as ${view.name}.${name}`;
-      if (values.size > 1)
-        report(owner.node, "E_PATH_COHERENCE", `conflicting defaults for ${path}`);
-      else if (unresolved)
-        report(owner.node, "E_HEADER_UNKNOWN", `${path} needs a coherence proof`);
-    }
-  }
-}
-
-function checkMembership({ owner, dest, clause }, report) {
-  if (dest.inductive || !dest.node) {
-    report(clause, "E_HEADER_UNKNOWN", `membership in ${dest.name} needs additional evidence`);
-    return;
-  }
-  for (const [name, field] of instanceMembers(dest)) {
-    if (field.fixed) continue;
-    if (!owner.values.has(name)) {
-      if (!field.optional)
-        report(
-          clause,
-          "E_HEADER_MEMBER",
-          `${owner.name} must define static or fn ${name} for ${dest.name}`,
-        );
-      continue;
-    }
-    const provided = owner.values.get(name);
-    const expected = resolve(field.type, field.env);
-    if (provided?.kind === "FnDecl") {
-      if (expected && !expected.parameter) {
-        report(
-          provided,
-          "E_HEADER_MEMBER",
-          `${owner.name}.${name} requires ${expected.name}, found a function`,
-        );
-      }
-      continue;
-    }
-    const actual = provided && resolve(provided, owner.env);
-    if (provided && expected && !actual && nameOf(provided)) {
-      report(provided, "E_HEADER_UNKNOWN", `cannot resolve the type of ${owner.name}.${name}`);
-    }
-    if (expected && actual && !subtype(actual, expected)) {
-      report(
-        provided,
-        "E_HEADER_MEMBER",
-        `${owner.name}.${name} requires ${expected.name}, found ${actual.name}`,
-      );
-    }
-  }
-}
-
-// Check nominal assertions against already linked declarations. A shadowing
-// value, an import or a quantified subject needs ordinary expression elaboration.
+// An assertion can check an existing type or a named structure. It never
+// turns a type into a value of a record just because member names line up.
 function checkAssertion({ declaration, env }, report) {
   const clause = child(declaration, "MembershipHead");
   const [subject, , target] = clause.children;
-  if (child(declaration, "GenericParams") || child(declaration, "LevelParams")) {
-    report(clause, "E_HEADER_UNKNOWN", "quantified membership assertion requires elaboration");
-    return;
-  }
-  const checkApplication = (use) => checkUse(use, report);
-  const actual = resolve(subject, env, checkApplication);
-  const dest = resolve(target, env, checkApplication);
-  if (!actual?.node || !dest?.node) {
+  const unknown = () =>
     report(clause, "E_HEADER_UNKNOWN", "membership assertion requires elaboration");
+  if (child(declaration, "GenericParams") || child(declaration, "LevelParams")) return unknown();
+  const checkApplication = (use) => checkUse(use, report);
+  const actual = resolve(subject, env, checkApplication, true);
+  if (!actual) return unknown();
+  if (isUniverse(target, env)) {
+    if (actual.valueType) return unknown();
+    const args = levelArgs(ungroup(target));
+    if (actual.formals?.length && !actual.origin) {
+      report(clause, "E_HEADER_MEMBERSHIP", "expected an applied type");
+    } else if (args.length) {
+      const level = simpleLevel(args[0]);
+      if (args.length !== 1 || level === undefined || actual.level === undefined) return unknown();
+      if (level !== actual.level) report(target, "E_HEADER_LEVEL", "universe level mismatch");
+    }
     return;
   }
-  for (const type of [actual, dest, ...actual.contracts]) {
-    const unresolved = [...ancestors(type)].some((ancestor) => {
-      const declared = ancestor.origin ?? ancestor;
-      return declared.incomplete || declared.levels?.length;
-    });
-    if (unresolved) {
-      report(clause, "E_HEADER_UNKNOWN", "membership depends on unresolved types or levels");
-      return;
-    }
+  const dest = resolve(target, env, checkApplication);
+  if (!dest) return unknown();
+  if (actual.valueType) {
+    if (subtype(actual.valueType, dest)) return;
+    if ([...ancestors(actual.valueType)].some((type) => type.incomplete)) return unknown();
   }
-  if ((actual.formals?.length && !actual.origin) || !satisfies(actual, ":", dest)) {
-    report(clause, "E_HEADER_MEMBERSHIP", "membership is not established by the declaration");
-  }
+  report(clause, "E_HEADER_MEMBERSHIP", "membership is not established by the declaration");
 }
 
 function checkUse({ owner, instance, args, actuals, levels, node }, report) {
@@ -745,6 +716,10 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     if (!actual || !instance || (actual.localParameter && !universe)) {
       report(arg, "E_HEADER_UNKNOWN", `cannot resolve arguments for ${owner.name}`);
     } else if (universe) {
+      if (actual.valueType) {
+        report(arg, "E_HEADER_UNKNOWN", "a value in type position may require interpretation");
+        continue;
+      }
       const required = owner.env.get(subject).level;
       if (required === undefined) continue;
       const slot = owner.levels.indexOf(required);
@@ -799,18 +774,58 @@ function delegationTarget(owner, expression) {
 }
 
 function checkInterpretations(owner, report) {
-  function classify(target) {
-    const node = ungroup(target);
-    if (node.kind === "FunctionType") return node.kind;
+  function classifyType(expression) {
+    const node = ungroup(expression);
+    if (node.kind === "FunctionType" || node.kind === "MethodDecl") return "FunctionType";
     const name = nameOf(node);
-    if (!owner.values.has(name) && !owner.members.has(name)) {
-      if (name === "Type" && !owner.env.has(name) && !owner.nested.has(name)) return "Universe";
-      // A nominal type or a rigid parameter cannot reduce to either target.
-      if (owner.nested.has(name) || resolve(node, owner.env)) return "Other";
-    }
-    report(target, "E_HEADER_UNKNOWN", "interpretation target requires elaboration");
+    if (owner.values.has(name) || owner.members.has(name)) return;
+    if (owner.nested.has(name)) return "Other";
+    if (isUniverse(node, owner.env)) return "Universe";
+    if (resolve(node, owner.env)) return "Other";
   }
-  indexInterpretations(owner.node, classify, report);
+
+  function infer(expression) {
+    const node = ungroup(expression);
+    const [receiver, member, ...rest] = node.children ?? [];
+    if (
+      member?.kind === "StructuralTrailer_member" &&
+      !rest.length &&
+      ungroup(receiver).text === "self"
+    ) {
+      const field = owner.members.get(child(member, "ident")?.text);
+      if (field) return classifyType(field.type);
+    }
+    if (node.kind === "numberLiteral" || node.kind === "stringLiteral") return "Other";
+    if (node.kind === "FunctionType") return "Universe";
+    const name = nameOf(node);
+    if (owner.values.has(name) || owner.members.has(name)) return;
+    if (isUniverse(node, owner.env)) return "Universe";
+    const decl = owner.nested.get(name) ?? resolve(node, owner.env);
+    if (decl?.parameter) {
+      const bound = owner.bounds.find((constraint) => constraint.subject === name);
+      if (bound?.universe || (bound && bound.op !== ":")) return "Universe";
+      if (decl.valueType) return "Other";
+    } else if (decl && (!decl.formals?.length || decl.origin)) return "Universe";
+  }
+
+  indexInterpretations(
+    owner.node,
+    (target, expression) => {
+      const inferred = infer(expression);
+      const kind = target ? classifyType(target) : inferred;
+      if (target && kind && inferred && kind !== inferred && kind !== "Other") {
+        report(expression, "E_AS_BODY", "body does not match the annotated result category");
+      }
+      if (!kind)
+        report(
+          target ?? expression,
+          "E_HEADER_UNKNOWN",
+          "interpretation result requires elaboration",
+        );
+      return kind;
+    },
+    report,
+  );
 }
 
 function checkDefaultMatches(types, report) {
@@ -848,17 +863,11 @@ export function checkHeaders(root) {
   const obligations = link(types, report);
   for (const owner of types) {
     checkFixedMembers(owner, report);
-    checkMembershipPaths(owner, report);
     checkFieldLevels(owner, report);
     checkInterpretations(owner, report);
   }
   checkDefaultMatches(types, report);
-  for (const obligation of obligations) {
-    if (obligation.op !== ":") checkRelation(obligation, report);
-  }
-  for (const obligation of obligations) {
-    if (obligation.op === ":") checkMembership(obligation, report);
-  }
+  for (const obligation of obligations) checkRelation(obligation, report);
   for (const assertion of assertions) checkAssertion(assertion, report);
   for (const { node, env } of uses) resolve(node, env, (use) => checkUse(use, report));
   const failed = diagnostics.some((issue) => issue.code !== "E_HEADER_UNKNOWN");

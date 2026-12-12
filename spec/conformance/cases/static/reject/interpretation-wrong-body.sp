@@ -1,1 +1,1 @@
-type Wrong { as Type@<0> = 42; }
+type Wrong { as type: Type@<0> = 42; }

@@ -1,5 +1,4 @@
 type Operations { pub field keep: Int -> Int; }
-type Parent: Operations { pub fn keep(value: Int) -> Int { value } }
+type Parent { pub static operations: Operations = Operations { keep: x => x }; }
 type Child <: Parent;
-
-static wrong: Operations = Child;
+static wrong: Operations = Child.operations;

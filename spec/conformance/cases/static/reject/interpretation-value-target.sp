@@ -1,1 +1,1 @@
-type Counter { as Int = 42; }
+type Counter { as type: Int = 42; }

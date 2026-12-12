@@ -1,1 +1,6 @@
-type Named { field name: Str; } type Token: Named { pub static name: Str = "Token"; cases { case Word { field text: Str; } case End; } } static value: Named = Token;
+type Named { pub field name: Str; }
+type Token {
+    pub static label: Named = Named { name: "Token" };
+    cases { case Word { field text: Str; } case End; }
+}
+static value: Named = Token.label;

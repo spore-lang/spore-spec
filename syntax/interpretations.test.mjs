@@ -36,9 +36,11 @@ function checked(tree, ...targets) {
   const rules = [...occurrences(tree, "AsDecl")];
   assert.equal(rules.length, targets.length);
   for (const [index, rule] of rules.entries()) {
-    facts.set(rule.children[1], { denotes: targets[index] });
-    const [initializer] = occurrences(rule, "Initializer");
-    facts.set(initializer.children[1], { pure: true, total: true });
+    const annotation = rule.children.find((part) => part.kind === "ValueSignature");
+    const type = targets[index];
+    if (annotation) facts.set(annotation.children.at(-1), { denotes: type });
+    const initializer = rule.children.find((part) => part.kind === "Initializer");
+    facts.set(initializer.children[1], { type, pure: true, total: true });
   }
   return facts;
 }
@@ -49,14 +51,25 @@ function callees(tree) {
     .map((node) => node.children[0]);
 }
 
-test("as is a hard keyword and only declaration targets accept unrestricted expressions", () => {
-  const { tree, text } = example("syntax/accept/interpretation-declarations");
-  assert.deepEqual([...occurrences(tree, "AsDecl")].map(text), [
-    "as Type = Int;",
-    "as (Int -> Int) = x => x;",
-    "as Int = 0;",
-  ]);
-  assert.equal(parser.match("static as = 1;").accepted, false);
+test("each rule records its position separately from the optional signature", () => {
+  const { tree } = example("syntax/accept/interpretation-declarations");
+  assert.deepEqual(
+    [...occurrences(tree, "AsDecl")].map((rule) =>
+      rule.children.slice(1, -1).map((node) => node.kind),
+    ),
+    [
+      ["typeKw", "ValueSignature", "Initializer"],
+      ["typeKw", "Initializer"],
+      ["fnKw", "Initializer"],
+      ["fnKw", "ValueSignature", "Initializer"],
+    ],
+  );
+  for (const source of [
+    "static as = 1;",
+    "type T { as Type = Int; }",
+    "type T { as Int -> Int = f; }",
+  ])
+    assert.equal(parser.match(source).accepted, false, source);
   for (const use of ["s as T", "s as _", "s as A as B", "x => x as _", "(f as _)(x)"])
     assert.equal(parser.match("static result = " + use + ";").accepted, false, use);
 });
@@ -65,12 +78,12 @@ test("only the owner of a rule sees it, with aliases classified by normalized ty
   const { tree, owner, text } = example("static/accept/interpretation-alias");
   const facts = checked(tree, endo);
   const rule = interpretations(owner, facts).get("FunctionType");
-  assert.equal(text(rule.children[1]), "Endo");
+  assert.equal(text(rule.children[2].children[1]), "Endo");
   const [subject] = callees(tree);
   facts.set(subject, { type: owner, targets: new Map([[rule, endo]]) });
   assert.equal(lowerInterpretation(subject, "function", facts).binder, rule);
 
-  const nested = parse("type T { cases { case Left { as Type = Int; } } }");
+  const nested = parse("type T { cases { case Left { as type = Int; } } }");
   const [root] = occurrences(nested, "TypeDecl");
   const [branch] = occurrences(nested, "CaseDecl");
   const [carrier] = occurrences(branch, "AsDecl");
@@ -83,11 +96,15 @@ test("only the owner of a rule sees it, with aliases classified by normalized ty
 test("ordinary and abstract targets fail at declaration before any instantiation", () => {
   for (const [name, target] of [
     ["value-target", int],
+    ["type-function", endo],
+    ["function-universe", small],
+    ["inferred-value", int],
+    ["inferred-call", small],
     ["generic-target", { kind: "Parameter" }],
   ]) {
     const { tree, owner } = example("static/reject/interpretation-" + name);
     const [rule] = occurrences(tree, "AsDecl");
-    const written = rule.children[1];
+    const written = rule.children[2].children.at(-1);
     assert.throws(() => interpretations(owner, checked(tree, target)), {
       code: "E_AS_TARGET",
       start: written.start,
@@ -98,11 +115,13 @@ test("ordinary and abstract targets fail at declaration before any instantiation
 
 test("a second rule of either kind is ambiguous even without a use", () => {
   for (const [name, first, second] of [
+    ["inferred-ambiguous", endo, endo],
     ["universe", small, { kind: "Universe", level: 1 }],
     ["call", endo, { kind: "FunctionType", domain: "Str", result: "Str" }],
     ["target", endo, endo],
   ]) {
-    const { tree, owner } = example("static/reject/interpretation-ambiguous-" + name);
+    const fixture = name === "inferred-ambiguous" ? name : "ambiguous-" + name;
+    const { tree, owner } = example("static/reject/interpretation-" + fixture);
     const [, duplicate] = occurrences(tree, "AsDecl");
     assert.throws(() => interpretations(owner, checked(tree, first, second)), {
       code: "E_AS_AMBIGUOUS",
@@ -233,4 +252,21 @@ test("every body requires purity and totality even without an application", () =
       end: body.end,
     });
   }
+});
+
+test("neither position invents a missing result type or ignores an incompatible body", () => {
+  const ambiguous = example("static/reject/interpretation-inferred-unresolved");
+  assert.throws(() => interpretations(ambiguous.owner, checked(ambiguous.tree, undefined)), {
+    code: "E_AS_UNKNOWN",
+  });
+  const { tree, owner } = example("static/reject/interpretation-wrong-body");
+  const facts = checked(tree, small);
+  const [initializer] = occurrences(owner, "Initializer");
+  const body = initializer.children.at(-1);
+  facts.get(body).type = int;
+  assert.throws(() => interpretations(owner, facts), {
+    code: "E_AS_BODY",
+    start: body.start,
+    end: body.end,
+  });
 });

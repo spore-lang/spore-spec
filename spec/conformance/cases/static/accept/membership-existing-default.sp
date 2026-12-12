@@ -1,5 +1,5 @@
 type Base { pub field value: Int = 1; }
 type Rich <: Base { pub field extra: Bool; }
-type F: Rich { pub static extra: Bool = true; }
-F: Base;
-static retained: (F.value ~= 1) = refl(1);
+type F { pub static rich: Rich = Rich { extra: true }; }
+F.rich: Base;
+static retained: (F.rich.value ~= 1) = refl(1);

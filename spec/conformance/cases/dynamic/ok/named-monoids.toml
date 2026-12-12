@@ -1,0 +1,11 @@
+rules = ["S-principal-type", "S-interpretation", "S-member-lookup", "D-interpretation", "D-nat-match", "D-app", "D-record"]
+
+[[binding]]
+name = "product"
+type = "Nat"
+value = "Nat.Succ { previous: Nat.Succ { previous: Nat.Zero {} } }"
+
+[[binding]]
+name = "sum"
+type = "Nat"
+value = "Nat.Succ { previous: Nat.Succ { previous: Nat.Succ { previous: Nat.Zero {} } } }"

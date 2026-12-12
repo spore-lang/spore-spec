@@ -44,7 +44,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     headers = [
         (spec.sources[0], "rejected" if spec.stop == "static/reject" else "ok")
         for spec in specs
-        if spec.layer == "static" and "S-where" in spec.rules
+        if spec.layer == "static" and {"S-where", "S-type-item-membership"}.intersection(spec.rules)
     ]
     stdlib = stdlib_files(ROOT)
     sources = example_files(examples) if examples is not None else []

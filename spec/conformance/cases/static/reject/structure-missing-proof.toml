@@ -1,1 +1,1 @@
-rules = ["S-type-item-membership"]
+rules = ["S-definition-completeness", "S-bind"]

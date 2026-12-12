@@ -1,4 +1,4 @@
 type Left { pub field value: Int; }
 type Right { pub field value: Bool; }
-type F: Left { pub static value: Int = 1; }
-F: Right;
+type F { pub static left: Left = Left { value: 1 }; }
+F.left: Right;

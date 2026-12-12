@@ -1,4 +1,4 @@
-type Schema { as Type@<0> = Int; }
+type Schema { as type = Int; }
 static description = Schema {};
 static Target: Type@<0> = description;
 static answer: Target = 42;

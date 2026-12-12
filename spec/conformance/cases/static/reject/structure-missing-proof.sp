@@ -1,1 +1,2 @@
-type Proven { field value: Int; field zero: (value ~= 0); } type Item: Proven { static value: Int = 1; }
+type Proven { pub field value: Int; pub field zero: (value ~= 0); }
+type Item { pub static proof: Proven = Proven { value: 1 }; }
