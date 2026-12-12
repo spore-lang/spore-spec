@@ -69,6 +69,31 @@ def test_spec_check_rejects_invalid_shipped_module(tmp_path, monkeypatch) -> Non
     assert "os.sp" in result.output
 
 
+def test_spec_check_requires_docs_on_public_members_of_new_stdlib_modules(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(spec_cli, "ROOT", tmp_path)
+    monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
+    monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
+    stdlib = tmp_path / "spec/stdlib"
+    stdlib.mkdir(parents=True)
+    for name in ("builtin", "cubical", "os"):
+        (stdlib / f"{name}.sp").write_text(f"## The {name} module.\n", encoding="utf-8")
+    extra = stdlib / "extra.sp"
+    public_type = "## A record.\npub type T {\n"
+    field = "    pub field x: Int;\n}\n"
+    extra.write_text(public_type + field, encoding="utf-8")
+    result = runner.invoke(spec_app, ["check"])
+    assert result.exit_code == 1, result.output
+    assert "missing module docstring" in result.output
+    assert "pub field x" in result.output
+    extra.write_text(
+        "## Extra records.\n\n" + public_type + "    ## The value.\n" + field, encoding="utf-8"
+    )
+    accepted = runner.invoke(spec_app, ["check"])
+    assert accepted.exit_code == 0, accepted.output
+
+
 def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
     monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])

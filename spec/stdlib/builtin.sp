@@ -1,27 +1,46 @@
+## 默认预加载的基础类型、依赖归纳器和同一类型。程序中的 `a ~= b` 使用本模块的 `Id`。
+
+## 零元组的类型，唯一的值写作 `()`。
 pub static Unit: Type@<0> = (:);
 
+## 对单元值作依赖归纳，返回为 `()` 给定的基例。
 pub fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x) {
     at_unit
 }
 
+## 没有构造子的类型。对其证据作空匹配可以得到任意目标类型的项。
 pub type Empty { cases {} }
 
+## 从 `x: Empty` 消去到 `C(x)`，无需提供任何构造分支。
 pub fn@<v> Empty.inductor(C: Empty -> Type@<v>, x: Empty) -> C(x) {
     match x {}
 }
 
+## 把基础值与该值满足类型族 `P` 的证据保存在一起。
 pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
+    ## 取出精化记录的基础值，也是向基础类型投影时返回的值。
     pub field value: A;
+    ## 所存基础值的证据，类型为 `P(value)`。
     pub field valid: P(value);
 }
 
+## 保存左、右两种值之一。分支决定所携带值的类型。
 pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     cases {
-        pub case Left { pub field value: A; }
-        pub case Right { pub field value: B; }
+        ## 选择左分支，携带一个 A 的值。
+        pub case Left {
+            ## 取出左分支携带的 A 值。
+            pub field value: A;
+        }
+        ## 选择右分支，携带一个 B 的值。
+        pub case Right {
+            ## 取出右分支携带的 B 值。
+            pub field value: B;
+        }
     }
 }
 
+## 根据和类型的分支调用 `at_left` 或 `at_right`，将该分支携带的值传给它。
 pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
     C: Either[A, B] -> Type@<w>,
     at_left: (x: A) -> C(Either[A, B].Left { value: x }),
@@ -34,24 +53,40 @@ pub fn@<u, v, w> Either.inductor[A: Type@<u>, B: Type@<v>](
     }
 }
 
+## 具有真、假两个分支的类型。用作条件时，默认匹配 `Bool.True {}`。
 pub type Bool {
-    cases { pub case False; pub case True; }
+    cases {
+        ## 构造假的布尔值。
+        pub case False;
+        ## 构造真的布尔值，布尔条件在这一分支成功。
+        pub case True;
+    }
     match Bool.True {};
 }
+## `Bool.False {}` 的预加载值。
 pub static false: Bool = Bool.False {};
+## `Bool.True {}` 的预加载值。
 pub static true: Bool = Bool.True {};
 
+## 对 `false` 返回 `at_false`，对 `true` 返回 `at_true`。结果类型可依赖输入的布尔值。
 pub fn@<v> Bool.inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {
     match b { Bool.False {} => at_false, Bool.True {} => at_true }
 }
 
+## 由零和后继生成的自然数。
 pub type Nat {
     cases {
+        ## 自然数零，是自然数归纳的起点。
         pub case Zero;
-        pub case Succ { pub field previous: Nat; }
+        ## 从前驱构造下一个自然数。
+        pub case Succ {
+            ## 该后继的前驱，归纳步骤的假设建立在这个数上。
+            pub field previous: Nat;
+        }
     }
 }
 
+## 在零处返回 `zero`，在后继处把前驱及其归纳结果传给 `step`。
 pub fn@<v> Nat.inductor(
     C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
     step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
@@ -62,13 +97,22 @@ pub fn@<v> Nat.inductor(
     }
 }
 
+## 同一元素类型的有限列表。列表字面量构造此类型。
 pub type@<u> List[A: Type@<u>] {
     cases {
+        ## 构造没有元素的列表。
         pub case Empty;
-        pub case Item { pub field value: A; pub field rest: List[A]; }
+        ## 在已有列表的开头添加一个元素。
+        pub case Item {
+            ## 列表的首元素。
+            pub field value: A;
+            ## 去掉首元素后的尾部列表。
+            pub field rest: List[A];
+        }
     }
 }
 
+## 对空表返回 `empty`，对非空表将首元素、原尾部和尾部的归纳结果传给 `item`。
 pub fn@<u, v> List.inductor[A: Type@<u>](
     C: List[A] -> Type@<v>, empty: C(List[A].Empty {}),
     item: (x: A, tail: List[A], ih: C(tail)) -> C(List[A].Item { value: x, rest: tail }),
@@ -81,15 +125,20 @@ pub fn@<u, v> List.inductor[A: Type@<u>](
     }
 }
 
+## 良基树。每个节点带有标签 `a`，其直接子树由 `B(a)` 索引。
 pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     cases {
+        ## 由一个标签及其全部直接子树构造节点。
         pub case Sup {
+            ## 节点的标签，决定可用的子树索引类型。
             pub field label: A;
+            ## 按索引取得该节点的一棵直接子树。
             pub field children: B(label) -> W[A, B];
         }
     }
 }
 
+## 用 `step` 处理节点。除标签和子树函数外，步骤还能按索引取得对应子树的归纳结果。
 pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
     C: W[A, B] -> Type@<w>,
     step: (label: A, children: B(label) -> W[A, B], ih: (i: B(label)) -> C(children(i)))
@@ -102,49 +151,56 @@ pub fn@<u, v, w> W.inductor[A: Type@<u>, B: A -> Type@<v>](
     }
 }
 
-# 第一阶段的同一类型（纯内涵 MLTT）。
-# 第二阶段将 cubical 模块迁回 builtin 后，此处 Id 升级为立方内核表示，
-# funext 保持同一签名并替换为由 Path 推导的普通定理。
+## 载体 A 上从 a 到 b 的内涵同一类型，表面写作 `a ~= b`。
 pub primitive static@<u> Id: [A: Type@<u>, a: A, b: A] -> Type@<u>;
+## 给出从 a 到自身的同一证明，两端按定义相等时也可使用。
 pub primitive static@<u> refl: [A: Type@<u>, a: A] -> Id[A, a, a];
+## 沿同一证明进行依赖归纳。证明为 `refl` 时按定义归约为 `base`。
 pub primitive fn@<u, v> Id.inductor[A: Type@<u>, a: A, b: A](
     motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
     base: motive(a, refl[A, a]), proof: Id[A, a, b]
 ) -> motive(b, proof);
 
+## 沿同一证明把 `F(a)` 的值运到 `F(b)`。沿 `refl` 运输按定义得到原值。
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
     Id.inductor[A, a, b]((x, _) => F(x), value, p)
 }
 
+## 反转同一证明的方向，从 `a ~= b` 得到 `b ~= a`。
 pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a) {
     transport[A, a, b](x => x ~= a, p, refl[A, a])
 }
 
+## 按先 p 后 q 的顺序连接两个同一证明，得到从 a 到 c 的证明。
 pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c) {
     transport[A, b, c](x => a ~= x, q, p)
 }
 
+## 将函数 f 作用于同一证明的两端，得到 `f(a) ~= f(b)`。
 pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
     f: A -> B, p: a ~= b
 ) -> (f(a) ~= f(b)) {
     transport[A, a, b](x => f(a) ~= f(x), p, refl[B, f(a)])
 }
 
+## 要求 A 中任意两个值都有同一证明。
 pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
     [A] => (a: A, b: A) -> (a ~= b);
 
+## 要求 A 中同一对端点之间的任意两个同一证明自身也相等。
 pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
     [A] => (a: A, b: A) -> Subsingleton[a ~= b];
 
+## 用 `UniqueId[A]` 的证据证明同端点的 p 和 q 相等。
 pub fn@<u> squash[A: Type@<u>, a: A, b: A](
     unique: UniqueId[A], p: a ~= b, q: a ~= b
 ) -> (p ~= q) {
     unique(a, b)(p, q)
 }
 
-# 第一阶段以公设提供函数外延性；第二阶段迁回 cubical 后保持签名不变并改为定理。
+## 第一阶段的函数外延性公设，由逐点同一得到依赖函数之间的同一。
 pub axiom fn@<u, v> funext[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);

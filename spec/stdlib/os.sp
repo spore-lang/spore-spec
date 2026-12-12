@@ -1,20 +1,23 @@
-# Unix 路径保存原始字节。文本编码和文件系统访问所需的外部定义见 os.md。
+## Unix 字节路径和只读目录访问。显式 `import os;` 后可使用路径、操作结果和目录接口。
 
+## 取值从 0 到 255（含两端）的整数，用来保存原始路径字节。
 pub static Byte = Int when byte_range(self);
 
 fn byte_range(value: Int) -> Bool {
     if value >= 0, value < 256 { true } else { false }
 }
 
-# Path 保存原始字节；构造不读取文件系统，也不证明路径有效或目标存在。
+## 按原样保存 Unix 路径字节。直接构造此值只记录字节，目标可以尚不存在。
 pub type Path {
+    ## 路径的原始字节序列，可包含非 UTF-8 字节、NUL 或空序列。
     pub field bytes: List[Byte];
 
+    ## 将文本按 UTF-8 编码为路径，保留空串和 NUL。
     pub fn from_text(text: Str) -> Path {
         Path { bytes: encode_utf8(text) }
     }
 
-    # Unix 绝对路径以 /（字节 47）开头；判定不读取文件系统。
+    ## 首字节为斜杠（47）时返回 `true`，空路径返回 `false`。
     pub method is_absolute() -> Bool {
         match self.bytes {
             List[Byte].Item { value: 47, rest: _ } => true,
@@ -22,7 +25,9 @@ pub type Path {
         }
     }
 
-    # 调用者提供绝对的 base 和相对的 relative。
+    ## 在绝对基路径后拼接相对路径。相对路径为空时返回基路径。
+    ##
+    ## 只在边界缺少斜杠时补一个。例如 `/a/` 与 `../b` 拼成 `/a/../b`。
     pub fn join(base: Path, relative: Path) -> Path {
         match relative.bytes {
             List[Byte].Empty {} => base,
@@ -45,16 +50,28 @@ fn join_byte(byte: Byte, tail: List[Byte], joined: List[Byte]) -> List[Byte] {
 
 fn encode_utf8(text: Str) -> List[Byte];
 
+## 记录一次文件系统操作的失败原因。
 pub type Error {
+    ## 供调用方报告的失败说明。
     pub field reason: Str;
 }
 
+## 只读文件系统操作的结果，成功时携带值，失败时携带 `Error`。
 pub type Result[Value: Type] {
     cases {
-        pub case Ok { pub field value: Value; }
-        pub case Err { pub field error: Error; }
+        ## 操作成功，保存返回值。
+        pub case Ok {
+            ## 成功分支的返回值。
+            pub field value: Value;
+        }
+        ## 操作失败，保存对应的错误。
+        pub case Err {
+            ## 导致本次操作失败的错误。
+            pub field error: Error;
+        }
     }
 
+    ## 成功时调用 `transform` 一次并将结果包装为 `Ok`。失败时传递原错误并跳过回调。
     pub method map[Next: Type](transform: Value -> Next) -> Result[Next] {
         match self {
             Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
@@ -62,6 +79,7 @@ pub type Result[Value: Type] {
         }
     }
 
+    ## 成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。
     pub method and_then[Next: Type](next: Value -> Result[Next]) -> Result[Next] {
         match self {
             Result[Value].Ok { value: let value } => next(value),
@@ -70,20 +88,30 @@ pub type Result[Value: Type] {
     }
 }
 
-# 读取当前目录的绝对字节路径。
+## 从宿主读取进程当前目录，成功时返回绝对字节路径，读取失败时返回 `Err`。
 pub fn current_dir() -> Result[Path];
 
+## 记录一次对指定路径的观察，结果通过类型参数与该路径关联。
 pub type PathInfo[path: Path] {
     cases {
-        pub case Directory { pub field readable: Bool; pub field searchable: Bool; }
+        ## 目标是目录，同时记录检查时观察到的两项访问权限。
+        pub case Directory {
+            ## 检查时该目录是否可读。
+            pub field readable: Bool;
+            ## 检查时是否可以通过该目录查找其中的名字。
+            pub field searchable: Bool;
+        }
+        ## 检查时目标存在，且属于目录以外的类型。
         pub case Other;
     }
 }
 
-# 保存检查时的规范路径；不持有目录句柄或永久权限证明，之后每次访问仍可失败。
+## 保存通过可读和可搜索检查的目录路径。后续访问仍可能失败。
 pub type Directory {
+    ## 本次检查所得的绝对规范路径。
     pub field path: Path;
 
+    ## 解析相对路径并跟随符号链接，检查目标是可读、可搜索的目录。成功时返回目录，解析或检查失败时返回 `Err`。
     pub fn open(path: Path) -> Result[Directory] {
         canonicalize(path).and_then(target => {
             inspect_path(target).and_then(info => match info {

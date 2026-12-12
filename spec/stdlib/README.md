@@ -4,6 +4,8 @@
 
 每个 `.sp` 文件定义同名模块。标准库当前提供三个模块：`builtin`、`cubical` 和 `os`。`builtin` 的公开声明预加载到模块外层作用域，裸名可以被本地绑定遮蔽；`import builtin;` 绑定模块名，便于按 `builtin.List` 等限定名访问原声明。`cubical` 与 `os` 均不预加载，须显式导入。导入、再导出及字面量固定引用的规则见 [S-container-scope](../semantics.md#s-container-scope)。
 
+每个模块及其公开声明都在源码中提供[文档注释](../syntax.md#文档注释)，包括分支、字段、方法和再导出项。第一句说明调用者能构造、取得或观察什么。有前提、计算规则、作用或可见错误时，紧接着写出。跨声明的用法和共用规则由各模块手册解释。
+
 ## MLTT 基础与同一类型
 
 `builtin` 提供第一阶段的 MLTT 基础类型、依赖消去器以及基于 `Id` 的相等接口（含过渡期公设 `funext`）。[模块接口](builtin.md#mltt-基础)按类型列出构造与计算，[builtin.sp](builtin.sp) 给出声明和定义体。
