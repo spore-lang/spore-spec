@@ -1,3 +1,3 @@
-type Parent { as Int = 1; }
+type Parent { as Type@<0> = Int; }
 type Child <: Parent;
-fn wrong(child: Child) -> Int { child }
+fn wrong(child: Child, x: child) -> Unit { () }

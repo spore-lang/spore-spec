@@ -1,7 +1,5 @@
-type Pair[A: Type, B: Type] {
-    pub field left: A;
-    pub field right: B;
-    as A = self.left;
-    as B = self.right;
+static Endo = Int -> Int;
+type Both {
+    as Endo = n => n;
+    as (Int -> Int) = n => n + 1;
 }
-fn ambiguous(p: Pair[Int, Int]) -> Int { p }

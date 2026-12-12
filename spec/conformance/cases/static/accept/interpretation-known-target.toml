@@ -1,1 +1,1 @@
-rules = ["S-interpretation", "S-generic-inference"]
+rules = ["S-interpretation", "S-universe", "S-refinement"]

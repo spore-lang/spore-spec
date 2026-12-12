@@ -1,5 +1,4 @@
-type Parent { pub field value: Int; }
-type Child <: Parent {
-    as Parent = Parent { value: 0 };
+type Child <: Refined[Int -> Int, f => Unit] {
+    as (Int -> Int) = n => n + 1;
 }
-static wrong: Parent = Child { value: 42 };
+fn ambiguous(child: Child) -> Int { child(42) }

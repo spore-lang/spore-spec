@@ -1,1 +1,1 @@
-rules = ["S-interpretation", "S-relation-completeness"]
+rules = ["S-interpretation", "S-refinement", "S-relation-completeness", "S-app"]

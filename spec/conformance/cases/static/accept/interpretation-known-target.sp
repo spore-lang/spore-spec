@@ -1,12 +1,6 @@
-type Both {
-    as (Int -> Int) = n => n;
-    as (Str -> Str) = s => s;
-}
-type UserId { pub field value: Int; as Int = self.value; }
-type OrderId { pub field value: Int; as Int = self.value; }
-
-fn choose[A: Type](x: A, y: A) -> A { x }
-fn using_ids(u: UserId, o: OrderId) -> Int {
-    let f: Int -> Int = Both {};
-    f(choose[Int](u, o))
-}
+type Schema { as Type@<0> = Int; }
+static description = Schema {};
+static Target: Type@<0> = description;
+static answer: Target = 42;
+static Family = Refined[Schema, s => s];
+static entry: Family = Family { value: description, valid: answer };

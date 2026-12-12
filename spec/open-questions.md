@@ -30,7 +30,6 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 
 - 普通 `let` 解构如何复用逐处绑定与精化模式？重复绑定、已有值比较和字段简写分别应如何检查？[G-patterns](syntax.md#g-patterns)、[S-refinement-pattern](semantics.md#s-refinement-pattern)
 - 带臂匹配是否接受附加条件，条件失败后怎样继续匹配，又如何判定覆盖或诊断完全不可达的臂？既有的源码顺序和穷尽要求见 [S-match](semantics.md#s-match)。
-- 对有限封闭类型的单条件，是否向 `else` 提供否定证据？是否需要为多参数前置条件提供独立证据类型的简写？当前成功臂的证据来源见 [S-refinement-intro](semantics.md#s-refinement-intro)。
 
 ## 循环与提前退出
 

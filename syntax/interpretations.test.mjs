@@ -25,160 +25,209 @@ function example(name) {
   const source = read("conformance/cases/" + name + ".sp");
   const tree = parse(source);
   const text = (node) => Buffer.from(source).subarray(node.start, node.end).toString();
-  return { tree, text };
+  const [owner] = occurrences(tree, "TypeDecl");
+  return { tree, text, owner };
 }
 
-function checked(tree) {
+// The checker supplies normalized declaration targets independently of
+// receiver-specific substitutions, including for aliases and unused rules.
+function checked(tree, ...targets) {
   const facts = new Map();
-  for (const rule of occurrences(tree, "AsDecl")) {
+  const rules = [...occurrences(tree, "AsDecl")];
+  assert.equal(rules.length, targets.length);
+  for (const [index, rule] of rules.entries()) {
+    facts.set(rule.children[1], { denotes: targets[index] });
     const [initializer] = occurrences(rule, "Initializer");
     facts.set(initializer.children[1], { pure: true, total: true });
   }
   return facts;
 }
 
-test("one generic declaration supports values, annotations and calls after instantiation", () => {
-  const { tree, text } = example("static/accept/interpretation-generic");
-  const [box] = occurrences(tree, "TypeDecl");
-  const facts = checked(tree);
-  const [rule] = interpretations(box, facts);
-  const bindings = [...occurrences(tree, "StaticDecl")];
-  const subjects = bindings
-    .filter((binding) => /^static (x|xs):/.test(text(binding)))
-    .flatMap((binding) => [...occurrences(binding, "ident")]);
-  for (const [name, target, demand] of [
-    ["small", small, "type"],
-    ["number", int, int],
-    ["keep", endo, "function"],
+function callees(tree) {
+  return [...occurrences(tree, "TrailedExpr")]
+    .filter((node) => node.children[1].kind === "StructuralTrailer_call")
+    .map((node) => node.children[0]);
+}
+
+test("as is contextual and only declaration targets accept unrestricted expressions", () => {
+  const { tree, text } = example("syntax/accept/interpretation-declarations");
+  assert.deepEqual([...occurrences(tree, "AsDecl")].map(text), [
+    "as Type = Int;",
+    "as (Int -> Int) = x => x;",
+    "as Int = 0;",
+  ]);
+  assert.equal([...occurrences(tree, "ident")].at(-1).text, "as");
+  parse("type T { field as: Int; as (Int -> Int) = n => n + self.as; }");
+  for (const use of ["s as T", "s as _", "s as A as B", "x => x as _", "(f as _)(x)"])
+    assert.equal(parser.match("static result = " + use + ";").accepted, false, use);
+});
+
+test("only the owner of a rule sees it, with aliases classified by normalized type", () => {
+  const { tree, owner, text } = example("static/accept/interpretation-alias");
+  const facts = checked(tree, endo);
+  const rule = interpretations(owner, facts).get("FunctionType");
+  assert.equal(text(rule.children[1]), "Endo");
+  const [subject] = callees(tree);
+  facts.set(subject, { type: owner, targets: new Map([[rule, endo]]) });
+  assert.equal(lowerInterpretation(subject, "function", facts).binder, rule);
+
+  const nested = parse("type T { cases { case Left { as Type = Int; } } }");
+  const [root] = occurrences(nested, "TypeDecl");
+  const [branch] = occurrences(nested, "CaseDecl");
+  const [carrier] = occurrences(branch, "AsDecl");
+  const local = checked(nested, small);
+  assert.equal(interpretations(branch, local).get("Universe"), carrier);
+  assert.equal(interpretations(root, local).size, 0);
+  assert.equal(interpretations(nested, local).size, 0);
+});
+
+test("ordinary and abstract targets fail at declaration before any instantiation", () => {
+  for (const [name, target] of [
+    ["value-target", int],
+    ["generic-target", { kind: "Parameter" }],
   ]) {
-    const subject = subjects.find((node) => node.text === name);
-    assert.ok(subject);
-    const type = { declaration: box, argument: target };
-    facts.set(subject, { type, targets: new Map([[rule, target]]) });
+    const { tree, owner } = example("static/reject/interpretation-" + name);
+    const [rule] = occurrences(tree, "AsDecl");
+    const written = rule.children[1];
+    assert.throws(() => interpretations(owner, checked(tree, target)), {
+      code: "E_AS_TARGET",
+      start: written.start,
+      end: written.end,
+    });
+  }
+});
+
+test("a second rule of either kind is ambiguous even without a use", () => {
+  for (const [name, first, second] of [
+    ["universe", small, { kind: "Universe", level: 1 }],
+    ["call", endo, { kind: "FunctionType", domain: "Str", result: "Str" }],
+    ["target", endo, endo],
+  ]) {
+    const { tree, owner } = example("static/reject/interpretation-ambiguous-" + name);
+    const [, duplicate] = occurrences(tree, "AsDecl");
+    assert.throws(() => interpretations(owner, checked(tree, first, second)), {
+      code: "E_AS_AMBIGUOUS",
+      start: duplicate.start,
+      end: duplicate.end,
+    });
+  }
+});
+
+test("one structure supplies its carrier and direct calls, with one binding per use", () => {
+  const { tree, text, owner } = example("dynamic/ok/interpretation-positions");
+  const facts = checked(tree, small, endo);
+  const rules = interpretations(owner, facts);
+  const [binding] = occurrences(tree, "BindingTail_annotated");
+  const annotation = binding.children[1];
+  const calls = callees(tree);
+  assert.deepEqual([annotation, ...calls].map(text), ["shift", "shift", "shift"]);
+  for (const [subject, demand, target, body] of [
+    [annotation, "type", small, "Int"],
+    [annotation, small, small, "Int"],
+    ...calls.map((call) => [call, "function", endo, "x => self.amount + x"]),
+  ]) {
+    const rule = rules.get(target.kind);
+    facts.set(subject, { type: owner, targets: new Map([[rule, target]]) });
     const result = lowerInterpretation(subject, demand, facts);
     assert.equal(result.kind, "Let");
     assert.equal(result.binder, rule);
     assert.equal(result.value, subject);
-    assert.equal(text(result.body), "self.value");
     assert.equal(result.type, target);
-    assert.equal(lowerInterpretation(subject, type, facts), subject);
+    assert.equal(text(result.body), body);
     assert.equal(lowerInterpretation(subject, undefined, facts), subject);
+    assert.equal(lowerInterpretation(subject, int, facts), subject);
   }
 });
 
-test("one receiver has distinct interpretations for each use", () => {
-  const { tree, text } = example("dynamic/ok/interpretation-positions");
-  const [owner] = occurrences(tree, "TypeDecl");
-  const facts = checked(tree);
-  const [carrier, apply, value] = interpretations(owner, facts);
-  const targets = new Map([
-    [value, int],
-    [carrier, small],
-    [apply, endo],
-  ]);
-  const [, annotation, projection, call] = [...occurrences(tree, "ident")].filter(
-    (node) => node.text === "shift",
-  );
-  for (const subject of [annotation, projection, call])
-    facts.set(subject, { type: owner, targets });
-  assert.equal(text(lowerInterpretation(annotation, "type", facts).body), "Int");
-  assert.equal(text(lowerInterpretation(projection, int, facts).body), "self.amount");
-  assert.equal(text(lowerInterpretation(call, "function", facts).body), "x => self.amount + x");
+test("function annotations and higher-order arguments do not request a call", () => {
+  for (const name of ["function-value", "higher-order"]) {
+    const { tree, owner, text } = example("static/reject/interpretation-" + name);
+    const subject = [...occurrences(tree, "OperatorChain")].find((n) => text(n) === "Increment {}");
+    assert.ok(subject);
+    const facts = checked(tree, endo);
+    const rule = interpretations(owner, facts).get("FunctionType");
+    facts.set(subject, { type: owner, targets: new Map([[rule, endo]]) });
+    assert.equal(lowerInterpretation(subject, endo, facts), subject);
+    assert.equal(lowerInterpretation(subject, "function", facts).binder, rule);
+    assert.throws(() => lowerInterpretation(subject, "type", facts), { code: "E_AS_MISSING" });
+  }
 });
 
-test("exact function targets distinguish signatures, calls never try arguments", () => {
-  const { tree, text } = example("static/reject/interpretation-ambiguous-call");
-  const [owner] = occurrences(tree, "TypeDecl");
-  const facts = checked(tree);
-  const [first, second] = interpretations(owner, facts);
-  const subject = [...occurrences(tree, "ident")].findLast((node) => node.text === "f");
-  const targets = new Map([
-    [second, { kind: "FunctionType" }],
-    [first, endo],
-  ]);
-  facts.set(subject, { type: owner, targets });
-  assert.throws(() => lowerInterpretation(subject, "function", facts), { code: "E_AS_AMBIGUOUS" });
-  assert.equal(text(lowerInterpretation(subject, endo, facts).body), "n => n");
-  targets.set(second, endo);
-  assert.throws(() => lowerInterpretation(subject, endo, facts), { code: "E_AS_AMBIGUOUS" });
-  targets.delete(second);
-  assert.throws(() => lowerInterpretation(subject, endo, facts), { code: "E_AS_UNKNOWN" });
+test("original types and functions win before considering rules or conversions", () => {
+  const { tree, owner } = example("dynamic/ok/interpretation-positions");
+  const [subject] = callees(tree);
+  const facts = checked(tree, small, endo);
+  for (const [type, demand] of [
+    [small, "type"],
+    [endo, "function"],
+  ]) {
+    facts.set(subject, { type: { ...type, declaration: owner }, coercion: { type } });
+    assert.equal(lowerInterpretation(subject, demand, facts), subject);
+  }
 });
 
-test("universe selection respects known levels and ambiguity at an unknown level", () => {
-  const { tree } = example("static/reject/interpretation-ambiguous-universe");
-  const [owner] = occurrences(tree, "TypeDecl");
-  const facts = checked(tree);
-  const [first, second] = interpretations(owner, facts);
-  const subject = [...occurrences(tree, "ident")].findLast((node) => node.text === "t");
-  const large = { kind: "Universe", level: 1 };
-  facts.set(subject, {
-    type: owner,
-    targets: new Map([
-      [first, small],
-      [second, large],
-    ]),
-  });
-  assert.throws(() => lowerInterpretation(subject, "type", facts), { code: "E_AS_AMBIGUOUS" });
-  assert.equal(lowerInterpretation(subject, large, facts).binder, second);
-});
-
-test("only the static owner participates, with no search through another interpretation", () => {
-  const { tree } = example("static/reject/interpretation-chain");
-  const [inner, outer] = occurrences(tree, "TypeDecl");
-  const facts = checked(tree);
-  const [rule] = interpretations(outer, facts);
-  const subject = [...occurrences(tree, "Initializer")].at(-1).children[1];
-  const source = { type: outer, targets: new Map([[rule, inner]]) };
-  facts.set(subject, source);
-  assert.throws(() => lowerInterpretation(subject, int, facts), { code: "E_AS_MISSING" });
-  assert.equal(lowerInterpretation(subject, inner, facts).type, inner);
-  const coercion = { kind: "Coercion", value: subject, type: inner };
-  facts.set(subject, { ...source, coercion });
-  assert.throws(() => lowerInterpretation(subject, inner, facts), { code: "E_AS_CONFLICT" });
-  assert.throws(() => lowerInterpretation(subject, int, facts), { code: "E_AS_MISSING" });
-  facts.set(subject, { type: { kind: "Other" }, coercion });
-  assert.equal(lowerInterpretation(subject, inner, facts), coercion);
-});
-
-test("a dependent target is instantiated separately for each receiver", () => {
-  const { tree, text } = example("static/accept/interpretation-dependent");
-  const [owner] = occurrences(tree, "TypeDecl");
-  const facts = checked(tree);
-  const [rule] = interpretations(owner, facts);
-  const names = [...occurrences(tree, "ident")];
-  const left = names.findLast((node) => node.text === "f");
-  const right = names.findLast((node) => node.text === "g");
+test("a dependent signature is instantiated separately for each call", () => {
+  const { tree, text, owner } = example("static/accept/interpretation-dependent");
+  const [left, right] = callees(tree);
+  const facts = checked(tree, { kind: "FunctionType" });
+  const rule = interpretations(owner, facts).get("FunctionType");
   const other = { kind: "FunctionType", domain: small, result: small };
-  facts.set(left, { type: owner, targets: new Map([[rule, endo]]) });
-  facts.set(right, { type: owner, targets: new Map([[rule, other]]) });
-  assert.equal(lowerInterpretation(left, "function", facts).type, endo);
-  assert.equal(lowerInterpretation(right, "function", facts).type, other);
-  assert.equal(text(lowerInterpretation(right, other, facts).body), "self.apply");
-  assert.throws(() => lowerInterpretation(left, other, facts), { code: "E_AS_MISSING" });
+  for (const [subject, target] of [
+    [left, endo],
+    [right, other],
+  ]) {
+    facts.set(subject, { type: { declaration: owner }, targets: new Map([[rule, target]]) });
+    const result = lowerInterpretation(subject, "function", facts);
+    assert.equal(result.type, target);
+    assert.equal(text(result.body), "self.apply");
+  }
+  facts.set(left, { type: owner });
+  assert.throws(() => lowerInterpretation(left, "function", facts), { code: "E_AS_UNKNOWN" });
 });
 
-test("a case owns its rule and an ordinary name as still parses", () => {
-  const { tree, text } = example("syntax/accept/interpretation-declarations");
-  const facts = checked(tree);
-  const [root] = occurrences(tree, "TypeDecl");
-  const [branch] = occurrences(tree, "CaseDecl");
-  assert.deepEqual(interpretations(root, facts).map(text), [
-    "as (Int -> Int) = x => x;",
-    "as Int = 0;",
-  ]);
-  assert.deepEqual(interpretations(branch, facts).map(text), ["as Type = Int;"]);
-  assert.equal([...occurrences(tree, "ident")].at(-1).text, "as");
-  assert.deepEqual(interpretations(tree, facts), []);
+test("a verified subtype view works alone and conflicts with a direct rule to that target", () => {
+  for (const [name, demand, target] of [
+    ["refined-type-conflict", "type", small],
+    ["subtype-conflict", "function", endo],
+  ]) {
+    const { tree, owner } = example("static/reject/interpretation-" + name);
+    const subject =
+      demand === "type"
+        ? [...occurrences(tree, "ParamConstraint_membership")].at(-1).children.at(-1)
+        : callees(tree)[0];
+    const facts = checked(tree, target);
+    const rule = interpretations(owner, facts).get(target.kind);
+    const coercion = { type: target };
+    facts.set(subject, { type: owner, coercion, targets: new Map([[rule, target]]) });
+    assert.throws(() => lowerInterpretation(subject, demand, facts), {
+      code: "E_AS_CONFLICT",
+      start: subject.start,
+      end: subject.end,
+    });
+    facts.set(subject, { type: { kind: "Refined" }, coercion });
+    assert.equal(lowerInterpretation(subject, demand, facts), coercion);
+    assert.equal(lowerInterpretation(subject, target, facts), coercion);
+  }
+});
+
+test("a conversion to another structure does not trigger a second lookup", () => {
+  const { tree, owner } = example("static/reject/interpretation-chain");
+  const [, outer] = occurrences(tree, "TypeDecl");
+  const [call] = callees(tree);
+  const facts = checked(tree, endo);
+  const coercion = { type: owner };
+  facts.set(call, { type: outer, coercion });
+  assert.equal(lowerInterpretation(call, owner, facts), coercion);
+  assert.throws(() => lowerInterpretation(call, "function", facts), { code: "E_AS_MISSING" });
 });
 
 test("every body requires purity and totality even without an application", () => {
   for (const reason of ["effect", "partial"]) {
-    const { tree } = example("static/reject/interpretation-" + reason);
-    const [owner] = occurrences(tree, "TypeDecl");
+    const { tree, owner } = example("static/reject/interpretation-" + reason);
     const [initializer] = occurrences(owner, "Initializer");
     const body = initializer.children[1];
-    const facts = new Map([[body, { pure: reason !== "effect", total: reason !== "partial" }]]);
+    const facts = checked(tree, { kind: "FunctionType" });
+    facts.set(body, { pure: reason !== "effect", total: reason !== "partial" });
     assert.throws(() => interpretations(owner, facts), {
       code: "E_AS_TOTAL",
       start: body.start,

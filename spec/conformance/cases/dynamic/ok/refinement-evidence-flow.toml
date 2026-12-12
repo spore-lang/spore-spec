@@ -1,0 +1,26 @@
+rules = ["S-condition-evidence", "S-refinement", "S-refinement-intro", "S-match", "S-holes", "D-if"]
+
+[[binding]]
+name = "lower_bound"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "upper_bound"
+type = "Int"
+value = "255"
+
+[[binding]]
+name = "outside"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "second_arm"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "fallback"
+type = "Int"
+value = "7"

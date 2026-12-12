@@ -80,13 +80,12 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 
-类型或分支可以声明多条[默认解释](semantics.md#s-interpretation)。每处使用先尝试原项，再从当前静态类型中选取唯一直接适用的规则。无注解的 `let t = s;` 保留 s 的类型，`s.member` 只查原接收者。
+每个类型或分支最多声明一条[类型解释和一条函数解释](semantics.md#s-interpretation)。只在需要类型或直接调用时隐式展开一步。普通值传递保留原项，传递函数值用具名成员。
 
 | 声明 | 用法 | 展开 |
 | --- | --- | --- |
-| `as Type = self.target;` | `x: s` | `x: s.target` |
+| `as Type@<0> = self.target;` | `x: s`、`List[s]` | `x: s.target`、`List[s.target]` |
 | `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
-| `as Int = self.value;` | `let n: Int = s;` | `let n: Int = s.value;` |
 
 整个族可通过自身的具名结构值提供接口，例如 `Option.monad`。逐实例化的契约在 `type F[A]: C` 的定义处核验。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
 
@@ -138,13 +137,17 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
 | `A when e` | 依据 e 的静态类型补出默认模式，要求匹配成功 |
-| `A when (p = e)` | 显式指定不绑定名字的模式，括号必需，如 `Int when (47 = self)` |
+| `A when (p = e)` | 显式匹配基础值，如 `Int when (47 = self)` |
+| `A when (C1, C2)` | 一层精化，前项的模式绑定可用于后项 |
+| `when (C1, C2)` | 当前作用域中整组短路条件的成功证据类型，属于 `Type@<0>` |
+| `h: when (b)`（`b: Bool`） | h 是 b 匹配 `Bool.True {}` 的证据 |
+| `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
 | `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
 
 两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
 相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。当前视图比较公开的独立 field 和分支。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `cubical.UniquePath` 后通过 `squash` 或 `cubical.path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
 
-`when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查构造时可复用成功臂中的同一份证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在表达式中取整数仍须写 `b.value`。[精化规则](semantics.md#s-refinement)
+`when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与精化值的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 
 维度不是普通值。`@<u>` 指定层级，`@i` 投射维度，`X@<0>@1` 先实例化再投射；边界属于维度 binder。完整维度规则见[结构维度](dimensions.md)，剩余内核工作见[证明系统目标](proof-goals.md)。

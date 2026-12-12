@@ -243,7 +243,7 @@ static identified: HasId = User { id: 42 };
 
 类型的关联函数直接写在自己的声明体中。比如 `List.inductor` 在 `type List` 的正文中声明为 `fn inductor`。独立的 `F: C;` 只检查 F 已有的归属。要为一个类型族提供额外结构，可以在正文中放入具名的 `static` 值并按名字传递。[成员与关系](semantics.md#成员与类型项)
 
-一个普通值也可以同时用作类型和函数。下面的 `d` 描述一个类型及其上的一次操作。
+下面的 `Step` 用两条 `as` 声明指定载体和操作。对同一个 `d: Step`，可以写 `x: d` 声明载体中的元素，也可以写 `d(x)` 执行一次操作。
 
 ```spore
 type Step {
@@ -253,12 +253,14 @@ type Step {
     as (self.carrier -> self.carrier) = self.next;
 }
 
-fn twice(d: Step, x: d) -> d { d(d(x)) }
+fn twice(d: Step, x: d) -> d {
+    d(d(x))
+}
 static inc: Step = Step { carrier: Int, next: n => n + 1 };
 static result: Int = twice(inc, 40);
 ```
 
-`twice` 中的参数和结果注解使用 `d.carrier`，两次调用使用 `d.next`，所以结果是 42。若写 `let t = d;`，t 仍是 Step，`t.carrier` 和 `t.next` 都可访问。每处只允许唯一的一步[默认解释](semantics.md#s-interpretation)。
+`twice` 的两个类型注解都展开为 `d.carrier`，函数体展开为 `d.next(d.next(x))`。因此 `twice(inc, 40)` 得到 42。单独写 `let t = d;` 会保留整个 `Step`。要把操作传给高阶函数，写 `d.next`。见[解释选择](semantics.md#s-interpretation)。
 
 源码中与相等相关的写法如下。
 
@@ -273,7 +275,7 @@ static result: Int = twice(inc, 40);
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl(a)` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
 
-精化类型把基础值和证据放在一起。`when` 接受一个和 `if` 共用的条件。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
+精化类型把基础值和证据放在一起。`when` 与 `if` 共用模式和短路条件列表。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
 ```spore
 fn byte_range(x: Int) -> Bool {
@@ -283,16 +285,26 @@ static Byte = Int when byte_range(self);
 static Slash = Byte when (47 = self);
 
 fn byte_or_zero(x: Int) -> Byte {
-    if byte_range(x) { x } else { 0 }
+    if x >= 0, x < 256 { x } else { 0 }
 }
+fn pack(x: Int, lower: when (x >= 0), upper: when (x < 256)) -> Byte { x }
 fn is_slash(b: Byte) -> Bool {
     match b { 47 => true, _ => false }
 }
 ```
 
-在成功分支里，x 仍是 `Int`。返回位置期望 `Byte`，刚才成功的匹配为同一个 x 提供了证据。失败分支的 `0` 本身就能通过范围检查。`47` 可以直接匹配 b 的基础值，若要把 b 传给接收 `Int` 的函数则写 `b.value`。
+在成功分支里，x 的类型仍是 `Int`。返回位置期望 `Byte`，两份比较成功的证据可按 `byte_range` 的定义组合。调用 `pack` 时同样可以把证据作为参数传入。失败分支的 `0` 本身就能通过范围检查。在期望 `Int` 的位置使用已有的 `Byte` 会投影其 `.value`。
 
-显式条件用括号标出范围。`static x: Int when (47 = self) = 47;` 中的第一个 `47` 是模式，最后一个是初值。精化模式里不能用 `let` 绑定名字。要取出字段，在普通 `match` 的成功臂中绑定即可。
+比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收该比较成功的证据。`Int when (self >= 0, self < 256)` 把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
+
+下面的 `span` 在成功分支得到 `lo <= hi` 的证据，可以直接传给 `require_ordered`。
+
+```spore
+fn require_ordered(lo: Int, hi: Int, ok: when (lo <= hi)) -> Int { hi - lo }
+fn span(lo: Int, hi: Int) -> Int {
+    if h: lo <= hi { require_ordered(lo, hi, h) } else { 0 }
+}
+```
 
 条件须纯且可证明终止。证据类型在成功时归约为 `Unit`，失败时归约为 `Empty`。这个区别也能帮助检查下面的 `head`。
 
