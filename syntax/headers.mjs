@@ -1,4 +1,5 @@
 import { defaultMatch } from "./conditions.mjs";
+import { checkParameterSources, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { ungroup } from "./source-tree.mjs";
 
@@ -157,14 +158,25 @@ function symbol(name) {
   };
 }
 
+// Retain the declared type of a local primitive index without treating the
+// term itself as a type, e.g. b in Tagged[b] for b: Bool.
+function bindValue(env, param) {
+  const name = child(param, "ident")?.text;
+  const annotation = child(param, "ParamConstraint_membership")?.children[1];
+  const type = annotation && env.get(nameOf(annotation));
+  if (type?.primitive) env.set(name, { valueType: type });
+  else env.delete(name);
+}
+
 function collect(root, reject) {
   const types = [];
   const uses = [];
   const assertions = [];
-  function visit(node, env, enclosing) {
+  function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
       const items = members(node);
+      heads = familyHeads(items, heads);
       const local = new Map();
       for (const item of items) {
         if (item.kind !== "TypeDecl" && item.kind !== "CaseDecl") continue;
@@ -210,18 +222,20 @@ function collect(root, reject) {
             bound.add(name);
             owner.env.set(name, { ...symbol(name), parameter: true });
           }
-          for (const part of item.children) visit(part, owner.env, owner);
+          const nested = shadow(heads, owner.formals);
+          for (const part of item.children) visit(part, owner.env, owner, nested);
         } else if (item.kind === "MembershipDecl") {
           // A nested lexical scope can also bind values and patterns. Only its
           // own nominal declarations are sufficient evidence for this check.
           assertions.push({ declaration: item, env: node === root ? scope : local });
         } else {
-          visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing);
+          visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing, heads);
         }
       }
       return;
     }
     if (node.kind === "WhereSubject") return;
+    heads = checkParameterSources(node, heads, reject);
     const binder = child(node, "NameBinder");
     if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
       env = new Map(env);
@@ -230,20 +244,21 @@ function collect(root, reject) {
         const annotation = child(param, "ParamConstraint_membership")?.children[1];
         // Keep B distinct from an outer declaration in Box[B]. A value
         // parameter needs elaboration before it can stand for a type.
-        if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) env.delete(name);
+        if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
       for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
-        env.delete(child(param, "ident")?.text);
+        bindValue(env, param);
+        heads = shadow(heads, [child(param, "ident")?.text]);
       }
     }
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
-    for (const part of node.children ?? []) visit(part, env, enclosing);
+    for (const part of node.children ?? []) visit(part, env, enclosing, heads);
   }
   const builtins = new Map(
-    ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0" }]),
+    ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0", primitive: true }]),
   );
   // Imports and ordinary module bindings can hide the three preloaded names.
   for (const item of members(root)) {
@@ -326,9 +341,13 @@ function selectNested(owner, name) {
 
 function resolve(expr, env, onApplication) {
   const node = ungroup(expr);
-  if (!["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind)) return env.get(nameOf(node));
+  if (!["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind)) {
+    const ref = env.get(nameOf(node));
+    return ref?.valueType ? undefined : ref;
+  }
   const [head, ...trailers] = node.children;
   let type = env.get(nameOf(head));
+  if (type?.valueType) return;
   let levels = levelArgs(head);
   for (const trailer of trailers) {
     if (trailer.kind === "StructuralTrailer_member") {
@@ -340,7 +359,7 @@ function resolve(expr, env, onApplication) {
       const args = argumentsOf(trailer);
       const actuals = args.map((arg) => resolve(arg, env));
       const instance = apply(type, actuals);
-      onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer });
+      onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer, env });
       type = instance;
       levels = [];
     } else return;
@@ -729,7 +748,7 @@ function checkAssertion({ declaration, env }, report) {
   }
 }
 
-function checkUse({ owner, instance, args, actuals, levels, node }, report) {
+function checkUse({ owner, instance, args, actuals, levels, node, env }, report) {
   if (levels.length && levels.length !== owner.levels.length) {
     report(node, "E_HEADER_LEVEL", `expected ${owner.levels.length} levels for ${owner.name}`);
   }
@@ -742,6 +761,7 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     const index = owner.formals.indexOf(subject);
     const arg = args[index];
     const actual = actuals[index];
+    if (op === ":" && dest?.primitive && env.get(nameOf(arg))?.valueType === dest) continue;
     if (!actual || !instance || (actual.localParameter && !universe)) {
       report(arg, "E_HEADER_UNKNOWN", `cannot resolve arguments for ${owner.name}`);
     } else if (universe) {

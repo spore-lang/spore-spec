@@ -29,6 +29,8 @@ def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) ->
         ("type A: B <: C;", 1, "syntax error"),
         ("type A where B <: A;", 1, "E_WHERE_SUBJECT [13, 14)"),
         ("type A where A: External;", 3, "E_HEADER_UNKNOWN"),
+        ("fn choose[b: Bool](x: Int) -> Int { x }", 1, "E_IMPLICIT_UNINFERABLE"),
+        ("fn empty[A]() -> List[A] { [] }", 0, "ok"),
     ]:
         path.write_text(source, encoding="utf-8")
         result = runner.invoke(spec_app, ["check-headers", str(path)])
