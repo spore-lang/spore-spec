@@ -1,0 +1,42 @@
+format = 1
+source_language = "en"
+
+[groups.basic]
+title = "Basic types"
+members = ["builtin.Unit", "builtin.Empty", "builtin.Refined", "builtin.Either", "builtin.Bool", "builtin.false", "builtin.true"]
+
+[groups.inductive_data]
+title = "Inductive data"
+members = ["builtin.Nat", "builtin.List", "builtin.W"]
+
+[groups.identity]
+title = "Identity and transport"
+members = ["builtin.Id", "builtin.refl", "builtin.transport", "builtin.symm", "builtin.compose", "builtin.congr_arg"]
+
+[groups.uniqueness]
+title = "Uniqueness and extensionality"
+members = ["builtin.Subsingleton", "builtin.UniqueId", "builtin.squash", "builtin.funext"]
+
+[groups.paths]
+title = "Cubical paths"
+members = ["cubical.Path", "cubical.UniquePath", "cubical.path_squash", "cubical.path_symm", "cubical.path_congr_arg", "cubical.function_path_from_pointwise", "cubical.path_transport", "cubical.path_transport_refl", "cubical.path_compose"]
+
+[groups.cubical_identity]
+title = "Cubical identity"
+members = ["cubical.Id", "cubical.refl", "cubical.transport", "cubical.symm", "cubical.compose", "cubical.congr_arg", "cubical.Subsingleton", "cubical.UniqueId", "cubical.squash"]
+
+[groups.bridges]
+title = "Converting between paths and identity"
+members = ["cubical.id_to_path", "cubical.path_to_id", "cubical.funext"]
+
+[groups.byte_paths]
+title = "Byte paths"
+members = ["os.Byte", "os.Path"]
+
+[groups.results]
+title = "Results and errors"
+members = ["os.Error", "os.Result"]
+
+[groups.directories]
+title = "Directory access"
+members = ["os.current_dir", "os.PathInfo", "os.Directory"]

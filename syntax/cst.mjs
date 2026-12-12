@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { scanBlocks } from "./block-strings.mjs";
 import { sourceView } from "./source-tree.mjs";
 import { checkHeaders } from "./headers.mjs";
-import { publicDocumentation } from "./documentation.mjs";
+import { exampleBindings, publicDocumentation } from "./documentation.mjs";
 
 const ohm = await import("ohm-js").catch((error) => {
   process.stderr.write(`ohm-js not found; run npm ci --prefix syntax (${error.message})\n`);
@@ -21,6 +22,11 @@ const LEXICAL = new Set([
   "naturalLiteral",
   "numberLiteral",
   "stringLiteral",
+  "blockString",
+  "moduleDocHead",
+  "docHead",
+  "attributeHead",
+  "attributeText",
   "prefixOp",
   "infixOp",
   "operatorLiteral",
@@ -294,7 +300,7 @@ function peel(node) {
   if (typeof node === "string") {
     return PUNCT.test(node) ? null : node;
   }
-  if (["colon", "keywordBoundary"].includes(node.n)) return null;
+  if (["colon", "keywordBoundary", "Attribute", "ModuleDoc"].includes(node.n)) return null;
   const kids = flatten((node.c ?? []).map(peel));
   if (LISTS.has(node.n)) {
     return kids;
@@ -373,14 +379,19 @@ function peel(node) {
   return current;
 }
 
-const rawView = {
-  leaf(ctx) {
-    return ctx.isTerminal() ? ctx.sourceString : { n: ctx.ctorName, t: ctx.sourceString };
-  },
-  branch(ctx, children) {
-    return { n: ctx.ctorName, c: children };
-  },
-};
+function rawView(source, normalized) {
+  return {
+    leaf(ctx) {
+      const text =
+        normalized?.get(ctx.source.startIdx)?.value ??
+        source.slice(ctx.source.startIdx, ctx.source.endIdx);
+      return ctx.isTerminal() ? text : { n: ctx.ctorName, t: text };
+    },
+    branch(ctx, children) {
+      return { n: ctx.ctorName, c: children };
+    },
+  };
+}
 
 function buildSemantics(grammar) {
   return grammar.createSemantics().addOperation("project(view)", {
@@ -408,6 +419,7 @@ export function parserRevision() {
     "cst.mjs",
     "source-tree.mjs",
     "documentation.mjs",
+    "block-strings.mjs",
     "headers.mjs",
     "conditions.mjs",
     "package-lock.json",
@@ -426,7 +438,9 @@ export function createParser(grammarSource, grammarName = "Spore") {
     engine: `ohm-js@${ohm.version}`,
     grammarSha256: createHash("sha256").update(grammarSource).digest("hex"),
     match(source, startRule = grammar.defaultStartRule) {
-      const result = grammar.match(source, startRule);
+      const { input, blocks, diagnostic } = scanBlocks(source);
+      if (diagnostic) return { accepted: false, diagnostic };
+      const result = grammar.match(input, startRule);
       if (result.failed()) {
         const end = Buffer.byteLength(
           source.slice(0, result.getRightmostFailurePosition()),
@@ -437,11 +451,16 @@ export function createParser(grammarSource, grammarName = "Spore") {
       const root = semantics(result);
       return {
         accepted: true,
-        cst: () => root.project(rawView),
-        shape: () => combine(peel(root.project(rawView))),
-        sourceTree: (limits) => root.project(sourceView(source, limits)),
-        headers: () => checkHeaders(root.project(sourceView(source))),
-        documentation: () => publicDocumentation(source, root.project(sourceView(source))),
+        cst: () => root.project(rawView(source)),
+        shape: () => combine(peel(root.project(rawView(source, blocks)))),
+        sourceTree: (limits) => root.project(sourceView(source, { ...limits, blocks })),
+        headers: () => checkHeaders(root.project(sourceView(source, { blocks }))),
+        bindings: () => exampleBindings(root.project(sourceView(source, { blocks }))),
+        documentation: () =>
+          publicDocumentation(
+            source,
+            root.project(sourceView(source, { attributes: true, blocks })),
+          ),
       };
     },
   };
@@ -466,7 +485,7 @@ function main() {
     if (request.version !== 1 || !Array.isArray(request.inputs))
       throw new Error("invalid syntax batch");
     const results = request.inputs.map(({ path, source, mode }) => {
-      if (!["recognize", "cst", "shape", "headers", "documentation"].includes(mode))
+      if (!["recognize", "cst", "shape", "headers", "bindings", "documentation"].includes(mode))
         throw new Error("unknown syntax projection");
       if (typeof path === "string" && source === undefined)
         return projectResult(parser, readFileSync(path, "utf8"), mode);

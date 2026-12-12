@@ -20,6 +20,18 @@ mise run check
 
 `mise run test` 与 CI 运行 CST／运算符测试、pytest、`spore-spec check` 和 `spore-conform check`。`mise run check` 校验 mise 任务定义并运行只读 prek hooks（Ruff、ty、deptry、Import Linter、Tombi、Oxlint、Oxfmt、Knip、rumdl、Vale、Lychee、typos、ast-grep、Semgrep、jactionlint、zizmor、Gitleaks）；格式修正显式执行 `mise run format`。
 
+## 标准库文档
+
+维护标准库公开接口时，在同一份 `.sp` 源码里用英文写[声明说明与示例](spec/stdlib/README.md#示例与反例)。用 `uv run --frozen spore-spec check` 检查文档，再[查阅生成结果](README.md#查阅标准库)。只在已经确定版本或迁移路径时添加 `@since` 或 `@deprecated`。生成物留在本地。
+
+命令行和离线手册共用 `uv run --frozen spore-spec docs --format json` 导出的索引。指定名称时 JSON 只包含选中的条目及其示例。版本 1 包含以下字段。
+
+| 字段 | 读法 |
+| --- | --- |
+| `version` | 索引格式版本，当前为整数 `1` |
+| `entries` | 按完整限定名索引模块与公开声明。`file` 相对仓库根目录，`line` 从 1 起算，`[start, end)` 以 UTF-8 字节计。再导出的 `target` 指向原声明 |
+| `examples` | 以条目中引用的案例或绑定为键。`source` 给出完整程序，`snippet` 定位选中的绑定，`stop`、`type` 和 `value` 表示预期，`verified_by` 列出在目标层通过判定的实现版本 |
+
 ## 修改规范与案例
 
 1. 先按[阅读顺序与权威](spec/README.md#阅读顺序与权威)找到负责该要求的正文。导览用完整程序解释用法，速览列常用拼写，两者都引用对应规则。

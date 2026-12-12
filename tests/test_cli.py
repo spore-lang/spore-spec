@@ -37,6 +37,7 @@ def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) ->
 
 
 def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(spec_cli, "stdlib_files", lambda _: [])
     path = tmp_path / "bad.sp"
     spec = CaseSpec(id="bad", stop="static/reject", sources=(path,), rules=("S-where",))
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], [spec]))
@@ -95,6 +96,7 @@ def test_spec_check_requires_docs_on_public_members_of_new_stdlib_modules(
 
 
 def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(spec_cli, "stdlib_files", lambda _: [])
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
     monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
     monkeypatch.chdir(tmp_path)

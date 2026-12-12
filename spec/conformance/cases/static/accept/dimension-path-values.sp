@@ -39,5 +39,5 @@ fn@<u> return_line[A: Type@<u>](a: A) -> Path[A, a, a] {
 static@<u> nested = [A: Type@<u>, a: A] => @i -> (
     @j -> A @[j = 0 => a, j = 1 => a]
 ) @[i = 0 => (@_ => a), i = 1 => (@_ => a)];
-# 维度值不能 let 绑定、作为普通结果返回或存入字段。
-# sq@0 是路径值，因此上面的绑定、返回、保存均符合设计。
+# A dimension cannot be bound by let, returned as an ordinary result or stored in a field.
+# The operations above are valid because sq@0 is a path.
