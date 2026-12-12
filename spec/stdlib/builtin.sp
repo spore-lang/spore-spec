@@ -56,7 +56,6 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
 }
 
 ## 具有真、假两个分支的类型。用作条件时，默认匹配 `Bool.True {}`。
-## `true as Type` 的证据可写作 `()`，`false as Type` 归约为 `Empty`。
 pub type Bool {
     cases {
         ## 构造假的布尔值。
@@ -65,7 +64,6 @@ pub type Bool {
         pub case True;
     }
     match Bool.True {};
-    as Type@<0> = when (self);
 
     ## 对 `false` 返回 `at_false`，对 `true` 返回 `at_true`。结果类型可依赖输入的布尔值。
     pub fn@<v> inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b) {

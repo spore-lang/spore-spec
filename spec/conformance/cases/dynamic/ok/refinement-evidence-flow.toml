@@ -1,4 +1,4 @@
-rules = ["S-condition-evidence", "S-refinement", "S-refinement-intro", "S-interpretation", "S-match", "S-holes", "D-if"]
+rules = ["S-condition-evidence", "S-refinement", "S-refinement-intro", "S-match", "S-holes", "D-if"]
 
 [[binding]]
 name = "lower_bound"

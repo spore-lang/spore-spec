@@ -39,45 +39,35 @@ const builtinType = (name) =>
   );
 const bool = builtinType("Bool");
 
-test("an explicit Bool interpretation in an annotation or Refined family selects match evidence", () => {
+test("the Bool evidence family uses the default match on its argument", () => {
   const source = example("static/accept/condition-type-family");
-  const items = parse(source).sourceTree().children;
-  const useIn = (prefix) =>
-    find(
-      items.find((item) => textOf(source, item).startsWith(prefix)),
-      "AsExpr",
-    );
-  const use = useIn("static TrueBool");
-  const [value] = use.children;
-  const rule = find(bool, "AsDecl");
-  assert.equal(textOf(builtin, rule.children[1]), "Type@<0>");
-  const small = { kind: "Universe", level: 0 };
-  const total = { pure: true, total: true };
-  const facts = new Map([
-    [value, { ...total, type: bool, targets: new Map([[rule, small]]) }],
-    [find(rule, "Initializer").children[1], total],
-  ]);
-  const annotation = lowerInterpretation(use, "type", facts);
-  assert.deepEqual(lowerInterpretation(use, small, facts), annotation);
-  assert.equal(annotation.binder, rule);
-  assert.equal(annotation.value, value);
-  const explicit = useIn("fn as_evidence");
-  facts.set(explicit.children[0], facts.get(value));
-  facts.set(explicit.children[2], { denotes: "type" });
-  assert.equal(lowerInterpretation(explicit, undefined, facts).body, annotation.body);
-  assert.equal(lowerInterpretation(value, "type", facts), value);
-  assert.equal(lowerInterpretation(value, undefined, facts), value);
-
-  const condition = find(annotation.body, "ConditionType");
+  const family = parse(source)
+    .sourceTree()
+    .children.find((item) => textOf(source, item).startsWith("static TrueBool"));
+  const condition = find(family, "ConditionType");
   const [receiver] = find(condition, "Condition_default").children;
-  assert.equal(textOf(builtin, receiver), "self");
-  facts.set(receiver, { ...total, type: bool });
+  assert.equal(textOf(source, receiver), "b");
+  const facts = new Map([[receiver, { pure: true, total: true, type: bool }]]);
   const match = lowerConditionType(condition, facts);
   assert.equal(match.subject, receiver);
   const [yes, no] = match.arms;
   assert.equal(textOf(builtin, yes.pattern), "Bool.True {}");
   assert.deepEqual(yes.body, { kind: "Builtin", name: "Unit" });
   assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
+});
+
+test("Bool has no interpretation for a written or inferred universe target", () => {
+  for (const name of ["bool-as-type", "bool-as-family"]) {
+    const use = find(parse(example("static/reject/" + name)).sourceTree(), "AsExpr");
+    const [subject, , target] = use.children;
+    const facts = new Map([[subject, { type: bool }]]);
+    if (name === "bool-as-type") facts.set(target, { denotes: "type" });
+    assert.throws(() => lowerInterpretation(use, "type", facts), {
+      code: "E_AS_MISSING",
+      start: use.start,
+      end: use.end,
+    });
+  }
 });
 
 test("Refined stores a direct dependent witness, including data and explicitly delayed families", () => {

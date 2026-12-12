@@ -296,7 +296,7 @@ fn is_slash(b: Byte) -> Bool {
 
 在成功分支里，x 的类型仍是 `Int`。返回位置期望 `Byte`，两份比较成功的证据可按 `byte_range` 的定义组合。调用 `pack` 时同样可以把证据作为参数传入。失败分支的 `0` 本身就能通过范围检查。在期望 `Int` 的位置使用已有的 `Byte` 会投影其 `.value`。
 
-比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收关于已有整数 x 的证据，也可用布尔解释写成 `lower: (x >= 0) as Type`。写成 `Int when (self >= 0, self < 256)` 则把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
+比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收该比较成功的证据。`Int when (self >= 0, self < 256)` 把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
 
 下面的 `span` 在成功分支得到 `lo <= hi` 的证据，可以直接传给 `require_ordered`。
 

@@ -564,7 +564,7 @@ u \/ (u + 1)                 = u + 1
 
 后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在有接收者的成员里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
 
-条件采用主语的[默认匹配](#s-default-match)。[标准库](stdlib/builtin.sp)的 `Bool` 声明 `as Type@<0> = when (self);`。给定 `b: Bool`，`h: b as Type` 和 `h: b as _` 均展开为 `h: when (b)`，`List[false as _]` 的元素类型归约为 `Empty`。进入类型的布尔表达式须纯且可证明终止。`Refined[Bool, b => b as _]` 的第二个参数要求 `Bool -> Type@<v>`，唯一的解释给出 `v = 0`。它与 `Bool when (self)` 定义相等。省略标记的 `h: b` 和 `Refined[Bool, b => b]` 均因把布尔值用作类型而拒绝。见[解释规则](#s-interpretation)。
+给定 `b: Bool`，`h: when (b)` 要求 b 匹配[标准库](stdlib/builtin.sp)的默认模式 `Bool.True {}`。`when (true)` 归约为 `Unit`，`when (false)` 归约为 `Empty`。`Refined[Bool, b => when (b)]` 与 `Bool when (self)` 定义相等。[默认匹配](#s-default-match)与[显式解释](#s-interpretation)相互独立。标准库的 `Bool` 没有声明类型解释，因此 `b as Type` 和类型位置的 `b as _` 都会报错。
 
 ```text
 when (C₁, …, Cₙ) ≡ if C₁, …, Cₙ { builtin.Unit } else { builtin.Empty } : Type@<0>

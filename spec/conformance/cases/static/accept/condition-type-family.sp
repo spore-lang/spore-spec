@@ -6,18 +6,15 @@ type Switch {
     pub method evidence_type() -> Type@<0> { when (self.enabled) }
 }
 
-fn witness(s: Switch, h: s.evidence_type()) -> s.enabled as Type { h }
+fn witness(s: Switch, h: s.evidence_type()) -> when (s.enabled) { h }
 fn choose(s: Switch, x: s as Type, use: when (s) -> s as _) -> s as _ {
     if h: s { use(h) } else { x }
 }
 static off = Switch { enabled: false, payload: Int };
 static fallback: Int = choose(off, 42, p => match p {});
 
-fn as_evidence(b: Bool, h: b as Type) -> when (b) { h }
-fn empty_elements(xs: List[false as _]) -> List[Empty] { xs }
-fn id[A: Type](x: A) -> A { x }
-static inferred = id(false);
-static flag: Bool = inferred;
+fn empty_elements(xs: List[when (false)]) -> List[Empty] { xs }
 
-static TrueBool = Refined[Bool, b => b as _];
-static yes: TrueBool = TrueBool { value: true, valid: () };
+static TrueBool = Refined[Bool, b => when (b)];
+static yes: Bool when (self) = TrueBool { value: true, valid: () };
+fn proof(x: TrueBool) -> when (x.value) { x.valid }

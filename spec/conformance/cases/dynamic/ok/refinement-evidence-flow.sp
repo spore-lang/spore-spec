@@ -1,7 +1,7 @@
 fn byte_range(x: Int) -> Bool { if x >= 0, x < 256 { true } else { false } }
 static Byte = Int when byte_range(self);
 static NonNegative = Int when self >= 0;
-fn pack(x: Int, lower: (x >= 0) as _, upper: when (x < 256)) -> Byte { x }
+fn pack(x: Int, lower: when (x >= 0), upper: when (x < 256)) -> Byte { x }
 fn widen(b: Byte) -> NonNegative { b }
 fn narrow(x: Int) -> Byte {
     if x >= 0, x < 256 { x } else { 0 }

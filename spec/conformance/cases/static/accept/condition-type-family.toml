@@ -1,1 +1,1 @@
-rules = ["S-refinement", "S-condition-evidence", "S-default-match", "S-interpretation", "S-generic-inference"]
+rules = ["S-refinement", "S-condition-evidence", "S-default-match", "S-interpretation"]
