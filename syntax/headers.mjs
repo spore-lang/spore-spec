@@ -213,14 +213,46 @@ function collect(root, reject) {
           }
           for (const part of item.children) visit(part, owner.env, owner);
         } else {
+          const associated = child(item, "AssociatedNameBinder");
+          if (associated && child(local.get(names(associated)[0])?.node, "primitiveKw")) {
+            reject(
+              associated,
+              "E_PRIMITIVE_MEMBER",
+              "declare the member inside its primitive type",
+            );
+          }
           if (item.kind === "MembershipDecl") {
             const clause = child(item, "MembershipHead");
             const [subject, , target] = clause.children;
             const owner = local.get(nameOf(subject));
+            const body = child(item, "ScopeBody");
+            const head = ungroup(subject);
+            const applied =
+              ["RestrictedTrailedExpr", "TrailedExpr"].includes(head.kind) &&
+              head.children.slice(1).every((part) => part.kind === "StructuralTrailer_generic");
+            const family = applied ? nameOf(head.children[0]) : nameOf(head);
+            const parameters = children(child(item, "GenericParams"), "GenericParam");
+            if (
+              body &&
+              child(local.get(family)?.node, "primitiveKw") &&
+              !parameters.some((param) => child(param, "ident").text === family)
+            ) {
+              reject(
+                subject,
+                "E_PRIMITIVE_MEMBER",
+                "a primitive type owns its members at declaration",
+              );
+              continue;
+            }
             // A family-level completion does not apply to each instantiation.
-            if (owner && !owner.params.length && !child(item, "GenericParams")) {
+            if (
+              owner &&
+              !child(owner.node, "primitiveKw") &&
+              !owner.params.length &&
+              !child(item, "GenericParams")
+            ) {
               owner.judgments.push({ subject: owner.name, op: ":", target, clause });
-              readMembers(owner, child(item, "ScopeBody"), reject);
+              readMembers(owner, body, reject);
             }
           }
           visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing);

@@ -51,19 +51,20 @@ test("a property preserves its binder and definition without reserving ordinary 
 
 test("associated function heads keep the owner and operation as distinct names", () => {
   const parser = createParser(grammar);
-  for (const head of ["fn", "pub primitive fn"]) {
-    const source = head + "@<u> Example.keep[A: Type@<u>](p: A) -> A;";
-    const match = parser.match(source);
-    assert.ok(match.accepted, match.message);
-    const binder = nodes(match.cst()).find((node) => node.n === "AssociatedNameBinder");
-    assert.deepEqual(
-      binder.c.filter((node) => node.n === "ident").map((node) => node.t),
-      ["Example", "keep"],
-    );
-    const visit = (node) =>
-      node.kind === "AssociatedNameBinder" ? node : node.children?.map(visit).find(Boolean);
-    const { start, end } = visit(match.sourceTree());
-    assert.equal(source.slice(start, end), "@<u> Example.keep[A: Type@<u>]");
+  const source = "fn@<u> Example.keep[A: Type@<u>](p: A) -> A;";
+  const match = parser.match(source);
+  assert.ok(match.accepted, match.message);
+  const binder = nodes(match.cst()).find((node) => node.n === "AssociatedNameBinder");
+  assert.deepEqual(
+    binder.c.filter((node) => node.n === "ident").map((node) => node.t),
+    ["Example", "keep"],
+  );
+  const visit = (node) =>
+    node.kind === "AssociatedNameBinder" ? node : node.children?.map(visit).find(Boolean);
+  const { start, end } = visit(match.sourceTree());
+  assert.equal(source.slice(start, end), "@<u> Example.keep[A: Type@<u>]");
+  for (const modifier of ["primitive", "axiom"]) {
+    assert.equal(parser.match(modifier + " " + source).accepted, false);
   }
   assert.equal(parser.match("fn outer.Example.keep() {}").accepted, false);
 });
@@ -92,23 +93,32 @@ test("an import path keeps each dot with the name it selects", () => {
 function moduleBindings(tree) {
   const declarations = new Map();
   const imports = new Map();
-  for (const item of tree.c) {
-    const declaration = item.c[0];
-    const parts = nodes(declaration);
-    if (declaration.n === "ImportDecl") {
-      const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
-      const visibility = declaration.c.find((node) => node.n === "Visibility");
-      imports.set(
-        path.join("."),
-        visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
-      );
-    } else {
+  function collect(scope, prefix) {
+    for (const item of scope.c) {
+      if (item.n !== "ModuleItem" && item.n !== "TypeItem") continue;
+      const declaration = item.c[0];
+      const parts = nodes(declaration);
+      if (declaration.n === "ImportDecl") {
+        const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
+        const visibility = declaration.c.find((node) => node.n === "Visibility");
+        imports.set(
+          path.join("."),
+          visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
+        );
+        continue;
+      }
       const binder = parts.find((node) =>
         ["TypeBinder", "NameBinder", "ValueBinder", "AssociatedNameBinder"].includes(node.n),
       );
-      if (binder) declarations.set(identifiers(binder.c).join("."), parts);
+      if (!binder) continue;
+      const name = [...prefix, ...identifiers(binder.c)];
+      const type = parts.find((node) => node.n === "TypeDecl");
+      const body = type?.c.at(-1).c.find((node) => node.n === "ScopeBody");
+      declarations.set(name.join("."), body ? parts.slice(0, parts.indexOf(body)) : parts);
+      if (body) collect(body, name);
     }
   }
+  collect(tree, []);
   return { declarations, imports };
 }
 
@@ -127,15 +137,16 @@ function assertPublic(bindings, names, label) {
 test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["Id", "Id.inductor", "refl"],
+    "builtin.sp": ["Id", "Id.inductor", "Id.refl"],
     "cubical.sp": [
       "Id",
       "Id.inductor",
+      "Id.refl",
+      "Path",
       "Path.inductor",
       "Path.inductor_refl",
       "path_transport",
       "path_transport_refl",
-      "refl",
     ],
   };
   const files = readdirSync(stdlib, { recursive: true })
@@ -153,10 +164,10 @@ test("standard library modules own their primitives and expose builtin and cubic
     assert.equal(nodes(tree).filter((node) => node.n === "primitiveKw").length, primitives.length);
   }
   const builtin = moduleBindings(readModule("builtin.sp", parser));
-  assert.equal(builtin.imports.size, 0);
+  assert.deepEqual([...builtin.imports], [["builtin.Id.refl", "pub"]]);
   const sharedIdNames = [
     "Id",
-    "refl",
+    "Id.refl",
     "Id.inductor",
     "transport",
     "symm",
@@ -191,16 +202,16 @@ test("standard library modules own their primitives and expose builtin and cubic
     ],
     "builtin",
   );
-  for (const cubicalOnly of ["Path", "path_refl", "UniquePath", "path_squash", "path_transport"]) {
+  for (const cubicalOnly of ["Path", "Path.refl", "UniquePath", "path_squash", "path_transport"]) {
     assert.equal(builtin.declarations.has(cubicalOnly), false, `builtin.${cubicalOnly}`);
   }
   const cubical = moduleBindings(readModule("cubical.sp", parser));
-  assert.equal(cubical.imports.size, 0);
+  assert.deepEqual([...cubical.imports], [["cubical.Id.refl", "pub"]]);
   assertPublic(
     cubical,
     [
       "Path",
-      "path_refl",
+      "Path.refl",
       "UniquePath",
       "path_squash",
       "path_symm",
@@ -243,6 +254,27 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
       .filter((node) => node.n === binding)
       .map((node) => nodes(node.c[0]).find((token) => token.n === "ident").t);
   };
+  for (const [decls, family] of [
+    [builtinDecls, "Id"],
+    [cubicalDecls, "Id"],
+    [cubicalDecls, "Path"],
+  ]) {
+    assert.deepEqual(parameterNames(decls.get(family), "TypeGenericParams", "TypeGenericParam"), [
+      "T",
+      "x",
+      "y",
+    ]);
+    const refl = decls.get(family + ".refl");
+    assert.deepEqual(parameterNames(refl, "GenericParams", "GenericParam"), ["A"]);
+    assert.deepEqual(parameterNames(refl, "TypedParams", "DeclaredParam"), ["a"]);
+    assert.deepEqual(identifiers(nodes(refl.find((node) => node.n === "ResultAnnotation"))), [
+      family,
+      "A",
+      "a",
+      "a",
+    ]);
+  }
+  assert.ok(cubicalDecls.get("Path.refl").some((node) => node.n === "DimForm_lambda"));
   for (const [decls, name, family] of [
     [builtinDecls, "transport", "Id"],
     [cubicalDecls, "transport", "Id"],
@@ -689,6 +721,25 @@ test("fn definitions require result blocks and declarations retain their annotat
   }
 });
 
+test("primitive types retain an ordinary type header and member body in the source tree", () => {
+  const parser = createParser(grammar);
+  const declaration =
+    "type@<u> F[T: Type@<u>] where F[T]: Type@<u> {" +
+    " pub primitive fn f[A: Type](a: A) -> A; pub fn g[A: Type](a: A) -> A { a } }";
+  const read = (source) => {
+    const match = parser.match(source);
+    assert.ok(match.accepted, match.diagnostic?.message);
+    return match.sourceTree().children[0];
+  };
+  const ordinary = read(declaration);
+  const marked = read("primitive " + declaration);
+  assert.equal(marked.kind, "TypeDecl");
+  const [modifier, ...parts] = marked.children;
+  assert.equal(modifier.kind, "primitiveKw");
+  const shapeOf = (node) => [node.kind, node.text, node.children?.map(shapeOf)];
+  assert.deepEqual(parts.map(shapeOf), ordinary.children.map(shapeOf));
+});
+
 test("source modifiers retain the declaration kind, signature and visibility", () => {
   const parser = createParser(grammar);
   for (const source of ["axiom", "primitive"]) {
@@ -730,7 +781,7 @@ test("source modifiers retain the declaration kind, signature and visibility", (
   assert.notDeepEqual(shape("axiom fn p() -> P;"), shape("axiom fn p(x: ()) -> P;"));
 });
 
-test("a source modifier requires one complete fn or static signature", () => {
+test("axiom and primitive value bindings require one complete signature", () => {
   const parser = createParser(grammar);
   for (const source of ["axiom", "primitive"]) {
     for (const tail of [
@@ -754,7 +805,7 @@ test("a source modifier requires one complete fn or static signature", () => {
       "let p: P;",
       "field p: P;",
       "method p() -> P;",
-      "type T;",
+      ...(source === "axiom" ? ["type T;"] : ["primitive type T;"]),
     ]) {
       const input = source + " " + tail;
       assert.equal(parser.match(input).accepted, false, input);

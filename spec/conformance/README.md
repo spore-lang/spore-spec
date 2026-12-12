@@ -27,6 +27,8 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。计算类型项归属所需的字段时排除派生成员。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
 
+声明头检查器也会拒绝用限定函数声明或归属补全体为同作用域的原语类型追加成员。原语的包身份、形成与计算规则由实现核验。
+
 对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[桥接器接口](../../syntax/README.md#条件与精化展开)。
 
 对[精化条件](../semantics.md#s-refinement)，检查器会拒绝显式模式中的 `let` 绑定，包括元组和记录中的嵌套绑定。`when` 主语内部的普通匹配可以绑定名字。`spore-spec check-headers spec/conformance/cases/static/reject/refinement-binds-nested.sp` 给出绑定位置。

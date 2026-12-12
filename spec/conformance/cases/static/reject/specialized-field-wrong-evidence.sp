@@ -3,4 +3,4 @@ type Zero {
     pub field proof: (n ~= 0);
 }
 type One <: Zero { pub property n: Int = 1; }
-static invalid = One { proof: refl };
+static invalid = One { proof: refl(1) };

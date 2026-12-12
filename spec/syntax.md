@@ -79,7 +79,7 @@ pub type Distance {
 | `method f(x: A) -> B { body }` | 函数值 property 的简写，必须有方法体 |
 | `field p[X]: P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
-| `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
+| `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
 
 `fn` 定义统一使用结果块：`fn f(x: A) -> B { expression }`，返回注解可省略，块末尾必须有结果表达式。带返回注解的 `fn f(x: A) -> B;` 保留为待补定义的声明；`fn ... = expression;` 与 `fn ... = { ... };` 均拒绝。
 
@@ -91,7 +91,7 @@ pub type Distance {
 
 `type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: B` 表示类型项归属，`type A <: C` 表示子类型，`type A :> D` 表示超类型。多条判断写作 `type A where A: B, A <: C, A :> D { ... }`。分支也可以写 `case K where K: Kind, K <: Base;`。详见 [G-relations](#g-relations)。
 
-每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。没有 cases 是普通记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
+每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。普通类型没有 cases 时是记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
 
 cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在 case 声明上。所属、重复块及重复名字由静态规则检查，见 [S-inductive](semantics.md#s-inductive)。索引分支保留 `case Nil <: Vec[A, zero];` 的定义头子句，用于既有的所属索引约束；完整索引展开仍见待定设计。
 
@@ -113,15 +113,17 @@ cases 在 CST 中保留，但不引入名字或词法作用域；可见性标在
 
 ## G-axiom
 
-`axiom` 和 `primitive` 是互斥的来源修饰符。可见性写在最前面，如 `pub axiom fn f(x: A) -> B;`。来源后必须接 `fn` 或 `static`。`fn` 要求带约束的参数和显式返回类型，`static` 要求显式类型。两者均以分号结束，只能有签名。类型注解接受完整 Expr，包括用于计算类型的结果块。层级参数在 `fn`／`static` 后、名字前；`fn` 的隐式参数在名字后，`static` 使用 `ValueBinder`（不在名字后附带 `[...]`，改用隐式函数类型 `[A: Type] -> B`）。
+`axiom` 和 `primitive` 是互斥的来源修饰符。可见性写在最前面，如 `pub axiom fn f(x: A) -> B;`。公设可以修饰 `fn` 或 `static`。原语还可修饰普通的 `type` 声明，见 [G-primitive](#g-primitive)。`fn` 要求带约束的参数和显式返回类型，`static` 要求显式类型。两者均以分号结束，只能有签名。类型注解接受完整 Expr，包括用于计算类型的结果块。层级参数在 `fn`／`static` 后、名字前；`fn` 的隐式参数在名字后，`static` 使用 `ValueBinder`（不在名字后附带 `[...]`，改用隐式函数类型 `[A: Type] -> B`）。
 
 `axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
 
-函数声明头允许一个类型族限定名，如 `fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明可带来源修饰符，类型必须属于声明所在模块。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
+普通函数声明头允许一个类型族限定名，如 `fn@<v> Unit.inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x)`。层级在 `fn` 后，隐式参数在函数名后。限定声明指向本模块拥有的普通类型。带来源修饰符的函数使用单个声明名。原语类型的成员在所属类型的正文内声明。普通 `property`、`method` 与 `static` 仍采用原有的单名字声明头。[关联函数](semantics.md#s-associated-function)
 
 ## G-primitive
 
-`primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性、限定名和签名形式。语法树保留来源修饰符与签名种类。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#同一类型与相等)与 [cubical 模块](stdlib/cubical.md#立方路径与-kan-契约)。
+`primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性和签名形式。
+
+`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#同一类型与相等)与 [cubical 模块](stdlib/cubical.md#立方路径与-kan-契约)。
 
 ## G-parameter-constraints
 

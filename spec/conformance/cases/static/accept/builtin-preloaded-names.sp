@@ -1,4 +1,5 @@
-static same: Id[Int, 1, 1] = refl[Int, 1];
+static witness = refl(1);
+static same: Id[Int, 1, 1] = witness;
 static flag: Bool = true;
 static zero: Nat = Nat.Zero {};
 static unit_value: Unit = ();

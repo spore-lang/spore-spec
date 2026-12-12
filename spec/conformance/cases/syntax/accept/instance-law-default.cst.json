@@ -284,6 +284,77 @@
                                                                                   ]
                                                                                 }
                                                                               ]
+                                                                            },
+                                                                            {
+                                                                              "n": "StructuralTrailer",
+                                                                              "c": [
+                                                                                {
+                                                                                  "n": "StructuralTrailer_call",
+                                                                                  "c": [
+                                                                                    "(",
+                                                                                    {
+                                                                                      "n": "TrailingList",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "NonemptyTrailingList",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "NonemptyListOf",
+                                                                                              "c": [
+                                                                                                {
+                                                                                                  "n": "Expr",
+                                                                                                  "c": [
+                                                                                                    {
+                                                                                                      "n": "Expression",
+                                                                                                      "c": [
+                                                                                                        {
+                                                                                                          "n": "OperatorChain",
+                                                                                                          "c": [
+                                                                                                            {
+                                                                                                              "n": "PrefixOperand",
+                                                                                                              "c": [
+                                                                                                                {
+                                                                                                                  "n": "TrailedExpr",
+                                                                                                                  "c": [
+                                                                                                                    {
+                                                                                                                      "n": "PrimaryExpr",
+                                                                                                                      "c": [
+                                                                                                                        {
+                                                                                                                          "n": "Atom",
+                                                                                                                          "c": [
+                                                                                                                            {
+                                                                                                                              "n": "Atom_number",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "numberLiteral",
+                                                                                                                                  "t": "1"
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            }
+                                                                                                                          ]
+                                                                                                                        }
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  ]
+                                                                                                                }
+                                                                                                              ]
+                                                                                                            }
+                                                                                                          ]
+                                                                                                        }
+                                                                                                      ]
+                                                                                                    }
+                                                                                                  ]
+                                                                                                }
+                                                                                              ]
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    },
+                                                                                    ")"
+                                                                                  ]
+                                                                                }
+                                                                              ]
                                                                             }
                                                                           ]
                                                                         }
