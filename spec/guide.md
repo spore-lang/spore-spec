@@ -16,12 +16,13 @@ identity 有宇宙层级参数 u、隐式类型参数 A 和显式输入 value。
 
 第二行定义的 answer 具有 Int 类型。`identity[Int](42)` 按位置给出 A 再输入 42。写成 `identity(42)` 或 `identity[_](42)` 时，调用处从 42 的类型推断 A 为 Int。层级实参单独推断，未解层级不会默认为 0。必要时可写 `identity@<0>[Int](42)`。
 
-三个箭头与冒号先记住：
+先看这几种写法。
 
 | 记号 | 读法 | 例子 |
 | --- | --- | --- |
 | `x: A` | x 具有类型 A | `answer: Int` |
-| `A -> B` | 输入 A，返回 B 的函数类型 | `Int -> Int` |
+| `A -> B` | 输入 A，返回 B 的纯全函数 | `Int -> Int` |
+| `A -[E]-> B` | 调用时允许作用 E | `() -[Ask]-> Int` |
 | `x => body` | 接收 x、计算 body 的函数值 | `x => x` |
 | `=` | 定义或填入值 | `static answer = 42;` |
 
@@ -182,6 +183,26 @@ static total: Int = sum_pair(pair);
 | `(pair: (: A, : B)) -> C` | 一个元组参数的函数类型 |
 
 `add(20, 22)` 与 `sum_pair((20, 22))` 使用不同的参数组。语言不自动拆包或柯里化；`ready()`、`f(())`、`f((x, y))` 也不同。写 `type EmptyRecord;` 会得到独立名义记录，`EmptyRecord {}` 不自动等于内置 `()`。教程不依赖未定义的 Tuple 类型别名。
+
+### 调用在哪一步发出请求
+
+```spore
+effect Ask { fn get() -> Int; }
+
+fn read() -[Ask]-> Int { perform Ask.get() }
+
+fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }
+
+fn run() -> Int {
+    handle { apply(read) + 1 } with {
+        on Ask.get() => 41
+    }
+}
+```
+
+传递 `read` 时没有发出请求。`apply` 调用它，E 取为只含 Ask 的集合。处理臂用 41 恢复计算，`run()` 得到 42。改成 `on Ask.get() resume _ => 41` 会跳过加法，直接得到 41。
+
+如果把 `run` 的箭头写成 `-[Ask, Diverge]->`，检查器应报告两条 `unused_effect`。Ask 已被处理，整个定义也可证明终止。警告不会替调用者改写声明。回调类型中的 E 描述允许的调用，只有定义本身显式声明的作用才会受检查。见[静态规则](semantics.md#s-unused-effect)。
 
 ## 5. 三种“参数”要分清
 

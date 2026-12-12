@@ -1,0 +1,16 @@
+rules = ["S-unused-effect", "S-effects", "S-handler"]
+
+[[binding]]
+name = "relay"
+type = "() -[Ask]-> Int"
+unused_effects = []
+
+[[binding]]
+name = "local"
+type = "() -[Ask]-> Int"
+unused_effects = ["Ask"]
+
+[[binding]]
+name = "forward"
+type = "() -[Ask]-> Int"
+unused_effects = []

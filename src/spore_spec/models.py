@@ -37,6 +37,7 @@ class Binding:
     name: str
     type_name: str | None = None
     value: str | None = None
+    unused_effects: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)

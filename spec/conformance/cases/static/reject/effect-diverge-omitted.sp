@@ -1,0 +1,1 @@
+fn absurd() -> Empty { absurd() }

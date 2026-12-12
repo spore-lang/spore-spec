@@ -138,3 +138,15 @@ def test_structure_expectation_cannot_coerce_a_string_to_true(tmp_path: Path) ->
     cases, problems = inspect_cases(tmp_path)
     assert not cases
     assert any("same must be a boolean" in message for _, message in problems)
+
+
+@pytest.mark.parametrize("bad", ['"Console"', '["E", "E"]', '[""]', "[3]"])
+def test_unused_effects_need_unique_names(tmp_path: Path, bad: str) -> None:
+    folder = tmp_path / "static/accept"
+    folder.mkdir(parents=True)
+    (folder / "f.sp").write_text("fn f() -> Int { 1 }", encoding="utf-8")
+    (folder / "f.toml").write_text(
+        f'[[binding]]\nname = "f"\ntype = "() -> Int"\nunused_effects = {bad}\n', encoding="utf-8"
+    )
+    _, problems = inspect_cases(tmp_path)
+    assert any("unused_effects" in detail for _, detail in problems)

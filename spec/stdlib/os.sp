@@ -97,7 +97,7 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#mapped")
     @doc.example("os-result-branches#mapped_error")
-    pub method map[Next: Type](transform: Value -> Next) -> Result[Next] = match self {
+    pub method map[Next: Type, E: Effects](transform: Value -[E]-> Next) -[E]-> Result[Next] = match self {
         Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
         Result[Value].Err { error: let error } => Result[Next].Err { error: error }
     };
@@ -108,17 +108,17 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#chained")
     @doc.example("os-result-branches#chained_error")
-    pub method and_then[Next: Type](next: Value -> Result[Next]) -> Result[Next] = match self {
+    pub method and_then[Next: Type, E: Effects](next: Value -[E]-> Result[Next]) -[E]-> Result[Next] = match self {
         Result[Value].Ok { value: let value } => next(value),
         Result[Value].Err { error: let error } => Result[Next].Err { error: error }
     };
 }
 
 @doc("""
-Reads the process's current working directory from the host.
+Requests the process's current working directory through `FileRead`.
 Returns an absolute byte path on success or `Err` on failure.
 """)
-pub fn current_dir() -> Result[Path];
+pub fn current_dir() -[FileRead]-> Result[Path] { perform FileRead.current_dir() }
 
 ## Records a single observation of a path. A type parameter ties the observation to that path.
 pub type PathInfo[path: Path] {
@@ -135,6 +135,16 @@ pub type PathInfo[path: Path] {
     }
 }
 
+@doc("""
+Requests the current directory, resolves a path, or inspects a resolved target.
+The reply to `inspect_path` is indexed by that target. A handler supplies the observations.
+""")
+pub effect FileRead {
+    fn current_dir() -> Result[Path];
+    fn canonicalize(path: Path) -> Result[Path];
+    fn inspect_path(target: Path) -> Result[PathInfo[target]];
+}
+
 ## Stores a directory path that passed the read and search checks. Later access can still fail.
 pub type Directory {
     ## The canonical absolute path obtained by this check.
@@ -144,9 +154,9 @@ pub type Directory {
     Resolves relative paths and follows symbolic links, then checks that the target is a readable, searchable directory.
     Returns the directory on success or `Err` if resolution or a check fails.
     """)
-    pub fn open(path: Path) -> Result[Directory] {
-        canonicalize(path).and_then(target => {
-            inspect_path(target).and_then(info => match info {
+    pub fn open(path: Path) -[FileRead]-> Result[Directory] {
+        (perform FileRead.canonicalize(path)).and_then(target => {
+            (perform FileRead.inspect_path(target)).and_then(info => match info {
                 PathInfo[target].Directory { readable: let readable, searchable: let searchable } =>
                     if readable, searchable {
                         Result[Directory].Ok { value: Directory { path: target } }
@@ -159,6 +169,3 @@ pub type Directory {
         })
     }
 }
-
-fn canonicalize(path: Path) -> Result[Path];
-fn inspect_path(target: Path) -> Result[PathInfo[target]];

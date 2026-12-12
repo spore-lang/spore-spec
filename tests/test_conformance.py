@@ -184,3 +184,20 @@ def test_evidence_check_rejects_contradiction(tmp_path: Path) -> None:
     verdicts = check_evidence_files([path], cases=[spec], implementations_root=impls)
     assert any(item.status == "fail" for item in verdicts)
     assert "inc" in verdicts[0].case_id
+
+
+@pytest.mark.parametrize("expected", [(), ("Console", "Diverge")])
+def test_unused_effects_are_checked_per_definition(expected: tuple[str, ...]) -> None:
+    binding = Binding("f", "() -[Console, Diverge]-> Int", unused_effects=expected)
+    spec = CaseSpec("demo", "static/accept", (), bindings=(binding,))
+    observed: dict[str, object] = {"binding": "f", "type": binding.type_name}
+    valid = _obs(layer="static", observed={**observed, "unused_effects": list(expected)})
+    assert judge(spec, valid, _impl()).status == "pass"
+    invalid_results: list[dict[str, object]] = [
+        observed,
+        {**observed, "unused_effects": ["Console"]},
+        {"binding": "other"},
+    ]
+    for invalid in invalid_results:
+        assert judge(spec, _obs(layer="static", observed=invalid), _impl()).status == "fail"
+    assert judge(spec, replace(valid, status="unknown"), _impl()).status == "uncovered"

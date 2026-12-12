@@ -487,3 +487,33 @@ status = "checked"
 id = "S-holes"
 layer = "static"
 status = "documented"
+
+[[rule]]
+id = "G-effects"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-effects"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-termination"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-handler"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-unused-effect"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "D-handler"
+layer = "dynamic"
+status = "documented"

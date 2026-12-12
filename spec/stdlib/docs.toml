@@ -40,4 +40,4 @@ members = ["os.Error", "os.Result"]
 
 [groups.directories]
 title = "Directory access"
-members = ["os.current_dir", "os.PathInfo", "os.Directory"]
+members = ["os.FileRead", "os.current_dir", "os.PathInfo", "os.Directory"]

@@ -93,22 +93,22 @@ text = "导致本次操作失败的错误。"
 [[entry]]
 kind = "method"
 name = "os.Result.map"
-based_on = "v1:sha256:3e2714300dd6067169df73ff95af04f0ae8d7b7e0c847e08ef9890248cb72f7b"
+based_on = "v1:sha256:6b93400e1b56dc0e345b56d9e5ca78651125b7432d08ee94ebfb05b2c548a458"
 text = '''
-成功时调用 `transform` 一次并将结果包装为 `Ok`。失败时传递原错误并跳过回调。
+成功时调用 `transform` 一次并将结果包装为 `Ok`。失败时传递原错误并跳过回调。调用处保留回调的作用。
 如果回调本身返回 `Result`，使用 `os.Result.and_then` 可以避免嵌套。'''
 
 [[entry]]
 kind = "method"
 name = "os.Result.and_then"
-based_on = "v1:sha256:4c6852021d7d07fdbffaec40f5b5b22b8d4fd5898d8fd4e1bfb7c1963c2154c5"
-text = "成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。"
+based_on = "v1:sha256:9f00a8ee9ddd3e36e6234c078239ae5563287f53e4239407c2f687bb04f8ad09"
+text = "成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。调用处保留回调的作用。"
 
 [[entry]]
 kind = "fn"
 name = "os.current_dir"
-based_on = "v1:sha256:f2651b779efb3ae762534b0a7728bd222a997c36d7e7c4f3fb6c455a9f514916"
-text = "从宿主读取进程当前目录，成功时返回绝对字节路径，读取失败时返回 `Err`。"
+based_on = "v1:sha256:665ecdcdddb3f6c1082fe4c8eecb4629e6d610671f48a630ad5b87c54f71e04c"
+text = "通过 `FileRead` 请求进程当前目录，成功时返回绝对字节路径，读取失败时返回 `Err`。"
 
 [[entry]]
 kind = "type"
@@ -141,6 +141,12 @@ based_on = "v1:sha256:ccff2d1ff420da49d4bec46f8ec44213b8a976006cd9e3648c06bd30c3
 text = "检查时目标存在，且属于目录以外的类型。"
 
 [[entry]]
+kind = "effect"
+name = "os.FileRead"
+based_on = "v1:sha256:d956e0a30426f2c2425f5e4b902341bdace1855beedca0cb682238630cf033a2"
+text = "请求当前目录、解析路径或检查解析后的目标。`inspect_path` 的应答类型以目标路径为索引，由处理器提供观察结果。"
+
+[[entry]]
 kind = "type"
 name = "os.Directory"
 based_on = "v1:sha256:1ed63fd272244fd17e8752660d53c5fcde610c26a1cd21dfb3e8b610c8c8c630"
@@ -155,5 +161,5 @@ text = "本次检查所得的绝对规范路径。"
 [[entry]]
 kind = "fn"
 name = "os.Directory.open"
-based_on = "v1:sha256:4c4cbaddd8f27c68eeb7a2ec4a8d74504f5f4b5089a22fbbf5f8c762f11b7c96"
-text = "解析相对路径并跟随符号链接，检查目标是可读、可搜索的目录。成功时返回目录，解析或检查失败时返回 `Err`。"
+based_on = "v1:sha256:eef3f4e7927b6135152234e195c90b6c3dab4389ce691b665a78bece1c9573f3"
+text = "请求文件系统解析相对路径并跟随符号链接，检查目标是可读、可搜索的目录。成功时返回目录，解析或检查失败时返回 `Err`。"

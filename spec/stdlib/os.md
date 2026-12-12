@@ -20,4 +20,4 @@
 
 `current_dir` 读取失败时返回 `Err`。`Directory.open` 遇到空路径、NUL、缺失目标、循环链接、非目录、不可搜索的父目录、权限或读取失败时返回 `Err`。它按字节解析给定路径，跳过 shell 展开，整个过程只读文件系统。非 UTF-8 字节是合法的 Unix 路径数据。目录变化和权限变化须在真实宿主上验证。
 
-源码给出了路径拼接、结果分支和打开目录的控制流。`encode_utf8` 是纯编码的待补定义；`current_dir`、`canonicalize`、`inspect_path` 需要宿主提供实现。`inspect_path(target)` 成功时返回 `PathInfo[target]`，将观察绑定到被检查的路径。包的装配以及 I/O 和回调的效果检查仍待实现。[声明完整性](../semantics.md#s-definition-completeness)
+`os.FileRead` 声明三个请求。`current_dir` 发送同名请求，`Directory.open` 依次调用 `canonicalize` 与 `inspect_path`，前者失败就跳过后者。成功时 `inspect_path(target)` 返回的 `PathInfo[target]` 以同一次观察的目标为索引。这些接口在箭头上保留 `FileRead`，调用者须提供处理器或继续传播。`map` 和 `and_then` 用同一 `E: Effects` 连接回调与方法的调用作用，即使某次收到 `Err` 也保留静态上界。宿主处理器、包的装配与纯编码 `encode_utf8` 仍待供应。[作用检查](../semantics.md#s-effects)、[声明完整性](../semantics.md#s-definition-completeness)

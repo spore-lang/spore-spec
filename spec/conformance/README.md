@@ -25,6 +25,8 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。对可解析的记录，它检查归属要求的自身 `static`／`fn` 定义、默认值、可直接比较的具名类型及正反向子类型关系所需的实例字段。
 
+[作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
+
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。计算类型项归属所需的字段时排除派生成员。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
 
 限定函数声明和独立归属判断的正文在语法阶段拒绝。声明头检查器可以核验同一作用域内具名类型已声明的结构归属和父视图。需要求解层级、量化前缀或计算项时报告 `unknown`。
