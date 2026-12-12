@@ -1,3 +1,3 @@
-type Inner { as Int = 42; }
-type Outer { as Inner = Inner {}; }
-static wrong: Int = Outer {};
+type Inner { as (Int -> Int) = n => n; }
+type Outer <: Refined[Inner, x => Unit];
+fn wrong(outer: Outer) -> Int { outer(42) }

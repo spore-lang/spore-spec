@@ -188,10 +188,13 @@ type Ready <: Display {
 
 ### G-refinement-condition
 
-`A when C` 在表达式、注解和泛型实参中形成精化。`when` 低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[两路条件](#g-if-match-subject)的一个条件，逗号留给外围列表。
+前缀 `when (C1, …, Cn)` 是表示条件成功证据类型的原子表达式。括号必需，至少一项，可带尾逗号。每一项是显式模式条件 `P = e` 或完整表达式 e。`when (a, b)` 顺序测试两项，`when ((a, b))` 以一个元组为主语。`when (C) -> Empty` 以该证据类型为函数的参数类型。前缀形式沿用当前位置的词法作用域。
+
+后缀 `A when C` 在条件内引入 `self: A`，形成精化。后缀低于箭头和中缀，作用于此前的完整表达式。只精化返回类型写 `A -> (B when C)`。C 复用[两路条件](#g-if-match-subject)的语法。括号外的逗号属于外围列表。
 
 - 省略模式写 `A when e`。e 沿用所在表达式的边界，声明头中的复杂主语用括号包裹。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
-- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。P 中的绑定限制见 [S-refinement](semantics.md#s-refinement)。
+- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。模式中的 `let` 可在后续条件中使用。
+- 一组条件写 `A when (C1, C2)`，两项或更多，可带尾逗号。这种写法形成一层精化。把元组值作为单个裸条件可写 `A when ((a, b))`。`A when (a, b).0` 的主语仍是字段选择。
 
 在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
 
@@ -274,9 +277,11 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[默认解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块和 `cases` 列表均不接受该声明。
+`as T = e;` 在 `type` 或 `case` 的直接正文中声明一条[解释](semantics.md#s-interpretation)。可以声明多条。它随所属类型可见，不接受 `pub`、来源修饰符或独立的参数组。模块、结果块和 `cases` 列表均不接受该声明。
 
-T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。`as` 仅在这条声明开头是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。CST 用 `AsDecl` 保留目标表达式和 `Initializer`，不在语法层按目标形状分类。
+声明中的 T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。CST 用 `AsDecl` 保留目标及 `Initializer`。
+
+`as` 只在解释声明头作上下文关键字。`field as: Int;` 和 `self.as` 中的 `as` 仍是名字。表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。目标类别、同类声明的唯一性和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查，例如 `as Int = 42;` 能通过文法识别，静态检查会拒绝这个目标。
 
 ### G-default-match
 
@@ -301,6 +306,8 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
     if Option.Some { value: let x } = input, x > 0 { x } else { fallback }
 }
 ```
+
+具名形式 `if h: C` 将本次测试的证据绑定在两个分支中。给整组命名写 `if h: (C1, C2)`。冒号左侧是一个名字，单项可写成 `if h: 0 = x`。无括号的 `if h: C1, C2` 语法拒绝。普通 `if C1, C2` 仍按顺序测试两项。
 
 绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。guard、assert 和循环的退出及运行边界尚未确定。
 

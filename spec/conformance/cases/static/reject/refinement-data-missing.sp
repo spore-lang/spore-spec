@@ -1,2 +1,2 @@
 static WithPayload = Refined[Int, x => Int];
-static missing: WithPayload = 47;
+fn missing(x: Int, payload: Int) -> WithPayload { x }

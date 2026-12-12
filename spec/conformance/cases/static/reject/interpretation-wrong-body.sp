@@ -1,1 +1,1 @@
-type Wrong { as Int = "not an integer"; }
+type Wrong { as Type@<0> = 42; }

@@ -1,4 +1,5 @@
-import { defaultMatch, refinementCondition } from "./conditions.mjs";
+import { defaultMatch } from "./conditions.mjs";
+import { indexInterpretations } from "./interpretations.mjs";
 import { ungroup } from "./source-tree.mjs";
 
 // Local declaration checks on the source tree. Keep binder identity and byte ranges,
@@ -219,7 +220,6 @@ function collect(root, reject) {
       }
       return;
     }
-    if (node.kind === "Refinement") refinementCondition(node, reject);
     if (node.kind === "WhereSubject") return;
     if (["FnDecl", "PropertyDecl", "MethodDecl", "Lambda"].includes(node.kind)) {
       env = new Map(env);
@@ -720,6 +720,21 @@ function delegationTarget(owner, expression) {
   if (target?.node && !target.formals.length) return target;
 }
 
+function checkInterpretations(owner, report) {
+  function classify(target) {
+    const node = ungroup(target);
+    if (node.kind === "FunctionType") return node.kind;
+    const name = nameOf(node);
+    if (!owner.values.has(name) && !owner.members.has(name)) {
+      if (name === "Type" && !owner.env.has(name) && !owner.nested.has(name)) return "Universe";
+      // A nominal type or a rigid parameter cannot reduce to either target.
+      if (owner.nested.has(name) || resolve(node, owner.env)) return "Other";
+    }
+    report(target, "E_HEADER_UNKNOWN", "interpretation target requires elaboration");
+  }
+  indexInterpretations(owner.node, classify, report);
+}
+
 function checkDefaultMatches(types, report) {
   const rules = new Map(types.map((owner) => [owner, defaultMatch(owner.node, report)]));
   const checked = new Set();
@@ -756,6 +771,7 @@ export function checkHeaders(root) {
   for (const owner of types) {
     checkFixedMembers(owner, report);
     checkFieldLevels(owner, report);
+    checkInterpretations(owner, report);
   }
   checkDefaultMatches(types, report);
   for (const obligation of obligations) {

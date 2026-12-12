@@ -50,13 +50,13 @@ export function defaultMatch(declaration, report = fail) {
   return { pattern, expression };
 }
 
-export function refinementCondition(refinement, report = fail) {
-  const clause = refinement.children[1];
-  if (clause.kind === "Condition_default") return clause;
-  const condition = clause.children[1]; // (pattern = subject)
-  const binding = bindingIn(condition.children[0]);
-  if (binding) report(binding, "E_REFINEMENT_BINDING", "a when pattern cannot bind names");
-  return condition;
+function conditionsOf(node) {
+  const group = node.children.find((part) =>
+    ["GroupedConditions", "RefinementMatch", "NamedCondition"].includes(part.kind),
+  );
+  return group
+    ? conditionsOf(group)
+    : node.children.filter((part) => part.kind.startsWith("Condition_"));
 }
 
 // The caller supplies a finite map keyed by checked expression occurrences.
@@ -158,34 +158,105 @@ function binaryMatch({ subject, pattern, owner }, success, failure, facts) {
   };
 }
 
-// Refined[A, self => Holds(C)]. The source refinement owns self; bindings
-// inside a default match keep their own receivers. Unit and Empty are fixed
-// library references, not names looked up at the point of use.
+const unitType = { kind: "Builtin", name: "Unit" };
+const emptyType = { kind: "Builtin", name: "Empty" };
+
+function checkedStep(condition, facts, typeSubject, typePattern = typeSubject) {
+  if (typeSubject) requireTotal(condition.children.at(-1), facts, "E_REFINEMENT_TOTAL");
+  if (typePattern && condition.kind === "Condition_match")
+    checkPatternHeads(condition.children[0], facts, "E_REFINEMENT_TOTAL");
+  return expand(condition, facts);
+}
+
+// The pattern bindings scope over the suffix inside the success arm.
+export function lowerConditionType(node, facts) {
+  if (!["ConditionType", "Refinement"].includes(node.kind))
+    throw new TypeError("expected a condition type or refinement");
+  return conditionsOf(node).reduceRight(
+    (suffix, condition) =>
+      binaryMatch(checkedStep(condition, facts, true), suffix, emptyType, facts),
+    unitType,
+  );
+}
+
 export function lowerRefinement(node, facts) {
   const [base, refinement] = node.children;
   if (refinement?.kind !== "Refinement") throw new TypeError("expected a refinement expression");
-  const condition = refinementCondition(refinement);
-  const subject = condition.children.at(-1);
-  requireTotal(subject, facts, "E_REFINEMENT_TOTAL");
-  if (condition.kind === "Condition_match")
-    checkPatternHeads(condition.children[0], facts, "E_REFINEMENT_TOTAL");
-  const predicate = binaryMatch(
-    expand(condition, facts),
-    { kind: "Builtin", name: "Unit" },
-    { kind: "Builtin", name: "Empty" },
-    facts,
-  );
+  const predicate = lowerConditionType(refinement, facts);
   return { kind: "Refined", base: facts.get(base)?.denotes ?? base, binder: refinement, predicate };
+}
+
+function lambda(name, body) {
+  const binder = { name };
+  return { kind: "Lambda", binder, body: body({ kind: "Reference", binder }) };
+}
+
+const apply = (fn, argument) => ({ kind: "Apply", fn, argument });
+const arrow = (domain, codomain) => ({ kind: "Arrow", domain, codomain });
+
+// At step i the family F(v) tests the current pattern on v, then the suffix.
+// Both maps are identities at the saved subject. Inside an arm the dependent
+// match specializes them to the reached suffix, Unit, or Empty.
+function lowerNamed(steps, binder, success, failure, resultType, facts) {
+  const tails = [];
+  tails[steps.length - 1] = unitType;
+  for (let i = steps.length - 1; i > 0; i--)
+    tails[i - 1] = binaryMatch(steps[i], tails[i], emptyType, facts);
+  const bind = (value, body) => ({ kind: "Let", binder, value, body });
+  const id = lambda("p", (p) => p);
+  function visit(i, lift, restrict) {
+    if (i === steps.length) return bind(lift({ kind: "Tuple", items: [] }), success);
+    const step = steps[i];
+    const saved = { name: "subject" };
+    const subject = { kind: "Reference", binder: saved };
+    const family = (v) => binaryMatch({ ...step, subject: v }, tails[i], emptyType, facts);
+    const original = family(subject);
+    const motive = lambda("v", (v) => {
+      const current = family(v);
+      return arrow(arrow(current, original), arrow(arrow(original, current), resultType));
+    });
+    const yes = lambda("up", (up) =>
+      lambda("down", (down) =>
+        visit(
+          i + 1,
+          (p) => lift(apply(up, p)),
+          (p) => apply(down, restrict(p)),
+        ),
+      ),
+    );
+    const no = lambda("up", () =>
+      lambda("down", (down) =>
+        bind(
+          lambda("p", (p) => apply(down, restrict(p))),
+          failure,
+        ),
+      ),
+    );
+    const match = { ...binaryMatch({ ...step, subject }, yes, no, facts), motive };
+    return { kind: "Let", binder: saved, value: step.subject, body: apply(apply(match, id), id) };
+  }
+  return visit(
+    0,
+    (p) => p,
+    (p) => p,
+  );
 }
 
 // Lower one binary expression. Arms retain their original lexical identities,
 // including the single shared failure continuation outside all success scopes.
 export function lowerConditional(node, facts) {
   if (node.kind !== "IfExpr") throw new TypeError("expected an if");
-  const conditions = node.children.filter((part) => part.kind.startsWith("Condition_"));
-  const steps = conditions.map((condition) => expand(condition, facts));
+  const named = node.children.find((part) => part.kind === "NamedCondition");
+  const steps = conditionsOf(node).map((condition, i) =>
+    checkedStep(condition, facts, !!named && i > 0, !!named),
+  );
   const fallback = node.children.at(-1);
   const failure = fallback.kind === "IfExpr" ? lowerConditional(fallback, facts) : fallback;
   const success = node.children.at(-3);
+  if (named) {
+    const resultType = facts.get(node)?.resultType;
+    if (!resultType) fail(node, "E_MATCH_TYPE", "named condition needs its checked result type");
+    return lowerNamed(steps, named.children[0], success, failure, resultType, facts);
+  }
   return steps.reduceRight((body, step) => binaryMatch(step, body, failure, facts), success);
 }
