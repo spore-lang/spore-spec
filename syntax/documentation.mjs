@@ -27,33 +27,122 @@ function declarationDoc(gap, atFileStart) {
   return blockText(lines.slice(first));
 }
 
+function child(node, kind) {
+  return node.children?.find((part) => part.kind === kind);
+}
+
+// Follow only declaration-tail nodes. An annotation can itself contain blocks,
+// record literals and "=" tokens, none of which delimit the implementation.
+function signatureEnd(node) {
+  for (const part of node.children) {
+    if (
+      ["ScopeBody", "BlockExpr", "Initializer", "lambdaArrow"].includes(part.kind) ||
+      part.text === ";"
+    )
+      return part.start;
+    if (part.kind === "NamedBinding" || /^(Binding|Fn|Method)Tail_/u.test(part.kind))
+      return signatureEnd(part);
+  }
+  return node.end;
+}
+
+function identity(decl, signature) {
+  if (decl.kind === "ImportDecl") {
+    const path = child(decl, "ScopePath");
+    const names = path
+      ? path.children.map((n) => n.text ?? child(n, "ident").text)
+      : [child(decl, "ident").text];
+    return { kind: "import", name: names.at(-1), target: names.join(".") };
+  }
+  const binding = child(decl, "NamedBinding") ?? decl;
+  const binder = binding.children.find((n) =>
+    ["TypeBinder", "NameBinder", "ValueBinder"].includes(n.kind),
+  );
+  const keyword = decl.children.find((n) => n.kind.endsWith("Kw") && n.kind !== "primitiveKw");
+  const kind = keyword?.kind.slice(0, -2) ?? "membership";
+  const name = child(binder ?? binding, "ident")?.text ?? signature;
+  const origin =
+    decl.kind === "AxiomDecl"
+      ? "axiom"
+      : decl.kind === "PrimitiveDecl" || child(decl, "primitiveKw")
+        ? "primitive"
+        : null;
+  return { kind, name, ...(origin && { origin }) };
+}
+
+function metadata(item, docstring, errors) {
+  const result = { docstring, examples: [] };
+  for (const attribute of item.children ?? []) {
+    if (attribute.kind !== "Attribute") continue;
+    const [head, , literal] = attribute.children;
+    const value = literal.text.slice(1, -1).replace(/\\(["\\])/gu, "$1");
+    const key = head.text === "@doc" ? "docstring" : head.text.slice(1).replace(/^doc\./u, "");
+    const repeated = key === "example" ? result.examples.includes(value) : result[key] != null;
+    if (!value.trim() || repeated) {
+      errors.push({ start: head.start, message: (repeated ? "duplicate " : "empty ") + head.text });
+    } else if (key === "example") result.examples.push(value);
+    else result[key] = value;
+  }
+  return result;
+}
+
 // Read only trivia between parsed siblings. A multiline literal can contain
 // entire lines starting with ##, and source-tree offsets count UTF-8 bytes.
 export function publicDocumentation(source, module) {
   const bytes = Buffer.from(source);
+  const slice = (start, end) => bytes.toString("utf8", start, end);
   const declarations = [];
-  function visit(scope, previousEnd) {
+  const errors = [];
+  function visit(scope, previousEnd, prefix) {
     for (const item of scope.children) {
       const declared = item.kind === "VisibleDecl" ? item.children.at(-1) : item;
-      const visible = item.children?.[0]?.kind === "Visibility";
+      const visibility = child(item, "Visibility");
+      const doc = metadata(
+        item,
+        declarationDoc(slice(previousEnd, item.start), previousEnd === 0),
+        errors,
+      );
       if (declared.kind === "CasesBlock") {
-        visit(declared, declared.start);
-      } else if (visible) {
+        if (child(item, "Attribute"))
+          errors.push({ start: item.start, message: "attach attributes to individual cases" });
+        visit(declared, declared.start, prefix);
+      } else if (visibility) {
+        const signature = slice(visibility.start, signatureEnd(declared)).trimEnd();
+        const info = identity(declared, signature);
+        const name = prefix + info.name;
         declarations.push({
+          ...info,
+          name,
+          signature,
+          visibility: slice(visibility.start, visibility.end),
           start: item.start,
           end: item.end,
-          docstring: declarationDoc(
-            bytes.toString("utf8", previousEnd, item.start),
-            previousEnd === 0,
-          ),
+          ...doc,
         });
-        const body = declared.children?.find((node) => node.kind === "ScopeBody");
-        if (body) visit(body, body.start);
+        const body = child(declared, "ScopeBody");
+        if (body) visit(body, body.start, name + ".");
       }
       previousEnd = item.end;
     }
   }
-  visit(module, 0);
-  const prefix = bytes.toString("utf8", 0, module.children[0]?.start ?? bytes.length);
-  return { module: moduleDoc(prefix, module.children.length > 0), declarations };
+  visit(module, 0, "");
+  const prefix = slice(0, module.children[0]?.start ?? bytes.length);
+  return {
+    module: moduleDoc(prefix, module.children.length > 0),
+    declarations,
+    ...(errors.length && { errors }),
+  };
+}
+
+// A selected expectation refers to a top-level binding in a conformance case.
+// Keep this separate from the public index, which must never expose private members.
+export function exampleBindings(module) {
+  const bindings = [];
+  for (const item of module.children) {
+    const decl = item.kind === "VisibleDecl" ? item.children.at(-1) : item;
+    if (decl.kind === "StaticDecl" || decl.kind === "FnDecl") {
+      bindings.push({ name: identity(decl).name, start: item.start, end: item.end });
+    }
+  }
+  return bindings;
 }

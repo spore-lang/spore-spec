@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from spore_spec.display import Reporter
+from spore_spec.documentation import stdlib_files
 from spore_spec.models import CaseLoadError
 from spore_spec.ohm import OhmError
 from spore_spec.paths import ROOT, example_files
@@ -18,6 +19,7 @@ from spore_spec.syntax import (
     iter_header_items,
     iter_module_items,
     iter_shape_items,
+    iter_stdlib_items,
 )
 
 from . import usage_error
@@ -40,9 +42,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
         for spec in specs
         if spec.layer == "static" and "S-where" in spec.rules
     ]
-    stdlib_dir = ROOT / "spec/stdlib"
-    required = {stdlib_dir / name for name in ("builtin.sp", "cubical.sp", "os.sp")}
-    stdlib = sorted(required.union(stdlib_dir.rglob("*.sp")))
+    stdlib = stdlib_files(ROOT)
     sources = example_files(examples) if examples is not None else []
     guide = guide_sources(ROOT / "spec/guide.md")
     total = len(shape) + len(specs) + len(headers) + len(stdlib) + len(sources) + len(guide)
@@ -69,7 +69,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
             )
         for group, items in (
             ("headers", iter_header_items(headers)),
-            ("stdlib", iter_module_items(stdlib, require_docstrings=True)),
+            ("stdlib", iter_stdlib_items(stdlib, specs)),
             ("examples", iter_module_items(sources)),
             ("guide", iter_guide_items(guide)),
         ):

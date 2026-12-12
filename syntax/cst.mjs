@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { sourceView } from "./source-tree.mjs";
 import { checkHeaders } from "./headers.mjs";
-import { publicDocumentation } from "./documentation.mjs";
+import { exampleBindings, publicDocumentation } from "./documentation.mjs";
 
 const ohm = await import("ohm-js").catch((error) => {
   process.stderr.write(`ohm-js not found; run npm ci --prefix syntax (${error.message})\n`);
@@ -21,6 +21,8 @@ const LEXICAL = new Set([
   "naturalLiteral",
   "numberLiteral",
   "stringLiteral",
+  "attributeHead",
+  "attributeText",
   "prefixOp",
   "infixOp",
   "operatorLiteral",
@@ -291,7 +293,7 @@ function peel(node) {
   if (typeof node === "string") {
     return PUNCT.test(node) ? null : node;
   }
-  if (["colon", "keywordBoundary"].includes(node.n)) return null;
+  if (["colon", "keywordBoundary", "Attribute"].includes(node.n)) return null;
   const kids = flatten((node.c ?? []).map(peel));
   if (LISTS.has(node.n)) {
     return kids;
@@ -438,7 +440,9 @@ export function createParser(grammarSource, grammarName = "Spore") {
         shape: () => combine(peel(root.project(rawView))),
         sourceTree: (limits) => root.project(sourceView(source, limits)),
         headers: () => checkHeaders(root.project(sourceView(source))),
-        documentation: () => publicDocumentation(source, root.project(sourceView(source))),
+        bindings: () => exampleBindings(root.project(sourceView(source))),
+        documentation: () =>
+          publicDocumentation(source, root.project(sourceView(source, { attributes: true }))),
       };
     },
   };
@@ -463,7 +467,7 @@ function main() {
     if (request.version !== 1 || !Array.isArray(request.inputs))
       throw new Error("invalid syntax batch");
     const results = request.inputs.map(({ path, source, mode }) => {
-      if (!["recognize", "cst", "shape", "headers", "documentation"].includes(mode))
+      if (!["recognize", "cst", "shape", "headers", "bindings", "documentation"].includes(mode))
         throw new Error("unknown syntax projection");
       if (typeof path === "string" && source === undefined)
         return projectResult(parser, readFileSync(path, "utf8"), mode);

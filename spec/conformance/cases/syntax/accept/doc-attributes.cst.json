@@ -1,0 +1,95 @@
+{
+  "n": "Module",
+  "c": [
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "Attribute",
+              "c": [
+                {
+                  "n": "attributeHead",
+                  "t": "@doc"
+                },
+                "(",
+                {
+                  "n": "attributeText",
+                  "t": "\"Identity\""
+                },
+                ")"
+              ]
+            },
+            {
+              "n": "Attribute",
+              "c": [
+                {
+                  "n": "attributeHead",
+                  "t": "@since"
+                },
+                "(",
+                {
+                  "n": "attributeText",
+                  "t": "\"1.0\""
+                },
+                ")"
+              ]
+            },
+            {
+              "n": "Visibility",
+              "c": [
+                {
+                  "n": "pubKw",
+                  "c": [
+                    "pub",
+                    {
+                      "n": "keywordBoundary",
+                      "c": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "TypeDecl",
+                  "c": [
+                    {
+                      "n": "typeKw",
+                      "c": [
+                        "type",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "TypeBinder",
+                      "c": [
+                        {
+                          "n": "ident",
+                          "t": "T"
+                        }
+                      ]
+                    },
+                    {
+                      "n": "ContainerBody",
+                      "c": [
+                        ";"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

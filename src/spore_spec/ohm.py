@@ -12,7 +12,7 @@ from typing import Any, Literal
 from spore_spec.paths import CST_SCRIPT, GRAMMAR_FILE, GRAMMAR_NAME
 
 DEFAULT_NODE = "node"
-type ParseMode = Literal["recognize", "cst", "shape", "headers", "documentation"]
+type ParseMode = Literal["recognize", "cst", "shape", "headers", "bindings", "documentation"]
 
 
 class OhmError(Exception):

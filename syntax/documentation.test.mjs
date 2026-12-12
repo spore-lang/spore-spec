@@ -89,3 +89,91 @@ test("file-only documentation and first-declaration documentation have separate 
   assert.equal(separated.module, "Header");
   assert.equal(separated.declarations[0].docstring, null);
 });
+
+test("documentation decorates the whole signature and leaves proof inputs unchanged", () => {
+  const head = "pub primitive type@<u> Id[A: Type@<u>] {";
+  const member = "pub primitive fn refl(a: A) -> Id[A];";
+  const plain = parser.match(head + member + "}");
+  const source = [
+    "## 同一",
+    '@doc.group("相等") @since("1.0")',
+    head,
+    '@doc("A \\"witness\\".")',
+    '@doc.example("one") @doc.example("two#first")',
+    member,
+    "}",
+    '@deprecated("Use Id.refl") pub(pkg) import builtin.Id.refl;',
+  ].join("\n");
+  const {
+    declarations: [type, refl, alias],
+  } = documentation(source);
+  assert.equal(type.name, "Id");
+  assert.equal(type.docstring, "同一");
+  assert.equal(type.group, "相等");
+  assert.equal(type.since, "1.0");
+  assert.equal(type.origin, "primitive");
+  assert.equal(refl.name, "Id.refl");
+  assert.equal(refl.docstring, 'A "witness".');
+  assert.equal(refl.signature, member.slice(0, -1));
+  assert.deepEqual(refl.examples, ["one", "two#first"]);
+  assert.equal(alias.name, "refl");
+  assert.equal(alias.visibility, "pub(pkg)");
+  assert.equal(alias.target, "builtin.Id.refl");
+  assert.equal(alias.deprecated, "Use Id.refl");
+  const decorated = parser.match(source.slice(0, source.lastIndexOf("}") + 1));
+  assert.match(JSON.stringify(decorated.cst()), /attributeHead/u);
+  assert.deepEqual(decorated.shape(), plain.shape());
+  const kinds = (node) => [node.kind, node.children?.map(kinds)];
+  assert.deepEqual(kinds(decorated.sourceTree()), kinds(plain.sourceTree()));
+  assert.equal(decorated.headers().status, plain.headers().status);
+});
+
+test("declaration tails omit implementations without truncating record arguments", () => {
+  const { declarations } = documentation(
+    [
+      "pub module m {",
+      ' @doc("t") pub type T {',
+      "   pub field f: T = x;",
+      "   pub property p: T = x;",
+      "   pub method y() -> F(T {}) = x;",
+      "   pub method z() -> T { x }",
+      "   pub static s: T = x;",
+      "   pub fn f() { x }",
+      "   pub axiom static t: T;",
+      " }",
+      "}",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    declarations.map((d) => d.signature),
+    [
+      "pub module m",
+      "pub type T",
+      "pub field f: T",
+      "pub property p: T",
+      "pub method y() -> F(T {})",
+      "pub method z() -> T",
+      "pub static s: T",
+      "pub fn f()",
+      "pub axiom static t: T",
+    ],
+  );
+  assert.equal(declarations.at(-1).name, "m.T.t");
+  assert.equal(declarations.at(-1).origin, "axiom");
+});
+
+test("ambiguous or empty metadata is rejected by documentation checks", () => {
+  const doc = documentation(
+    '## Text\n@doc("Again") @since(" ") @doc.example("x") @doc.example("x") pub type T;',
+  );
+  assert.deepEqual(
+    doc.errors.map((e) => e.message),
+    ["duplicate @doc", "empty @since", "duplicate @doc.example"],
+  );
+  for (const attr of ['@inline("x")', "@since(v)", '@doc.group(b"x")', 'pub @doc("x")']) {
+    assert.equal(parser.match(attr + " type T;").accepted, false);
+  }
+  for (const term of ["@doc => p@doc", '@since => p@since("x")', "@{}", "f@<u>"]) {
+    assert.ok(parser.match("static v = " + term + ";").accepted);
+  }
+});

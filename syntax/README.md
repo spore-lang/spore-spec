@@ -8,7 +8,9 @@
 
 Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"inputs":[{"source":"type T;","mode":"recognize"}]}`，也可用 `path` 指定源码文件。`results` 按输入顺序返回每份源码的 `accepted`、`message` 和 `tree`。`recognize` 跳过树投影，`cst` 和 `shape` 分别用于金树与结构对。语法拒绝是一项结果，工具故障使整个批次失败。
 
-对模块调用 `match.documentation()`，或在批量请求中选 `documentation`，可按[文档注释的归属](../spec/syntax.md#文档注释)取得文件说明 `module` 和按源码顺序排列的 `declarations`。每项包含整个声明的 UTF-8 字节区间 `[start, end)` 与 `docstring`。缺少文字时对应值为 `null`。公开及受限公开声明会列入结果，工具沿可见容器和透明的分支组访问成员。`spore-spec check` 对随仓库供应的标准库模块检查这些文档。
+对模块调用 `match.documentation()`，或在批量请求中选 `documentation`，可按[文档注释的归属](../spec/syntax.md#文档注释)取得文件说明 `module` 和按源码顺序排列的 `declarations`。每项包含相对模块的名字、种类、签名、可见性、整个声明的 UTF-8 字节区间 `[start, end)`、`docstring` 及[声明属性](../spec/syntax.md#声明属性)。提取诊断列在可选的 `errors` 中。缺少文字时对应值为 `null`。公开及受限公开声明会列入结果，工具沿可见容器和透明的分支组访问成员。`spore-spec check` 对随仓库供应的标准库模块检查这些文档。
+
+原始 CST 保留 `Attribute`，`shape()` 与默认的 `sourceTree()` 省略它。批量模式 `bindings` 单独提供案例顶层的 `fn` 和 `static` 名字及字节区间。选择示例时可借此定位没有公开导出的绑定，无需把私有声明加入公开索引。
 
 ## 声明头检查
 
