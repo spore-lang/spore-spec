@@ -241,7 +241,7 @@ Spore {
   ResultAnnotation<result> = arrow result
   InstanceField = fieldKw NameBinder colon Expr Initializer? ";"
   propertyKw = "property" keywordBoundary  // Contextual at the head of a type member.
-  PropertyDecl = propertyKw NameBinder colon Expr Initializer ";"
+  PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
   // Only field admits an optional default. A method defines a function-valued property.
   // Source modifiers select an assumption or theory primitive on a signed fn/static.
   // Defaults are inherited only after checking types, compatibility, and evidence.
