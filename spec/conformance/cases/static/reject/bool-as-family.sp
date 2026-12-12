@@ -1,1 +1,1 @@
-static Missing = Refined[Bool, b => b as _];
+static Missing = Refined[Bool, b => b];

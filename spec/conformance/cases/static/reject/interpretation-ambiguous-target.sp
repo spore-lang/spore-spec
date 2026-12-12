@@ -1,9 +1,5 @@
-type Triple[A: Type, B: Type, C: Type] {
-    pub field left: A;
-    pub field middle: B;
-    pub field right: C;
-    as A = self.left;
-    as B = self.middle;
-    as C = self.right;
+static Endo = Int -> Int;
+type Both {
+    as Endo = n => n;
+    as (Int -> Int) = n => n + 1;
 }
-fn ambiguous[B: Type](p: Triple[Int, B, Int]) -> Int { p as Int }

@@ -207,7 +207,7 @@ Spore {
                    | Pattern --direct
                    | defineSign Expr --delegate
 
-  // Contextual in an interpretation declaration or between its receiver and target.
+  // The type owns these anonymous interpretations. Elsewhere "as" is a name.
   AsDecl = asKw Expr Initializer ";"
   asKw = "as" keywordBoundary
 
@@ -264,10 +264,8 @@ Spore {
   // In a larger expression, (a, b).0 still selects a field of a tuple.
   Refinement<chain> = whenKw (GroupedConditions | RefinementMatch | Condition_default<Expression<chain>>)
   RefinementMatch = "(" Condition_match<Expr> ")"
-  GroupedConditions = "(" Condition<Expr> "," NonemptyTrailingList<Condition<Expr>> ")" ~(StructuralTrailer | infixOp | asKw | arrow)
-  Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | AsExpr<chain> | chain
-  // Each written "as" takes one step. Operators bind inside either operand.
-  AsExpr<chain> = (AsExpr<chain> | chain) asKw chain
+  GroupedConditions = "(" Condition<Expr> "," NonemptyTrailingList<Condition<Expr>> ")" ~(StructuralTrailer | infixOp | arrow)
+  Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda
                  | DimBind arrow Expression<chain> Boundary? ~"@[" --arrow
   // A boundary belongs to this binder, never to an arbitrary trailing value.
@@ -275,7 +273,7 @@ Spore {
   Lambda<chain> = LambdaBind lambdaArrow Expression<chain>
   FunctionType<chain> = ArrowParams arrow Expression<chain> --parameterList
                      | GenericParams arrow Expression<chain> --implicitList
-                     | ~("[" "]") (AsExpr<chain> | chain) arrow Expression<chain> --domainExpr
+                     | ~("[" "]") chain arrow Expression<chain> --domainExpr
 
   // Preserve source-level parameter-list structure before removing grouping.
   // A bare (A, B) is a tuple expression; in (A, B) -> C it is a parameter list.
@@ -314,7 +312,7 @@ Spore {
   // Parentheses and trailer arguments re-enter full Expr.
 
   // 16. Control flow and value-producing blocks.
-  ControlExpr = AsExpr<OperatorChain<RestrictedTrailedExpr, infixOp>> | OperatorChain<RestrictedTrailedExpr, infixOp>
+  ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
   // Only if starts a two-way condition. Armed match keeps its subject and
   // does not look up a default match rule, so match cannot start this form.
   IfExpr = ifKw (NamedCondition | NonemptyListOf<Condition<ControlExpr>, ",">) BlockExpr elseKw ElseBranch

@@ -7,7 +7,7 @@ type Switch {
 }
 
 fn witness(s: Switch, h: s.evidence_type()) -> when (s.enabled) { h }
-fn choose(s: Switch, x: s as Type, use: when (s) -> s as _) -> s as _ {
+fn choose(s: Switch, x: s, use: when (s) -> s) -> s {
     if h: s { use(h) } else { x }
 }
 static off = Switch { enabled: false, payload: Int };

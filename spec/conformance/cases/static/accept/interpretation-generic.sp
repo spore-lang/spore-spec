@@ -1,15 +1,13 @@
 type@<u> Box[A: Type@<u>] {
     pub field value: A;
-    as A = self.value;
+    as Type@<u> = A;
+    as (A -> A) = x => x;
 }
 
-static small = Box@<1>[Type@<0>] { value: Int };
 static number = Box[Int] { value: 42 };
-static keep = Box[Int -> Int] { value: n => n };
-static x: small as _ = number as Int;
-static xs: List[small as _] = [(keep as _)(x)];
+static x: number = number.value;
+static xs: List[number] = [number(x)];
 fn id[A: Type](a: A) -> A { a }
-fn flag(box: Box[Bool]) -> Bool { if box as Bool { true } else { false } }
 static original = id(number);
 static stored: Int = original.value;
 static same: Id[Box[Int], original, number] = refl(original);

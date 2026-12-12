@@ -5,5 +5,5 @@ type Function {
     as (self.Domain -> self.Codomain) = self.apply;
 }
 fn run(f: Function, g: Function, x: f.Domain, y: g.Domain) -> (: f.Codomain, : g.Codomain) {
-    ((f as (f.Domain -> f.Codomain))(x), (g as _)(y))
+    (f(x), g(y))
 }

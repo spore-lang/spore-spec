@@ -281,7 +281,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 声明中的 T 与 e 都使用完整的 `Expr`，目标、等号、定义体和分号必写。`as (A -> B) = self.f;` 与 `as A -> B = self.f;` 的结构相同。CST 用 `AsDecl` 保留目标及 `Initializer`。
 
-使用处写 `e as T`，或写 `e as _` 由上下文约束目标。CST 的 `AsExpr` 保留接收者、`as` 和目标。`as` 低于符号运算符，高于箭头，连续使用时左结合。`a + b as C` 解释整个和，`x => x as _` 在 lambda 体内选择解释。`s as A -> B` 的函数域是 `s as A`。要选择函数目标写 `s as (A -> B)`，要调用结果写 `(s as _)(x)`。`as` 在声明头和两个操作数之间是上下文关键字，`field as: Int;` 和 `self.as` 中仍是名字。
+`as` 只在解释声明头作上下文关键字。`field as: Int;` 和 `self.as` 中的 `as` 仍是名字。表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。目标类别、同类声明的唯一性和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查，例如 `as Int = 42;` 能通过文法识别，静态检查会拒绝这个目标。
 
 ### G-default-match
 

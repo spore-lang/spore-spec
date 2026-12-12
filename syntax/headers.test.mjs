@@ -272,3 +272,41 @@ test("local declarations shadow outer names and incomplete evidence is reported"
     );
   }
 });
+
+test("interpretation targets are checked after parsing, once per type or case", () => {
+  accepts(`type Choice {
+    cases { case Left { as Type@<0> = Int; } }
+    as Type@<0> = Int;
+    as (Int -> Int) = x => x;
+  }`);
+  for (const source of [
+    "type T { as Int = 42; }",
+    "type Number; type T { as Number = Number {}; }",
+    "type T[A: Type] { field value: A; as A = self.value; }",
+    "type T[Type: Type@<0>] { field x: Type; as Type = self.x; }",
+  ]) {
+    rejects(source, "E_AS_TARGET");
+  }
+  for (const [first, second] of [
+    ["as Type = Int;", "as Type@<1> = Type@<0>;"],
+    ["as (Int -> Int) = n => n;", "as Str -> Str = s => s;"],
+  ]) {
+    const source = `type T { ${first} ${second} }`;
+    const issue = rejects(source, "E_AS_AMBIGUOUS");
+    assert.equal(source.slice(issue.start, issue.end), second);
+  }
+});
+
+test("unresolved interpretation targets need elaboration, never syntax-based rejection", () => {
+  for (const source of [
+    "static Endo = Int -> Int; type T { as Endo = n => n; }",
+    "type T { field Domain: Type; as self.Domain = 0; }",
+  ]) {
+    const result = check(source);
+    assert.equal(result.status, "unknown");
+    assert.deepEqual(
+      result.diagnostics.map((issue) => issue.code),
+      ["E_HEADER_UNKNOWN"],
+    );
+  }
+});

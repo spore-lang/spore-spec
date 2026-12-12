@@ -1,5 +1,4 @@
-type UserId { pub field value: Int; as Int = self.value; }
-type OrderId { pub field value: Int; as Int = self.value; }
-
+type First { as (Int -> Int) = n => n; }
+type Second { as (Int -> Int) = n => n + 1; }
 fn choose[A: Type](x: A, y: A) -> A { x }
-static wrong = choose(UserId { value: 1 } as _, OrderId { value: 2 } as _);
+static wrong = choose(First {}, Second {});

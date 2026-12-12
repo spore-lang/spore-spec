@@ -56,16 +56,19 @@ test("the Bool evidence family uses the default match on its argument", () => {
   assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
 });
 
-test("Bool has no interpretation for a written or inferred universe target", () => {
-  for (const name of ["bool-as-type", "bool-as-family"]) {
-    const use = find(parse(example("static/reject/" + name)).sourceTree(), "AsExpr");
-    const [subject, , target] = use.children;
+test("Bool has no type interpretation in an annotation or a refinement family", () => {
+  const annotation = parse(example("static/reject/bool-as-type")).sourceTree();
+  const family = parse(example("static/reject/bool-as-family")).sourceTree();
+  const evidence = find(annotation, "TypedParams").children.at(-2);
+  for (const subject of [
+    find(evidence, "ParamConstraint_membership").children.at(-1),
+    find(family, "Lambda").children.at(-1),
+  ]) {
     const facts = new Map([[subject, { type: bool }]]);
-    if (name === "bool-as-type") facts.set(target, { denotes: "type" });
-    assert.throws(() => lowerInterpretation(use, "type", facts), {
+    assert.throws(() => lowerInterpretation(subject, "type", facts), {
       code: "E_AS_MISSING",
-      start: use.start,
-      end: use.end,
+      start: subject.start,
+      end: subject.end,
     });
   }
 });

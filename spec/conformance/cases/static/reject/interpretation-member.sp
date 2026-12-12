@@ -1,3 +1,3 @@
-type Inner { pub field value: Int; }
-type Outer { pub field inner: Inner; as Inner = self.inner; }
+type Inner { pub static value: Int = 42; }
+type Outer { as Type@<0> = Inner; }
 fn wrong(x: Outer) -> Int { x.value }

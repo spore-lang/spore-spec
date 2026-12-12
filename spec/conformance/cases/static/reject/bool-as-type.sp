@@ -1,1 +1,1 @@
-fn missing(b: Bool, h: b as Type) -> Unit { () }
+fn missing(b: Bool, h: b) -> Unit { () }

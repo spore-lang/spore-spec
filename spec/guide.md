@@ -243,7 +243,7 @@ static identified: HasId = User { id: 42 };
 
 类型的关联函数直接写在自己的声明体中。比如 `List.inductor` 在 `type List` 的正文中声明为 `fn inductor`。独立的 `F: C;` 只检查 F 已有的归属。要为一个类型族提供额外结构，可以在正文中放入具名的 `static` 值并按名字传递。[成员与关系](semantics.md#成员与类型项)
 
-下面的 `d` 描述一个类型及其上的一次操作。使用者可以通过 `as` 分别取出它们。
+下面的 `Step` 用两条 `as` 声明指定载体和操作。对同一个 `d: Step`，可以写 `x: d` 声明载体中的元素，也可以写 `d(x)` 执行一次操作。
 
 ```spore
 type Step {
@@ -253,15 +253,14 @@ type Step {
     as (self.carrier -> self.carrier) = self.next;
 }
 
-fn twice(d: Step, x: d as Type) -> d as _ {
-    let step: d.carrier -> d.carrier = d as _;
-    step(step(x))
+fn twice(d: Step, x: d) -> d {
+    d(d(x))
 }
 static inc: Step = Step { carrier: Int, next: n => n + 1 };
 static result: Int = twice(inc, 40);
 ```
 
-`twice` 的两个注解都选择 `d.carrier`。`step` 的签名选出 `d.next`，它对 40 加两次 1，得到 42。也可以用 `(d as _)(x)` 调用唯一的函数解释。在 `let t = d as _;` 中，使用处没有提供目标，须写出所需类型。见[解释选择](semantics.md#s-interpretation)。
+`twice` 的两个类型注解都展开为 `d.carrier`，函数体展开为 `d.next(d.next(x))`。因此 `twice(inc, 40)` 得到 42。单独写 `let t = d;` 会保留整个 `Step`。要把操作传给高阶函数，写 `d.next`。见[解释选择](semantics.md#s-interpretation)。
 
 源码中与相等相关的写法如下。
 

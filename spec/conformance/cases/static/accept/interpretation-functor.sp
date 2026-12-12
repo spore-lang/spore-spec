@@ -3,11 +3,14 @@ type Category {
     as Type@<0> = self.Obj;
 }
 type Functor[C: Category, D: Category] {
-    pub field obj: C as Type -> D as Type;
-    as (C.Obj -> D.Obj) = self.obj;
+    pub field obj: C -> D;
+    as (C -> D) = self.obj;
 }
 
-fn on_object[C: Category, D: Category](f: Functor[C, D], x: C as _) -> D as _ {
-    (f as _)(x)
+fn on_object[C: Category, D: Category](f: Functor[C, D], x: C) -> D {
+    f(x)
 }
-fn mapping[C: Category, D: Category](f: Functor[C, D]) -> (C.Obj -> D.Obj) { f as _ }
+fn mapping[C: Category, D: Category](f: Functor[C, D]) -> (C -> D) { f.obj }
+fn compose[C: Category, D: Category, E: Category](f: Functor[C, D], g: Functor[D, E], x: C) -> E {
+    g(f(x))
+}

@@ -79,13 +79,12 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。`type A: B <: C` 应改写为 `type A where A: B, A <: C`。省略宇宙归属时推断层级。见 [G-relations](syntax.md#g-relations)。
 
-类型或分支可以声明多条[解释](semantics.md#s-interpretation)。使用处须写 `s as T` 或 `s as _`，只选当前静态类型的一条直接规则。后者从上下文取得目标，缺少目标时须写出类型。有歧义就报错。
+每个类型或分支最多声明一条[类型解释和一条函数解释](semantics.md#s-interpretation)。只在需要类型或直接调用时隐式展开一步。普通值传递保留原项，传递函数值用具名成员。
 
 | 声明 | 用法 | 展开 |
 | --- | --- | --- |
-| `as Type = self.target;` | `x: s as Type` | `x: s.target` |
-| `as (A -> B) = self.apply;` | `(s as _)(x)` | `s.apply(x)` |
-| `as Int = self.value;` | `let n = s as Int;` | `let n = s.value;` |
+| `as Type@<0> = self.target;` | `x: s`、`List[s]` | `x: s.target`、`List[s.target]` |
+| `as (A -> B) = self.apply;` | `s(x)` | `s.apply(x)` |
 
 整个族可通过自身的具名结构值提供接口，例如 `Option.monad`。逐实例化的契约在 `type F[A]: C` 的定义处核验。`Child <: Parent` 和 `Parent: C` 不推出 `Child: C`，也不复制父 static。
 
