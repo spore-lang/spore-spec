@@ -6,7 +6,7 @@
 
 初次接触先读[语言与演算导览](guide.md)，其中程序、数学记号和可执行实验分开标注。
 
-2026-12-05 已确定移除独立 `Prop` 宇宙与 `Eq`，统一采用单一分层宇宙 `Type@<u>` 与立方路径 `Path`（`~=`），`==` 退回普通中缀运算符；详见[单宇宙与 Path](open-questions.md#单宇宙与-path)。2026-12-07 确定 `if` 是 `match` 的语法糖，省略模式时查询主语静态类型的[默认匹配规则](semantics.md#s-default-match)。
+2026-12-05 已确定移除独立 `Prop` 宇宙与 `Eq`，统一采用单一分层宇宙 `Type@<u>` 与立方路径 `Path`（`~=`），`==` 退回普通中缀运算符；详见[单宇宙与 Path](open-questions.md#单宇宙与-path)。2026-12-07 确定保留 `if`，省略模式时查询主语静态类型的[默认匹配规则](semantics.md#s-default-match)。2026-12-09 移除同义的二分 `match C { a } else { b }`，`if` 展开为带臂 [`match`](semantics.md#s-match)。
 
 2026-12-09 确定[实例成员特化](semantics.md#s-member-specialization)。`field` 声明独立组成，`property` 给出固定定义，`method` 是函数值 property 的简写。
 
