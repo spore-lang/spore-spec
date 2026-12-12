@@ -1,0 +1,16 @@
+rules = ["S-erasure", "D-erasure", "S-effects", "D-app", "D-handler"]
+
+[[binding]]
+name = "result"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "captured"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "dormant"
+type = "Int"
+value = "42"

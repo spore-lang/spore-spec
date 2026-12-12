@@ -1,0 +1,11 @@
+rules = ["S-erasure", "D-erasure", "S-condition-evidence", "D-if", "D-app"]
+
+[[binding]]
+name = "valid"
+type = "Int"
+value = "12"
+
+[[binding]]
+name = "invalid"
+type = "Int"
+value = "0"

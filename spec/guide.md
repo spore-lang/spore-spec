@@ -184,6 +184,32 @@ static total: Int = sum_pair(pair);
 
 `add(20, 22)` 与 `sum_pair((20, 22))` 使用不同的参数组。语言不自动拆包或柯里化；`ready()`、`f(())`、`f((x, y))` 也不同。写 `type EmptyRecord;` 会得到独立名义记录，`EmptyRecord {}` 不自动等于内置 `()`。教程不依赖未定义的 Tuple 类型别名。
 
+### 调用时推断的值是否需要传递
+
+```spore
+type Tagged[b: Bool] { pub field value: Bool; }
+
+fn payload[b: Bool](x: Tagged[b]) -> Bool { x.value }
+fn index[b: Bool](x: Tagged[b]) -> Bool { b }
+
+fn demo(flag: Bool) -> Bool {
+    let t = Tagged[flag] { value: false };
+    index(t)
+}
+
+static yes: Bool = demo(true);
+static no: Bool = demo(false);
+```
+
+在 `demo` 里，t 的类型告诉检查器应把 flag 补给 b。检查器知道要补哪个变量，即使运行时才知道它的布尔值。把 `index(t)` 换成 `payload(t)`，两次调用就都返回 false。
+
+| 已知调用目标 | 需要 b | 需要 x |
+| --- | --- | --- |
+| `payload` | 否 | 是，读取 value |
+| `index` | 是，返回 b | 否 |
+
+两者的源码函数类型相同。编译器可对直接调用分别省去 b 或 x。这里构造 t 也可一起省去。若 t 的字段初值发出请求，就必须保留请求。见[隐式擦除](semantics.md#s-erasure)和[求值规则](semantics.md#d-erasure)。
+
 ### 调用在哪一步发出请求
 
 ```spore

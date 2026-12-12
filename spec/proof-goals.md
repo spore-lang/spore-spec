@@ -32,7 +32,9 @@
 
 - 追踪证明对显式公设的依赖，并验证独立内核能拒绝错误证据、缺失成员和未解洞。[S-axiom](semantics.md#s-axiom)
 - 核验第二阶段 `cubical.function_path_from_pointwise` 的两个端点与无公设定理 `cubical.funext`。第一阶段须追踪使用过渡期公设 `builtin.funext` 产生的依赖，并保证迁回 `cubical` 后可直接切换为定理实现。[S-path](semantics.md#s-path)
-- 验证单一分层宇宙的形成、闭包、非累积约束和 `fhcom` 计算。擦除机制选定后，还须证明擦除保持可观察结果。[S-universe](semantics.md#s-universe)
+- 验证单一分层宇宙的形成、闭包、非累积约束和 `fhcom` 计算。[S-universe](semantics.md#s-universe)
+- 对 [S-erasure](semantics.md#s-erasure) 证明约束生成覆盖展开后每个运行时读取，有限需求系统有最小解，且删除的绑定不会被闭包、模式、父视图或其他模块读取。分别验证精简直接调用与统一高阶调用的对应关系。
+- 对 [D-erasure](semantics.md#d-erasure) 建立完整项与运行时项之间的模拟。比较可观察返回值、失败及发散，按相同应答比较请求序列、一次性恢复和中止。覆盖丢弃结果但必须执行的实参、字段默认值、所有形参都擦除的函数和未调用的闭包。分别验证 `Id`、`Path` 的消去和运输，不把运行时表示相同提升为逻辑相等。
 - 区分可用于类型计算和证明的全函数与可能失败的运行程序；除零、未完成程序和不终止行为不能成为任意类型的证据。
 
 ## 子类型、方法与路径
