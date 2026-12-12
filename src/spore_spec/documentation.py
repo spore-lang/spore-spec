@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Iterator
@@ -33,6 +34,8 @@ class Entry:
     origin: str | None = None
     target: str | None = None
     group: str | None = None
+    group_id: str | None = None
+    doc_offsets: list[int] = field(default_factory=list)
     since: str | None = None
     deprecated: str | None = None
     examples: list[str] = field(default_factory=list)
@@ -55,6 +58,9 @@ class Reference:
     entries: dict[str, Entry] = field(default_factory=dict)
     examples: dict[str, Example] = field(default_factory=dict)
     version: int = 1
+    source_language: str = "und"
+    groups: dict[str, str] = field(default_factory=dict)
+    order: dict[str, int] = field(default_factory=dict)
 
     def lookup(self, query: str) -> Entry:
         if query in self.entries:
@@ -67,7 +73,8 @@ class Reference:
         return self.entries[matches[0]]
 
     def members(self, name: str) -> list[Entry]:
-        return [item for item in self.entries.values() if item.name.rpartition(".")[0] == name]
+        children = [e for e in self.entries.values() if e.name.rpartition(".")[0] == name]
+        return sorted(children, key=lambda e: self.order.get(e.name, len(self.order)))
 
 
 def stdlib_files(root: Path) -> list[Path]:
@@ -84,7 +91,17 @@ def _entries(path: Path, tree: dict[str, Any]) -> Iterator[Entry]:
     data = path.read_bytes()
     module = path.stem
     file = relative_source(path)
-    yield Entry(module, "module", module, file, 1, 0, len(data), tree["module"] or "")
+    yield Entry(
+        module,
+        "module",
+        module,
+        file,
+        1,
+        0,
+        len(data),
+        tree["module"] or "",
+        doc_offsets=tree.get("module_offsets", []),
+    )
     # Offsets in the bridge are UTF-8 bytes. A CRLF is a single line break.
     breaks = [m.end() for m in re.finditer(rb"\r\n|[\n\r]|\xe2\x80[\xa8\xa9]", data)]
     for decl in tree["declarations"]:
@@ -94,12 +111,43 @@ def _entries(path: Path, tree: dict[str, Any]) -> Iterator[Entry]:
         yield item
 
 
+def _catalog(ref: Reference, directory: Path) -> None:
+    path = directory / "docs.toml"
+    if not path.exists():
+        return
+    config = tomllib.loads(path.read_text(encoding="utf-8"))
+    groups = config.get("groups", {})
+    if config.get("format") != 1 or not isinstance(groups, dict):
+        raise ValueError("invalid docs.toml catalog")
+    ref.source_language = config.get("source_language", "und")
+    for key, group in groups.items():
+        if not isinstance(group, dict) or not isinstance(group.get("members"), list):
+            raise ValueError(f"invalid members in group {key}")
+        title = group.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f"missing group title: {key}")
+        ref.groups[key] = title
+        for member in group["members"]:
+            if not isinstance(member, str) or member not in ref.entries:
+                raise ValueError(f"unknown public group member: {member}")
+            if member in ref.order:
+                raise ValueError(f"duplicate group member: {member}")
+            ref.order[member] = len(ref.order)
+            ref.entries[member].group_id = key
+    for entry in ref.entries.values():
+        parent = ref.entries.get(entry.name.rpartition(".")[0])
+        if parent and not entry.group_id:
+            entry.group_id = parent.group_id
+        if entry.group_id:
+            entry.group = ref.groups[entry.group_id]
+
+
 def read_reference(
     paths: list[Path], cases: list[CaseSpec]
 ) -> tuple[Reference, dict[Path, list[str]]]:
     ref = Reference()
     problems: dict[Path, list[str]] = defaultdict(list)
-    fences: list[tuple[Path, str, str]] = []
+    fences: list[tuple[Path, str, str, list[int]]] = []
     examples: dict[str, list[tuple[Path, str]]] = defaultdict(list)
     parser = markdown()
     results = parse_batch((path, "documentation") for path in paths)
@@ -115,9 +163,6 @@ def read_reference(
             if name in ref.entries:
                 problems[path].append(f"duplicate public name: {name}")
             ref.entries[name] = entry
-            parent = ref.entries.get(name.rpartition(".")[0])
-            if parent and not entry.group:
-                entry.group = parent.group
             if not entry.docstring:
                 message = "missing module docstring"
                 if entry.signature:
@@ -127,14 +172,25 @@ def read_reference(
                 continue
             for token in parser.parse(entry.docstring):
                 if token.type == "fence" and token.info.strip() == "spore":
-                    fences.append((path, name, token.content))
+                    start = token.map[0] + 1 if token.map else 0
+                    fences.append((path, name, token.content, entry.doc_offsets[start:]))
             for key in entry.examples:
                 examples[key].append((path, name))
 
-    results = parse_batch((source, "recognize") for _, _, source in fences)
-    for (path, name, source), result in zip(fences, results, strict=True):
+    if paths:
+        try:
+            _catalog(ref, paths[0].parent)
+        except ValueError as error:
+            problems[paths[0]].append(f"docs.toml: {error}")
+    results = parse_batch((source, "recognize") for _, _, source, _ in fences)
+    for (path, name, source, offsets), result in zip(fences, results, strict=True):
         if not result.accepted or not source.strip():
-            problems[path].append(f"{name}: invalid spore fence: {result.stderr.strip()}")
+            match = re.search(r"Line (\d+), col (\d+)", result.stderr)
+            position = ""
+            if match and 0 < int(match[1]) <= len(offsets):
+                line = int(match[1]) - 1
+                position = f" at source line starting at byte {offsets[line]}"
+            problems[path].append(f"{name}: invalid spore fence{position}: {result.stderr.strip()}")
     sources = {path.stem: path for path in paths}
     for entry in ref.entries.values():
         seen = {entry.name}

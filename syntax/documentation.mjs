@@ -70,18 +70,25 @@ function identity(decl, signature) {
   return { kind, name, ...(origin && { origin }) };
 }
 
+function literalValue(literal) {
+  return literal.value ?? literal.text.slice(1, -1).replace(/\\(["\\])/gu, "$1");
+}
+
 function metadata(item, docstring, errors) {
   const result = { docstring, examples: [] };
   for (const attribute of item.children ?? []) {
     if (attribute.kind !== "Attribute") continue;
     const [head, , literal] = attribute.children;
-    const value = literal.text.slice(1, -1).replace(/\\(["\\])/gu, "$1");
+    const value = literalValue(literal);
     const key = head.text === "@doc" ? "docstring" : head.text.slice(1).replace(/^doc\./u, "");
     const repeated = key === "example" ? result.examples.includes(value) : result[key] != null;
     if (!value.trim() || repeated) {
       errors.push({ start: head.start, message: (repeated ? "duplicate " : "empty ") + head.text });
     } else if (key === "example") result.examples.push(value);
-    else result[key] = value;
+    else {
+      result[key] = value;
+      if (literal.offsets) result.doc_offsets = literal.offsets;
+    }
   }
   return result;
 }
@@ -127,8 +134,20 @@ export function publicDocumentation(source, module) {
   }
   visit(module, 0, "");
   const prefix = slice(0, module.children[0]?.start ?? bytes.length);
+  const explicit = child(module, "ModuleDoc");
+  let body = moduleDoc(prefix, module.children.length > 0);
+  if (explicit) {
+    const text = literalValue(explicit.children[2]);
+    if (body || !text.trim())
+      errors.push({
+        start: explicit.start,
+        message: body ? "duplicate @doc.module" : "empty @doc.module",
+      });
+    else body = text;
+  }
   return {
-    module: moduleDoc(prefix, module.children.length > 0),
+    module: body,
+    ...(explicit?.children[2].offsets && { module_offsets: explicit.children[2].offsets }),
     declarations,
     ...(errors.length && { errors }),
   };

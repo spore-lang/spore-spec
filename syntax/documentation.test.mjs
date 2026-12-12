@@ -96,7 +96,7 @@ test("documentation decorates the whole signature and leaves proof inputs unchan
   const plain = parser.match(head + member + "}");
   const source = [
     "## 同一",
-    '@doc.group("相等") @since("1.0")',
+    '@since("1.0")',
     head,
     '@doc("A \\"witness\\".")',
     '@doc.example("one") @doc.example("two#first")',
@@ -109,7 +109,6 @@ test("documentation decorates the whole signature and leaves proof inputs unchan
   } = documentation(source);
   assert.equal(type.name, "Id");
   assert.equal(type.docstring, "同一");
-  assert.equal(type.group, "相等");
   assert.equal(type.since, "1.0");
   assert.equal(type.origin, "primitive");
   assert.equal(refl.name, "Id.refl");
@@ -170,10 +169,81 @@ test("ambiguous or empty metadata is rejected by documentation checks", () => {
     doc.errors.map((e) => e.message),
     ["duplicate @doc", "empty @since", "duplicate @doc.example"],
   );
-  for (const attr of ['@inline("x")', "@since(v)", '@doc.group(b"x")', 'pub @doc("x")']) {
+  for (const attr of ['@inline("x")', "@since(v)", '@doc.group("x")', 'pub @doc("x")']) {
     assert.equal(parser.match(attr + " type T;").accepted, false);
   }
   for (const term of ["@doc => p@doc", '@since => p@since("x")', "@{}", "f@<u>"]) {
     assert.ok(parser.match("static v = " + term + ";").accepted);
   }
 });
+
+test("the closing prefix controls dedent, line endings and UTF-8 mapping", () => {
+  for (const newline of ["\n", "\r\n", "\r", "\u2028", "\u2029"]) {
+    for (const width of [3, 4, 5, 6, 64]) {
+      const q = '"'.repeat(width);
+      const lines = ["🌱\\n  ", "  ## text", q + '"', "", "  ", ""];
+      const literal = [
+        q + " \t",
+        ...lines.map((line) => (line ? "\t " + line : "\t")),
+        "\t " + q,
+      ].join(newline);
+      const source = '# """\n@doc.module("Intro")\n@doc(' + literal + "\n) pub type T;";
+      const doc = documentation(source);
+      assert.equal(doc.module, "Intro");
+      assert.equal(doc.declarations[0].docstring, lines.join("\n"));
+      assert.equal(
+        doc.declarations[0].doc_offsets[1],
+        Buffer.byteLength(source.slice(0, source.indexOf("  ##"))),
+      );
+      const match = parser.match("static val = " + literal + ";");
+      const block = find(match.sourceTree());
+      assert.equal(block.text, literal);
+      assert.equal(block.value, lines.join("\n"));
+      assert.equal(block.width, width);
+      assert.ok(JSON.stringify(match.cst()).includes(JSON.stringify(literal)));
+    }
+  }
+});
+
+test("literal fences nest, ignore comments and preserve ordinary strings", () => {
+  const body = 'static text = """\n   # text\n""";';
+  const match = parser.match('@doc.module(""""\n' + body + '\n"""")\n@doc("A") pub type T;');
+  assert.equal(match.documentation().module, body);
+  assert.deepEqual(match.shape(), parser.match("pub type T;").shape());
+  assert.deepEqual(
+    parser.match('static s = """\n a\n """;').shape(),
+    parser.match('static s = """"\na\n"""";').shape(),
+  );
+  assert.ok(parser.match('static s = "a\\\"\\\"\\\"\n   b"; # """').accepted);
+  assert.equal(
+    documentation('## A\n\n@doc.module("B")').errors[0].message,
+    "duplicate @doc.module",
+  );
+  assert.equal(
+    documentation('## A\n@doc("""\nB\n""") pub type T;').errors[0].message,
+    "duplicate @doc",
+  );
+  assert.equal(documentation('@doc("""\n""") pub type T;').errors[0].message, "empty @doc");
+});
+
+test("reject ambiguous indentation, unmatched runs and non-body block metadata", () => {
+  for (const source of [
+    'static s = """\n    a\n\t""";',
+    'static s = """\n \n\t""";',
+    'static s = """\n x\n  """;',
+    'static s = """x""";',
+    'static s = """"\nx\n""";',
+    'static s = """\nx\n"""";',
+    '@since("""\n1\n""") pub type T;',
+    '@doc.example("""\nx\n""") pub type T;',
+    '@doc """\nA\n""" pub type T;',
+    'pub type T; @doc.module("A")',
+    '@doc.module("B") @doc.module("C")',
+  ])
+    assert.equal(parser.match(source).accepted, false, source);
+});
+
+function find(node) {
+  if (node.kind === "blockString") return node;
+  return node.children?.map(find).find(Boolean);
+}

@@ -96,8 +96,8 @@ def test_check_and_docs_reject_the_same_invalid_metadata(tmp_path, monkeypatch) 
 def test_markdown_is_inert_and_unicode_locations_use_source_bytes(tmp_path: Path) -> None:
     source = tmp_path / "extra.sp"
     source.write_bytes(
-        "## 🌱\r\n\r\n## <script>bad()</script> [x](javascript:alert(1))\u2028"
-        '@doc.group("<img>") @since("1.0") @deprecated("old") pub type T;'.encode()
+        "## 🌱\r\n\r\n## <img> <script>bad()</script> [x](javascript:alert(1))\u2028"
+        '@since("1.0") @deprecated("old") pub type T;'.encode()
     )
     ref, problems = read_reference([source], [])
     assert not problems
@@ -164,3 +164,31 @@ def test_examples_require_real_bindings_and_matching_observations(tmp_path, monk
     )
     with pytest.raises(ValueError, match="conflicting evidence"):
         attach_evidence(ref, [case])
+
+
+def test_catalog_controls_order_and_inheritance(tmp_path: Path) -> None:
+    path = tmp_path / "m.sp"
+    path.write_text(
+        '@doc.module("M") @doc("A") pub type A { '
+        '@doc("X") pub field x: Int; } @doc("B") pub type B; @doc("C") pub type C;',
+        encoding="utf8",
+    )
+    catalog = tmp_path / "docs.toml"
+    prefix = 'format = 1\n[groups.measure]\ntitle = "Measure"\nmembers = '
+    catalog.write_text(prefix + '["m.B","m.A"]', encoding="utf8")
+    ref, errors = read_reference([path], [])
+    assert not errors
+    assert [e.name for e in ref.members("m")] == ["m.B", "m.A", "m.C"]
+    assert ref.lookup("x").group_id == "measure"
+    assert ref.lookup("C").group is None
+    for members in ['["m.A","m.A"]', '["m.old"]']:
+        catalog.write_text(prefix + members, encoding="utf8")
+        assert "group member" in read_reference([path], [])[1][path][0]
+
+
+def test_block_fence_reports_source_location(tmp_path: Path) -> None:
+    path = tmp_path / "m.sp"
+    source = '@doc.module("""\r\n  🌱\r\n  ```spore\r\n  static x = ;\r\n  ```\r\n  """)'
+    path.write_bytes(source.encode())
+    _, errors = read_reference([path], [])
+    assert f"byte {source.encode().index(b'static')}" in errors[path][0]

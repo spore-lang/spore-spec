@@ -3,7 +3,7 @@
 // fixities, types, visibility, implementations, coherence, or proofs.
 Spore {
   // 00. Entry point. Keep the default start rule before lexical rules.
-  Module = ModuleItem*
+  Module = ModuleDoc? ModuleItem*
 
   // 01. Whitespace and comments.
   space += comment | lineEnd
@@ -105,7 +105,12 @@ Spore {
   // 05. Strings: optional non-keyword letters, immediately followed by a quote.
   stringStart = stringPrefix? "\""
   stringPrefix = ~keyword letter+
-  stringLiteral = stringPrefix? "\"" stringChar* "\""
+  // The lexical scan pairs equal-width delimiters and checks closing indentation.
+  blockQuotes = "\"" "\"" "\"" "\""*
+  blockSpace = (" " | "\t")*
+  blockLine = ~(blockSpace blockQuotes) (~lineEnd any)* lineEnd
+  blockString = blockQuotes blockSpace lineEnd blockLine* blockSpace blockQuotes
+  stringLiteral = stringPrefix? ~blockQuotes "\"" stringChar* "\""
   stringChar = stringEscape --escape
              | ~("\"" | "\\") any --plain
   stringEscape = "\\" (lineEnd | any)
@@ -171,9 +176,12 @@ Spore {
   BlockItem = LetDecl | ~ImportDecl ModuleItem
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
-  Attribute = attributeHead "(" attributeText ")"
-  attributeHead = "@" ("doc.group" | "doc.example" | "doc" | "since" | "deprecated") keywordBoundary
-  attributeText = "\"" attributeChar* "\""
+  ModuleDoc = moduleDocHead "(" (attributeText | blockString) ")"
+  moduleDocHead = "@doc.module" keywordBoundary
+  Attribute = attributeHead "(" attributeText ")" | docHead "(" blockString ")"
+  docHead = "@doc" keywordBoundary
+  attributeHead = "@" ("doc.example" | "doc" | "since" | "deprecated") keywordBoundary
+  attributeText = ~blockQuotes "\"" attributeChar* "\""
   attributeChar = "\\" ("\\" | "\"") --escape
                 | ~("\"" | "\\" | lineEnd) any --plain
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
@@ -334,7 +342,7 @@ Spore {
   Atom = explicitHole --explicitHole
        | underscore --hole
        | numberLiteral --number
-       | stringLiteral --string
+       | (blockString | stringLiteral) --string
        | ListLiteral
        | TupleType --tupleType
        | "(" Expr "," TrailingList<Expr> ")" --tuple

@@ -93,7 +93,7 @@ function byteOffsets(source) {
 // Compact source tree v1. The Proof bridge supplies its node and depth budgets.
 export function sourceView(
   source,
-  { maxNodes = Infinity, maxDepth = Infinity, attributes = false } = {},
+  { maxNodes = Infinity, maxDepth = Infinity, attributes = false, blocks } = {},
 ) {
   const offsets = byteOffsets(source);
   let nodes = 0;
@@ -110,12 +110,15 @@ export function sourceView(
       if (++depth > maxDepth) throw new RangeError("syntax tree exceeds depth budget");
     },
     leaf(ctx) {
-      return node(ctx, undefined, ctx.sourceString);
+      const leaf = node(ctx, undefined, source.slice(ctx.source.startIdx, ctx.source.endIdx));
+      return ctx.ctorName === "blockString"
+        ? { ...leaf, ...blocks.get(ctx.source.startIdx) }
+        : leaf;
     },
     branch(ctx, children, isList) {
       depth -= 1;
       if (isList) return children;
-      if (!attributes && ctx.ctorName === "Attribute") return [];
+      if (!attributes && ["ModuleDoc", "Attribute"].includes(ctx.ctorName)) return [];
       if (ctx.ctorName === "ModifiedDecl_function" || ctx.ctorName === "ModifiedDecl_value") {
         // The v1 Proof interface identifies assumptions by their semantic declaration and signature.
         const origin = children[0].children[0].kind === "axiomKw" ? "Axiom" : "Primitive";

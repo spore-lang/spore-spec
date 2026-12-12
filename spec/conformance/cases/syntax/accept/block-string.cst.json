@@ -1,0 +1,160 @@
+{
+  "n": "Module",
+  "c": [
+    {
+      "n": "ModuleDoc",
+      "c": [
+        {
+          "n": "moduleDocHead",
+          "t": "@doc.module"
+        },
+        "(",
+        {
+          "n": "attributeText",
+          "t": "\"Block strings\""
+        },
+        ")"
+      ]
+    },
+    {
+      "n": "ModuleItem",
+      "c": [
+        {
+          "n": "VisibleDecl",
+          "c": [
+            {
+              "n": "Attribute",
+              "c": [
+                {
+                  "n": "docHead",
+                  "t": "@doc"
+                },
+                "(",
+                {
+                  "n": "blockString",
+                  "t": "\"\"\"\"\n    Example\n    static text = \"\"\"\n        # raw\n    \"\"\";\n    \"\"\"\""
+                },
+                ")"
+              ]
+            },
+            {
+              "n": "Visibility",
+              "c": [
+                {
+                  "n": "pubKw",
+                  "c": [
+                    "pub",
+                    {
+                      "n": "keywordBoundary",
+                      "c": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "n": "ContainerDecl",
+              "c": [
+                {
+                  "n": "StaticDecl",
+                  "c": [
+                    {
+                      "n": "staticKw",
+                      "c": [
+                        "static",
+                        {
+                          "n": "keywordBoundary",
+                          "c": []
+                        }
+                      ]
+                    },
+                    {
+                      "n": "NamedBinding",
+                      "c": [
+                        {
+                          "n": "ValueBinder",
+                          "c": [
+                            {
+                              "n": "ident",
+                              "t": "text"
+                            }
+                          ]
+                        },
+                        {
+                          "n": "BindingTail",
+                          "c": [
+                            {
+                              "n": "BindingTail_inferred",
+                              "c": [
+                                {
+                                  "n": "Initializer",
+                                  "c": [
+                                    {
+                                      "n": "defineSign",
+                                      "c": [
+                                        "="
+                                      ]
+                                    },
+                                    {
+                                      "n": "Expr",
+                                      "c": [
+                                        {
+                                          "n": "Expression",
+                                          "c": [
+                                            {
+                                              "n": "OperatorChain",
+                                              "c": [
+                                                {
+                                                  "n": "PrefixOperand",
+                                                  "c": [
+                                                    {
+                                                      "n": "TrailedExpr",
+                                                      "c": [
+                                                        {
+                                                          "n": "PrimaryExpr",
+                                                          "c": [
+                                                            {
+                                                              "n": "Atom",
+                                                              "c": [
+                                                                {
+                                                                  "n": "Atom_string",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "blockString",
+                                                                      "t": "\"\"\"\n    A\n      B\n    \"\"\""
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                ";"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
