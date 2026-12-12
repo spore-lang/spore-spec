@@ -35,7 +35,8 @@ function members(body) {
 }
 
 function signature(node) {
-  const binder = child(node, "TypeBinder") ?? child(node, "NameBinder");
+  const binder =
+    child(node, "TypeBinder") ?? child(node, "NameBinder") ?? child(node, "ValueBinder");
   const hasTypeParams = !!child(binder, "TypeGenericParams");
   const params = hasTypeParams
     ? children(child(binder, "TypeGenericParams"), "TypeGenericParam")
@@ -221,11 +222,16 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "WhereSubject") return;
-    if (["FnDecl", "PropertyDecl", "MethodDecl", "Lambda"].includes(node.kind)) {
+    const binder = child(node, "NameBinder");
+    if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
       env = new Map(env);
-      const binder = child(node, "NameBinder") ?? node;
-      for (const param of children(child(binder, "GenericParams"), "GenericParam")) {
-        env.delete(child(param, "ident").text);
+      for (const param of children(child(binder ?? node, "GenericParams"), "GenericParam")) {
+        const name = child(param, "ident").text;
+        const annotation = child(param, "ParamConstraint_membership")?.children[1];
+        // Keep B distinct from an outer declaration in Box[B]. A value
+        // parameter needs elaboration before it can stand for a type.
+        if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) env.delete(name);
+        else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
       for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
         env.delete(child(param, "ident")?.text);
@@ -491,8 +497,7 @@ function link(types, report) {
 
 // Compare a bound method with an arrow, never with a function taking an extra self.
 // Only ordinary, locally resolvable parameters and results decide mismatches here.
-function callable(type) {
-  const expr = ungroup(type);
+function callable(expr) {
   if (expr.kind === "MethodDecl") {
     const tail = expr.children.at(-1);
     return {
@@ -503,37 +508,53 @@ function callable(type) {
   if (expr.kind !== "FunctionType") return;
   const arrow = expr.children[0];
   const [domain, , result] = arrow.children;
-  if (domain.kind === "GenericParams") return;
   return { params: domain.kind === "ArrowParams" ? argumentsOf(domain) : [domain], result };
 }
 
 function memberSignature(member) {
-  // A dependent name must not accidentally resolve to a same-named outer type.
+  // Method parameters precede the signature. A property binds the same
+  // parameters in the leading implicit arrows of its value type.
+  const declared = signature(member.declaration).params;
+  const groups = declared.length ? [declared] : [];
+  let type = ungroup(member.type);
+  while (type.kind === "FunctionType" && type.children[0].kind === "FunctionType_implicitList") {
+    const [params, , body] = type.children[0].children;
+    groups.push(children(params, "GenericParam"));
+    type = ungroup(body);
+  }
   const env = new Map(member.env);
-  for (const param of signature(member.declaration).params) env.delete(child(param, "ident").text);
-  const fn = callable(member.type);
-  if (!fn) return { value: resolve(member.type, env) };
+  for (const param of groups.flat()) env.delete(child(param, "ident").text);
+  const implicit = groups.map((group) => group.length);
+  const fn = callable(type);
+  if (!fn) {
+    const value = resolve(type, env);
+    if (!value) return;
+    return { implicit, value };
+  }
   const inputs = fn.params.map((param) => {
     if (param.kind !== "DeclaredParam") return resolve(param, env);
-    const type = child(param, "ParamConstraint_membership")?.children[1];
+    const annotation = child(param, "ParamConstraint_membership")?.children[1];
     const binder = child(param, "PolymorphicParam");
-    const input = !binder && type ? resolve(type, env) : undefined;
+    const input = !binder && annotation ? resolve(annotation, env) : undefined;
     env.delete(child(binder ?? param, "ident")?.text);
     return input;
   });
-  return { inputs, output: fn.result && resolve(fn.result, env) };
+  return { implicit, inputs, output: fn.result && resolve(fn.result, env) };
 }
 
 function incompatibleMember(actual, expected) {
   if (expected.isPublic && !actual.isPublic) return true;
   const a = memberSignature(actual);
   const b = memberSignature(expected);
-  if (a.value && b.value) return !subtype(a.value, b.value);
-  if (!a.inputs || !b.inputs) {
-    return Boolean(
-      (a.inputs && b.value && !b.value.parameter) || (b.inputs && a.value && !a.value.parameter),
-    );
+  if (!a || !b) return false;
+  if (
+    a.implicit.length !== b.implicit.length ||
+    a.implicit.some((arity, i) => arity !== b.implicit[i])
+  ) {
+    return true;
   }
+  if (a.value && b.value) return !subtype(a.value, b.value);
+  if (a.value || b.value) return !(a.value ?? b.value).parameter;
   if (a.inputs.length !== b.inputs.length) return true;
   if (a.output && b.output && !subtype(a.output, b.output)) return true;
   return b.inputs.some((input, i) => input && a.inputs[i] && !subtype(input, a.inputs[i]));
@@ -664,7 +685,7 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     const index = owner.formals.indexOf(subject);
     const arg = args[index];
     const actual = actuals[index];
-    if (!actual || !instance) {
+    if (!actual || !instance || (actual.localParameter && !universe)) {
       report(arg, "E_HEADER_UNKNOWN", `cannot resolve arguments for ${owner.name}`);
     } else if (universe) {
       const required = owner.env.get(subject).level;

@@ -10,7 +10,7 @@ where
 {
     pub static name: Str = "entry";
     pub field item: T;
-    pub method itemId() -> Int { self.item.id }
+    pub method itemId() -> Int = self.item.id;
 }
 static info: Named = Entry[User];
 static view: HasId = Entry[User] { id: 1, item: User { id: 2 } };

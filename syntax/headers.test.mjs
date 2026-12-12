@@ -179,6 +179,42 @@ test("a bound method and a function property satisfy the same field signature", 
   );
 });
 
+test("a polymorphic property and method check the same inherited function", () => {
+  const prefix = "type A; type B; type Base { field run[A]: (A, Int) -> A; } type Impl <: Base ";
+  accepts(prefix + "{ method run[B](x: B, n: Int) -> B = x; }");
+  accepts(prefix + "{ property run: [B] -> (B, Int) -> B = [B] => (x, n) => x; }");
+  rejects(
+    prefix + "{ property run: [B] -> (B, Str) -> B = (x, s) => x; }",
+    "E_RELATION_INCOMPLETE",
+  );
+  rejects(prefix + "{ property run: [B] -> B -> B = x => x; }", "E_RELATION_INCOMPLETE");
+  rejects(
+    prefix + "{ property run: [B, C] -> (B, Int) -> B = (x, n) => x; }",
+    "E_RELATION_INCOMPLETE",
+  );
+  rejects(
+    "type Base { field count: Int; } type Impl <: Base { property count: [B] -> Int = 1; }",
+    "E_RELATION_INCOMPLETE",
+  );
+  accepts(
+    "static Id = [A] -> A -> A; type P { field id: Id; } type Q <: P { property id: [T] -> T -> T = t => t; }",
+  );
+});
+
+test("implicit function types bind their arguments in nested type applications", () => {
+  const box = "type Box[T: Type] { field x: T; } ";
+  const view = box + "type Pack { field pack[A]: A -> Box[A]; } type View <: Pack ";
+  accepts(view + "{ property pack: [B] -> B -> Box[B] = [B] => x => Box[B] { x: x }; }");
+  accepts(view + "{ method pack[B](x: B) -> Box[B] = Box[B] { x: x }; }");
+  const source =
+    "type P; type B; type F[X <: P]; type View { property use: [B <: P] -> F[B] -> F[B] = x => x; }";
+  assert.equal(check(source).status, "unknown");
+  assert.equal(
+    check(box + "type View { property pack: [n: Int] -> Box[n] = x; }").status,
+    "unknown",
+  );
+});
+
 test("fixed definitions supply views but disappear from independent requirements", () => {
   const existing = "type Source { property size: Int = 1; method read() -> Int = 1; } ";
   accepts(existing + "type View :> Source { field size: Int; field read: () -> Int; }");

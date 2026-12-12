@@ -2,8 +2,8 @@ type Parent {
     pub field value: Int;
     pub static step: Int = 1;
     pub fn read(item: Parent) -> Int { item.value }
-    pub method next() -> Int { self.value + Parent.step }
-    pub method unchanged() -> Self { self }
+    pub method next() -> Int = self.value + Parent.step;
+    pub method unchanged() -> Self = self;
 }
 type Child <: Parent {
     pub field tag: Str;
