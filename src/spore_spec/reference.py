@@ -18,16 +18,20 @@ def _signature(entry: Entry) -> str:
 
 def _outcome(example: Example) -> str:
     if example.value is not None:
-        return f"预期值  {example.value}  ·  类型 {example.type}"
+        return f"Expected value  {example.value}  ·  Type {example.type}"
     if example.type:
-        return f"预期类型  {example.type}"
-    return "预期静态拒绝" if example.stop == "static/reject" else "预期静态接受"
+        return f"Expected type  {example.type}"
+    return (
+        "Expected static rejection"
+        if example.stop == "static/reject"
+        else "Expected static acceptance"
+    )
 
 
 def _status(example: Example) -> str:
     if not example.verified_by:
-        return "语法已检查 · 尚无匹配的实现观察"
-    return f"{example.stop} 已核对 · {', '.join(example.verified_by)}"
+        return "Syntax checked · No matching implementation observation"
+    return f"{example.stop} Verified · {', '.join(example.verified_by)}"
 
 
 def _labels(entry: Entry) -> str:
@@ -52,7 +56,7 @@ def render_text(ref: Reference, entry: Entry | None) -> str:
     if entry:
         lines.extend([f"{entry.name}  ·  {_labels(entry)}", f"{entry.file}:{entry.line}"])
         if entry.deprecated:
-            lines.append(f"已弃用 · {entry.deprecated}")
+            lines.append(f"Deprecated · {entry.deprecated}")
         if entry.signature:
             lines.extend(["", _signature(entry)])
         lines.extend(["", entry.docstring])
@@ -86,8 +90,8 @@ def _example_html(key: str, ex: Example) -> str:
     {f"<pre>{escape(ex.snippet)}</pre>" if ex.snippet else ""}
     <div class="outcome">{escape(_outcome(ex))}</div>
     <small>{escape(_status(ex))}</small>
-    <details{opened}><summary>完整案例 · {escape(ex.file)}</summary>
-    <button type="button" class="copy">复制完整程序</button>
+    <details{opened}><summary>Full case · {escape(ex.file)}</summary>
+    <button type="button" class="copy">Copy program</button>
     <pre>{escape(ex.source.rstrip())}</pre><small>{escape(" · ".join(ex.rules))}</small>
     </details></section>"""
 
@@ -107,21 +111,22 @@ def _entry_html(ref: Reference, entry: Entry) -> str:
     body = re.sub(r"<code>([\w.]+)</code>", crosslink, body)
     out = [
         f'<article id="{escape(name)}" data-group="{escape(entry.group or "")}">',
-        f'<div class="crumb">{parent or "标准库"} <span>{escape(_labels(entry))}</span></div>',
+        f'<div class="crumb">{parent or "Standard library"} '
+        f"<span>{escape(_labels(entry))}</span></div>",
         f"<h1>{_link(name)} </h1>",
         f"<small>{escape(entry.file)} · L{entry.line}</small>",
     ]
     if entry.deprecated:
-        out.append(f'<p class="warning">已弃用 · {escape(entry.deprecated)}</p>')
+        out.append(f'<p class="warning">Deprecated · {escape(entry.deprecated)}</p>')
     if entry.signature:
         out.append(f'<pre class="signature">{escape(_signature(entry))}</pre>')
     out.append(f'<div class="doc">{body}</div>')
     if entry.target:
-        out.append(f"<p>再导出自 {_link(entry.target)}</p>")
+        out.append(f"<p>Re-exported from {_link(entry.target)}</p>")
         out.append(f"<pre>{escape(_signature(ref.entries[entry.target]))}</pre>")
     members = ref.members(name)
     if members:
-        out.append("<h2>公开成员</h2>")
+        out.append("<h2>Public members</h2>")
         group = None
         for member in members:
             if member.group and member.group != group:
@@ -132,7 +137,7 @@ def _entry_html(ref: Reference, entry: Entry) -> str:
                 f"<span>{markdown().renderInline(_summary(member))}</span></div>"
             )
     if entry.examples:
-        out.append("<h2>符合性示例</h2>")
+        out.append("<h2>Conformance examples</h2>")
         out.extend(_example_html(key, ref.examples[key]) for key in entry.examples)
     out.append("</article>")
     return "\n".join(out)

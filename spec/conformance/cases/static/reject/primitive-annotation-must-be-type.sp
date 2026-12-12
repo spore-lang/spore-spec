@@ -1,4 +1,4 @@
-# 在标准库的 builtin.sp 中检查成员签名。
+# Check the member signature in the standard library's builtin.sp.
 pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
 

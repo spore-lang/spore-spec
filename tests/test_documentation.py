@@ -47,6 +47,7 @@ def test_lookup_and_offline_reference_use_the_same_examples(tmp_path) -> None:
     assert result.exit_code == 0, result.output
     ref = json.loads(result.stdout)
     assert ref["version"] == 1
+    assert ref["source_language"] == "en"
     assert list(ref["entries"]) == ["builtin.Id.inductor"]
     examples = ref["examples"]
     example = examples["builtin-mltt-computation#from_id"]
@@ -59,10 +60,11 @@ def test_lookup_and_offline_reference_use_the_same_examples(tmp_path) -> None:
     result = runner.invoke(cli, ["docs", "List.inductor", "--format", "html", "-o", str(out)])
     assert result.exit_code == 0, result.output
     page = out.read_text(encoding="utf-8")
+    assert '<html lang="en">' in page
     assert 'data-initial="builtin.List.inductor"' in page
     assert 'id="os.Path.join"' in page
     assert 'href="#builtin.Id.refl"' in page
-    assert "预期静态拒绝" in page and "预期值  9" in page
+    assert "Expected static rejection" in page and "Expected value  9" in page
     assert "os.canonicalize" not in page
     result = runner.invoke(cli, ["docs", "Id.inductor"])
     assert result.exit_code == 2
@@ -105,7 +107,7 @@ def test_markdown_is_inert_and_unicode_locations_use_source_bytes(tmp_path: Path
     assert item.line == 4
     html = render_html(ref, item)
     assert "<script>bad()" not in html and 'href="javascript:' not in html
-    assert "&lt;img&gt;" in html and "已弃用" in html and "since 1.0" in html
+    assert "&lt;img&gt;" in html and "Deprecated" in html and "since 1.0" in html
 
 
 def test_examples_require_real_bindings_and_matching_observations(tmp_path, monkeypatch) -> None:

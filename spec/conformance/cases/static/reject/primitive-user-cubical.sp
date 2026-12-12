@@ -1,4 +1,4 @@
-# 用户包的 cubical.sp，即使声明相同的族和成员也不取得标准库原语身份。
+# Declaring the same family and members in a user package's cubical.sp grants no primitive status.
 pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
 

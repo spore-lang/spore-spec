@@ -22,7 +22,7 @@ mise run check
 
 ## 标准库文档
 
-维护公开接口时，在同一份 `.sp` 源码里写[声明说明与示例](spec/stdlib/README.md#示例与反例)。用 `uv run --frozen spore-spec check` 检查文档，再[查阅生成结果](README.md#查阅标准库)。只在已经确定版本或迁移路径时添加 `@since` 或 `@deprecated`。生成物留在本地。
+维护标准库公开接口时，在同一份 `.sp` 源码里用英文写[声明说明与示例](spec/stdlib/README.md#示例与反例)。用 `uv run --frozen spore-spec check` 检查文档，再[查阅生成结果](README.md#查阅标准库)。只在已经确定版本或迁移路径时添加 `@since` 或 `@deprecated`。生成物留在本地。
 
 命令行和离线手册共用 `uv run --frozen spore-spec docs --format json` 导出的索引。指定名称时 JSON 只包含选中的条目及其示例。版本 1 包含以下字段。
 

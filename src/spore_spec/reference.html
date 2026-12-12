@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spore · 标准库</title>
+<title>Spore · Standard library</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -80,13 +80,13 @@ summary { cursor:pointer; color:var(--leaf); margin-top:9px }
 </head>
 <body data-initial="$initial">
 <header><div class="bar">
-<a href="#builtin" class="logo"><svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><path d="M13 30v-8C4 23 1 18 1 10c9 0 13 4 13 10 1-6 4-8 13-9 0 8-4 12-12 12v7Z"/><circle cx="14" cy="6" r="5"/></svg>Spore<span>标准库</span></a>
+<a href="#builtin" class="logo"><svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><path d="M13 30v-8C4 23 1 18 1 10c9 0 13 4 13 10 1-6 4-8 13-9 0 8-4 12-12 12v7Z"/><circle cx="14" cy="6" r="5"/></svg>Spore<span>Standard library</span></a>
 <div class="search">
-<input type="search" aria-label="搜索标准库" placeholder="搜索标准库　/" autocomplete="off">
-<button type="button" aria-controls="toc" aria-expanded="false">目录</button>
+<input type="search" aria-label="Search library" placeholder="Search" autocomplete="off">
+<button type="button" aria-controls="toc" aria-expanded="false">Menu</button>
 </div></div></header>
 <div class="layout">
-<nav id="toc" aria-label="标准库目录"><small>模块与公开声明 · $count</small>
+<nav id="toc" aria-label="Modules and public declarations"><small>Modules and public declarations · $count</small>
 <div class="modules">$modules</div>
 $nav
 </nav>
@@ -96,7 +96,7 @@ $articles
 </main></div>
 <script>
 const search = document.querySelector('input');
-if (window.innerWidth > 780) search.placeholder = '搜索名字、签名、说明或示例　/';
+if (window.innerWidth > 780) search.placeholder = 'Search names, signatures, descriptions or examples  /';
 const nav = document.querySelector('nav');
 const menu = document.querySelector('.search button');
 const matches = document.querySelector('#matches');
@@ -116,7 +116,7 @@ function show() {
   try { id = decodeURIComponent(location.hash.slice(1)); } catch { id = ''; }
   const page = articles.find(a => a.id === id) || articles.find(a => a.id === document.body.dataset.initial) || articles[0];
   for (const a of articles) a.hidden = a !== page;
-  document.title = page.id + ' · Spore 标准库';
+  document.title = page.id + ' · Spore · Standard library';
   for (const link of nav.querySelectorAll(':scope > a, strong a')) {
     if (link.getAttribute('href') === '#' + page.id) {
       link.setAttribute('aria-current', 'page');
@@ -136,7 +136,7 @@ search.addEventListener('input', () => {
   for (const page of articles) page.hidden = true;
   const results = index.filter(item => item.name.includes(query) || item.text.includes(query));
   const rank = item => item.name === query ? 0 : item.name.endsWith('.' + query) ? 1 : item.name.includes(query) ? 2 : 3;
-  matches.replaceChildren(document.createTextNode(results.length ? results.length + ' 项结果' : '无匹配结果，可尝试模块名或成员名。'));
+  matches.replaceChildren(document.createTextNode(results.length ? results.length + (results.length === 1 ? ' result' : ' results') : 'No matches. Try a module or member name.'));
   for (const item of results.sort((a,b) => rank(a) - rank(b))) {
     const link = document.createElement('a');
     link.href = '#' + item.page.id;
@@ -170,8 +170,8 @@ document.addEventListener('click', event => {
     const code = button.nextElementSibling;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(code.textContent).then(() => {
-        button.textContent = '已复制';
-        setTimeout(() => { button.textContent = '复制完整程序'; }, 1800);
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = 'Copy program'; }, 1800);
       }, () => selectCode(button, code));
     } else selectCode(button, code);
     return;
@@ -181,7 +181,7 @@ document.addEventListener('click', event => {
 });
 function selectCode(button, code) {
   window.getSelection().selectAllChildren(code);
-  button.textContent = '已选中，请手动复制';
+  button.textContent = 'Selected. Copy manually.';
 }
 window.addEventListener('hashchange', show);
 document.body.classList.add('ready');
