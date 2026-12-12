@@ -20,7 +20,7 @@ from spore_spec.translations import (
     read_catalog,
 )
 
-UI = ("zh-Hans", "en")
+UI = ("en", "zh-Hans")
 
 
 def candidates(tag: str) -> list[str]:
@@ -109,7 +109,8 @@ class Library:
         languages = [language_tag(tag) for tag in requested]
         preferences = [candidates(lang) for lang in languages]
         interface = [candidates(ui)] if ui else preferences
-        ui_language = next((tag for group in interface for tag in group if tag in UI), UI[0])
+        default_ui = self.ref.source_language if self.ref.source_language in UI else "en"
+        ui_language = next((tag for group in interface for tag in group if tag in UI), default_ui)
         groups = {key: self._choose(f"group:{key}", preferences) for key in self.ref.groups}
         titles = {k: c.fields.get("title", self.ref.groups[k]) for k, c in groups.items()}
         choices = {}

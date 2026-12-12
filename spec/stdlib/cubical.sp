@@ -1,14 +1,20 @@
 @doc.module("""
-显式 `import cubical;` 后可使用立方路径、沿路径的运输和本模块的同一类型。
+Write `import cubical;` to use cubical paths, transport along paths and this module's identity type.
 """)
 
-## 从 a 到 b 的立方路径。写作 `a ~~ b`，沿维度的两个端点分别取 a 和 b。
+@doc("""
+A cubical path from a to b, written `a ~~ b`.
+Its values at the two ends of the dimension are a and b respectively.
+""")
 @doc.example("path-record-construction")
 pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
-    ## 构造停在 a 的常值路径。
+    ## Constructs the constant path at a.
     pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
 
-    ## 沿路径作依赖归纳，返回 `motive(b, path)`。反身情形的计算见 `Path.inductor_refl`。
+    @doc("""
+    Performs dependent induction on a path and returns `motive(b, path)`.
+    See `Path.inductor_refl` for computation at reflexivity.
+    """)
     @doc.example("identity-path-bridges")
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
         motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
@@ -16,11 +22,12 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     ) -> motive(b, path);
 
     @doc("""
-    给出 `Path.inductor(motive, base, Path.refl(a)) ~~ base` 的见证。
-    对任意动机都能使用这条路径。两端按定义相等时也可以写常值路径。
+    Witnesses `Path.inductor(motive, base, Path.refl(a)) ~~ base` for any motive.
+    A constant path also works when the endpoints are definitionally equal.
 
-    与 `builtin.Id.inductor` 的计算规则不同，这里一般需要显式提供路径见证。
-    反例展示了直接写 `Path.refl(d)` 缺少的定义相等。
+    In general, this computation needs an explicit path witness.
+    The computation rule for `builtin.Id.inductor` holds definitionally.
+    The counterexample shows why `Path.refl(d)` alone would require an additional definitional equality.
     """)
     @doc.example("path-isset")
     @doc.example("path-induction-refl-not-defeq")
@@ -29,60 +36,63 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
 }
 
-## 要求 A 中任意两条同端点路径之间也存在路径。
+## Requires a path between any two paths with the same endpoints in A.
 pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
     [A] => (a: A, b: A) -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
 
-## 用 `UniquePath[A]` 的证据构造从路径 p 到路径 q 的路径。
+## Uses evidence of `UniquePath[A]` to construct a path from p to q.
 pub fn@<u> path_squash[A: Type@<u>, a: A, b: A](
     unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
 ) -> Path[Path[A, a, b], p, q] {
     unique(a, b)(p, q)
 }
 
-## 反转路径的方向，得到从 b 到 a 的路径。
+## Reverses a path to go from b to a.
 pub fn@<u> path_symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
-    # 维度没有对径，通过沿 p 运输常值路径来反转方向。
+    # Dimensions have no reversal operation. Transport the constant path along p instead.
     path_transport[A, a, b](x => Path[A, x, a], p, Path.refl(a))
 }
 
-## 逐点将 f 作用于 p，得到连接 `f(a)` 和 `f(b)` 的路径。
+## Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`.
 pub fn@<u, v> path_congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
     f: A -> B, p: Path[A, a, b]
 ) -> Path[B, f(a), f(b)] { @i => f(p@i) }
 
-## 把每个输入处的路径组成依赖函数之间的一条路径。
+## Assembles paths at each input into a path between dependent functions.
 pub fn@<u, v> function_path_from_pointwise[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g] {
     @i => (x: A) => pointwise(x)@i
 }
 
-## 沿路径 p 把 `F(a)` 的值运到 `F(b)`，由立方 Kan 运算提供。
+## Uses the cubical Kan operation to transport a value of `F(a)` to `F(b)` along p.
 pub primitive fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
 ) -> F(b);
 
-## 给出从沿常值路径的运输结果到原值的路径。
+## Gives a path from the result of transport along a constant path to the original value.
 @doc.example("path-isset")
 @doc.example("path-transport-refl-not-defeq")
 pub primitive fn@<u, v> path_transport_refl[A: Type@<u>, a: A](
     F: A -> Type@<v>, value: F(a)
 ) -> Path[F(a), path_transport[A, a, a](F, Path.refl(a), value), value];
 
-## 先经过 p 再经过 q，构造从 a 到 c 的路径。
+## Follows p and then q to construct a path from a to c.
 pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
     p: Path[A, a, b], q: Path[A, b, c]
 ) -> Path[A, a, c] {
     path_transport[A, b, c](x => Path[A, a, x], q, p)
 }
 
-## 具有 Kan 结构的同一类型。在本模块中用 `Id[A, a, b]` 显式表示。
+## The identity type with Kan structure. In this module, write it explicitly as `Id[A, a, b]`.
 pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
-    ## 构造 `cubical.Id[A, a, a]` 的反身证明。
+    ## Constructs the reflexivity proof of `cubical.Id[A, a, a]`.
     pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
 
-    ## 沿立方同一证明作依赖归纳。证明为本模块的 `Id.refl(a)` 时按定义返回 `base`。
+    @doc("""
+    Performs dependent induction on a cubical identity proof.
+    On this module's `Id.refl(a)` the result is `base` by definition.
+    """)
     @doc.example("identity-path-bridges")
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
         motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
@@ -90,65 +100,74 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     ) -> motive(b, proof);
 }
 
-## 以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。
+@doc("""
+Constructs a cubical identity proof using the module shorthand.
+It refers to the same declaration as `Id.refl(a)`.
+""")
 pub import cubical.Id.refl;
 
-## 沿本模块的同一证明运输依赖值。沿 `Id.refl(a)` 运输按定义返回原值。
+@doc("""
+Transports a dependent value along a cubical identity proof.
+Transport along `Id.refl(a)` returns the original value by definition.
+""")
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
     Id.inductor[A, a, b]((x, _) => F(x), value, p)
 }
 
-## 交换立方同一证明的两个端点。
+## Swaps the endpoints of a cubical identity proof.
 pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Id[A, b, a] {
     transport[A, a, b](x => Id[A, x, a], p, Id.refl(a))
 }
 
-## 按先 p 后 q 的顺序连接两个立方同一证明。
+## Composes two cubical identity proofs, first p and then q.
 pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
     p: Id[A, a, b], q: Id[A, b, c]
 ) -> Id[A, a, c] {
     transport[A, b, c](x => Id[A, a, x], q, p)
 }
 
-## 将函数作用于立方同一证明的两端，得到两个函数值之间的同一证明。
+## Applies a function to both endpoints of a cubical identity proof to obtain an identity proof between the outputs.
 pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
     f: A -> B, p: Id[A, a, b]
 ) -> Id[B, f(a), f(b)] {
     transport[A, a, b](x => Id[B, f(a), f(x)], p, Id.refl(f(a)))
 }
 
-## 要求 A 中任意两个值之间都有本模块的同一证明。
+## Requires a proof of cubical identity between any two values of A.
 pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
     [A] => (a: A, b: A) -> Id[A, a, b];
 
-## 要求同一对端点之间的任意两个立方同一证明自身也相等。
+## Requires any two cubical identity proofs with the same endpoints to be identical.
 pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
     [A] => (a: A, b: A) -> Subsingleton[Id[A, a, b]];
 
-## 给定 `UniqueId[A]`，构造同端点的两个立方同一证明之间的同一证明。
+## Given `UniqueId[A]`, proves that two cubical identity proofs with the same endpoints are identical.
 pub fn@<u> squash[A: Type@<u>, a: A, b: A](
     unique: UniqueId[A], p: Id[A, a, b], q: Id[A, a, b]
 ) -> Id[Id[A, a, b], p, q] {
     unique(a, b)(p, q)
 }
 
-## 把 `cubical.Id` 证明转为同端点的立方路径。
+## Converts a `cubical.Id` proof into a cubical path with the same endpoints.
 @doc.example("identity-path-bridges")
 @doc.example("id-to-path-implicit")
 pub fn@<u> id_to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b] {
     transport[A, a, b](x => Path[A, a, x], p, Path.refl(a))
 }
 
-## 沿路径运输反身证明，得到同端点的 `cubical.Id` 证明。
+## Transports reflexivity along a path to obtain a `cubical.Id` proof with the same endpoints.
 @doc.example("identity-path-bridges")
 @doc.example("path-to-id-implicit")
 pub fn@<u> path_to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b] {
     path_transport[A, a, b](x => Id[A, a, x], p, Id.refl(a))
 }
 
-## 由逐点的立方同一证明得到依赖函数的同一证明。该定理由逐点路径构造。
+@doc("""
+Derives identity of dependent functions from pointwise cubical identity.
+The proof constructs a function path from pointwise paths.
+""")
 @doc.example("identity-path-bridges")
 pub fn@<u, v> funext[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)

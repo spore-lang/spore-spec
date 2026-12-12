@@ -13,47 +13,51 @@ from spore_spec.documentation import Entry, Example, Reference, markdown
 from spore_spec.localization import Reading
 
 # Kept separate from the prose catalog. Translation files cannot provide UI or evidence.
-_EN = {
-    "标准库": "Standard library",
-    "搜索": "Search",
-    "搜索标准库": "Search library",
-    "搜索名字、签名、说明或示例": "Search names, signatures, descriptions or examples",
-    "目录": "Menu",
-    "模块与公开声明": "Modules and public declarations",
-    "项结果": "results",
-    "无匹配结果。可尝试模块名或成员名。": "No matches. Try a module or member name.",
-    "已复制": "Copied",
-    "复制完整程序": "Copy program",
-    "已选中。请手动复制": "Selected. Copy manually.",
-    "预期值": "Expected value",
-    "类型": "Type",
-    "预期类型": "Expected type",
-    "预期静态拒绝": "Expected static rejection",
-    "预期静态接受": "Expected static acceptance",
-    "语法已检查 · 尚无匹配的实现观察": "Syntax checked · No matching implementation observation",
-    "已核对": "Verified",
-    "已弃用": "Deprecated",
-    "完整案例": "Full case",
-    "再导出自": "Re-exported from",
-    "公开成员": "Public members",
-    "符合性示例": "Conformance examples",
-    "原文回退": "Using original",
-    "次选语言": "Next preference",
-    "语言": "Language",
+_ZH_HANS = {
+    "Standard library": "标准库",
+    "Search": "搜索",
+    "Search library": "搜索标准库",
+    "Search names, signatures, descriptions or examples": "搜索名字、签名、说明或示例",
+    "Menu": "目录",
+    "Modules and public declarations": "模块与公开声明",
+    "results": "项结果",
+    "No matches. Try a module or member name.": "无匹配结果。可尝试模块名或成员名。",
+    "Copied": "已复制",
+    "Copy program": "复制完整程序",
+    "Selected. Copy manually.": "已选中。请手动复制",
+    "Expected value": "预期值",
+    "Type": "类型",
+    "Expected type": "预期类型",
+    "Expected static rejection": "预期静态拒绝",
+    "Expected static acceptance": "预期静态接受",
+    "Syntax checked · No matching implementation observation": "语法已检查 · 尚无匹配的实现观察",
+    "Verified": "已核对",
+    "Deprecated": "已弃用",
+    "Full case": "完整案例",
+    "Re-exported from": "再导出自",
+    "Public members": "公开成员",
+    "Conformance examples": "符合性示例",
+    "Using original": "原文回退",
+    "Next preference": "次选语言",
+    "Language": "语言",
+    "result": "项结果",
+    "Original": "原文",
 }
 
 
 def _labels_for(view: Reading | None) -> dict[str, str]:
-    if view and view.ui == "en":
-        return _EN
-    return {key: key for key in _EN}
+    if view and view.ui == "zh-Hans":
+        return _ZH_HANS
+    return {key: key for key in _ZH_HANS}
 
 
 def _notice(view: Reading | None, key: str) -> str:
     if not view:
         return ""
     choice = view.choices[key]
-    prefix = {"fallback": "原文回退", "next_preference": "次选语言"}.get(choice.selection)
+    prefix = {"fallback": "Using original", "next_preference": "Next preference"}.get(
+        choice.selection
+    )
     if not prefix:
         return ""
     return _labels_for(view)[prefix] + " · " + choice.resolved_language
@@ -66,16 +70,20 @@ def _signature(entry: Entry) -> str:
 
 def _outcome(example: Example, labels: dict[str, str]) -> str:
     if example.value is not None:
-        return f"{labels['预期值']}  {example.value}  ·  {labels['类型']} {example.type}"
+        return f"{labels['Expected value']}  {example.value}  ·  {labels['Type']} {example.type}"
     if example.type:
-        return f"{labels['预期类型']}  {example.type}"
-    return labels["预期静态拒绝" if example.stop == "static/reject" else "预期静态接受"]
+        return f"{labels['Expected type']}  {example.type}"
+    return labels[
+        "Expected static rejection"
+        if example.stop == "static/reject"
+        else "Expected static acceptance"
+    ]
 
 
 def _status(example: Example, labels: dict[str, str]) -> str:
     if not example.verified_by:
-        return labels["语法已检查 · 尚无匹配的实现观察"]
-    return f"{example.stop} {labels['已核对']} · {', '.join(example.verified_by)}"
+        return labels["Syntax checked · No matching implementation observation"]
+    return f"{example.stop} {labels['Verified']} · {', '.join(example.verified_by)}"
 
 
 def _labels(entry: Entry) -> str:
@@ -105,7 +113,7 @@ def render_text(ref: Reference, entry: Entry | None, view: Reading | None = None
             lines.append(notice)
         lines.extend([f"{entry.name}  ·  {_labels(entry)}", f"{entry.file}:{entry.line}"])
         if entry.deprecated:
-            lines.append(f"{labels['已弃用']} · {entry.deprecated}")
+            lines.append(f"{labels['Deprecated']} · {entry.deprecated}")
         if entry.signature:
             lines.extend(["", _signature(entry)])
         lines.extend(["", entry.docstring])
@@ -140,8 +148,8 @@ def _example_html(key: str, ex: Example, labels: dict[str, str]) -> str:
     {f"<pre>{escape(ex.snippet)}</pre>" if ex.snippet else ""}
     <div class="outcome">{escape(_outcome(ex, labels))}</div>
     <small>{escape(_status(ex, labels))}</small>
-    <details{opened}><summary>{labels["完整案例"]} · {escape(ex.file)}</summary>
-    <button type="button" class="copy">{labels["复制完整程序"]}</button>
+    <details{opened}><summary>{labels["Full case"]} · {escape(ex.file)}</summary>
+    <button type="button" class="copy">{labels["Copy program"]}</button>
     <pre>{escape(ex.source.rstrip())}</pre><small>{escape(" · ".join(ex.rules))}</small>
     </details></section>"""
 
@@ -165,7 +173,7 @@ def _entry_html(ref: Reference, entry: Entry, view: Reading | None) -> str:
     body = re.sub(r"<code>([\w.]+)</code>", crosslink, body)
     out = [
         f'<article id="{escape(key)}" data-group="{escape(entry.group or "")}">',
-        f'<div class="crumb">{parent or labels["标准库"]} '
+        f'<div class="crumb">{parent or labels["Standard library"]} '
         f"<span>{escape(_labels(entry))}</span></div>",
         f"<h1>{_link(key, name)} </h1>",
         f"<small>{escape(entry.file)} · L{entry.line}</small>",
@@ -173,16 +181,16 @@ def _entry_html(ref: Reference, entry: Entry, view: Reading | None) -> str:
     if notice := _notice(view, key):
         out.append(f'<p class="warning">{escape(notice)}</p>')
     if entry.deprecated:
-        out.append(f'<p class="warning">{labels["已弃用"]} · {escape(entry.deprecated)}</p>')
+        out.append(f'<p class="warning">{labels["Deprecated"]} · {escape(entry.deprecated)}</p>')
     if entry.signature:
         out.append(f'<pre class="signature">{escape(_signature(entry))}</pre>')
     out.append(f'<div class="doc" lang="{escape(lang)}" dir="auto">{body}</div>')
     if entry.target:
-        out.append(f"<p>{labels['再导出自']} {_link(entry.target)}</p>")
+        out.append(f"<p>{labels['Re-exported from']} {_link(entry.target)}</p>")
         out.append(f"<pre>{escape(_signature(ref.entries[entry.target]))}</pre>")
     members = ref.members(name) if entry.kind in {"module", "type", "case"} else []
     if members:
-        out.append(f"<h2>{labels['公开成员']}</h2>")
+        out.append(f"<h2>{labels['Public members']}</h2>")
         group = None
         for member in members:
             if member.group and member.group != group:
@@ -195,7 +203,7 @@ def _entry_html(ref: Reference, entry: Entry, view: Reading | None) -> str:
                 f"<small> {note}</small></span></div>"
             )
     if entry.examples:
-        out.append(f"<h2>{labels['符合性示例']}</h2>")
+        out.append(f"<h2>{labels['Conformance examples']}</h2>")
         out.extend(_example_html(key, ref.examples[key], labels) for key in entry.examples)
     out.append("</article>")
     return "\n".join(out)
@@ -228,14 +236,16 @@ def render_html(
     templates = []
     for index, choice in enumerate([view, *(alternatives or [])]):
         doc = choice.ref if choice else ref
-        ui = choice.ui if choice else "zh-Hans"
+        ui = choice.ui if choice else "en"
         language = (
             " → ".join(choice.requested) if choice and choice.requested else ref.source_language
         )
         title = {"zh-Hans": "简体中文", "en": "English"}.get(language, language)
+        marker = ""
         if language == ref.source_language:
-            title += " · 原文"
-        options.append(f'<option value="{index}" data-ui="{ui}">{escape(title)}</option>')
+            marker = f' data-source="{escape(title)}"'
+            title += " · " + labels["Original"]
+        options.append(f'<option value="{index}" data-ui="{ui}"{marker}>{escape(title)}</option>')
         content = "\n".join(_entry_html(doc, item, choice) for item in doc.entries.values())
         if index:
             templates.append(f"<template>{content}</template>")
@@ -246,13 +256,13 @@ def render_html(
         modules="".join(_link(module.name) for module in modules),
         count=len(ref.entries),
         nav="\n".join(nav),
-        ui=view.ui if view else "zh-Hans",
-        library=labels["标准库"],
-        menu=labels["目录"],
-        search=labels["搜索标准库"],
-        toc=labels["模块与公开声明"],
-        language=labels["语言"],
-        messages=json.dumps(_EN, ensure_ascii=False),
+        ui=view.ui if view else "en",
+        library=labels["Standard library"],
+        menu=labels["Menu"],
+        search=labels["Search library"],
+        toc=labels["Modules and public declarations"],
+        language=labels["Language"],
+        messages=json.dumps(_ZH_HANS, ensure_ascii=False),
         options="".join(options),
         articles=articles,
         templates="".join(templates),

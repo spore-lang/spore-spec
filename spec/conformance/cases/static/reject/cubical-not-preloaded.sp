@@ -1,2 +1,2 @@
-# 未显式 import cubical 时，Path 与其成员 不在默认外层作用域中。
+# Path and its members require an explicit import of cubical.
 static missing: Path[Int, 1, 1] = Path.refl(1);

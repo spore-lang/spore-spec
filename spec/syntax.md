@@ -21,15 +21,15 @@
 声明的文档紧贴在声明上一行，附着在整个声明头（包括 `pub`、`primitive` 等修饰符）上。空行或普通注释会隔开两者。文件模块的文档从文件的首个非空行开始，与后续声明或注释之间空一行。只有模块文档的文件也可在该段后直接结束。
 
 ```spore
-@doc.module("提供带单位的距离值。")
+@doc.module("Distances with explicit units.")
 
 @doc("""
-以米计的距离。
+A distance in meters.
 
-用 `meters` 读取距起点的米数。
+Read `meters` to get the distance from the starting point.
 """)
 pub type Distance {
-    ## 从起点起算的米数。
+    ## The number of meters from the starting point.
     pub field meters: Int;
 }
 ```

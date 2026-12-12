@@ -1,0 +1,170 @@
+format = 1
+language = "zh-Hans"
+module = "cubical"
+
+[[entry]]
+kind = "module"
+name = "cubical"
+based_on = "v1:sha256:4b282eefff3975fb26dc3a497bd7898da8513cd893d0e09706a8ab3ac3d13e9c"
+text = "显式 `import cubical;` 后可使用立方路径、沿路径的运输和本模块的同一类型。"
+
+[[entry]]
+kind = "type"
+name = "cubical.Path"
+based_on = "v1:sha256:27ede0dfbaa7ba34968afbc256ee2cdfdef68b592a3e50648d5ab0d1ba00aaa5"
+text = "从 a 到 b 的立方路径。写作 `a ~~ b`，沿维度的两个端点分别取 a 和 b。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.Path.refl"
+based_on = "v1:sha256:a07498bf2f46602ab4331fa2cb643ff8fe3ddc69b25df69a85f112ca3f045c5c"
+text = "构造停在 a 的常值路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.Path.inductor"
+based_on = "v1:sha256:4b9c2a73b1f3e7ebd07cd203de11a8a63e873795a36fec7dc6f39a0fcd8015e1"
+text = "沿路径作依赖归纳，返回 `motive(b, path)`。反身情形的计算见 `Path.inductor_refl`。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.Path.inductor_refl"
+based_on = "v1:sha256:145d162ef6f3f2d67a923ca38986a431e7f46def711ba195089fd9eb880eb0e2"
+text = '''
+给出 `Path.inductor(motive, base, Path.refl(a)) ~~ base` 的见证。
+对任意动机都能使用这条路径。两端按定义相等时也可以写常值路径。
+
+与 `builtin.Id.inductor` 的计算规则不同，这里一般需要显式提供路径见证。
+反例展示了直接写 `Path.refl(d)` 缺少的定义相等。'''
+
+[[entry]]
+kind = "static"
+name = "cubical.UniquePath"
+based_on = "v1:sha256:8df05ee31371d2339d7f569ec622b173db8d8e1e2dc7c4129ba3e0bdbb6ba94b"
+text = "要求 A 中任意两条同端点路径之间也存在路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_squash"
+based_on = "v1:sha256:698e407f09726fd184f1beb59269277d8936aa438dae9299d86351e876b0faec"
+text = "用 `UniquePath[A]` 的证据构造从路径 p 到路径 q 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_symm"
+based_on = "v1:sha256:26ed130f9b39555430dc3bb0ce4c00ca2aca8fea2674cee55fd4e5132e44808b"
+text = "反转路径的方向，得到从 b 到 a 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_congr_arg"
+based_on = "v1:sha256:c56a05960f3c32fb1903f619e1cca505cf790dfda993662823847c5385f533fc"
+text = "逐点将 f 作用于 p，得到连接 `f(a)` 和 `f(b)` 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.function_path_from_pointwise"
+based_on = "v1:sha256:fe23c3d9a3b04b4fed4c92b0017774cc166f84949131148b0f568527c8877b55"
+text = "把每个输入处的路径组成依赖函数之间的一条路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_transport"
+based_on = "v1:sha256:d81d2022581a03b9f9368e2952343a719e325af1e15ef3c2e1dec9917bbb4c70"
+text = "沿路径 p 把 `F(a)` 的值运到 `F(b)`，由立方 Kan 运算提供。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_transport_refl"
+based_on = "v1:sha256:4849403cb498ebfee627c8fa844c9ae61dfe5e7ac6b33ea2410d3bc1bd57c789"
+text = "给出从沿常值路径的运输结果到原值的路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_compose"
+based_on = "v1:sha256:8ae0fab7b6e2a47d01a18f1bc253f1f0b3b1eff6588929c458f054eef0441513"
+text = "先经过 p 再经过 q，构造从 a 到 c 的路径。"
+
+[[entry]]
+kind = "type"
+name = "cubical.Id"
+based_on = "v1:sha256:aaee158a1d6498d3616455a823bc481ef8afe376e03ecfbd832693be643f14af"
+text = "具有 Kan 结构的同一类型。在本模块中用 `Id[A, a, b]` 显式表示。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.Id.refl"
+based_on = "v1:sha256:fd966ca1a081eb5b0556563dc3b0fd9fe7268b50c78105ad83a25f2ebd0dd686"
+text = "构造 `cubical.Id[A, a, a]` 的反身证明。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.Id.inductor"
+based_on = "v1:sha256:7669f5bf63bc77aa9bb22ede3a971221b2aa49aa5267f710d8dc7c2d8e4b443e"
+text = "沿立方同一证明作依赖归纳。证明为本模块的 `Id.refl(a)` 时按定义返回 `base`。"
+
+[[entry]]
+kind = "import"
+name = "cubical.refl"
+based_on = "v1:sha256:769dd935abf62dd342bb41bf480b114fb1c6b2e2eea2af674cd1420674c2ae79"
+text = "以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.transport"
+based_on = "v1:sha256:cd584d06a7414d407685f50866b2ffa9cdca8b6408e4fabc4035213dfbe77cb5"
+text = "沿本模块的同一证明运输依赖值。沿 `Id.refl(a)` 运输按定义返回原值。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.symm"
+based_on = "v1:sha256:e073bd738455fbcfcaa40714aada8ca918a8395afe7096bbf81a33ecf98dbe75"
+text = "交换立方同一证明的两个端点。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.compose"
+based_on = "v1:sha256:d14342310e90a7b837b0000901613d587852d3293877aec2b4203f934921637d"
+text = "按先 p 后 q 的顺序连接两个立方同一证明。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.congr_arg"
+based_on = "v1:sha256:6beb0c3e36d90389ad749028bb690b082117f5496b8aaae9868f1fc05383d7fa"
+text = "将函数作用于立方同一证明的两端，得到两个函数值之间的同一证明。"
+
+[[entry]]
+kind = "static"
+name = "cubical.Subsingleton"
+based_on = "v1:sha256:89dd86ce6791f81cd6f95caf37a44879741450966994872fdda64b736797bd97"
+text = "要求 A 中任意两个值之间都有本模块的同一证明。"
+
+[[entry]]
+kind = "static"
+name = "cubical.UniqueId"
+based_on = "v1:sha256:4fc6842a6f41373993497d8b175496677056de3a59c6996ee81a1afccfd5ae60"
+text = "要求同一对端点之间的任意两个立方同一证明自身也相等。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.squash"
+based_on = "v1:sha256:cae8d3e750ed0a52e4f4957baf091830658e4d1811ec425ffe559e067709fb71"
+text = "给定 `UniqueId[A]`，构造同端点的两个立方同一证明之间的同一证明。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.id_to_path"
+based_on = "v1:sha256:a0fc22e1a1ffbd2f3099413a4e91fea4b8ec03a80bea37e698061a23ab0ce834"
+text = "把 `cubical.Id` 证明转为同端点的立方路径。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.path_to_id"
+based_on = "v1:sha256:39574bd98cd1606f3c865e5c6d3f34f1213b06a6043deaa350d944af7db013e8"
+text = "沿路径运输反身证明，得到同端点的 `cubical.Id` 证明。"
+
+[[entry]]
+kind = "fn"
+name = "cubical.funext"
+based_on = "v1:sha256:da23208774822332d999c9e2bc29cf647b38d61181bbc349ea74af3f6930da58"
+text = "由逐点的立方同一证明得到依赖函数的同一证明。该定理由逐点路径构造。"

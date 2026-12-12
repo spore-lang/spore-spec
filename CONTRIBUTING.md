@@ -22,7 +22,7 @@ mise run check
 
 ## 标准库文档
 
-维护公开接口时，在同一份 `.sp` 源码里写[声明说明与示例](spec/stdlib/README.md#示例与反例)。用 `uv run --frozen spore-spec check` 检查文档，再[查阅生成结果](README.md#查阅标准库)。只在已经确定版本或迁移路径时添加 `@since` 或 `@deprecated`。生成物留在本地。
+维护标准库公开接口时，在同一份 `.sp` 源码里用英文写[声明说明与示例](spec/stdlib/README.md#示例与反例)。用 `uv run --frozen spore-spec check` 检查文档，再[查阅生成结果](README.md#查阅标准库)。只在已经确定版本或迁移路径时添加 `@since` 或 `@deprecated`。生成物留在本地。
 
 命令行和离线手册共用 `uv run --frozen spore-spec docs --format json` 导出的索引。指定名称时 JSON 只包含选中的条目及其示例。版本 1 包含以下字段。
 
@@ -36,7 +36,7 @@ mise run check
 
 维护译文时按[标准库译文](spec/stdlib/translations.md)提取材料、对照接口变化和检查覆盖。原文、分组、示例和发布状态各有自己的维护位置。
 
-`docs -f json` 始终输出上述原文索引。显式加 `-l` 选择版本 2，例见 `uv run --frozen spore-spec docs builtin.symm -f json -l en`。`package`、`snapshot` 和 `source_language` 标识当前原文索引，`requested` 记录偏好。每条声明保留原文 `docstring`，另有 `localized`、`resolved_language`、`selection` 和 `skipped`。`based_on` 是复核依据，`revision` 标识所选文字。展示端应使用同一条选择结果，缓存需区分快照、偏好、界面语言及各所选译本的修订。
+`docs -f json` 始终输出上述原文索引。显式加 `-l` 选择版本 2，例见 `uv run --frozen spore-spec docs builtin.symm -f json -l zh-Hans`。`package`、`snapshot` 和 `source_language` 标识当前原文索引，`requested` 记录偏好。每条声明保留原文 `docstring`，另有 `localized`、`resolved_language`、`selection` 和 `skipped`。`based_on` 是复核依据，`revision` 标识所选文字。展示端应使用同一条选择结果，缓存需区分快照、偏好、界面语言及各所选译本的修订。
 
 ## 修改规范与案例
 

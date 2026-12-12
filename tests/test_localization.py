@@ -30,10 +30,11 @@ def build(folder: Path, source: str) -> Library:
 
 def translate(folder: Path, library: Library, key: str, text: str, extra: str = "") -> Path:
     item = library.materials[key]
-    path = folder / "locales/en/m.toml"
+    language = library.ref.translations[0]
+    path = folder / "locales" / language / "m.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        'format = 1\nlanguage = "en"\nmodule = "m"\n\n[[entry]]\n'
+        f'format = 1\nlanguage = "{language}"\nmodule = "m"\n\n[[entry]]\n'
         f'kind = "{item.source["kind"]}"\nname = "{item.source["name"]}"\n'
         f'based_on = "{item.based_on}"\ntext = {json.dumps(text, ensure_ascii=False)}\n{extra}',
         encoding="utf8",
@@ -102,12 +103,41 @@ def test_reader_and_translator_views_of_the_same_contract(tmp_path: Path, monkey
     assert runner.invoke(spec.app, ["docs", "-l", "en-GB", "--strict"]).exit_code == 2
 
 
+def test_english_source_and_optional_chinese_translation(tmp_path: Path) -> None:
+    (tmp_path / "docs.toml").write_text('format=1\nsource_language="en"\ntranslations=["zh-Hans"]')
+
+    def library(description: str) -> Library:
+        path = tmp_path / "m.sp"
+        path.write_text(f'@doc.module("Module")\n@doc("{description}") pub type T;')
+        ref, errors = read_reference([path], [])
+        assert not errors
+        return Library(ref, tmp_path)
+
+    original = library("A type.")
+    default = original.read([])
+    assert default.ui == "en" and default.choices["m.T"].selection == "original"
+    assert default.ref.lookup("T").docstring == "A type."
+    assert original.read(["zh-Hans"]).choices["m.T"].selection == "fallback"
+    translate(tmp_path, original, "type:m.T", "一个类型。")
+    current = library("A type.")
+    zh = current.read(["zh-CN"])
+    assert zh.ui == "zh-Hans" and zh.ref.lookup("T").docstring == "一个类型。"
+    assert current.read(["zh-TW"]).choices["m.T"].selection == "fallback"
+    assert current.read(["zh-TW", "zh-Hans"]).choices["m.T"].selection == "next_preference"
+    assert current.read([], ui="zh-Hans").ref.lookup("T").docstring == "A type."
+    assert current.read(["zh-Hans"], ui="en").ui == "en"
+    updated = library("Updated type.").read(["zh-Hans"])
+    assert updated.choices["m.T"].skipped[0]["reason"] == "outdated"
+    assert updated.ref.lookup("T").docstring == "Updated type."
+
+
 def test_real_aliases_proof_observations_and_expectations() -> None:
     files = stdlib_files(paths.ROOT)
     ref, errors = read_reference(files, load_cases())
     assert not errors
     lib = Library(ref, files[0].parent)
-    en = lib.read(["en"])
+    assert ref.source_language == "en" and "zh-Hans" in ref.translations
+    en = lib.read([])
     a, b = [en.ref.lookup(name + ".refl") for name in ("builtin", "cubical")]
     assert a.target != b.target
     assert (

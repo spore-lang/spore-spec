@@ -93,7 +93,7 @@ summary { cursor:pointer; color:var(--leaf); margin-top:9px }
 <header><div class="bar">
 <a href="#builtin" class="logo"><svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><path d="M13 30v-8C4 23 1 18 1 10c9 0 13 4 13 10 1-6 4-8 13-9 0 8-4 12-12 12v7Z"/><circle cx="14" cy="6" r="5"/></svg>Spore<span>$library</span></a>
 <div class="search">
-<input type="search" aria-label="$search" placeholder="$search　/" autocomplete="off">
+<input type="search" aria-label="$search" placeholder="$search  /" autocomplete="off">
 <select aria-label="$language">$options</select>
 <button type="button" aria-controls="toc" aria-expanded="false">$menu</button>
 </div></div></header>
@@ -111,7 +111,7 @@ $templates
 const search = document.querySelector('input');
 const languages = document.querySelector('select');
 const messages = $messages;
-const label = key => document.documentElement.lang === 'en' ? messages[key] : key;
+const label = key => document.documentElement.lang === 'zh-Hans' ? messages[key] : key;
 const nav = document.querySelector('nav');
 const menu = document.querySelector('.search button');
 const matches = document.querySelector('#matches');
@@ -120,8 +120,8 @@ const editions = [document.createDocumentFragment(), ...Array.from(document.quer
 let active = 0, articles, index;
 function searchHint() {
   search.placeholder = window.innerWidth > 780
-    ? label('搜索名字、签名、说明或示例') + '　/'
-    : label('搜索');
+    ? label('Search names, signatures, descriptions or examples') + '  /'
+    : label('Search');
 }
 window.addEventListener('resize', searchHint);
 function selectEdition() {
@@ -133,13 +133,15 @@ function selectEdition() {
     active = next;
   }
   document.documentElement.lang = languages.selectedOptions[0].dataset.ui;
-  document.querySelector('.logo span').textContent = label('标准库');
-  search.setAttribute('aria-label', label('搜索标准库'));
+  const source = languages.querySelector('option[data-source]');
+  if (source) source.textContent = source.dataset.source + ' · ' + label('Original');
+  document.querySelector('.logo span').textContent = label('Standard library');
+  search.setAttribute('aria-label', label('Search library'));
   searchHint();
-  menu.textContent = label('目录');
-  nav.querySelector('small span').textContent = label('模块与公开声明');
-  nav.setAttribute('aria-label', label('模块与公开声明'));
-  languages.setAttribute('aria-label', label('语言'));
+  menu.textContent = label('Menu');
+  nav.querySelector('small span').textContent = label('Modules and public declarations');
+  nav.setAttribute('aria-label', label('Modules and public declarations'));
+  languages.setAttribute('aria-label', label('Language'));
   articles = [...pages.querySelectorAll('article')];
   index = articles.map(page => ({
     page, name: page.id.toLowerCase(),
@@ -163,7 +165,7 @@ function show() {
   try { id = decodeURIComponent(location.hash.slice(1)); } catch { id = ''; }
   const page = articles.find(a => a.id === id) || articles.find(a => a.id === document.body.dataset.initial) || articles[0];
   for (const a of articles) a.hidden = a !== page;
-  document.title = page.id + ' · Spore ' + label('标准库');
+  document.title = page.id + ' · Spore · ' + label('Standard library');
   for (const link of nav.querySelectorAll(':scope > a, strong a')) {
     if (link.getAttribute('href') === '#' + page.id) {
       link.setAttribute('aria-current', 'page');
@@ -183,7 +185,7 @@ search.addEventListener('input', () => {
   for (const page of articles) page.hidden = true;
   const results = index.filter(item => item.name.includes(query) || item.text.includes(query));
   const rank = item => item.name === query ? 0 : item.name.endsWith('.' + query) ? 1 : item.name.includes(query) ? 2 : 3;
-  matches.replaceChildren(document.createTextNode(results.length ? results.length + ' ' + label('项结果') : label('无匹配结果。可尝试模块名或成员名。')));
+  matches.replaceChildren(document.createTextNode(results.length ? results.length + ' ' + label(results.length === 1 ? 'result' : 'results') : label('No matches. Try a module or member name.')));
   for (const item of results.sort((a,b) => rank(a) - rank(b))) {
     const link = document.createElement('a');
     link.href = '#' + item.page.id;
@@ -217,8 +219,8 @@ document.addEventListener('click', event => {
     const code = button.nextElementSibling;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(code.textContent).then(() => {
-        button.textContent = label('已复制');
-        setTimeout(() => { button.textContent = label('复制完整程序'); }, 1800);
+        button.textContent = label('Copied');
+        setTimeout(() => { button.textContent = label('Copy program'); }, 1800);
       }, () => selectCode(button, code));
     } else selectCode(button, code);
     return;
@@ -228,7 +230,7 @@ document.addEventListener('click', event => {
 });
 function selectCode(button, code) {
   window.getSelection().selectAllChildren(code);
-  button.textContent = label('已选中。请手动复制');
+  button.textContent = label('Selected. Copy manually.');
 }
 window.addEventListener('hashchange', show);
 document.body.classList.add('ready');

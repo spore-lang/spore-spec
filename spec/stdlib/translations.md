@@ -1,10 +1,10 @@
 # 标准库译文
 
-每个公开入口在 `.sp` 中有一份[原文](README.md#查阅目录)。译者只维护帮助读者理解它的文字。[目录](docs.toml)登记原文语言和接受的译本。删除整个 `locales/` 后仍可生成原文。查阅命令见[标准库查询](../../README.md#查阅标准库)。
+每个公开入口在 `.sp` 中有一份[英文原文](README.md#查阅目录)。译者只维护帮助读者理解它的文字。[目录](docs.toml)登记原文语言和接受的译本。删除整个 `locales/` 后仍可生成原文。查阅命令见[标准库查询](../../README.md#查阅标准库)。
 
 ## 从声明找到译文
 
-以 `builtin.symm` 为例。解析器把 `##` 或 `@doc(...)` 附着到函数声明。工具根据当前包、声明种类和容器路径得到 `(stdlib, fn, builtin.symm)`。英文资源是 [locales/en/builtin.toml](locales/en/builtin.toml) 中 `kind = "fn"`、`name = "builtin.symm"` 的唯一记录。参数、行号、签名排版和读者使用的短名都不参与定位。
+以 `builtin.symm` 为例。解析器把 `##` 或 `@doc(...)` 附着到函数声明。工具根据当前包、声明种类和容器路径得到 `(stdlib, fn, builtin.symm)`。简体中文译文是 [locales/zh-Hans/builtin.toml](locales/zh-Hans/builtin.toml) 中 `kind = "fn"`、`name = "builtin.symm"` 的唯一记录。参数、行号、签名排版和读者使用的短名都不参与定位。
 
 - `pub` 成员需要所有外层容器都对外公开。受限公开成员的说明随源码检查，公开手册、搜索和译文集合只收录对外可见的入口。
 - 同一作用域内，公开签名与同种类、同名且声明头词法单元一致的单个实现共用一个入口。两处重复写正文会报错。文档工具无法确认的组合会报告冲突。兼容性最终由 [S-static-unique](../semantics.md#s-static-unique) 检查。
@@ -18,13 +18,13 @@
 ```bash
 uv run --frozen spore-spec docs -f review -o before.json
 uv run --frozen spore-spec docs -f review --baseline before.json -o changes.json
-uv run --frozen spore-spec docs -f report -l en
-uv run --frozen spore-spec docs -f report -l en --strict
+uv run --frozen spore-spec docs -f report -l zh-Hans
+uv run --frozen spore-spec docs -f report -l zh-Hans --strict
 ```
 
 `review` 的 `items` 以 `kind:name` 索引。`source` 列出原文、容器和声明头、再导出目标与示例契约。`signature` 和 `location` 方便回到源码。`template` 是可翻译的正文，`slots` 列出代码。指定前一份提取结果后，`changes` 给出变化字段的前后内容，`removed` 列出已移除的键。命令只读资源，不自动刷新任何翻译依据。
 
-每个译本放在 `locales/<语言标签>/`。每个模块一个 UTF-8 TOML 文件，文件头为 `format = 1`、`language` 和 `module`。文件名、模块名和目录标签必须匹配。每个文件至多 1 MiB。文件和语言目录均不得使用符号链接。模块本身使用 `kind = "module"` 和完整模块名。分组在 [groups.toml](locales/en/groups.toml) 中用 `kind = "group"`、分组 ID 和 `title` 维护。
+每个译本放在 `locales/<语言标签>/`。每个模块一个 UTF-8 TOML 文件，文件头为 `format = 1`、`language` 和 `module`。文件名、模块名和目录标签必须匹配。每个文件至多 1 MiB。文件和语言目录均不得使用符号链接。模块本身使用 `kind = "module"` 和完整模块名。分组在 [groups.toml](locales/zh-Hans/groups.toml) 中用 `kind = "group"`、分组 ID 和 `title` 维护。
 
 一条 `[[entry]]` 包含 `kind`、`name`、`based_on` 和 `text`。原文有弃用说明时必须附上 `deprecated`。分组用 `title` 代替正文。允许改写叙述和语序，需保留以下内容。
 
@@ -50,6 +50,6 @@ uv run --frozen spore-spec docs -f report -l en --strict
 
 ## 读者得到什么
 
-按 `-l` 的顺序逐一尝试精确标签和文字系统相容的父标签，最后使用原文。标签用 BCP 47，文字系统由锁定的 `langcodes` 数据补全。`zh-TW` 依次尝试 `zh-TW`、`zh-Hant-TW`、`zh-Hant`。若下一偏好是 `en`，它先于简体原文。`zh` 采用简体，显式 `zh-Hant-CN` 保留繁体。`en-GB` 命中 `en` 不计作英国英语的独立翻译。
+按 `-l` 的顺序逐一尝试精确标签和文字系统相容的父标签，最后使用原文。标签用 BCP 47，文字系统由锁定的 `langcodes` 数据补全。`zh-TW` 依次尝试 `zh-TW`、`zh-Hant-TW`、`zh-Hant`。没有繁体译文时，`-l zh-TW` 回退到英文原文，`-l zh-TW -l zh-Hans` 会先尝试简体译文。`zh` 和 `zh-CN` 都可匹配简体，显式 `zh-Hant-CN` 保留繁体。`en-GB` 命中 `en` 不计作英国英语的独立翻译。
 
 每条正文和弃用说明整体选择，分组标题单独选择。签名、示例与观察来自同一原文快照。界面文字由工具提供，可单独用 `--ui` 指定。离线手册按当前语言的可用文字搜索，切换语言保留所在声明。没有显式偏好时使用原文，不读取构建机器的语言设置。
