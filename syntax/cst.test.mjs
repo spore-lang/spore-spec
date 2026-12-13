@@ -160,6 +160,7 @@ test("standard library modules own their primitives and expose builtin and cubic
       "Int.of_nat",
       "Int.remainder",
       "Str",
+      "Str.same",
     ],
     "cubical.sp": [
       "Id",
@@ -209,6 +210,11 @@ test("standard library modules own their primitives and expose builtin and cubic
       "Int.neg_succ",
       "Int.inductor",
       "Int.add",
+      "Int.negate",
+      "Int.subtract",
+      "Int.multiply",
+      "Int.same",
+      "Str.same",
       "Int.le",
       "Int.lt",
       "Int.ge",
@@ -233,6 +239,13 @@ test("standard library modules own their primitives and expose builtin and cubic
       "true",
       "Nat",
       "Nat.inductor",
+      "Nat.plus",
+      "Nat.multiply",
+      "Nat.le",
+      "Nat.lt",
+      "Nat.ge",
+      "Nat.gt",
+      "Nat.same",
       "List",
       "List.inductor",
       "W",
@@ -446,10 +459,10 @@ test("explicit holes remain distinct from blocks, names and inference holes", ()
     "static x = Type@<@{}>;",
     "static x = p@(@{});",
     "fn f(x: A) -> B { match x { @{} => value } }",
-    'prefix: 70 "?" => f;',
+    'prefix: 70 "?" = f;',
   ])
     assert.equal(recognize(invalidSource).accepted, false, invalidSource);
-  assert.ok(recognize('prefix: 70 "??" => f; static x = ??value;').accepted);
+  assert.ok(recognize('prefix: 70 "??" = f; static x = ??value;').accepted);
 });
 
 test("where keeps each subject and judgment separate from the shorthand and body", () => {
@@ -491,7 +504,7 @@ test("the reverse relation is reserved in every position", () => {
     "static f = (A :> B) => A;",
     "static T = (A :> B) -> A;",
     "static relation = B :> A;",
-    'infixl:40 ":>" => custom;',
+    'infixl:40 ":>" = custom;',
   ])
     assert.equal(recognize(source).accepted, false, source);
   assert.ok(recognize("static extended = x :>> y <:> z;").accepted);
@@ -1159,11 +1172,11 @@ test("branch headers preserve membership, parent declarations and family indices
 test("cases are transparent to enclosing operator fixities", () => {
   assert.ok(
     shape(
-      'type T { cases { case A: X ++ Y; case B: X ++ Y { infixr:70 "++" => inner; } } infixl:60 "++" => outer; }',
+      'type T { cases { case A: X ++ Y; case B: X ++ Y { infixr:70 "++" = inner; } } infixl:60 "++" = outer; }',
     ),
   );
   assert.throws(
-    () => shape('type T { cases { case A { infixl:60 "++" => inner; } case B: X ++ Y; } }'),
+    () => shape('type T { cases { case A { infixl:60 "++" = inner; } case B: X ++ Y; } }'),
     /undeclared operator/,
   );
 });
@@ -1227,7 +1240,7 @@ test("literal tokens preserve exponents, suffixes, whitespace and escapes", () =
 
 test("unary minus is preloaded, separate from subtraction and locally replaceable", () => {
   assert.deepEqual(value("static x = -a * b - -c;"), value("static x = ((-a) * b) - (-c);"));
-  assert.equal(value('prefix:10 "-" => neg; static x = -a * b;').n, "Prefix");
+  assert.equal(value('prefix:10 "-" = neg; static x = -a * b;').n, "Prefix");
   assert.equal(value("static x = -1;").n, "Prefix");
 });
 
@@ -1244,7 +1257,7 @@ test("successful programs must also resolve all operator chains", () => {
 });
 
 test("prefix binding powers can be lower than infix binding powers", () => {
-  const declarations = 'prefix:70 "-" => negate; infixr:80 "**" => power;';
+  const declarations = 'prefix:70 "-" = negate; infixr:80 "**" = power;';
   const weak = value(`${declarations} static x = -a ** b;`);
   assert.equal(weak.n, "Prefix");
   assert.equal(weak.c[1].n, "Infix");
@@ -1254,34 +1267,34 @@ test("prefix binding powers can be lower than infix binding powers", () => {
 });
 
 test("prefix and infix registrations are independent", () => {
-  const tree = value('prefix:90 "++" => prepare; infixl:60 "++" => append; static x = a ++ ++ b;');
+  const tree = value('prefix:90 "++" = prepare; infixl:60 "++" = append; static x = a ++ ++ b;');
   assert.equal(tree.n, "Infix");
   assert.equal(tree.c[1].t, "++");
   assert.equal(tree.c[2].n, "Prefix");
   assert.throws(
-    () => shape('infixl:60 "++" => append; static x = ++ a;'),
+    () => shape('infixl:60 "++" = append; static x = ++ a;'),
     /undeclared operator: prefix/,
   );
 });
 
 test("fixities are collected per scope without leaking across containers", () => {
-  assert.ok(shape('static x = a ++ b; infixl:60 "++" => append;'));
-  assert.ok(shape('infixl:60 "++" => append; module M { static x = a ++ b; }'));
+  assert.ok(shape('static x = a ++ b; infixl:60 "++" = append;'));
+  assert.ok(shape('infixl:60 "++" = append; module M { static x = a ++ b; }'));
   assert.throws(
-    () => shape('module M { infixl:60 "++" => append; } static x = a ++ b;'),
+    () => shape('module M { infixl:60 "++" = append; } static x = a ++ b;'),
     /undeclared operator/,
   );
   assert.throws(
-    () => shape('static x = { infixl:60 "++" => append; a ++ b }; static y = a ++ b;'),
+    () => shape('static x = { infixl:60 "++" = append; a ++ b }; static y = a ++ b;'),
     /undeclared operator/,
   );
-  assert.throws(() => shape('type T: A ++ B { infixl:60 "++" => append; }'), /undeclared operator/);
+  assert.throws(() => shape('type T: A ++ B { infixl:60 "++" = append; }'), /undeclared operator/);
 });
 
 test("local fixities shadow outer declarations", () => {
   for (const container of ["module inner", "type Inner <: Base"]) {
     const tree = shape(
-      `infixl:60 "++" => append; ${container} { infixr:60 "++" => append; static x = a ++ b ++ c; } static y = a ++ b ++ c;`,
+      `infixl:60 "++" = append; ${container} { infixr:60 "++" = append; static x = a ++ b ++ c; } static y = a ++ b ++ c;`,
     );
     const values = nodes(tree)
       .filter((node) => node.n === "Initializer")
@@ -1290,7 +1303,7 @@ test("local fixities shadow outer declarations", () => {
     assert.equal(values[1].c[0].n, "Infix");
   }
   const tree = shape(
-    'infixl:60 "++" => append; fn f() { infixr:60 "++" => append; let x = a ++ b ++ c; x } static y = a ++ b ++ c;',
+    'infixl:60 "++" = append; fn f() { infixr:60 "++" = append; let x = a ++ b ++ c; x } static y = a ++ b ++ c;',
   );
   const values = nodes(tree)
     .filter((node) => node.n === "Initializer")
@@ -1301,13 +1314,13 @@ test("local fixities shadow outer declarations", () => {
 
 test("fixed relations and duplicate registrations cannot be redefined", () => {
   for (const op of ["~=", "~~", "<:"]) {
-    const source = `infixl:90 "${op}" => custom;`;
+    const source = `infixl:90 "${op}" = custom;`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /reserved operator/);
   }
-  assert.ok(shape('infixr:50 "==" => eq_bool; static x = a == b == c;'));
+  assert.ok(shape('infixr:50 "==" = eq_bool; static x = a == b == c;'));
   assert.throws(
-    () => shape('infixl:60 "++" => f; infixr:70 "++" => g;'),
+    () => shape('infixl:60 "++" = f; infixr:70 "++" = g;'),
     /conflicting operator declarations/,
   );
 });
@@ -1321,14 +1334,17 @@ test("same-precedence conflicts require parentheses even through weak prefixes",
     "a <: b <: c",
     "a ~= - b ~= c",
   ]) {
-    const source = `prefix:10 "-" => negate; static x = ${expr};`;
+    const source = `prefix:10 "-" = negate; static x = ${expr};`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /explicit parentheses/);
   }
-  assert.deepEqual(shape("static x = a == b == c;"), shape("static x = (a == b) == c;"));
+  for (const op of ["==", "!=", "<", ">", "<=", ">="]) {
+    assert.throws(() => shape("static x = a " + op + " b " + op + " c;"), /explicit parentheses/);
+    assert.ok(shape("static x = (a " + op + " b) " + op + " c;"));
+  }
+  assert.throws(() => shape("static x = a < b + c <= d;"), /explicit parentheses/);
   assert.deepEqual(shape("static x = a == b ~= c;"), shape("static x = (a == b) ~= c;"));
-  const declarations =
-    'prefix:10 "-" => negate; infixl:60 "++" => append; infixr:60 "**" => power;';
+  const declarations = 'prefix:10 "-" = negate; infixl:60 "++" = append; infixr:60 "**" = power;';
   assert.throws(() => shape(`${declarations} static x = a ++ -b ** c;`), /explicit parentheses/);
   assert.ok(shape(`${declarations} static x = a ++ (-b ** c);`));
   assert.ok(shape(`${declarations} static x = a ++ b == c ** d;`));
@@ -1352,7 +1368,7 @@ test("recognition preserves unresolved operator roles", () => {
 });
 
 test("operator priorities retain the full natural number", () => {
-  assert.ok(shape('prefix:999999999999999999999999999 "-" => negate; static x = -a + b;'));
+  assert.ok(shape('prefix:999999999999999999999999999 "-" = negate; static x = -a + b;'));
 });
 
 test("a membership assertion references an existing item and has no body", () => {

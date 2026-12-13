@@ -40,6 +40,24 @@ text = "计算两个数学整数之和，不发生定宽溢出。"
 
 [[entry]]
 kind = "fn"
+name = "builtin.Int.negate"
+based_on = "v1:sha256:3aecc13daa4946370e719a5c9c600cea49a7712a03158e871ce7faca86c04dda"
+text = "取整数的相反数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.subtract"
+based_on = "v1:sha256:48b93e6a8a9d43a4e77da9347f7a78258ac30a7ff0a7e941947ba484ddd16d1b"
+text = "从第一个整数中减去第二个整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.multiply"
+based_on = "v1:sha256:02d9a9f1b0dc88124d9dff371ca7f25b2cb74576ca698d6453442897ddff47e2"
+text = "计算两个数学整数的积，不发生定宽溢出。"
+
+[[entry]]
+kind = "fn"
 name = "builtin.Int.le"
 based_on = "v1:sha256:6b050e88caf9c8255e40dfb563198f253735b1229da652f7ddfa6cb013b62323"
 text = "判断第一个整数是否小于或等于第二个整数。"
@@ -61,6 +79,12 @@ kind = "fn"
 name = "builtin.Int.gt"
 based_on = "v1:sha256:687b442022fa9ce753509d132f2f5f31565aa63718df7070993e4b62e1bbe06c"
 text = "判断第一个整数是否严格大于第二个整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.same"
+based_on = "v1:sha256:452c621e723bcc335f7d613a469cc7c0b5d31022ca70b198c5b5b719d755795c"
+text = "判断两个整数是否相等。"
 
 [[entry]]
 kind = "fn"
@@ -109,6 +133,12 @@ kind = "type"
 name = "builtin.Str"
 based_on = "v1:sha256:e9984485560fa71d485e673897f5b73777564ae629243ca1fa1b6f4e100e85a1"
 text = "Unicode 字符串。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Str.same"
+based_on = "v1:sha256:57afa3adef521dffe73ad5f00d6cd574c1c1e55ae2f2c4829a0bc6d33d3d79c4"
+text = "逐个比较 Unicode 标量值，判断两个字符串是否相等。比较前不做规范化。"
 
 [[entry]]
 kind = "type"
@@ -257,6 +287,48 @@ text = '''
 
 在 `step(k, ih)` 中，`k` 是前驱，`ih` 的类型为 `C(k)`。
 例如从 2 起步，每遇到一个后继就加 3，输入两个后继会得到 8。'''
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.plus"
+based_on = "v1:sha256:854203a93b5f8ff75bfa32864735f7f8149a82ddf8ee22a8886556c68ccf9ea7"
+text = "对第二个参数做归纳，计算两个自然数之和。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.multiply"
+based_on = "v1:sha256:15359b11f5264fd4b4ca588a31e4b16cdd748190f2228ed62ae98768adbb0132"
+text = "通过重复加法计算两个自然数的积。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.le"
+based_on = "v1:sha256:5ce7f408ffdcc7759cf96b372e5e159f7d1d5cd54092c619f71b116fbb91bace"
+text = "判断第一个自然数是否小于或等于第二个自然数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.lt"
+based_on = "v1:sha256:ca1957568ce7bcc14bf9c5a089a43456442b2a8815fdaf00b8c61d63b008e293"
+text = "判断第一个自然数是否严格小于第二个自然数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.ge"
+based_on = "v1:sha256:02a56c9f3c18a486ce6fbf9c0d0468dd92bfb3545a7ea83b2263b32599a8defb"
+text = "判断第一个自然数是否大于或等于第二个自然数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.gt"
+based_on = "v1:sha256:e1c321f2986541f8876c8dbac0cba1f88cc250fb2fd39946e452838bbf569ef6"
+text = "判断第一个自然数是否大于第二个自然数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Nat.same"
+based_on = "v1:sha256:72cc51bdc9b39f03b13257aaf5ddb595e5ef4fa61409184d4fea742d460180ad"
+text = "判断两个自然数是否相等。"
 
 [[entry]]
 kind = "type"

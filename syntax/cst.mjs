@@ -89,6 +89,8 @@ const KEEP = new Set([
   "MembershipDecl",
   "MembershipHead",
   "OperatorDecl",
+  "OperatorOverload",
+  "OperatorCandidate",
   "OperatorChain",
   "PrefixOperand",
   "InfixStep",
@@ -145,15 +147,7 @@ const KEEP = new Set([
 ]);
 const PUNCT = /^[()[\]{},:;]+$/;
 const SCOPES = new Set(["Module", "ScopeBody", "BlockExpr"]);
-const FIXED = new Set(["~=", "~~", "<:"]);
-const PRELUDE = new Map([
-  ["prefix:-", { precedence: 70n, fixity: "prefix" }],
-  ...["*", "/", "%"].map((op) => [`infix:${op}`, { precedence: 70n, fixity: "infixl" }]),
-  ...["+", "-"].map((op) => [`infix:${op}`, { precedence: 60n, fixity: "infixl" }]),
-  ...["==", "!=", "<", ">", "<=", ">="].map((op) => [
-    `infix:${op}`,
-    { precedence: 50n, fixity: "infixl" },
-  ]),
+const RELATIONS = new Map([
   ["infix:<:", { precedence: 40n, fixity: "infix" }],
   ...["~=", "~~"].map((op) => [`infix:${op}`, { precedence: 30n, fixity: "infix" }]),
 ]);
@@ -240,7 +234,7 @@ function operatorDeclarations(node) {
   return node.c.flatMap(operatorDeclarations);
 }
 
-function scopeOperators(node, inherited) {
+function scopeOperators(node, inherited, bindings) {
   const operators = new Map(inherited);
   const local = new Set();
   for (const declaration of node.c.flatMap(operatorDeclarations)) {
@@ -248,16 +242,17 @@ function scopeOperators(node, inherited) {
     const spelling = JSON.parse(literal.t);
     const role = fixity === "prefix" ? "prefix" : "infix";
     const key = `${role}:${spelling}`;
-    if (FIXED.has(spelling)) throw new Error(`reserved operator ${spelling}`);
+    if (RELATIONS.has(`infix:${spelling}`)) throw new Error(`reserved operator ${spelling}`);
     if (local.has(key)) throw new Error(`conflicting operator declarations: ${key}`);
     const precedence = BigInt(priority.t);
     local.add(key);
-    operators.set(key, { precedence, fixity });
+    bindings?.declarations.add(declaration);
+    operators.set(key, { precedence, fixity, declaration });
   }
   return operators;
 }
 
-function combineChain(children, operators) {
+function combineChain(children, operators, bindings) {
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- This traversal is private to chain normalization.
   function tokens(node) {
     return ["PrefixOperand", "InfixStep"].includes(node.n) ? node.c.flatMap(tokens) : [node];
@@ -288,11 +283,18 @@ function combineChain(children, operators) {
     compatible(priorities.at(-1), infix);
     priorities.push(infix);
   }
+  function bind(node, { declaration }) {
+    if (bindings && declaration) {
+      bindings.declarations.add(declaration);
+      bindings.uses.set(node, declaration);
+    }
+    return node;
+  }
   function parseOperand(minimum) {
     let left = sequence[index++];
     if (left.n === "prefixOp") {
       const prefix = entry(left);
-      left = { n: "Prefix", c: [left, parseOperand(prefix.precedence + 1n)] };
+      left = bind({ n: "Prefix", c: [left, parseOperand(prefix.precedence + 1n)] }, prefix);
     }
     while (index < sequence.length) {
       const op = sequence[index];
@@ -300,19 +302,38 @@ function combineChain(children, operators) {
       if (infix.precedence < minimum) break;
       index += 1;
       const right = parseOperand(infix.precedence + (infix.fixity === "infixr" ? 0n : 1n));
-      left = { n: "Infix", c: [left, op, right] };
+      left = bind({ n: "Infix", c: [left, op, right] }, infix);
     }
     return left;
   }
   return parseOperand(0n);
 }
 
-function combine(node, inherited = PRELUDE) {
+function combine(node, inherited, bindings) {
   if (node == null || typeof node === "string") return node;
-  const operators = SCOPES.has(node.n) ? scopeOperators(node, inherited) : inherited;
-  const kids = flatten((node.c ?? []).map((child) => combine(child, operators)));
-  if (node.n === "OperatorChain") return combineChain(kids, operators);
-  return { ...node, c: kids };
+  const operators = SCOPES.has(node.n) ? scopeOperators(node, inherited, bindings) : inherited;
+  const kids = flatten(node.c.map((child) => combine(child, operators, bindings)));
+  if (node.n === "OperatorChain") return combineChain(kids, operators, bindings);
+  // peel owns these fresh nodes. Keep declaration identity even for a forward use.
+  node.c = kids;
+  return node;
+}
+
+// Only the fixed relations are intrinsic. Cache one grammar's outermost
+// builtin declarations, never a client's scope or a client's checked facts.
+let cachedPrelude;
+function builtinOperators(source, grammar, semantics) {
+  if (!grammar.rules.OperatorDecl) return RELATIONS;
+  if (cachedPrelude?.source === source && cachedPrelude.name === grammar.name)
+    return cachedPrelude.operators;
+  const builtin = readFileSync(join(HERE, "../spec/stdlib/builtin.sp"), "utf8");
+  const { input, blocks } = scanBlocks(builtin);
+  const result = grammar.match(input, "Module");
+  if (result.failed()) throw new Error(result.message);
+  const tree = combine(peel(semantics(result).project(rawView(builtin, blocks))), RELATIONS);
+  const operators = scopeOperators(tree, RELATIONS);
+  cachedPrelude = { source, name: grammar.name, operators };
+  return operators;
 }
 
 function peel(node) {
@@ -443,6 +464,7 @@ export function parserRevision() {
   const hash = createHash("sha256");
   for (const name of [
     "cst.mjs",
+    "../spec/stdlib/builtin.sp",
     "source-tree.mjs",
     "documentation.mjs",
     "block-strings.mjs",
@@ -505,6 +527,7 @@ export function createParser(grammarSource, grammarName = "Spore") {
   const grammar = ohm.grammars(grammarSource)[grammarName];
   if (!grammar) throw new Error(`grammar ${grammarName} not found`);
   const semantics = buildSemantics(grammar);
+  const prelude = () => builtinOperators(grammarSource, grammar, semantics);
   let recover;
   return {
     engine: `ohm-js@${ohm.version}`,
@@ -530,7 +553,16 @@ export function createParser(grammarSource, grammarName = "Spore") {
       return {
         accepted: true,
         cst: () => root.project(rawView(source)),
-        shape: () => combine(peel(root.project(rawView(source, blocks)))),
+        shape: () => combine(peel(root.project(rawView(source, blocks))), prelude()),
+        operatorBindings() {
+          const bindings = { declarations: new Set(), uses: new Map() };
+          const tree = combine(
+            peel(root.project(rawView(source, blocks))),
+            structuredClone(prelude()),
+            bindings,
+          );
+          return { tree, ...bindings };
+        },
         sourceTree: (limits) => root.project(sourceView(source, { ...limits, blocks })),
         headers: () => checkHeaders(root.project(sourceView(source, { blocks }))),
         bindings: () => exampleBindings(root.project(sourceView(source, { blocks }))),

@@ -1,1 +1,1 @@
-infixl:40 ":>" => custom;
+infixl:40 ":>" = custom;

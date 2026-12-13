@@ -1,1 +1,1 @@
-infixl:60 "" => append;
+infixl:60 "" = append;

@@ -1,0 +1,17 @@
+static one: Nat = Nat.Succ { previous: Nat.Zero {} };
+static two = one + one;
+static four = two * two;
+static sum = 1 + 2;
+static opposite = -sum;
+static difference = 1 - sum;
+static product = difference * -3;
+static integer_equal = product == 6;
+static natural_equal = two == one + one;
+static natural_le = two <= two;
+static natural_lt = one < two;
+static natural_ge = one >= two;
+static natural_gt = four > two;
+static text_equal = "枝" == "枝";
+static text_distinct = "é" != "é";
+static integer_distinct = -2 != difference;
+static natural_distinct = one != two;

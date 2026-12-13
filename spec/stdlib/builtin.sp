@@ -24,23 +24,6 @@ pub primitive type Int {
 
     fn next(n: Nat) -> Nat { Nat.Succ { previous: n } }
 
-    # Recurse on the right so adding one exposes a successor even for unknown a.
-    fn nat_add(a: Nat, b: Nat) -> Nat {
-        Nat.inductor(_ => Nat, a, (_, sum) => Int.next(sum), b)
-    }
-
-    fn nat_le(a: Nat, b: Nat) -> Bool {
-        Nat.inductor(
-            _ => Nat -> Bool,
-            _ => true,
-            (_, previous) => n => match n {
-                Nat.Zero {} => false,
-                Nat.Succ { previous: let k } => previous(k)
-            },
-            a
-        )(b)
-    }
-
     fn difference(a: Nat, b: Nat) -> Int {
         Nat.inductor(
             _ => Nat -> Int,
@@ -60,16 +43,49 @@ pub primitive type Int {
             _ => Int,
             a => Int.inductor(
                 _ => Int,
-                b => Int.of_nat(Int.nat_add(a, b)),
+                b => Int.of_nat(Nat.plus(a, b)),
                 b => Int.difference(a, Int.next(b)),
                 y
             ),
             a => Int.inductor(
                 _ => Int,
                 b => Int.difference(b, Int.next(a)),
-                b => Int.neg_succ(Int.next(Int.nat_add(a, b))),
+                b => Int.neg_succ(Int.next(Nat.plus(a, b))),
                 y
             ),
+            x
+        )
+    }
+
+    ## Returns the additive inverse of an integer.
+    @doc.example("operator-values#opposite")
+    pub fn negate(x: Int) -> Int {
+        Int.inductor(
+            _ => Int,
+            n => match n {
+                Nat.Zero {} => 0,
+                Nat.Succ { previous: let k } => Int.neg_succ(k)
+            },
+            k => Int.of_nat(Int.next(k)),
+            x
+        )
+    }
+
+    ## Subtracts the second integer from the first.
+    @doc.example("operator-values#difference")
+    pub fn subtract(x: Int, y: Int) -> Int { Int.add(x, Int.negate(y)) }
+
+    fn multiple(n: Nat, y: Int) -> Int {
+        Nat.inductor(_ => Int, 0, (_, total) => Int.add(total, y), n)
+    }
+
+    ## Multiplies two mathematical integers without fixed-width overflow.
+    @doc.example("operator-values#product")
+    pub fn multiply(x: Int, y: Int) -> Int {
+        Int.inductor(
+            _ => Int,
+            n => Int.multiple(n, y),
+            k => Int.negate(Int.multiple(Int.next(k), y)),
             x
         )
     }
@@ -79,8 +95,8 @@ pub primitive type Int {
     pub fn le(x: Int, y: Int) -> Bool {
         Int.inductor(
             _ => Bool,
-            a => Int.inductor(_ => Bool, b => Int.nat_le(a, b), _ => false, y),
-            a => Int.inductor(_ => Bool, _ => true, b => Int.nat_le(b, a), y),
+            a => Int.inductor(_ => Bool, b => Nat.le(a, b), _ => false, y),
+            a => Int.inductor(_ => Bool, _ => true, b => Nat.le(b, a), y),
             x
         )
     }
@@ -98,6 +114,10 @@ pub primitive type Int {
     ## Tests whether the first integer is greater than the second.
     @doc.example("integer-signs#greater")
     pub fn gt(x: Int, y: Int) -> Bool { Int.lt(y, x) }
+
+    ## Tests integer equality.
+    @doc.example("operator-values#integer_equal")
+    pub fn same(x: Int, y: Int) -> Bool { if Int.le(x, y) { Int.le(y, x) } else { false } }
 
     ## Proves that incrementing a nonnegative integer preserves its lower bound.
     @doc.example("byte-successor#last")
@@ -147,7 +167,7 @@ pub primitive type Int {
     }
 
     fn NatStep(a: Nat, b: Nat) -> Type@<0> {
-        when (Int.invert(Int.nat_le(b, a))) -> when (Int.nat_le(Int.next(a), b))
+        when (Int.invert(Nat.le(b, a))) -> when (Nat.le(Int.next(a), b))
     }
 
     fn nat_step(a: Nat, b: Nat) -> Int.NatStep(a, b) {
@@ -218,7 +238,11 @@ pub primitive type Int {
 }
 
 ## Unicode strings.
-pub primitive type Str;
+pub primitive type Str {
+    ## Tests equality of Unicode scalar sequences without normalization.
+    @doc.example("operator-values#text_equal")
+    pub primitive fn same(x: Str, y: Str) -> Bool;
+}
 
 ## The type of the empty tuple. Its only value is `()`.
 pub type Unit {
@@ -335,6 +359,48 @@ pub type Nat {
             Nat.Succ { previous: let k } => step(k, Nat.inductor(C, zero, step, k))
         }
     }
+
+    ## Adds two natural numbers by induction on the second argument.
+    @doc.example("operator-values#two")
+    pub fn plus(a: Nat, b: Nat) -> Nat {
+        Nat.inductor(_ => Nat, a, (_, sum) => Nat.Succ { previous: sum }, b)
+    }
+
+    ## Multiplies two natural numbers by repeated addition.
+    @doc.example("operator-values#four")
+    pub fn multiply(a: Nat, b: Nat) -> Nat {
+        Nat.inductor(_ => Nat, Nat.Zero {}, (_, total) => Nat.plus(total, a), b)
+    }
+
+    ## Tests whether the first natural number is less than or equal to the second.
+    @doc.example("operator-values#natural_le")
+    pub fn le(a: Nat, b: Nat) -> Bool {
+        Nat.inductor(
+            _ => Nat -> Bool,
+            _ => true,
+            (_, previous) => n => match n {
+                Nat.Zero {} => false,
+                Nat.Succ { previous: let k } => previous(k)
+            },
+            a
+        )(b)
+    }
+
+    ## Tests strict order on natural numbers.
+    @doc.example("operator-values#natural_lt")
+    pub fn lt(a: Nat, b: Nat) -> Bool { if Nat.le(b, a) { false } else { true } }
+
+    ## Tests whether the first natural number is greater than or equal to the second.
+    @doc.example("operator-values#natural_ge")
+    pub fn ge(a: Nat, b: Nat) -> Bool { Nat.le(b, a) }
+
+    ## Tests whether the first natural number is greater than the second.
+    @doc.example("operator-values#natural_gt")
+    pub fn gt(a: Nat, b: Nat) -> Bool { Nat.lt(b, a) }
+
+    ## Tests equality of natural numbers.
+    @doc.example("operator-values#natural_equal")
+    pub fn same(a: Nat, b: Nat) -> Bool { if Nat.le(a, b) { Nat.le(b, a) } else { false } }
 }
 
 ## A finite list of elements of the same type. List literals construct values of this type.
@@ -501,3 +567,21 @@ Pointwise identity yields identity of dependent functions.
 pub axiom fn@<u, v> funext[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
+
+# Preloaded notation. Each declaration binds one role in the surrounding scope.
+prefix:70 "-" = Int.negate;
+infixl:70 "*" = overload { Int.multiply; Nat.multiply; };
+infixl:70 "/" = Int.divide;
+infixl:70 "%" = Int.remainder;
+infixl:60 "+" = overload { Int.add; Nat.plus; };
+infixl:60 "-" = Int.subtract;
+infix:50 "==" = overload { Int.same; Nat.same; Str.same; };
+infix:50 "!=" = overload {
+    (x: Int, y: Int) => if Int.same(x, y) { false } else { true };
+    (x: Nat, y: Nat) => if Nat.same(x, y) { false } else { true };
+    (x: Str, y: Str) => if Str.same(x, y) { false } else { true };
+};
+infix:50 "<" = overload { Int.lt; Nat.lt; };
+infix:50 ">" = overload { Int.gt; Nat.gt; };
+infix:50 "<=" = overload { Int.le; Nat.le; };
+infix:50 ">=" = overload { Int.ge; Nat.ge; };

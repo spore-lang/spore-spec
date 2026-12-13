@@ -1,1 +1,1 @@
-prefix: 70 "?" => fallback;
+prefix: 70 "?" = fallback;
