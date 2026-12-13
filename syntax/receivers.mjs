@@ -145,14 +145,11 @@ export function checkReceiverScope(owner, members, report) {
   for (const part of body?.children ?? []) {
     const item = part.kind === "VisibleDecl" ? part.children.at(-1) : part;
     if (item.kind === "AsDecl" && child(item, "superKw")) continue;
-    const instance = [
-      "AsDecl",
-      "PropertyDecl",
-      "MethodDecl",
-      "DefaultMatchDecl",
-      "InstanceField",
-    ].includes(item.kind);
-    if (instance || ["StaticDecl", "FnDecl", "AxiomDecl", "PrimitiveDecl"].includes(item.kind))
+    const instance = ["AsDecl", "PropertyDecl", "MethodDecl", "InstanceField"].includes(item.kind);
+    if (
+      instance ||
+      ["DefaultMatchDecl", "StaticDecl", "FnDecl", "AxiomDecl", "PrimitiveDecl"].includes(item.kind)
+    )
       visit(item, new Set(), instance);
   }
   return references;

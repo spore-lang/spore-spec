@@ -6,6 +6,7 @@ import { recordRules } from "./records.mjs";
 import { lowerInterpretation } from "./interpretations.mjs";
 import {
   defaultMatch,
+  specializeDefaultMatches,
   lowerConditional,
   lowerConditionType,
   lowerPattern,
@@ -76,8 +77,8 @@ test("the Bool evidence family uses the default match on its argument", () => {
   assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
 });
 
-test("a projected record keeps only its own default match", () => {
-  for (const body of ["match = flag;", ""]) {
+test("a projected record can match its own fields but never borrows the field type's default", () => {
+  for (const body of ["match R { flag: Bool.False {} };", ""]) {
     const source =
       "type R { pub field flag: Bool; as super = flag; " +
       body +
@@ -89,37 +90,133 @@ test("a projected record keeps only its own default match", () => {
     const [subject] = find(node, "Condition_default").children;
     const facts = new Map([[subject, { type }]]);
     if (body) {
-      const { expression } = defaultMatch(declaration);
-      facts.set(expression, { pure: true, total: true, type: bool });
+      const { pattern } = defaultMatch(declaration);
+      facts.set(pattern, { expected: type, head: type });
       const lowered = lowerConditional(node, facts);
-      assert.equal(lowered.subject.value, subject);
-      assert.equal(lowered.subject.body, expression);
-      assert.equal(lowered.arms[0].owner, bool);
+      assert.equal(lowered.subject, subject);
+      assert.equal(lowered.arms[0].pattern, pattern);
+      assert.equal(lowered.arms[0].owner, type);
     } else {
       assert.throws(() => lowerConditional(node, facts), { code: "E_MATCH_MISSING" });
     }
   }
 });
 
-test("conditions on both Boolean branches delegate to the preloaded Bool values", () => {
-  const branches = find(bool, "CasesBlock").children.filter((n) => n.kind === "CaseDecl");
-  assert.equal(branches.length, 2);
-  for (const branch of branches) {
-    const name = find(branch, "ident").text;
-    const { expression } = defaultMatch(branch);
-    assert.equal(textOf(builtin, expression), name.toLowerCase());
-    const source = "static x = if (Bool." + name + " {}) { 1 } else { 0 };";
-    const node = find(parse(source).sourceTree(), "IfExpr");
+const casesOf = (type) => find(type, "CasesBlock").children.filter((n) => n.kind === "CaseDecl");
+
+test("the Bool family specializes both tags for plain if, named if and when", () => {
+  const [no, yes] = casesOf(bool);
+  const facts = new Map([[defaultMatch(bool).pattern, { head: yes }]]);
+  specializeDefaultMatches(bool, facts);
+  for (const branch of [no, yes]) {
+    assert.equal(defaultMatch(branch), undefined);
+    const source = "static x = if read() { 1 } else { 0 }; static T = when (b);";
+    const tree = parse(source).sourceTree();
+    const node = find(tree, "IfExpr");
     const [input] = find(node, "Condition_default").children;
-    const facts = new Map([
-      [input, { type: branch }],
-      [expression, { type: bool, pure: true, total: true }],
-    ]);
-    const match = lowerConditional(node, facts);
-    assert.equal(match.subject.value, input);
-    assert.equal(match.subject.body, expression);
-    assert.equal(match.arms[0].owner, bool);
-    assert.equal(textOf(builtin, match.arms[0].pattern), "Bool.True {}");
+    facts.set(input, { type: branch, pure: false });
+    const term = lowerConditional(node, facts);
+    assert.equal(term.kind, "Let");
+    assert.equal(term.value, input);
+    assert.equal(term.body, node.children.at(branch === yes ? -3 : -1));
+
+    const condition = find(tree, "ConditionType");
+    const [b] = find(condition, "Condition_default").children;
+    facts.set(b, { type: branch, pure: true, total: true });
+    const evidence = lowerConditionType(condition, facts);
+    assert.equal(evidence.value, b);
+    assert.equal(evidence.body.name, branch === yes ? "Unit" : "Empty");
+
+    const named = find(parse("static y = if h: read() { 1 } else { 0 };").sourceTree(), "IfExpr");
+    const [readCall] = find(named, "Condition_default").children;
+    facts.set(readCall, { type: branch });
+    facts.set(named, { resultType: { kind: "Builtin", name: "Int" } });
+    const program = lowerConditional(named, facts);
+    assert.equal(program.value, readCall);
+    const selected = program.body.fn.fn;
+    assert.equal(selected.value.binder, program.binder);
+    const binding = selected.body.body.body;
+    assert.equal(binding.body, named.children.at(branch === yes ? -3 : -1));
+    assert.equal(binding.value.kind, branch === yes ? "Apply" : "Lambda");
+  }
+});
+
+test("a family pattern keeps payload tests and excludes disjoint nested cases", () => {
+  const source = example("dynamic/ok/default-match-family");
+  const [root, ...uses] = parse(source).sourceTree().children;
+  const [sent, failed] = casesOf(root);
+  const [code, pending] = casesOf(sent);
+  const { pattern } = defaultMatch(root);
+  const facts = new Map([[pattern, { head: code }]]);
+  specializeDefaultMatches(root, facts);
+  for (const [i, type] of [root, sent, code, pending, failed].entries()) {
+    const node = find(uses[i], "IfExpr");
+    const [input] = find(node, "Condition_default").children;
+    facts.set(input, { type });
+    const term = lowerConditional(node, facts);
+    if (type === failed || type === pending) {
+      assert.equal(term.value, input);
+      assert.equal(term.body, node.children.at(-1));
+    } else {
+      assert.equal(term.subject, input);
+      assert.equal(term.arms[0].pattern, pattern);
+      assert.equal(textOf(source, find(pattern, "PatternField")), "n: 0");
+    }
+  }
+});
+
+test("grouping preserves resolved heads and irrefutable fields during specialization", () => {
+  const source =
+    "type A { cases { case Hit { pub field n: Int; } case Miss; } match ((A.Hit { n: (_) })); }";
+  const root = find(parse(source).sourceTree(), "TypeDecl");
+  const [hit, miss] = casesOf(root);
+  const middle = defaultMatch(root).pattern.children[1];
+  const facts = new Map([[middle, { head: hit }]]);
+  specializeDefaultMatches(root, facts);
+  assert.equal(facts.get(hit).defaultMatch.outcome, true);
+  assert.equal(facts.get(miss).defaultMatch.outcome, false);
+});
+
+test("indexed branches keep residual fields only where the resolved tag is possible", () => {
+  const source = example("static/accept/default-match-indexed");
+  const [root, zero, bit] = parse(source).sourceTree().children;
+  const [number, boolean] = casesOf(root);
+  const { pattern } = defaultMatch(root);
+  const facts = new Map([[pattern, { head: { declaration: number } }]]);
+  specializeDefaultMatches(root, facts);
+
+  const node = find(zero, "IfExpr");
+  const [value] = find(node, "Condition_default").children;
+  facts.set(value, { type: { declaration: number } });
+  const term = lowerConditional(node, facts);
+  assert.equal(term.subject, value);
+  assert.equal(textOf(source, find(term.arms[0].pattern, "PatternField")), "n: 0");
+
+  const condition = find(bit, "ConditionType");
+  const [other] = find(condition, "Condition_default").children;
+  facts.set(other, { type: { declaration: boolean }, pure: true, total: true });
+  const evidence = lowerConditionType(condition, facts);
+  assert.equal(evidence.value, other);
+  assert.equal(evidence.body.name, "Empty");
+});
+
+test("resolved generic constructors use lexical identity even across aliases and nested roots", () => {
+  const src = example("static/accept/default-match-case-evidence");
+  const root = parse(src).sourceTree().children[0];
+  const [yes, no] = casesOf(root);
+  const { pattern } = defaultMatch(root);
+  const foreign = casesOf(parse(src).sourceTree().children[0])[0];
+  for (const head of [undefined, foreign, root])
+    assert.throws(() => specializeDefaultMatches(root, new Map([[pattern, { head }]])), {
+      code: "E_MATCH_HEAD",
+    });
+  const facts = new Map([[pattern, { head: { declaration: yes } }]]);
+  specializeDefaultMatches(root, facts);
+  const node = find(parse("static T = when (d);").sourceTree(), "ConditionType");
+  const [d] = find(node, "Condition_default").children;
+  for (const declaration of [yes, no]) {
+    facts.set(d, { type: { declaration }, pure: true, total: true });
+    assert.equal(lowerConditionType(node, facts).body.name, declaration === yes ? "Unit" : "Empty");
   }
 });
 
@@ -395,30 +492,26 @@ test("os.Byte uses the library Bool rule and lifts only the Item.value pattern",
   assert.equal(find(item, "RecordPattern"), undefined);
 });
 
-test("when and if share projections but only type formation requires a total original subject", () => {
-  const source = `type Status { pub field code: Int; match 0 = code; }
+test("when and if share a field pattern and keep the original subject", () => {
+  const source = `type Status { pub field code: Int; match Status { code: 0 }; }
     static Ok = Status when self;
     fn check(s: Status) -> Int { if s { 1 } else { 0 } }`;
   const [status, alias, fn] = parse(source).sourceTree().children;
   const expr = find(alias, "Expr");
   const [input] = find(expr, "Condition_default").children;
   const [runtime] = find(fn, "Condition_default").children;
-  const projection = defaultMatch(status).expression;
   const facts = new Map([
     [input, { type: status, pure: true, total: true }],
     [runtime, { type: status, pure: false, total: false }],
-    [projection, { pure: true, total: true }],
   ]);
   const refined = lowerRefinement(expr, facts);
   const conditional = lowerConditional(find(fn, "IfExpr"), facts);
   assert.equal(refined.predicate.arms[0].pattern, conditional.arms[0].pattern);
-  assert.equal(refined.predicate.subject.body, conditional.subject.body);
-  assert.equal(refined.predicate.subject.value, input);
-  assert.equal(refined.predicate.subject.binder, status);
+  assert.equal(refined.predicate.subject, input);
   assert.equal(refined.binder, find(expr, "Refinement"));
-  assert.equal(conditional.subject.value, runtime);
-  facts.set(projection, { pure: true, total: false });
-  assert.throws(() => lowerRefinement(expr, facts), { code: "E_MATCH_TOTAL" });
+  assert.equal(conditional.subject, runtime);
+  facts.set(input, { type: status, pure: true, total: false });
+  assert.throws(() => lowerRefinement(expr, facts), { code: "E_REFINEMENT_TOTAL" });
 });
 
 test("explicit when bypasses defaults and requires purity and termination even with a pattern", () => {
@@ -461,16 +554,32 @@ test("computed constructor heads need their own purity and termination judgments
     facts.set(computed, { pure: true, total: true });
     assert.equal(lowerRefinement(expr, facts).predicate.subject, subject);
   }
-  const tree = parse(
-    "type T { match tag() {}; } fn f(t: T) { if t { 1 } else { 0 } }",
-  ).sourceTree();
-  const [type, fn] = tree.children;
-  const [input] = find(fn, "Condition_default").children;
-  const head = defaultMatch(type).pattern.children[0];
-  const facts = new Map([[input, { type }]]);
-  assert.throws(() => lowerConditional(find(fn, "IfExpr"), facts), { code: "E_MATCH_TOTAL" });
-  facts.set(head, { pure: true, total: true });
-  assert.equal(lowerConditional(find(fn, "IfExpr"), facts).subject, input);
+});
+
+test("default heads admit static family paths but reject computed heads even when pure", () => {
+  for (const head of [
+    "pick()",
+    "(pick())",
+    "Tag[choose(n)]",
+    "Alias.0",
+    "(if b { A } else { B })",
+    "Tag[A[n + 1]]",
+  ]) {
+    const source = `type T { match T { item: (${head} {}) }; }`;
+    const parsed = parse(source);
+    assert.equal(parsed.headers().diagnostics[0].code, "E_MATCH_HEAD", head);
+    assert.throws(() => defaultMatch(find(parsed.sourceTree(), "TypeDecl")), {
+      code: "E_MATCH_HEAD",
+    });
+  }
+  for (const head of ["A", "(A).Tag", "A[B].Ok"]) {
+    const source = `type Box[A: Type] { match Box[A] { value: ${head} {} }; }`;
+    assert.equal(parse(source).headers().diagnostics[0].code, "E_MATCH_HEAD", head);
+  }
+  for (const head of ["(T).Ok", "F@<u>[A].Ok", "M.F[Pair[A, B], 2].Ok", "Alias"]) {
+    const source = `type T { match ${head} {}; }`;
+    assert.ok(defaultMatch(find(parse(source).sourceTree(), "TypeDecl")).pattern);
+  }
 });
 
 test("nested refinement patterns preserve bindings, wildcards and explicit record heads", () => {
@@ -559,132 +668,113 @@ test("a refined or builtin condition without a rule reports the offending use", 
       end: input.end,
     });
   }
-  const wrapper = parse("type Wrap { field flag: Affirmative; match = flag; }").sourceTree()
-    .children[0];
-  const projection = defaultMatch(wrapper).expression;
-  facts.set(input, { type: wrapper });
-  facts.set(projection, { type: refined, pure: true, total: true });
-  assert.throws(() => lowerConditional(binary, facts), {
-    code: "E_MATCH_MISSING",
-    start: projection.start,
-    end: projection.end,
-  });
 });
 
-test("only type and case bodies introduce a rule, without a visibility modifier", () => {
+test("only a pattern terminated by a semicolon is allowed in a type or case", () => {
+  const block = parse("fn f() { match x {}; 0 }").sourceTree();
+  assert.ok(find(block, "MatchExpr"));
+  assert.equal(find(block, "DefaultMatchDecl"), undefined);
   for (const source of [
     "pub match Bool.True {};",
-    "module M { match = x; }",
-    "fn f() { match = x; 0 }",
+    "module M { match T {}; }",
+    "fn f() { match T { n: 0 }; 0 }",
     "type T { cases { match T.C {}; case C; } }",
     "type T { pub(package) match T {}; }",
-    "type T { match = ; }",
+    "type T { match = flag; }",
+    "type T { cases { case C { match 0 = code; } } }",
     "type T { match T {} }",
-  ]) {
+  ])
     assert.equal(parser.match(source).accepted, false, source);
-  }
-  const source =
-    "type T { cases { case C { pub field flag: Bool; match = flag; } } match T.C { ... }; }";
-  const tree = parse(source).sourceTree();
-  const outer = defaultMatch(find(tree, "TypeDecl"));
-  const inner = defaultMatch(find(tree, "CaseDecl"));
-  assert.equal(textOf(source, outer.pattern), "T.C { ... }");
-  assert.equal(textOf(source, inner.expression), "flag");
 });
 
-test("local declaration checks reject duplicate, binding and cyclic rules before use", () => {
+test("header checks reject overrides, duplicate patterns, bindings and instance-dependent heads", () => {
   for (const [name, code] of [
     ["duplicate", "E_MATCH_DUPLICATE"],
     ["binds", "E_MATCH_BINDING"],
     ["self", "E_RECEIVER_SCOPE"],
-    ["cycle", "E_MATCH_CYCLE"],
+    ["override", "E_MATCH_OVERRIDE"],
+    ["computed-head", "E_MATCH_HEAD"],
+    ["parameter-head", "E_MATCH_HEAD"],
+    ["instance-head", "E_INSTANCE_SCOPE"],
   ]) {
     const match = parse(example("static/reject/default-match-" + name));
     assert.deepEqual(
       match.headers().diagnostics.map((d) => d.code),
       [code],
+      name,
     );
   }
-  const source = "type Box { pub field value: Bool; match = (match value { let v => v }); }";
-  assert.equal(parse(source).headers().status, "ok");
-  const wrap = "type Wrapper { pub field item: T; match = item; }";
-  assert.equal(parse(wrap + "type T;").headers().diagnostics[0].code, "E_MATCH_MISSING");
-  assert.equal(parse(wrap + "type T { match T {}; }").headers().status, "ok");
-  assert.equal(
-    parse(wrap + "type T { match = Wrapper { item: T {} }; }").headers().diagnostics[0].code,
-    "E_MATCH_CYCLE",
-  );
-});
-
-test("parentheses on the receiver or constructor cannot hide a local delegation error", () => {
-  const source = "type A { field b: B; match = ((b)); }";
-  for (const [declaration, code] of [
-    ["type B;", "E_MATCH_MISSING"],
-    ["type B { match = (A) { b: B {} }; }", "E_MATCH_CYCLE"],
+  for (const src of [
+    "type A { match A.B.C {}; cases { case B { cases { case C { match _; } } } } }",
+    "type A { cases { case B { match A.B {}; } } match A.B {}; }",
   ]) {
-    assert.deepEqual(
-      parse(source + declaration)
-        .headers()
-        .diagnostics.map((d) => d.code),
-      [code],
+    assert.equal(parse(src).headers().diagnostics[0].code, "E_MATCH_OVERRIDE");
+    assert.throws(
+      () => specializeDefaultMatches(find(parse(src).sourceTree(), "TypeDecl"), new Map()),
+      { code: "E_MATCH_OVERRIDE" },
     );
   }
-  assert.equal(parse(source + "type B { match B {}; }").headers().status, "ok");
 });
 
-test("Session delegates through a pure comparison to the actual library Bool pattern", () => {
-  const source = example("dynamic/ok/default-match-chain");
+test("a branch may start a family without leaking to siblings, nested types or ordinary subtypes", () => {
+  const src = `type A {
+    cases { case B { cases { case Yes; case No; } match A.B.Yes {}; } case C; }
+    type Local { match Local {}; }
+  }
+  type Child <: A.B.Yes;
+  fn use(c: A.C) { if c { 1 } else { 0 } }`;
+  const [root, child, fn] = parse(src).sourceTree().children;
+  const [b, c] = casesOf(root);
+  const [yes, no] = casesOf(b);
+  const facts = new Map([[defaultMatch(b).pattern, { head: yes }]]);
+  specializeDefaultMatches(root, facts);
+  assert.equal(facts.get(yes).defaultMatch.outcome, true);
+  assert.equal(facts.get(no).defaultMatch.outcome, false);
+  const node = find(fn, "IfExpr");
+  const [input] = find(node, "Condition_default").children;
+  for (const type of [root, c, child]) {
+    facts.set(input, { type });
+    assert.throws(() => lowerConditional(node, facts), { code: "E_MATCH_MISSING" });
+  }
+  facts.set(input, { type: b });
+  assert.equal(lowerConditional(node, facts).arms[0].pattern, defaultMatch(b).pattern);
+  const both = parse("type A { type Local { match _; } cases { case C; } match _; }");
+  assert.equal(both.headers().status, "ok");
+  const wildcard = find(both.sourceTree(), "TypeDecl");
+  specializeDefaultMatches(wildcard, facts);
+  assert.equal(facts.get(casesOf(wildcard)[0]).defaultMatch.outcome, true);
+});
+
+test("a named policy call supplies the same Bool test for a branch and its evidence", () => {
+  const source = example("dynamic/ok/named-access-condition");
   const tree = parse(source).sourceTree();
-  const [user, session] = tree.children;
-  const binary = find(tree, "IfExpr");
-  const [input] = find(binary, "Condition_default").children;
-  const select = defaultMatch(session).expression;
-  const compare = defaultMatch(user).expression;
+  const node = find(tree, "IfExpr");
+  const condition = find(tree, "ConditionType");
+  const [call] = find(node, "Condition_default").children;
+  const [proof] = find(condition, "Condition_default").children;
   const facts = new Map([
-    [input, { type: session }],
-    [select, { type: user, pure: true, total: true }],
-    [compare, { type: bool, pure: true, total: true }],
+    [call, { type: bool }],
+    [proof, { type: bool, pure: true, total: true }],
+    [node, { resultType: { kind: "Builtin", name: "Int" } }],
   ]);
-  const result = lowerConditional(binary, facts);
-  assert.equal(result.kind, "Match");
-  assert.equal(result.arms[0].owner, bool);
-  assert.equal(textOf(builtin, result.arms[0].pattern), "Bool.True {}");
-  assert.equal(result.arms[1].pattern.kind, "Pattern_wildcard");
-  assert.deepEqual(result.subject, {
-    kind: "Let",
-    binder: user,
-    body: compare,
-    value: { kind: "Let", binder: session, body: select, value: input },
-  });
-  assert.equal(textOf(source, compare), "score > 0");
-  assert.equal(textOf(source, select), "user");
-  for (const bad of [
-    undefined,
-    { pure: true },
-    { pure: false, total: true },
-    { pure: true, total: false },
-  ]) {
-    facts.set(compare, bad);
-    assert.throws(() => lowerConditional(binary, facts), { code: "E_MATCH_TOTAL" });
-  }
+  const term = lowerConditional(node, facts);
+  const evidence = lowerConditionType(condition, facts);
+  assert.equal(term.value, call);
+  assert.equal(evidence.subject, proof);
+  assert.equal(textOf(source, call), "can_access(s)");
+  assert.equal(textOf(source, proof), textOf(source, call));
+  assert.equal(term.body.fn.fn.arms[0].pattern, evidence.arms[0].pattern);
 });
 
-test("an explicit pattern stops lookup, even when the result type has no default", () => {
+test("an explicit pattern bypasses the record default and full match keeps its subject", () => {
   const source = example("dynamic/ok/default-match-explicit");
   const tree = parse(source).sourceTree();
   const [status, , short, explicit, full] = tree.children;
   const binary = find(short, "IfExpr");
   const [input] = find(binary, "Condition_default").children;
-  const field = defaultMatch(status).expression;
-  const result = lowerConditional(
-    binary,
-    new Map([
-      [input, { type: status }],
-      [field, { pure: true, total: true }],
-    ]),
-  );
-  assert.equal(textOf(source, result.subject.body), "code");
-  assert.equal(textOf(source, result.arms[0].pattern), "0");
+  const result = lowerConditional(binary, new Map([[input, { type: status }]]));
+  assert.equal(result.subject, input);
+  assert.equal(textOf(source, result.arms[0].pattern), "Status { code: 0 }");
   const direct = lowerConditional(find(explicit, "IfExpr"), new Map());
   assert.equal(textOf(source, direct.subject), "s");
   assert.equal(textOf(source, direct.arms[0].pattern), "Status { code: 7 }");
@@ -708,47 +798,18 @@ test("multiple conditions share the outer fallback and keep the next test inside
   assert.notEqual(inner.arms[0].body, inner.arms[1].body);
 });
 
-test("unresolved types, missing rules and indirect delegation cycles cannot choose else", () => {
-  const source =
-    example("static/reject/default-match-cycle") +
-    "fn choose(a: A) -> Int { if a { 1 } else { 0 } }";
-  const tree = parse(source).sourceTree();
-  const [a, b] = tree.children;
-  const binary = find(tree, "IfExpr");
-  const [input] = find(binary, "Condition_default").children;
-  const facts = new Map();
-  const lower = () => lowerConditional(binary, facts);
-  assert.throws(lower, { code: "E_MATCH_TYPE" });
-  facts.set(input, { type: parse("type Bool;").sourceTree().children[0] });
-  assert.throws(lower, { code: "E_MATCH_MISSING" });
-  facts.set(input, { type: a });
-  facts.set(defaultMatch(a).expression, { type: b, pure: true, total: true });
-  facts.set(defaultMatch(b).expression, { type: a, pure: true, total: true });
-  assert.throws(lower, { code: "E_MATCH_CYCLE" });
-});
-
-test("a computed rule binds its receiver once and else-if starts a fresh match", () => {
-  const source = `type T {
-    pub field n: Int;
-    match = n > n;
-  }
+test("missing rules never choose else and else-if starts a fresh match", () => {
+  const source = `type T { pub field n: Int; match T { n: 1 }; }
   fn read() -> T { T { n: 1 } }
   fn f(n: Int) -> Int { if read() { 1 } else if 0 = n { 2 } else { 3 } }`;
   const tree = parse(source).sourceTree();
   const type = tree.children[0];
   const binary = find(tree, "IfExpr");
   const [input] = find(binary, "Condition_default").children;
-  const compute = defaultMatch(type).expression;
-  const result = lowerConditional(
-    binary,
-    new Map([
-      [input, { type }],
-      [compute, { type: bool, pure: true, total: true }],
-    ]),
-  );
-  assert.equal(result.subject.kind, "Let");
-  assert.equal(textOf(source, result.subject.value), "read()");
-  assert.equal(textOf(source, result.subject.body), "n > n");
+  assert.throws(() => lowerConditional(binary, new Map()), { code: "E_MATCH_TYPE" });
+  const result = lowerConditional(binary, new Map([[input, { type }]]));
+  assert.equal(result.subject, input);
+  assert.equal(textOf(source, result.subject), "read()");
   const tail = result.arms[1].body;
   assert.equal(tail.kind, "Match");
   assert.equal(textOf(source, tail.subject), "n");

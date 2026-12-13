@@ -31,7 +31,7 @@
 | `W[A, B] : Type@<u \/ v>`，`B(a)` 是标签 a 的分支索引类型 | `Sup(a, children)`，其中 `children : B(a) -> W[A, B]` | `W.inductor(C, step, Sup(a, f))` 给出 `step(a, f, i => W.inductor(C, step, f(i)))`。递归只作用于构造子给出的直接子树。 |
 | `Id[A, a, b] : Type@<u>`，其中 `a, b: A` | `refl(a): Id[A, a, a]` | `Id.inductor(C, d, p): C(p)`，`Id.inductor(C, d, Id.refl(a)) ≡ d`。 |
 
-消去器的动机 `C` 可以依赖被消去的值，其宇宙层级单独量化。表中的 `Succ(k)` 和 `Sup(a, f)` 简写对应源码里的具名字段构造。`Bool` 在声明中指定默认模式 `Bool.True {}`，在 `Bool` 下，预加载的字面量 `true` 与 `Bool.True {}` 定义相等，`false` 与 `Bool.False {}` 定义相等。两个分支的默认匹配分别委托给这两个值。[宇宙](../semantics.md#s-universe)、[归纳类型](../semantics.md#s-inductive)与[默认匹配](../semantics.md#s-default-match)
+消去器的动机 `C` 可以依赖被消去的值，其宇宙层级单独量化。表中的 `Succ(k)` 和 `Sup(a, f)` 简写对应源码里的具名字段构造。`Bool` 在声明中指定默认模式 `Bool.True {}`，在 `Bool` 下，预加载的字面量 `true` 与 `Bool.True {}` 定义相等，`false` 与 `Bool.False {}` 定义相等。根模式在 `Bool.True` 分支上恒成功，在 `Bool.False` 分支上恒失败。[宇宙](../semantics.md#s-universe)、[归纳类型](../semantics.md#s-inductive)与[默认匹配](../semantics.md#s-default-match)
 
 `List` 是列表字面量、显式构造和 `os.Path.bytes` 共用的归纳族。`List.inductor[A](C, empty, item, xs)` 对原尾部递归一次，`item(x, tail, ih)` 中的归纳假设具有类型 `C(tail)`。空列表的元素类型由调用上下文给出。[列表字面量](../semantics.md#s-list-literals)
 

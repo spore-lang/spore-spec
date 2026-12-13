@@ -219,12 +219,8 @@ Spore {
   // Presence of one cases block selects the inductive form, including cases {}.
   // Ownership and duplicate blocks/names are static checks.
 
-  // A default match belongs to the type itself. "=" separates the pattern
-  // from the subject even when the pattern is supplied by the subject's type.
-  DefaultMatchDecl = matchKw DefaultMatchRule ";"
-  DefaultMatchRule = Pattern defineSign Expr --project
-                   | Pattern --direct
-                   | defineSign Expr --delegate
+  // A default supplies only the missing pattern of a condition.
+  DefaultMatchDecl = matchKw Pattern ";"
 
   // The position is explicit even when the result type is inferred.
   AsDecl = asKw (typeKw | fnKw | superKw) ValueSignature? Initializer ";"

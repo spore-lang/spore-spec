@@ -22,9 +22,11 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 ## 条件与精化展开
 
-[条件展开](conditions.mjs)给出 [S-if](../spec/semantics.md#s-if) 的可执行示例。`lowerConditional(node, facts)` 接受同一次 `sourceTree()` 投影中的 `if` 节点和以表达式节点为键的 Map。裸主语须给出已展开别名、实例化后的静态类型 `type`。只有类型和分支声明提供默认规则，精化不会继承基础类型的规则。规则的计算还须给出已核验的 `pure`、`total`，委托时同时给出结果类型。它构造普通绑定和匹配树，保留原始名字引用与失败分支的作用域。测试显式供应这些前提，不据此推断任意程序的纯性、终止性或求值结果。用 `node --test syntax/conditions.test.mjs` 单独检查。
+[条件展开](conditions.mjs)给出 [S-if](../spec/semantics.md#s-if) 的可执行示例。`lowerConditional(node, facts)` 接受同一次 `sourceTree()` 投影中的 `if` 节点和以源码节点为键的 Map。裸主语须给出已展开别名、实例化后的静态类型 `type`。类型实例用 `declaration` 指向源码声明。普通类型只取自身的模式。精化、记录投影与一般子类型关系不传播模式。显式条件保留原主语和模式。
 
-默认规则和 `when` 模式中的构造头若含有调用或泛型应用，也须为整个头表达式给出 `pure` 和 `total`。例如 `List[Int].Item { ... }` 的判断挂在 `List[Int].Item` 上。直接引用的名字和限定名（如 `Bool.True`）无需额外判断。
+`defaultMatch(declaration)` 读取直接声明的 `{ pattern }`。`indexDefaultMatches(root)` 在原类型及其词法分支中检查重复声明、覆盖、绑定与构造头形式。默认模式只允许静态路径，可以带层级和静态族实参。普通显式条件中的构造头仍可以计算，进入证据类型时需给出 `pure` 与 `total`。如 `List[Int].Item { ... }` 的判断挂在 `List[Int].Item` 上，直接名字和限定名无需额外判断。
+
+检查归纳家族时，在 `facts` 中为根模式的记录节点提供已解析的 `head`，再调用 `specializeDefaultMatches(root, facts)`。该函数以声明身份定位构造分支，将有效测试写入每个适用分支声明的 `defaultMatch` 判断。调用方须先按 [S-safety](../spec/semantics.md#s-safety) 检查两臂。已确定的成败展开为绑定一次主语后选择相应结果，未确定的字段测试保留原模式。测试手工提供解析后的构造声明与静态类型，完整的别名解析、索引一致性和依赖消去检查仍由调用方负责。用 `node --test syntax/conditions.test.mjs` 单独检查。
 
 [条件测试](conditions.test.mjs)使用 `lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。普通与具名 `if` 都可在每个条件节点上提供 `resultFamily`，即针对该步实际匹配主语、在此前成功分支中已检查的结果族。具名形式为这个动机添加证据转换，仍在新主语处应用原结果族。若某步结果不依赖主语，具名形式可用 `if` 节点的常量 `resultType`。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
 

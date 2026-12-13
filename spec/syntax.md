@@ -361,15 +361,9 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = 
 
 ### G-default-match
 
-`type` 和 `case` 的直接正文可以写默认匹配声明。它和 `field`、`property`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。声明自身不接受 `pub` 或 `pub(...)`，以分号结束。
+`type` 和 `case` 的直接正文只用 `match P;` 声明默认模式，例如 `match Bool.True {};` 或 `match Status { code: 0 };`。P 沿用 [Pattern](#g-patterns)。分号必写，不能另给主语，不能加可见性修饰符。声明与 `field`、`property`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。
 
-| 声明 | 例子 | 含义 |
-| --- | --- | --- |
-| `match P;` | `match Bool.True {};` | 匹配当前实例 |
-| `match P = e;` | `match 0 = code;` | 对计算结果显式匹配 |
-| `match = e;` | `match = enabled;` | 委托给结果类型 |
-
-P 沿用 [Pattern](#g-patterns)，e 使用完整 Expr。单独的 `match 0;` 中 0 是模式，`match = 0;` 中 0 是表达式。两侧不得同时省略。规则唯一性、禁止模式绑定、纯性及终止性由 [S-default-match](semantics.md#s-default-match) 约束。
+[带表达式的声明](conformance/cases/syntax/reject/default-match-projection.sp)和[只有表达式的声明](conformance/cases/syntax/reject/default-match-delegation.sp)均不通过文法。条件中的 `if P = e` 和 `when (P = e)` 保持显式主语。[S-default-match](semantics.md#s-default-match) 检查静态构造头、禁止绑定和归纳家族内的唯一性。
 
 ### G-if-match-subject
 

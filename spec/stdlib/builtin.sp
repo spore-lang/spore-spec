@@ -286,9 +286,9 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
 pub type Bool {
     cases {
         ## Constructs the false Boolean value. A condition on this branch always fails.
-        case False { match = false; }
+        case False;
         ## Constructs the true Boolean value. A Boolean condition succeeds on this branch.
-        case True { match = true; }
+        case True;
     }
     match Bool.True {};
 

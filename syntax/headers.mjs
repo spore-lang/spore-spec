@@ -1,7 +1,7 @@
 import { checkEffectHeader } from "./effect-levels.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
-import { defaultMatch } from "./conditions.mjs";
+import { indexDefaultMatches, patternHeads } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { parameterQuantity, ungroup } from "./source-tree.mjs";
@@ -847,20 +847,6 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
   }
 }
 
-// Follow only targets whose nominal identity is known from local declarations.
-// Calls, aliases, type applications and operator results need an elaborator.
-function delegationTarget(owner, expression) {
-  const subject = ungroup(expression);
-  const field = owner.references.get(subject);
-  if (field) return resolve(field.type, field.env);
-  if (subject.kind !== "TrailedExpr" || subject.children.length !== 2) return;
-  const [receiver, trailer] = subject.children;
-  const head = ungroup(receiver);
-  if (head.kind !== "ident" || trailer.kind !== "CtorBody" || owner.references.has(head)) return;
-  const target = owner.env.get(head.text);
-  if (target?.node && !target.formals.length) return target;
-}
-
 function checkRecord(owner, report) {
   const fields = instanceMembers(owner);
   const rules = recordRules(owner.node, fields, report);
@@ -943,29 +929,19 @@ function checkInterpretations(owner, report) {
   owner.typeInterpretation = child(rules.get("Universe"), "Initializer")?.children.at(-1);
 }
 
-function checkDefaultMatches(types, report) {
-  const rules = new Map(types.map((owner) => [owner, defaultMatch(owner.node, report)]));
-  const checked = new Set();
-  for (const start of types) {
-    const active = new Set();
-    let owner = start;
-    while (!checked.has(owner)) {
-      const rule = rules.get(owner);
-      if (!rule || rule.pattern) break;
-      active.add(owner);
-      const target = delegationTarget(owner, rule.expression);
-      if (!target) break;
-      if (active.has(target)) {
-        report(rule.expression, "E_MATCH_CYCLE", "cyclic default match delegation");
-        break;
-      }
-      if (!rules.get(target)) {
-        report(rule.expression, "E_MATCH_MISSING", `${target.name} has no default match`);
-        break;
-      }
-      owner = target;
-    }
-    for (const item of active) checked.add(item);
+function checkDefaultMatches(owner, report) {
+  if (!owner.container) indexDefaultMatches(owner.node, report);
+  const rule = child(child(owner.node, "ScopeBody"), "DefaultMatchDecl");
+  if (!rule) return;
+  // A family argument may be a parameter. The constructor itself must
+  // resolve to one declaration, independent of the instantiation.
+  for (const head of patternHeads(rule.children[1])) {
+    let base = ungroup(head);
+    while (["RestrictedTrailedExpr", "TrailedExpr"].includes(base.kind))
+      base = ungroup(base.children[0]);
+    const name = nameOf(base);
+    if (!owner.nested.has(name) && owner.env.get(name)?.parameter)
+      report(head, "E_MATCH_HEAD", "a parameter cannot select a default constructor");
   }
 }
 
@@ -980,9 +956,9 @@ export function checkHeaders(root) {
     checkFixedMembers(owner, report);
     checkFieldLevels(owner, report);
     checkInterpretations(owner, report);
+    checkDefaultMatches(owner, report);
   }
   for (const entry of signatures) checkParameterSources(entry, report);
-  checkDefaultMatches(types, report);
   for (const obligation of obligations) checkRelation(obligation, report);
   for (const assertion of assertions) checkAssertion(assertion, report);
   for (const { node, env } of uses) resolve(node, env, (use) => checkUse(use, report));

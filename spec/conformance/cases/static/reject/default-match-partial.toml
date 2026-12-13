@@ -1,1 +1,1 @@
-rules = ["S-default-match", "S-integer-division"]
+rules = ["S-default-match", "S-integer-division", "S-safety"]

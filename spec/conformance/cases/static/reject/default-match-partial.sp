@@ -1,4 +1,3 @@
-type Ratio {
-    pub field divisor: Int;
-    match 1 = 1 / divisor;
+fn check(off: Bool.False, divisor: Int) -> Int {
+    if off { 1 / divisor } else { 0 }
 }
