@@ -37,13 +37,33 @@ def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) ->
         ("type A: B <: C;", 1, "syntax error"),
         ("type A where B <: A;", 1, "E_WHERE_SUBJECT [13, 14)"),
         ("type A where A: External;", 3, "E_HEADER_UNKNOWN"),
-        ("fn choose[b: Bool](x: Int) -> Int { x }", 1, "E_IMPLICIT_UNINFERABLE"),
+        ("fn choose[b: Bool](x: Int) -> Int { x }", 0, "W_IMPLICIT_UNINFERABLE [10, 17)"),
         ("fn empty[A]() -> List[A] { [] }", 0, "ok"),
     ]:
         path.write_text(source, encoding="utf-8")
         result = runner.invoke(spec_app, ["check-headers", str(path)])
         assert result.exit_code == code, result.output
         assert detail in result.output
+
+
+def test_inference_warnings_are_independent_of_other_header_results(tmp_path) -> None:
+    path = tmp_path / "families.sp"
+    families = (
+        "static F: [X: Type] -> Type = [X] => List[X]; "
+        "static K: [Y: Type] -> Type = [Z] => Int; "
+        "axiom static Abstract: [A: Type] -> Type; "
+    )
+    for suffix, code, detail in [
+        ("static T = K[Bool];", 0, "ok"),
+        ("type C; type T: C;", 1, "E_TYPE_UNIVERSE"),
+        ("type T where T: External;", 3, "E_HEADER_UNKNOWN"),
+    ]:
+        path.write_text(families + suffix, encoding="utf-8")
+        result = runner.invoke(spec_app, ["check-headers", str(path)])
+        assert result.exit_code == code, result.output
+        assert detail in result.output
+        assert result.output.count("W_IMPLICIT_UNINFERABLE") == 1
+        assert "cannot infer Y " in result.output
 
 
 def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkeypatch) -> None:

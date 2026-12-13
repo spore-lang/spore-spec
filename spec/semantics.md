@@ -626,23 +626,31 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-implicit-parameter
 
-函数签名的每个隐式输入都必须有推断来源。声明处检查展开后的签名，即使没有调用或全部调用都按位置给出了实参，也要检查。此规则同样适用于方法、作用操作、一等隐式函数类型及参数自带的隐式参数组。隐式 lambda 按已确定的函数类型检查。省略返回注解时使用推断得到的签名。类型、分支和作用家族的形成参数，以及直接产出宇宙的类型族（如 `[A: Type] -> Type`）仍按各自的形成规则检查。
+`[]` 允许调用者省略实参并请求推断。声明处逐一检查隐式参数的推断来源，检查结果只影响诊断。函数、方法、作用操作、一等隐式函数类型和参数自带的隐式参数组遵循同一规则。隐式 lambda 按已确定的函数类型检查。省略返回注解时使用推断得到的签名。名义类型、分支和作用接口仍按各自的形成规则检查。构造时可以从字段和期望的家族实例取得约束。
+
+- 找到推断来源时不警告。某次调用能否省略该实参还取决于当时的约束。
+- 确定没有来源时，在该绑定处报告 `W_IMPLICIT_UNINFERABLE`，保留声明。无论是否已有调用、是否每次都补传该实参，诊断相同。
+- 来源取决于尚未确定的实例或尚不能完成的归约时，暂不警告。调用时仍须按 [S-generic-inference](#s-generic-inference) 求解。
+
+推断来源按以下方式判断。
 
 1. 从显式输入的类型、接收者的静态类型和可能的期望结果类型开始。按定义相等展开透明别名和已知计算。可从类型本身、同一名义类型的参数和索引、函数的输入和结果、依赖对的分量或相等的载体和端点取得约束。作用集合参数按 [S-effects](#s-effects) 从回调契约取得约束。
 2. 一个隐式输入可以确定后，它的类型也能为更早的参数提供约束。例如从 `p: a ~= b` 确定两个端点，也可确定端点的类型。按绑定身份追踪，嵌套作用域的同名参数不能提供外层约束。仅有隐式参数间的依赖而没有起点时不能推断。
-3. 必须能给出一种合法的局部求解途径。例如 `(x: A) -> B(x)` 可将对不同绑定变量的模式应用与期望函数类型对齐，抽象出族 B。若传入的显式族 F 可实例化为 `x => Tagged[x]`，则 `F(b)` 可展开到能确定 b 的索引。若 F 已固定为常值族，展开后 b 消失，该位置不提供约束。不得假设任意函数或投影可逆，也不得使用函数体中的分支、参数名、默认猜测或运行时需求作为来源。
+3. 只采用局部约束允许的求解途径。例如 `(x: A) -> B(x)` 可将对不同绑定变量的模式应用与期望函数类型对齐，抽象出族 B。若传入的显式族 F 可实例化为 `x => Tagged[x]`，则 `F(b)` 可展开到能确定 b 的索引。若 F 已固定为常值族，展开后 b 消失，该位置不提供约束。不得假设任意函数或投影可逆，也不得使用函数体中的分支、参数名、默认猜测或运行时需求作为来源。
 
-按 [S-interpretation](#s-interpretation) 先区分类型位置和值位置。若 `m: Monoid` 的 `as type = carrier;` 选择载体，则 [`x: m`](conformance/cases/static/reject/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/reject/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
+按 [S-interpretation](#s-interpretation) 先区分类型位置和值位置。若 `m: Monoid` 的 `as type = carrier;` 选择载体，则 [`x: m`](conformance/cases/static/accept/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/accept/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
 
-没有来源时在对应绑定处拒绝声明（`E_IMPLICIT_UNINFERABLE`），应将始终需要调用者选择的值移入普通参数组。例如 [choose 的 flag](conformance/cases/static/reject/implicit-selection-input.sp) 无法从两个 Int 输入或 Int 结果推断，须写成 [choose(flag, left, right)](conformance/cases/static/accept/explicit-selection-input.sp)。即使函数体不读取它也适用。
+单凭 `[X: Type] -> Type` 无法判断结果是否保留 X。检查[透明类型族](conformance/cases/static/accept/implicit-family-reduction.sp)时，可以对族应用做定义相等允许的归约。若 `F = [X] => List[X]`，将 `F[_]` 与 `List[Int]` 对齐可从元素类型确定 `X = Int`。若 `K = [X] => Int`，展开后 X 消失，声明处警告。`K[Bool]` 合法，[`K[_]` 与 `Int`](conformance/cases/static/reject/implicit-constant-family-hole.sp) 对齐仍缺少 X 的解。抽象族只有签名时，不假设其应用可逆或恒定。
+
+[`choose` 的 flag](conformance/cases/static/accept/implicit-selection-input.sp) 不能从两个 `Int` 输入或 `Int` 结果确定。`choose[true](1, 2)` 合法，[`choose(1, 2)`](conformance/cases/static/reject/implicit-selection-omitted.sp) 则在应用处报错。若接口要求调用者每次都明确选择，也可以写成[普通参数](conformance/cases/static/accept/explicit-selection-input.sp)。
 
 #### S-generic-inference
 
 声明头的 `[]` 与一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 绑定隐式参数，`()` 绑定显式参数。两者均可接收类型或值，后续参数及结果类型可依赖前面的绑定。隐式参数组中省略约束时由上下文推断，不默认补成 `Type`；checking 模式下，期望类型为 `[A] -> B` 时可在外层自动插入对应的隐式 lambda 抽象，显式书写时使用 `[A] => e`。调用者可以省略整个隐式实参组，也可以用后缀 `f[T, value]` 按声明顺序逐项补传。每个补传的实参都须满足对应参数在前序代入后的约束。独立的 `[...]` 仍按 S-list-literals 解释。
 
-通过[声明检查](#s-implicit-parameter)后，每次应用单独求解。省略的隐式实参与位置上的 `_` 产生待解变量。局部约束必须确定唯一解（按定义相等合并）。约束不足或有歧义时须补传或提供类型注解，约束矛盾时拒绝该次应用。例如 `fn empty[A: Type]() -> List[A] { [] }` 可由期望的 `List[Int]` 推断 A，缺少期望类型时须写 `empty[Int]()`。按位置补传也要满足全部约束。`@{}` 创建独立的未完成目标，按 [S-holes](#s-holes) 检查。
+每次应用独立求解。[声明处的警告](#s-implicit-parameter)不参与求解，也不改变应用的合法性。省略的隐式实参与位置上的 `_` 产生待解变量。局部约束必须确定唯一解（按定义相等合并）。约束不足、存在多个不等价的解或约束矛盾时，拒绝该次应用。可用补传或类型注解消除歧义。例如 `fn empty[A: Type]() -> List[A] { [] }` 可由期望的 `List[Int]` 推断 A，缺少期望类型时须写 `empty[Int]()`。按位置补传也要满足全部约束。`@{}` 创建独立的未完成目标，按 [S-holes](#s-holes) 检查。
 
-推断只使用局部约束，不按名字或导入顺序搜索结构，也不假设能从 `F.obj(A)` 反推出 F 或 A。隐式的值参数可用于计算，参数分组本身不决定擦除。显式选择操作的结构值也可作为普通参数，如 `app_zip(F)(x,y)`。普通参数没有自动柯里化，这里第一步必须确实返回函数。
+推断只使用局部约束，不按名字或导入顺序搜索结构，也不假设能从 `F.obj(A)` 反推出 F 或 A。隐式的值参数可用于计算，参数分组本身不决定擦除。当载体相同的两份结构都符合已知约束时，[`combine(6, 7)`](conformance/cases/static/reject/implicit-structure-ambiguous.sp) 无法确定所用的结构，可以写 `combine[addition](6, 7)`。显式选择操作的结构值也可作为普通参数，如 `app_zip(F)(x,y)`。普通参数没有自动柯里化，这里第一步必须确实返回函数。
 
 推断让实际参数与期望类型共同提供约束，并保留显式补充方式；不导入 typeclass、trait 或默认值规则。依赖匹配、统一算法和泛化边界见[后续目标](proof-goals.md)。
 
@@ -817,7 +825,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### S-erased-parameter
 
-`erased` 在可调用签名中承诺一个参数的运行时数量为 0。普通参数没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[隐式输入](#s-implicit-parameter)仍须有推断来源，调用者仍须给出或推断出完整实参。标记可以用于函数、方法、函数类型、lambda 和作用操作的项参数。接口形成参数、独立归属判断的量词和静态作用集合参数不接受该标记。
+`erased` 在可调用签名中承诺一个参数的运行时数量为 0。普通参数没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[声明处的推断警告](#s-implicit-parameter)同样适用于 `erased` 参数。调用处仍须[给出](conformance/cases/static/accept/erased-not-inferable.sp)或推断出完整实参。标记可以用于函数、方法、函数类型、lambda 和作用操作的项参数。接口形成参数、独立归属判断的量词和静态作用集合参数不接受该标记。
 
 完成[完整项检查](#s-erasure)后，按绑定身份检查每个定义、每个分支和每个处理臂，包括没有调用者的定义。检查在可达性分析、特化和自动擦除之前进行。不能证明以下限制成立时拒绝定义。
 

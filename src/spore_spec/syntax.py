@@ -81,9 +81,9 @@ def iter_header_items(sources: list[tuple[Path, str]]) -> Iterator[CheckItem]:
         except (KeyError, TypeError, ValueError) as error:
             raise OhmError(f"invalid header result for {path}: {error}") from error
         if status == expected:
-            yield CheckItem(path.name, "pass", word=status)
+            yield CheckItem(path.name, "pass", "\n".join(messages), status)
         else:
-            detail = "\n".join(messages) or f"expected {expected}, got {status}"
+            detail = "\n".join([f"expected {expected}, got {status}", *messages])
             yield CheckItem(path.name, "fail", detail, status)
 
 

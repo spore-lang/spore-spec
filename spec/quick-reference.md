@@ -109,7 +109,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `Type@<u>` | 普通类型的分层宇宙，省略层级时推断 |
 | `Effects@<e>` | [作用集合的分层宇宙](semantics.md#s-effect-universe)，省略层级时推断 |
 
-`fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处须有推断来源](semantics.md#s-implicit-parameter)。始终由调用者决定的输入写在 `()` 中，如 `choose(flag: Bool, x: Int, y: Int)`。[结构参数](guide.md)只投影出载体时显式传入，如 `combine(m: Monoid, x: m, y: m)`。名义索引保留了整个结构时可写 `combine_elements[m: Monoid](x: Element[m], y: Element[m])`。单次调用约束不足时须补传或加注解。见 [S-generic-inference](semantics.md#s-generic-inference)。
+`fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处](semantics.md#s-implicit-parameter)确定没有推断来源时只警告，无法判断时暂不警告。`[X: Type] -> Type` 合法，能否推断 X 取决于展开后的约束。`combine[m: Monoid](x: m, y: m) -> m` 只暴露载体时可用 `combine[addition](6, 7)` 指定结构，也可以将 `m` 声明为普通参数。`Element[m]` 则能从索引确定整份结构。省略实参或写 `_` 时必须有唯一解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
 父类型只能在子类型或分支的原定义中声明。多条关系写作 `type Child where Child <: P, Child <: Q`。子类型继承父契约，只有未特化的 field 进入新布局。适配既有类型时可定义包装类型或显式转换函数。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 

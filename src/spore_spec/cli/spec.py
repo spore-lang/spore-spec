@@ -134,8 +134,9 @@ def check_headers(source: Annotated[Path, typer.Argument(exists=True, dir_okay=F
     except (OhmError, OSError) as error:
         usage_error(error)
     typer.echo(f"{source}: {item.word}")
-    if item.status == "fail":
+    if item.detail:
         typer.echo(item.detail)
+    if item.status == "fail":
         raise typer.Exit(3 if item.word == "unknown" else 1)
 
 

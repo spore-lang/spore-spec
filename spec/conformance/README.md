@@ -23,7 +23,9 @@
 uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
 ```
 
-对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。可以识别简单常值族及同名遮蔽。对于本地结构，检查器区分类型实参和普通值索引，并识别 `as type` 指向的直接存储字段、常量和类型形参。`x: m` 展开为 `x: m.carrier` 时无法据此确定 `m`，`x: Element[m]` 的结构值索引则可以。无来源时定位到参数声明。需要推断结果类型、展开任意函数、确定外部声明或高阶统一时可报告 `unknown`。该检查不为调用处填入实参。
+对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。可以识别简单常值族及同名遮蔽。对于本地结构，检查器区分类型实参和普通值索引，并识别 `as type` 指向的直接存储字段、常量和类型形参。`x: m` 展开为 `x: m.carrier` 时无法据此确定 `m`，`x: Element[m]` 的结构值索引则可以。若 `as fn` 的 lambda 未引用接收者，单凭 `m(Int)` 也不能确定 `m`。对于 `[X: Type] -> Type`，可检查直接给出的透明族定义。确定无来源时，`check-headers` 在参数声明处显示 `W_IMPLICIT_UNINFERABLE`。仅有警告时返回 `ok`，退出码为 0。需要更多归约或外部声明才能判断推断来源时，不发出警告，也不因此返回 `unknown`。其他声明头诊断仍独立决定结果。
+
+声明头检查不求解调用。标记 [S-generic-inference](../semantics.md#s-generic-inference) 的反例由实现检查具体应用，例如[省略结构值](cases/static/reject/implicit-structure-ambiguous.sp)和[常值族的占位实参](cases/static/reject/implicit-constant-family-hole.sp)。
 
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。当前类型或分支的 `:` 只能约束宇宙。已知的非宇宙目标报 `E_TYPE_UNIVERSE`，即使正文提供了全部同名成员。参数仍能引用结构类型，子类型关系仍需核验实例字段。对有显式名义类型标注的本地静态值，检查器可以核验结构实参和独立断言。`F[Int].label` 与 `F[Str].label` 分别代入自己的参数，同一类型下的不同结构值也保留各自的身份。
 
