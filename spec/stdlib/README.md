@@ -27,10 +27,14 @@
 
 `builtin` 提供 MLTT 基础类型、依赖消去器和具有 Kan 结构的同一类型 `Id`（`a ~= b`）。[模块接口](builtin.md#mltt-基础)按类型列出构造与计算，[builtin.sp](builtin.sp) 给出声明和定义体。
 
+## 算术与相等比较
+
+`add`、`multiply` 和 `same` 是预加载的[具名重载集](../semantics.md#s-overload)。`+`、`*` 和 `==` 依次引用这三个集合。输入类型和选定的函数见[普通运算符](builtin.md#普通运算符)。
+
 ## 立方路径与函数外延性
 
 `Path`（`a ~~ b`）和路径操作也由 `builtin` 提供。`id_to_path` 和 `path_to_id` 显式转换两种证据。`funext` 通过这两个函数和逐点路径构造证明依赖函数的外延性。[立方路径与 Kan 契约](builtin.md#立方路径与-kan-契约)
 
 ## Unix 路径与目录访问
 
-`import os;` 后可用 `os.Path` 表示文件系统的字节路径。纯路径操作、`Result` 和只读目录访问的宿主契约见 [os 模块](os.md)，定义见 [os.sp](os.sp)。
+`import os;` 后可用 `os.Path` 表示文件系统的字节路径。`os.open_dir` 接受字节路径或字符串。纯路径操作、`Result` 和只读目录访问的宿主契约见 [os 模块](os.md)，定义见 [os.sp](os.sp)。

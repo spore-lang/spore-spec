@@ -1,28 +1,29 @@
-// S-operator, between lexical grouping and ordinary application checking.
-// The caller interns definitionally equal types and supplies checked subtype
-// judgments. Neither candidate bodies nor argument expressions run here.
-function checkDeclaration(declaration, facts) {
-  const arity = declaration.c[0] === "prefix" ? 1 : 2;
-  const target = declaration.c.at(-1);
-  const overloaded = target.n === "OperatorOverload";
-  const expressions = overloaded ? target.c.slice(1).map((candidate) => candidate.c[0]) : [target];
-  const candidates = [];
-  for (const expression of expressions) {
-    const signature = facts.get(expression)?.inputs;
-    if (!Array.isArray(signature) || signature.length !== arity)
-      throw new TypeError(`operator requires a callable with ${arity} explicit inputs`);
-    const inputs = [...signature];
-    if (overloaded) {
-      if (inputs.some((type) => type == null)) throw new TypeError("unresolved overload signature");
-      if (candidates.some((entry) => inputs.every((type, i) => type === entry.inputs[i])))
-        throw new TypeError("duplicate overload inputs");
-    }
-    candidates.push({ expression, inputs });
+// S-overload uses the caller's canonical input types and already checked
+// subtype judgments. No result types, effects or proof obligations enter it.
+function checkCandidates(declaration, facts) {
+  const byArity = new Map();
+  for (const item of declaration.c) {
+    if (item.n !== "OverloadCandidate") continue;
+    const expression = item.c[0];
+    const signature = facts.get(expression);
+    if (!Array.isArray(signature?.inputs))
+      throw new TypeError("expected a callable overload candidate");
+    const inputs = [...signature.inputs];
+    if (signature.dependentInputs || inputs.some((type) => type == null))
+      throw new TypeError("unresolved or dependent overload inputs");
+    const group = byArity.get(inputs.length) ?? [];
+    if (group.some((entry) => inputs.every((type, i) => type === entry.inputs[i])))
+      throw new TypeError("duplicate overload inputs");
+    group.push({ expression: signature.callee ?? expression, inputs });
+    byArity.set(inputs.length, group);
   }
-  return { overloaded, candidates };
+  return byArity;
 }
 
-function select(candidates, actual, canWiden) {
+function select(byArity, args, facts, canWiden) {
+  const candidates = byArity.get(args.length);
+  if (!candidates) throw new TypeError("no matching overload arity");
+  const actual = args.map((argument) => facts.get(argument)?.type);
   if (actual.some((type) => type == null)) throw new TypeError("unknown operand type");
   const exact = candidates.find(({ inputs }) => inputs.every((type, i) => actual[i] === type));
   if (exact) return exact.expression;
@@ -34,24 +35,49 @@ function select(candidates, actual, canWiden) {
   return matches[0].expression;
 }
 
-// Check even unused local registrations. Keep occurrence identity so that
-// repeated spellings in nested scopes can never merge candidate sets.
-export function checkOperators({ declarations, uses }, facts, canWiden = () => false) {
+// Check every registration, including unused ones. A qualified reference can
+// have a specialized view of a set after its container arguments are known.
+export function checkCalls(bindings, facts, canWiden = () => false) {
   const checked = new Map();
-  for (const declaration of declarations)
-    checked.set(declaration, checkDeclaration(declaration, facts));
+  for (const set of bindings.overloads) checked.set(set, checkCandidates(set, facts));
+  const targets = new Map();
+  for (const [ref, set] of bindings.named) {
+    const view = facts.get(ref)?.specialization;
+    targets.set(ref, view ? checkCandidates(set, view) : checked.get(set));
+  }
 
-  return function lowerOperator(node) {
-    const entry = checked.get(uses.get(node));
-    if (!entry) throw new TypeError("expected a bound ordinary operator");
-    const args = node.n === "Prefix" ? [node.c[1]] : [node.c[0], node.c[2]];
-    const callee = entry.overloaded
-      ? select(
-          entry.candidates,
-          args.map((arg) => facts.get(arg)?.type),
-          canWiden,
-        )
-      : entry.candidates[0].expression;
-    return { kind: "Call", callee, args };
+  for (const declaration of bindings.declarations) {
+    const arity = declaration.c[0] === "prefix" ? 1 : 2;
+    const target = declaration.c.at(-1);
+    if (target.n === "OperatorOverload") targets.set(target, checkCandidates(target, facts));
+    const set = targets.get(target);
+    const inputs = facts.get(target)?.inputs;
+    const valid = set
+      ? set.size === 1 && set.has(arity)
+      : Array.isArray(inputs) && inputs.length === arity;
+    if (!valid) throw new TypeError(`operator requires a callable with ${arity} explicit inputs`);
+  }
+
+  // Choose once per source occurrence. Substitution works on the resulting
+  // ordinary application, even when a later type argument is more specific.
+  const resolved = new Map();
+  return function lowerCall(node) {
+    if (resolved.has(node)) return resolved.get(node);
+    const operator = bindings.uses.get(node);
+    if (!operator && !bindings.calls.has(node))
+      throw new TypeError("expected a bound ordinary operator or named overload call");
+    const target = operator ? operator.c.at(-1) : node.c[0];
+    const args = !operator
+      ? node.c.slice(1)
+      : node.n === "Prefix"
+        ? [node.c[1]]
+        : [node.c[0], node.c[2]];
+    const set = targets.get(target);
+    const callee = set ? select(set, args, facts, canWiden) : target;
+    const call = { kind: "Call", callee, args };
+    resolved.set(node, call);
+    return call;
   };
 }
+
+export { checkCalls as checkOperators };

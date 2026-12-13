@@ -1,6 +1,11 @@
-rules = ["S-operator", "S-effects", "D-app", "D-handler", "D-erasure"]
+rules = ["S-overload", "S-operator", "S-effects", "D-app", "D-handler", "D-erasure"]
 
 [[binding]]
 name = "order"
+type = "Int"
+value = "5321"
+
+[[binding]]
+name = "direct_order"
 type = "Int"
 value = "5321"

@@ -34,7 +34,9 @@ const declarationOf = (part) => (part.kind === "VisibleDecl" ? part.children.at(
 function members(body) {
   return (body?.children ?? []).flatMap((part) => {
     const item = declarationOf(part);
-    return item.kind === "CasesBlock" ? members(item) : [item];
+    return ["CasesBlock", "BlockBody_result", "BlockBody_statements"].includes(item.kind)
+      ? members(item)
+      : [item];
   });
 }
 
@@ -110,6 +112,7 @@ function judgments(owner, reject) {
 }
 
 function readMembers(owner, body, reject) {
+  owner.overloads = new Set();
   function define(name, item, type) {
     if (owner.values.has(name)) {
       reject(item, "E_HEADER_DUPLICATE", `duplicate definition of ${owner.name}.${name}`);
@@ -133,6 +136,8 @@ function readMembers(owner, body, reject) {
         default: child(item, "Initializer")?.children.at(-1),
         optional: item.kind === "InstanceField" && !!child(item, "Initializer"),
       });
+    } else if (item.kind === "OverloadDecl") {
+      owner.overloads.add(child(item, "ident").text);
     } else if (item.kind === "StaticDecl") {
       const binding = child(item, "NamedBinding");
       const [binder, tail] = binding.children;
@@ -184,13 +189,31 @@ function collect(root, reject) {
       const scope = new Map(env);
       const items = members(node);
       const local = new Map();
+      const overloadNames = new Set(
+        items
+          .filter((item) => item.kind === "OverloadDecl")
+          .map((item) => child(item, "ident").text),
+      );
+      const declared = new Set();
       for (const item of items) {
         // An ordinary binding may hide the universe or another outer type.
         const binding = child(item, "NamedBinding");
         const binder =
           child(binding, "ValueBinder") ?? child(item, "NameBinder") ?? child(item, "ValueBinder");
+        const pathEnd = child(item, "ScopePath")?.children.at(-1);
         const name =
-          child(binder, "ident")?.text ?? child(item, "ScopePath")?.children.at(-1)?.text;
+          child(binder, "ident")?.text ??
+          pathEnd?.text ??
+          child(pathEnd, "ident")?.text ??
+          (["OverloadDecl", "ModuleDecl", "ImportDecl"].includes(item.kind)
+            ? child(item, "ident")?.text
+            : undefined);
+        if (!["InstanceField", "PropertyDecl", "MethodDecl", "LetDecl"].includes(item.kind)) {
+          const key = name ?? child(child(item, "TypeBinder"), "ident")?.text;
+          if (overloadNames.has(key) && declared.has(key))
+            reject(item, "E_HEADER_DUPLICATE", `duplicate declaration of ${key}`);
+          declared.add(key);
+        }
         if (name) {
           const tail = child(binding, "BindingTail_annotated");
           // An explicit nominal signature supplies evidence for a value
@@ -486,7 +509,7 @@ function checkFixedMembers(owner, report) {
     }
   }
   for (const [name, member] of owner.members) {
-    if (member.fixed && owner.values.has(name)) {
+    if (member.fixed && (owner.values.has(name) || owner.overloads.has(name))) {
       report(
         member.declaration,
         "E_HEADER_DUPLICATE",

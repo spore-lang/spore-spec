@@ -4,9 +4,13 @@
 
 [cst.mjs](cst.mjs) 导出的 `createParser(grammarSource)` 编译一次文法。对每份源码调用 `match(source, "Module")`。成功后可从同一次匹配取得原始金树 `cst()`、运算符消解后的 `shape()`，或带半开 UTF-8 字节区间的 `sourceTree({ maxNodes, maxDepth })`。失败结果携带 `diagnostic`。Proof 用带区间的树展开声明并重检证书。解析器提供实际引擎版本和文法 SHA-256。
 
-`match.operatorBindings()` 返回与 `shape()` 相同的分组树 `tree`、当前源码的登记及用到的预设登记 `declarations`，以及从前缀或中缀节点到其声明的 `uses`。预设优先级和目标取自 [builtin.sp](../spec/stdlib/builtin.sp)，固定关系单独处理。声明与使用点按节点身份关联，结构树可以独立序列化。
+`match.operatorBindings(modules)` 返回与 `shape()` 相同的分组树 `tree`、当前源码的登记及用到的预设登记 `declarations`，以及从前缀或中缀节点到其声明的 `uses`。预设优先级和目标取自 [builtin.sp](../spec/stdlib/builtin.sp)，固定关系单独处理。声明与使用点按节点身份关联，结构树可以独立序列化。
 
-[checkOperators(bindings, facts, canWiden)](operators.mjs) 检查各登记，返回逐个应用展开的 `lowerOperator(node)`。调用方在 `facts` 中为目标表达式提供 `inputs` 数组，为需要选择的操作数提供 `type`，用同一对象表示定义相等的类型。`canWiden` 只回答已核验的上行转换。所得 `Call` 的 `callee` 和 `args` 交给普通应用检查。此接口验证[给定类型判断下的选择](operators.test.mjs)，不推断任意源码的类型或证明前置条件。
+[名字绑定](overload-bindings.mjs)同时给出当前声明和引用的具名集合 `overloads`、集合引用到声明的 `named`、直接调用节点到声明的 `calls` 以及公开名字表 `exports`。可选的 `modules` 用 `Map` 把模块名映射到已解析的 `exports`。例如传入 `new Map([["os", os.exports]])` 可保留 `os.open_dir` 与再导出项的身份。这里只跟踪已有的词法绑定和公开路径，完整的包装配、可见性与类型检查仍由调用方负责。
+
+[checkCalls(bindings, facts, canWiden)](operators.mjs) 检查登记与候选，返回按出现点选择一次的 `lowerCall(node)`，并保留 `checkOperators` 入口。`facts` 以分组树上的节点为键。目标表达式使用 `{ inputs }` 提供有序的显式输入数组，实参使用 `{ type }`，定义相等的类型须用同一身份表示。`canWiden` 只回答已核验的上行转换。候选有未定输入或标明 `dependentInputs: true` 时拒绝。限定访问涉及容器参数代入时，引用节点的 `specialization` 须提供代入后全部候选的判断表，每项可用 `callee` 指明代入后的目标。
+
+所得 `Call` 的 `callee` 和 `args` 交给普通应用检查。缓存只固定目标，不缓存运行时的值。[普通调用](overloads.test.mjs)和[运算符](operators.test.mjs)测试验证给定类型判断下的选择。接口不推断任意源码的类型或证明前置条件。
 
 `primitive type` 在 CST 与 `sourceTree()` 中使用普通的 `TypeDecl`，直接子节点 `primitiveKw` 标明来源。其类型头和成员仍可按普通类型读取。函数和值的带来源签名在 CST 中按 `fn` 或 `static` 分支，保留 `SourceModifier`。供 Proof 使用的 v1 `sourceTree()` 按语义来源投影为 `AxiomDecl` 或 `PrimitiveDecl`，各自保留值／函数签名和源码区间。
 

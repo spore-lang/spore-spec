@@ -42,7 +42,7 @@ export function checkReceiverScope(owner, members, report) {
       else if (!owner.env.has(name)) {
         if (name === "self")
           report(node, "E_RECEIVER_SCOPE", "only a method binds the current instance as self");
-        else if (owner.values.has(name))
+        else if (owner.values.has(name) || owner.overloads.has(name))
           report(node, "E_MEMBER_QUALIFIER", `use ${owner.name}.${name} for the type member`);
         else if (member)
           report(node, "E_INSTANCE_SCOPE", `instance member ${name} is unavailable here`);
@@ -64,6 +64,10 @@ export function checkReceiverScope(owner, members, report) {
     }
     if (kind === "FieldInit" || kind === "PatternField") {
       visit(children.at(-1), scope, instance);
+      return;
+    }
+    if (kind === "OverloadDecl") {
+      for (const part of children) if (part.kind === "OverloadCandidate") visit(part, scope, false);
       return;
     }
     if (kind === "Pattern_binding") return;
@@ -148,7 +152,14 @@ export function checkReceiverScope(owner, members, report) {
     const instance = ["AsDecl", "PropertyDecl", "MethodDecl", "InstanceField"].includes(item.kind);
     if (
       instance ||
-      ["DefaultMatchDecl", "StaticDecl", "FnDecl", "AxiomDecl", "PrimitiveDecl"].includes(item.kind)
+      [
+        "DefaultMatchDecl",
+        "StaticDecl",
+        "FnDecl",
+        "AxiomDecl",
+        "PrimitiveDecl",
+        "OverloadDecl",
+      ].includes(item.kind)
     )
       visit(item, new Set(), instance);
   }

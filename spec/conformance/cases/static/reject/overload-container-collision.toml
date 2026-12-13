@@ -1,0 +1,1 @@
+rules = ["S-overload", "S-associated-function", "S-principal-type"]

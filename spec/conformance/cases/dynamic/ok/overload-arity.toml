@@ -1,0 +1,21 @@
+rules = ["S-overload", "G-tuples", "S-app", "D-app"]
+
+[[binding]]
+name = "none"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "single"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "packed"
+type = "Int"
+value = "4"
+
+[[binding]]
+name = "separate"
+type = "Int"
+value = "10"
