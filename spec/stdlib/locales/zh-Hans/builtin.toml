@@ -569,3 +569,21 @@ kind = "fn"
 name = "builtin.funext"
 based_on = "v1:sha256:ba2bee30c043e3c922deeedb37394b8c8e37d72bbd274f50045f9917226eb1c7"
 text = "从逐点同一证明得到依赖函数之间的同一证明。`id_to_path` 将各点的证明转为路径，`function_path_from_pointwise` 把它们组合成函数之间的路径，`path_to_id` 再将其转为同一证明。"
+
+[[entry]]
+kind = "overload"
+name = "builtin.add"
+based_on = "v1:sha256:9e4c8382657dd4169b3091f9c462848c53ec57bca4bb67d19579084b3be1e19d"
+text = "计算两个整数或两个自然数之和。两个输入须属于同一种数值类型。"
+
+[[entry]]
+kind = "overload"
+name = "builtin.multiply"
+based_on = "v1:sha256:6d6cf280af01a337632ce0ac6ccea160108172d20d5f7b54d15898db1fd6d80d"
+text = "计算两个整数或两个自然数的积。"
+
+[[entry]]
+kind = "overload"
+name = "builtin.same"
+based_on = "v1:sha256:3a7bd753b3cc37883992b0d3760b1aea4796149a38953fe6a77d98f250472307"
+text = "判断两个整数、两个自然数或两个字符串是否相等。"

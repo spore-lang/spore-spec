@@ -1,0 +1,36 @@
+rules = ["S-overload", "S-operator", "S-app", "D-app", "D-lit"]
+
+[[binding]]
+name = "integer"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "natural"
+type = "Nat"
+value = "Nat.Succ { previous: Nat.Succ { previous: Nat.Zero {} } }"
+
+[[binding]]
+name = "product"
+type = "Int"
+value = "12"
+
+[[binding]]
+name = "text"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "numeric"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "structural"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "indirect"
+type = "Int"
+value = "5"

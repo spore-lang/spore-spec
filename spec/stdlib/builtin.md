@@ -17,6 +17,8 @@
 | `!=` | 对 `Int.same` 取反 | 对 `Nat.same` 取反 | 对 `Str.same` 取反 |
 | `<`、`<=`、`>`、`>=` | `Int.lt`、`Int.le`、`Int.gt`、`Int.ge` | `Nat.lt`、`Nat.le`、`Nat.gt`、`Nat.ge` | |
 
+预加载的[具名重载集](../semantics.md#s-overload) `add`、`multiply`、`same` 分别是 `+`、`*`、`==` 的目标。例如 [`add(one, one)` 和 `one + one`](../conformance/cases/dynamic/ok/overload-arithmetic.sp) 都选择 `Nat.plus`。局部同名绑定不改变已有符号的目标。`!=` 和有序比较使用匿名集合。`/`、`%` 直接绑定具体函数，允许按形参类型为 `2` 检查非零证据。
+
 `Int` 和 `Nat` 的计算由普通定义与已有原语给出。`Str.same` 是按 Unicode 标量序列比较的原语，见 [D-lit](../semantics.md#d-lit)。[同一作用域里的运算](../conformance/cases/dynamic/ok/operator-values.sp)展示默认选择。[局部登记](../conformance/cases/dynamic/ok/operator-contains.sp)可以直接引用结构字段。
 
 ## 整数的分类、加法与比较

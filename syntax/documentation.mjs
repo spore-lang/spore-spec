@@ -53,7 +53,7 @@ function contract(decl, end) {
   const binding = child(decl, "NamedBinding");
   const inferred = binding && child(binding, "BindingTail_inferred");
   const full = decl.kind === "InstanceField" || inferred;
-  let definition = false;
+  let definition = decl.kind === "OverloadDecl";
   function visit(node) {
     if (node.kind === "Attribute" || node.kind === "ModuleDoc") return;
     if (node.start >= end && ["BlockExpr", "Initializer"].includes(node.kind)) definition = true;

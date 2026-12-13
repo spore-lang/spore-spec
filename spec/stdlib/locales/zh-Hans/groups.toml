@@ -10,6 +10,12 @@ title = "基础类型"
 
 [[entry]]
 kind = "group"
+name = "operations"
+based_on = "v1:sha256:439e83c2f9b74cb6efba3320b635ee45d883d731cf1e39d21cfde224c8ed9831"
+title = "算术与相等判定"
+
+[[entry]]
+kind = "group"
 name = "inductive_data"
 based_on = "v1:sha256:85dbad9cd3a681db2c98b06957162d66dcc0250dfdb0455ec832ff0c29313d8e"
 title = "归纳数据"

@@ -1,0 +1,41 @@
+rules = ["S-overload", "S-operator", "S-app", "D-app", "D-record"]
+
+[[binding]]
+name = "right"
+type = "Int"
+value = "8"
+
+[[binding]]
+name = "left"
+type = "Int"
+value = "12"
+
+[[binding]]
+name = "inner"
+type = "Int"
+value = "13"
+
+[[binding]]
+name = "scalar"
+type = "Int"
+value = "6"
+
+[[binding]]
+name = "via_right"
+type = "Int"
+value = "8"
+
+[[binding]]
+name = "via_left"
+type = "Int"
+value = "12"
+
+[[binding]]
+name = "via_inner"
+type = "Int"
+value = "13"
+
+[[binding]]
+name = "via_scalar"
+type = "Int"
+value = "6"

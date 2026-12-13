@@ -16,6 +16,15 @@
 
 `os.Path.from_text(text)` 以 UTF-8 编码 Unicode 标量，保留顺序、空串和 NUL。
 
+[`os.open_dir`](../conformance/cases/static/accept/overload-directory.sp) 提供两个公开的调用形式，两者都保留 `FileRead` 作用和 `Result[Directory]` 结果。
+
+| 输入 | 选定的调用 |
+| --- | --- |
+| `path: os.Path` | `os.Directory.open(path)` |
+| `text: Str` | 私有函数 `open_text(text)`，调用 `os.Directory.open(os.Path.from_text(text))` |
+
+此[重载集](../semantics.md#s-overload)可以直接调用或再导出。传给 `and_then` 时可写 `text => os.open_dir(text)`。私有函数的名字留在模块内。
+
 `os.current_dir()` 读取进程当前目录，返回 `Result[os.Path]`，成功时路径为绝对字节路径。`os.Directory.open(path)` 先按当前目录解析相对路径并跟随符号链接，再检查目标的类型、可读和可搜索权限。返回的 `Directory.path` 是检查时的绝对规范路径，后续访问仍可能失败。
 
 `current_dir` 读取失败时返回 `Err`。`Directory.open` 遇到空路径、NUL、缺失目标、循环链接、非目录、不可搜索的父目录、权限或读取失败时返回 `Err`。它按字节解析给定路径，跳过 shell 展开，整个过程只读文件系统。非 UTF-8 字节是合法的 Unix 路径数据。目录变化和权限变化须在真实宿主上验证。

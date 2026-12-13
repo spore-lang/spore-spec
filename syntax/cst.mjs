@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { bindOverloads, publicOverloads } from "./overload-bindings.mjs";
 import { scanBlocks } from "./block-strings.mjs";
 import { sourceView } from "./source-tree.mjs";
 import { checkHeaders } from "./headers.mjs";
@@ -90,7 +91,8 @@ const KEEP = new Set([
   "MembershipHead",
   "OperatorDecl",
   "OperatorOverload",
-  "OperatorCandidate",
+  "OverloadDecl",
+  "OverloadCandidate",
   "OperatorChain",
   "PrefixOperand",
   "InfixStep",
@@ -323,25 +325,24 @@ function combine(node, inherited, bindings) {
 // builtin declarations, never a client's scope or a client's checked facts.
 let cachedPrelude;
 function builtinOperators(source, grammar, semantics) {
-  if (!grammar.rules.OperatorDecl) return RELATIONS;
-  if (cachedPrelude?.source === source && cachedPrelude.name === grammar.name)
-    return cachedPrelude.operators;
+  if (!grammar.rules.OperatorDecl) return { operators: RELATIONS, overloads: new Map() };
+  if (cachedPrelude?.source === source && cachedPrelude.name === grammar.name) return cachedPrelude;
   const builtin = readFileSync(join(HERE, "../spec/stdlib/builtin.sp"), "utf8");
   const { input, blocks } = scanBlocks(builtin);
   const result = grammar.match(input, "Module");
   if (result.failed()) throw new Error(result.message);
   const tree = combine(peel(semantics(result).project(rawView(builtin, blocks))), RELATIONS);
   const operators = scopeOperators(tree, RELATIONS);
-  cachedPrelude = { source, name: grammar.name, operators };
-  return operators;
+  cachedPrelude = { source, name: grammar.name, operators, overloads: publicOverloads(tree) };
+  return cachedPrelude;
 }
 
-function peel(node) {
+function peel(node, references) {
   if (typeof node === "string") {
     return PUNCT.test(node) ? null : node;
   }
   if (["colon", "keywordBoundary", "Attribute", "ModuleDoc"].includes(node.n)) return null;
-  const kids = flatten((node.c ?? []).map(peel));
+  const kids = flatten((node.c ?? []).map((part) => peel(part, references)));
   if (LISTS.has(node.n)) {
     return kids;
   }
@@ -352,6 +353,7 @@ function peel(node) {
     case "IfExpr":
       return { n: "BinaryMatch", c: kids.slice(1) };
     case "NameReference":
+      references?.add(kids[0]);
       return kids.length === 1 ? kids[0] : { n: "StructuralTrailer_levels", c: kids };
     case "MemberSelector":
     case "MemberSelector_named":
@@ -464,6 +466,7 @@ export function parserRevision() {
   const hash = createHash("sha256");
   for (const name of [
     "cst.mjs",
+    "overload-bindings.mjs",
     "../spec/stdlib/builtin.sp",
     "source-tree.mjs",
     "documentation.mjs",
@@ -553,15 +556,16 @@ export function createParser(grammarSource, grammarName = "Spore") {
       return {
         accepted: true,
         cst: () => root.project(rawView(source)),
-        shape: () => combine(peel(root.project(rawView(source, blocks))), prelude()),
-        operatorBindings() {
+        shape: () => combine(peel(root.project(rawView(source, blocks))), prelude().operators),
+        operatorBindings(modules) {
           const bindings = { declarations: new Set(), uses: new Map() };
-          const tree = combine(
-            peel(root.project(rawView(source, blocks))),
-            structuredClone(prelude()),
-            bindings,
-          );
-          return { tree, ...bindings };
+          const references = new WeakSet();
+          const { operators, overloads } = prelude();
+          const defaults = structuredClone({ operators, overloads });
+          const raw = peel(root.project(rawView(source, blocks)), references);
+          const tree = combine(raw, defaults.operators, bindings);
+          const names = bindOverloads(tree, references, bindings.declarations, defaults, modules);
+          return { tree, ...bindings, ...names };
         },
         sourceTree: (limits) => root.project(sourceView(source, { ...limits, blocks })),
         headers: () => checkHeaders(root.project(sourceView(source, { blocks }))),

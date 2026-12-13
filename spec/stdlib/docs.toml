@@ -6,6 +6,10 @@ translations = ["zh-Hans"]
 title = "Basic types"
 members = ["builtin.Int", "builtin.Str", "builtin.Unit", "builtin.Empty", "builtin.Refined", "builtin.Either", "builtin.Bool", "builtin.false", "builtin.true"]
 
+[groups.operations]
+title = "Arithmetic and equality"
+members = ["builtin.add", "builtin.multiply", "builtin.same"]
+
 [groups.inductive_data]
 title = "Inductive data"
 members = ["builtin.Nat", "builtin.List", "builtin.W"]
@@ -36,4 +40,4 @@ members = ["os.Error", "os.Result"]
 
 [groups.directories]
 title = "Directory access"
-members = ["os.FileRead", "os.current_dir", "os.PathInfo", "os.Directory"]
+members = ["os.FileRead", "os.current_dir", "os.PathInfo", "os.Directory", "os.open_dir"]
