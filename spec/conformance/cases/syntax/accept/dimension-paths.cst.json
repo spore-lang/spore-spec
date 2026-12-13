@@ -55,7 +55,7 @@
                             },
                             {
                               "n": "ident",
-                              "t": "Path"
+                              "t": "Segment"
                             }
                           ]
                         },

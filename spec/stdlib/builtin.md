@@ -56,8 +56,25 @@
 
 ## 同一类型与相等
 
-`builtin` 的相等接口按第一阶段的内涵 MLTT 设计，不预加载立方路径名字。`Id` 是原语类型族。体内的 `Id.refl[A: Type](a: A)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。`a ~= b` 默认形成 `builtin.Id[A, a, b]`。显式 `import cubical;` 后使用[立方模块](cubical.md)的同一类型和相应操作。[同一类型](../semantics.md#s-id)
+`a ~= b` 形成 `builtin.Id[A, a, b]`。这个原语类型族具备 Kan 结构，允许沿路径运输同一证明。`Id.refl(a)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。[同一类型](../semantics.md#s-id)
 
 `transport(F, p, v)` 以 `[x] => _ => F(x)` 为动机使用 `Id.inductor`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `Id.refl(v)` 足以证明 `transport(F, Id.refl(a), v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `unique: UniqueId[A]` 后，`squash(unique, p, q)` 用 `unique(p, q)` 构造 `p ~= q`，端点从两份证据推断。
 
-第一阶段以显式公设 `pub axiom fn funext` 提供函数外延性，避免依赖立方内核。第二阶段将 [cubical 模块](cubical.md)迁回 `builtin` 后，`Id` 升级为具备 Kan 结构的立方内核表示，`funext` 保持同一签名并无缝替换为由 `Path` 推导的普通定理。[cubical 接口](cubical.md)与[公设规则](../semantics.md#s-axiom)
+## 立方路径与 Kan 契约
+
+`a ~~ b` 形成 `builtin.Path[A, a, b]`，按定义展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`Path.refl(a)` 用普通函数体给出常值路径 `@_ => a`。`path_congr_arg` 把函数作用在路径的每个点上，`function_path_from_pointwise` 将逐点路径提升为函数路径。`path_symm` 和 `path_compose` 由 `path_transport` 定义。给定 `UniquePath[A]`，`path_squash(unique, p, q)` 构造 `p ~~ q`。[立方路径](../semantics.md#s-path)与[端点计算示例](../conformance/cases/dynamic/ok/builtin-path-computation.sp)
+
+`Path.inductor`、`Path.inductor_refl`、`path_transport` 与 `path_transport_refl` 是 Cartesian-Minimal 的 Kan 原语接口。反身情形一般需要[显式路径见证](../conformance/cases/static/accept/path-isset.sp)。
+
+| 调用 | 见证的路径 |
+| --- | --- |
+| `Path.inductor_refl[A, a](C, d)` | `Path.inductor[A, a, a](C, d, Path.refl(a)) ~~ d` |
+| `path_transport_refl[A, a](F, v)` | `path_transport[A, a, a](F, Path.refl(a), v) ~~ v` |
+
+若两端恰好定义相等，可以使用常值路径。仅凭输入是 `Path.refl(a)`，不能将[路径归纳](../conformance/cases/static/reject/path-induction-refl-not-defeq.sp)或[路径运输](../conformance/cases/static/reject/path-transport-refl-not-defeq.sp)的结果按定义归约到基例或原值。
+
+## 同一证明、路径与函数外延性
+
+`id_to_path(p)` 沿同一证明 p 运输常值路径，`path_to_id(q)` 沿路径 q 运输反身证明。两者保持端点，需显式调用。[往返证明](../conformance/cases/static/accept/identity-path-bridges.sp)分别给出 `path_to_id(id_to_path(p)) ~~ p` 和 `id_to_path(path_to_id(q)) ~~ q`。
+
+`funext(h)` 从 `h: (x: A) -> (f(x) ~= g(x))` 得到 `f ~= g`。`id_to_path` 把每个 `h(x)` 转为路径，`function_path_from_pointwise` 把它们组合为函数路径，`path_to_id` 再给出函数的同一证明。`funext` 按[函数体展开](../conformance/cases/static/accept/funext-unfolds.sp)，不依赖函数外延性公设。

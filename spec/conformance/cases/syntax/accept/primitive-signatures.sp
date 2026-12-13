@@ -10,7 +10,7 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
 static same: Id[Int, 1, 1] = Id.refl[Int](1);
 
 # A comment may separate the modifier from the function keyword.
-pub primitive # Module-level primitive in cubical
+pub primitive # Module-level primitive in builtin
     fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
         F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
     ) -> F(b);

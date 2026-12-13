@@ -20,15 +20,11 @@ members = ["builtin.Subsingleton", "builtin.UniqueId", "builtin.squash", "builti
 
 [groups.paths]
 title = "Cubical paths"
-members = ["cubical.Path", "cubical.UniquePath", "cubical.path_squash", "cubical.path_symm", "cubical.path_congr_arg", "cubical.function_path_from_pointwise", "cubical.path_transport", "cubical.path_transport_refl", "cubical.path_compose"]
-
-[groups.cubical_identity]
-title = "Cubical identity"
-members = ["cubical.Id", "cubical.refl", "cubical.transport", "cubical.symm", "cubical.compose", "cubical.congr_arg", "cubical.Subsingleton", "cubical.UniqueId", "cubical.squash"]
+members = ["builtin.Path", "builtin.UniquePath", "builtin.path_squash", "builtin.path_symm", "builtin.path_congr_arg", "builtin.function_path_from_pointwise", "builtin.path_transport", "builtin.path_transport_refl", "builtin.path_compose"]
 
 [groups.bridges]
 title = "Converting between paths and identity"
-members = ["cubical.id_to_path", "cubical.path_to_id", "cubical.funext"]
+members = ["builtin.id_to_path", "builtin.path_to_id"]
 
 [groups.byte_paths]
 title = "Byte paths"

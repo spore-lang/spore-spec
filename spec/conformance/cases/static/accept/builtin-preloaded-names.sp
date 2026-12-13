@@ -1,5 +1,8 @@
 static witness = refl(1);
 static same: Id[Int, 1, 1] = witness;
+static constant: Path[Int, 1, 1] = Path.refl(1);
+static path: (1 ~~ 1) = id_to_path(same);
+static proof: (1 ~= 1) = path_to_id(path);
 static flag: Bool = true;
 static zero: Nat = Nat.Zero {};
 static unit_value: Unit = ();

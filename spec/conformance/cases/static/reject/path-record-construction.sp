@@ -1,2 +1,1 @@
-import cubical;
-static wrong: (true ~~ false) = cubical.Path[Bool, true, false] {};
+static wrong: (true ~~ false) = Path[Bool, true, false] {};

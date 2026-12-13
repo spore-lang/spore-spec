@@ -2,7 +2,7 @@
 
 具体语法以 [`grammar/spore.ohm`](grammar/spore.ohm) 为准：文法名 `Spore`，默认入口 `Module = ModuleDoc? ModuleItem*`，完整消费输入。处理[块字符串](#块字符串)时先进行等宽定界和缩进检查。识别负责保留源码角色和结构；名字、可见性、类型、关联一致性和证明检查见[语义](semantics.md)。规则 ID 登记在 [rules.toml](rules.toml)。
 
-`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。第一阶段的 `~=` 固定表示 `Id`，第二阶段的 `~~` 固定表示 `Path`。`==` 是普通中缀运算符。
+`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。`~=` 与 `~~` 分别固定表示 `builtin.Id` 与 `builtin.Path`。`==` 是普通中缀运算符。
 
 ## 词法与字面量
 
@@ -99,7 +99,7 @@ static example = """"
 
 | 表面形式 | 角色 |
 | --- | --- |
-| `import builtin;` / `pub import cubical.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
+| `import builtin;` / `pub import builtin.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
 | `module m { ... }` / `module m;` | 没有类型能力的嵌套容器，分号表示空体 |
 | `type T { ... }` / `type T;` | 新类型的容器侧绑定，分号表示空体 |
 | `type T { cases { ... } }` | 显式分支集合，无本体记录构造器 |
@@ -116,7 +116,7 @@ static example = """"
 | `method f(x: A) -> B { b }` | 函数值 property 的简写，必须有块体 |
 | `field p: [X] -> P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
-| `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
+| `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 模块中绑定到理论原语的签名 |
 
 `fn` 和 `method` 的定义只接受结果块。签名参数在块体内绑定，例如 `fn increment(n: Int) -> Int { n + 1 }`。文法拒绝定义位置的 `= Expr;`，即使给出的是 lambda 或块。要直接绑定函数值，可以写 `static two: () -> Int = other_two;` 或 `property run: A -> B = transform;`。见[函数绑定规则](semantics.md#s-container-scope)。
 
@@ -164,7 +164,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 `primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性和签名形式。
 
-`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#同一类型与相等)与 [cubical 模块](stdlib/cubical.md#立方路径与-kan-契约)。
+`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [同一类型](stdlib/builtin.md#同一类型与相等)与[立方路径](stdlib/builtin.md#立方路径与-kan-契约)。
 
 ## G-parameter-constraints
 
@@ -303,7 +303,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 模块、类型、分支和表达式块各有词法作用域。相同拼写可以各登记一次前缀和中缀。相同角色的第二次登记一律冲突。内层可以整条遮蔽继承的登记，退出作用域即恢复。登记覆盖整个当前作用域，包括声明前的用例，不进入兄弟或外层作用域。先按这张表确定分组，再按 [S-operator](semantics.md#s-operator) 检查目标和操作数。
 
-普通预设登记来自 [builtin.sp](stdlib/builtin.sp)。其他符号必须显式登记。固定的 `~=` 默认指向 `builtin.Id`，显式 `import cubical;` 后在当前模块指向 `cubical.Id`，见[模块作用域](semantics.md#s-container-scope)。`~~` 指向 `cubical.Path`。两者与 `<:` 均不可重定义。
+普通预设登记来自 [builtin.sp](stdlib/builtin.sp)。其他符号必须显式登记。`~=` 和 `~~` 分别固定指向 `builtin.Id` 和 `builtin.Path`，不受[作用域中的同名绑定](semantics.md#s-container-scope)影响。两者与 `<:` 均不可重定义。
 
 | 运算符 | 优先级 | 结合性 |
 | --- | ---: | --- |

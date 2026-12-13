@@ -20,11 +20,11 @@
 
 ## 证明与 Path
 
-[自动擦除](semantics.md#s-erasure)按实现分析。未知回调按[显式承诺](semantics.md#s-erased-parameter)省去相应输入，其余输入保守保留。按具体回调特化属于可选优化。仍需决定 elaborator 如何传播 `UniqueId`／`UniquePath` 证据，以及哪些特定运输能在保持行为的证明下省去输入。第二阶段完成后，非预加载模块 `cubical` 将整体迁回 `builtin` 并以立方 `Id` 与 `funext` 定理替换第一阶段的声明与公设。当前的宇宙形成、同一类型和路径规则见 [S-universe](semantics.md#s-universe)、[S-id](semantics.md#s-id) 和 [S-path](semantics.md#s-path)。
+[自动擦除](semantics.md#s-erasure)按实现分析。未知回调按[显式承诺](semantics.md#s-erased-parameter)省去相应输入，其余输入保守保留。按具体回调特化属于可选优化。仍需决定 elaborator 如何传播 `UniqueId`／`UniquePath` 证据，以及哪些特定运输能在保持行为的证明下省去输入。当前的宇宙形成、同一类型和路径规则见 [S-universe](semantics.md#s-universe)、[S-id](semantics.md#s-id) 和 [S-path](semantics.md#s-path)。
 
 ## 完整立方计算
 
-Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录、归纳类型、`W`、`Id`、`Path` 与 `Type@<u>` 上还需逐项给出计算规则。其中 `cubical.path_to_id` 需要沿路径运输具备 Kan 结构的 `Id` 族；为带面信息的立方 `Id` 提供满足 η 的原语提升 `ap_id`，还可将 `Id` 变型从第一阶段的命题级复合升级为定义级复合。已有的端点与代入方程见[结构维度](dimensions.md#d-dimension)，保赋型与 Canonicity 的验证义务见[证明系统目标](proof-goals.md#结构维度的后续验证)。
+Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录、归纳类型、`W`、`Id`、`Path` 与 `Type@<u>` 上还需逐项给出计算规则。`builtin.path_to_id` 要求能沿路径运输 `Id` 族，同时保持 `Id.inductor` 的反身定义归约。是否引入满足 η 的原语提升 `ap_id`，让 `Id` 变型具有定义级复合，仍待决定。已有的端点与代入方程见[结构维度](dimensions.md#d-dimension)，保赋型与 Canonicity 的验证义务见[证明系统目标](proof-goals.md#结构维度的后续验证)。
 
 ## 字面量扩展与解码
 
