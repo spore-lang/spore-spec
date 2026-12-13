@@ -11,7 +11,7 @@
 | 阅读语言定义，确认规则的权威与覆盖范围 | [规范入口](spec/README.md) |
 | 查找标准库模块及源码 | [标准库规约](spec/stdlib/README.md) |
 | 让实现运行案例并提交观察 | [符合性套件](spec/conformance/README.md)与[接入协议](spec/conformance/protocol.md) |
-| 复查标准库证明和演算模型 | [Agda 证明与验证边界](proofs/README.md) |
+| 复查核心演算的一致性证明 | [Agda 证明与验证边界](proofs/README.md) |
 | 修改规范、维护案例或验证工具 | [贡献指南](CONTRIBUTING.md) |
 
 ## 查阅标准库

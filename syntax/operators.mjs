@@ -1,18 +1,13 @@
 // S-operator, between lexical grouping and ordinary application checking.
 // The caller interns definitionally equal types and supplies checked subtype
 // judgments. Neither candidate bodies nor argument expressions run here.
-export function operatorTargets(declaration) {
-  const target = declaration.c.at(-1);
-  return target.n === "OperatorOverload"
-    ? target.c.slice(1).map((candidate) => candidate.c[0])
-    : [target];
-}
-
 function checkDeclaration(declaration, facts) {
   const arity = declaration.c[0] === "prefix" ? 1 : 2;
-  const overloaded = declaration.c.at(-1).n === "OperatorOverload";
+  const target = declaration.c.at(-1);
+  const overloaded = target.n === "OperatorOverload";
+  const expressions = overloaded ? target.c.slice(1).map((candidate) => candidate.c[0]) : [target];
   const candidates = [];
-  for (const expression of operatorTargets(declaration)) {
+  for (const expression of expressions) {
     const signature = facts.get(expression)?.inputs;
     if (!Array.isArray(signature) || signature.length !== arity)
       throw new TypeError(`operator requires a callable with ${arity} explicit inputs`);

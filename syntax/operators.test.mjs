@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createParser } from "./cst.mjs";
-import { checkOperators, operatorTargets } from "./operators.mjs";
+import { checkOperators } from "./operators.mjs";
 
 const read = (path) => readFileSync(new URL("../spec/" + path, import.meta.url), "utf8");
 const parser = createParser(read("grammar/spore.ohm"));
@@ -15,6 +15,11 @@ function bind(source) {
   return bindings;
 }
 
+function targets(declaration) {
+  const target = declaration.c.at(-1);
+  return target.n === "OperatorOverload" ? target.c.slice(1).map((node) => node.c[0]) : [target];
+}
+
 function name(expr) {
   return expr.n === "StructuralTrailer_member"
     ? expr.c.map((part) => part.t ?? part).join("")
@@ -24,8 +29,7 @@ function name(expr) {
 function signatures(bindings, inputs) {
   const facts = new Map();
   for (const declaration of bindings.declarations)
-    for (const target of operatorTargets(declaration))
-      facts.set(target, { inputs: inputs[name(target)] });
+    for (const target of targets(declaration)) facts.set(target, { inputs: inputs[name(target)] });
   return facts;
 }
 
@@ -43,7 +47,7 @@ test("builtin registrations select public functions by both inputs, never by the
   const bindings = bind(read("conformance/cases/dynamic/ok/operator-values.sp"));
   const facts = new Map();
   for (const declaration of bindings.declarations) {
-    for (const target of operatorTargets(declaration)) {
+    for (const target of targets(declaration)) {
       // These builtin targets have first-order signatures. Use the actual
       // input annotations as the canonical types for this fixture.
       let params;
@@ -79,7 +83,7 @@ test("builtin registrations select public functions by both inputs, never by the
     assert.equal(name(lower(equal).callee), type + ".same");
   }
   for (const [node, declaration] of bindings.uses) {
-    for (const target of operatorTargets(declaration)) {
+    for (const target of targets(declaration)) {
       annotate(facts, node, facts.get(target).inputs);
       const call = lower(node);
       assert.equal(call.callee, target);
@@ -121,7 +125,7 @@ test("a forward use shares the grouped declaration and a shadow replaces the who
   assert.equal(outer.c.at(-1).c.at(-1), body);
   assert.equal(first.c[0].t, "a");
   assert.equal(right.c[2].n, "Infix");
-  assert.deepEqual(operatorTargets(inner).map(name), ["only"]);
+  assert.deepEqual(targets(inner).map(name), ["only"]);
   const separate = bind("static x = 1 + 2;");
   assert.notEqual([...separate.uses.values()][0], bindings.uses.get(body));
 });
@@ -183,7 +187,7 @@ test("direct calls accept contextual arguments and fixed relations bypass overlo
 test("only the chosen callee and the original ordered requests reach application", () => {
   const bindings = bind(read("conformance/cases/dynamic/ok/operator-evaluation.sp"));
   const [node, declaration] = [...bindings.uses].find(([use]) => use.c[1].t === "++");
-  const [choose, alternative] = operatorTargets(declaration);
+  const [choose, alternative] = targets(declaration);
   const facts = signatures(bindings, {
     "Int.add": ["Int", "Int"],
     "Nat.plus": ["Nat", "Nat"],

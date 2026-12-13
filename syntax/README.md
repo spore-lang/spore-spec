@@ -42,7 +42,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 ## 整数分类
 
-[整数消去](integers.mjs)实现 [S-integer-model](../spec/semantics.md#s-integer-model) 的两个引入和一次分类。调用方先核验原语身份和类型。`ofNat(n)` 与 `negSucc(n)` 对闭自然数返回紧凑的 BigInt，对开放项保留已知符号。`intInductor(C, p, q, x)` 只调用选中的分支，对中性 x 保留动机、分支与主语。[归约器测试](integers.test.mjs)覆盖分支选择、中性项和大整数往返。加法与比较由 [Agda](../proofs/README.md) 直接核验 [builtin.sp](../spec/stdlib/builtin.sp) 对应的源码定义。
+[整数消去](integers.mjs)实现 [S-integer-model](../spec/semantics.md#s-integer-model) 的两个引入和一次分类。调用方先核验原语身份和类型。`ofNat(n)` 与 `negSucc(n)` 对闭自然数返回紧凑的 BigInt，对开放项保留已知符号。`intInductor(C, p, q, x)` 只调用选中的分支，对中性 x 保留动机、分支与主语。[归约器测试](integers.test.mjs)覆盖分支选择、中性项和大整数往返。加法与比较的源码方程见 [builtin.sp](../spec/stdlib/builtin.sp)。
 
 ## 整数除法与取余
 

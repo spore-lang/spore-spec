@@ -1,27 +1,34 @@
-# Spore 规范证明
+# Spore 纯核心的一致性
 
-在仓库根目录执行 `mise run test:proofs`。任务使用 [mise 指定的 Agda](../mise.toml) 和内置模块，启用 `--safe --without-K --no-libraries --warning=error`。`mise run test` 与 CI 都包含这一步。无需检出 Spore Lab。
+[一致性定理](Consistency.agda)排除空上下文中空类型的闭项。证明相对于 Agda 的类型论成立。它无须假设模型存在、正规化、函数外延性或路径规则。
 
-## 从源码到证明
+```agda
+consistency : Tm ε Empty → ⊥
+consistency t = refute t tt
+```
 
-[检查入口](../syntax/proofs/check.mjs)用当前文法解析标准库和选定的静态案例。[转换器](../syntax/proofs/project.mjs)从解析树生成 Agda 声明，同时转换参数、结果类型和定义体。原语的源码签名须与模型中的操作匹配。每次检查都在新目录中进行。失败时可以在诊断指向的 `.artifacts/proofs-*/` 中查阅生成项。名字 `s-Int·add` 对应 `Int.add`，`s-id-to-path` 对应 `id_to_path`。
+`Empty` 是 Spore 核心里的类型，`⊥` 是模型中没有构造子的 Agda 数据类型。任给一个合法推导，健全性证明都把它解释成相应类型的元素。空上下文有环境 `tt`，所以一个闭的 `Empty` 项将产生 `⊥` 的元素。若上下文已经假设了 `Empty`，就无法提供这样的环境。
 
-例如把 [负整数相加](../spec/stdlib/builtin.sp)中的 `Int.next(Nat.plus(a, b))` 改成 `Nat.plus(a, b)`，加法仍有正确的函数类型，但 [addition](IntegerLaws.agda) 在两个负数的分支失败。它将整数解释为正部减负部，移项后用自然数加法核对等式。
+## 检查
 
-| 规范义务 | 实际检查 |
-| --- | --- |
-| [同一类型](../spec/semantics.md#s-id) | [基础案例](../spec/conformance/cases/static/accept/builtin-mltt.sp)检查开放动机和基例上的定义计算、运输、依赖对重建等。[相等定律](IdentityLaws.agda)还证明两次反向与恒等函数的合同性 |
-| [路径](../spec/semantics.md#s-path) | 核验 [builtin](../spec/stdlib/builtin.sp) 中的[两个逐点往返](../spec/conformance/cases/static/accept/identity-path-bridges.sp)、[函数外延性的定义展开](../spec/conformance/cases/static/accept/funext-unfolds.sp)与[运输和归纳的反身见证](../spec/conformance/cases/static/accept/path-isset.sp) |
-| [整数分类](../spec/semantics.md#s-integer-model) | [整数定律](IntegerLaws.agda)证明两种引入不相交、[重建](../spec/conformance/cases/static/accept/integer-computation.sp)、任意整数的取负、加法和四种比较。检查三个后继引理与使用 [os.Byte](../spec/stdlib/os.sp) 的[显式自增证明](../spec/conformance/cases/static/accept/byte-successor-explicit.sp) |
-| [宇宙](../spec/semantics.md#s-universe) | [分层类型码](Universes.agda)给出逐层解码、Π、Σ、W、同一类型与跨层消去的构造 |
-| [结构维度](../spec/dimensions.md) | [面公式](CartesianFaces.agda)上证明投影与外部代入交换，并给出分别代入两端再取交的反例 |
+在仓库根目录运行 `mise run test:proofs`，也可以使用 Agda 2.9.0 直接检查。
 
-反例直接来自[静态拒绝案例](../spec/conformance/cases/static/reject/)。只有 Agda 在对应定义体报告预期的项不相等、类型不相等或[参数显隐错误](../spec/conformance/cases/static/reject/id-refl-endpoint-implicit.sp)才通过。解析失败、未支持的语法、未解洞和缺少依赖都会使任务失败。
+```sh
+agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
+```
 
-## 前提与边界
+[入口](Everything.agda)一次检查全部模块。只复核一致性定理时可将最后一个参数换为 `proofs/Consistency.agda`。两种方式都只读 Agda 文件，使用内置模块，无需安装语法包、运行 Spore 编译器或检出 Lab。
 
-- [基础模型](Core.agda)解释统一的 `builtin.Id`。整数和同一类型的定律独立于路径规则。`builtin.funext` 由源码推导，检查它的定义体和展开等式时只增加 `Paths` 参数。
-- 整数片段按 `Int` 操作数调用[运算符选择器](../syntax/operators.mjs)，用源码声明的参数类型选出实际目标，再由 Agda 检查应用。这里不推断一般表达式的类型。
-- `Paths` 列出了常值路径、逐点应用与抽象、运输、归纳及计算见证。维度抽象只转换源码用到的三种形式。运输与归纳的反身计算需要路径见证。完整 Cartesian-Minimal 模型与 Kan 规则仍待构造。
-- 转换器、[基础数据与消去器](Numbers.agda)及其与 Spore 的对应关系是受信任的部分。自然数、列表等使用模型的消去器。字节按依赖对解释，字面量的单位见证须通过范围检查。这里未验证通用证据搜索、求值顺序或运行时表示。
-- 这些证明覆盖指定模型和源码片段。完整演算的一致性、编译器及独立内核的正确性仍属[证明目标](../spec/proof-goals.md)。证明任务不录入实现观察，也不改变规则状态。
+## 定理覆盖的规则
+
+- [语法与推导](Syntax.agda)同时定义上下文、类型、项、显式代入、类型转换与项的计算等式。`Tm Γ A` 的构造子就是赋型规则，错误的上下文或结果类型无法构造。变量使用最近的绑定和弱化，`lift` 在绑定下提升代入。
+- [模型与健全性](Model.agda)按推导递归解释每条规则。`sound` 解释项，`conversion` 证明可转换的类型在模型中相等，`computation` 证明计算等式两侧的解释相等。转换所用的证据来自语法规则。
+- [宇宙](../spec/semantics.md#s-universe)以 Agda 的层级参数表示。`U i` 位于后继层，依赖函数和依赖对取两层的上确界。`code` 和 `El` 显式区分类型和宇宙中的项。没有隐式累积或固定的层数上限。
+- 片段包含依赖函数、依赖对、空类型、单位类型、自然数及[同一类型](../spec/semantics.md#s-id)。归纳动机可返回其他层的类型。`id-induction` 的动机同时绑定终点与证据，反身计算允许开放的动机和基例。没有从同一证明反射出定义相等的规则。
+- [推导示例](Examples.agda)给出多态恒等函数、携带类型的依赖对、自然数归纳和同一证明上的运输。[一致性模块](Consistency.agda)还排除了零与一相等、空类型与单位类型相等的闭证明。
+
+## 验证边界
+
+定理量化上述构造子生成的推导。它不包含任意公设、全局定义、一般归纳声明、完整的定义相等、子类型、作用和立方扩展，也未证明类型检查算法完备、强正规化或编译器正确。独立的[结构维度引理](CartesianFaces.agda)研究面公式的投影与代入，未参与一致性证明。`Path` 与 Kan 结构仍属于[待证明目标](../spec/proof-goals.md)。
+
+源码文法、标准库公开接口、JavaScript 归约和[符合性案例](../spec/conformance/README.md)分别由各自的检查处理。这里没有把 `.sp` 源码转换为 Agda，也不对标准库证明体或符合性案例给出类型检查结论。

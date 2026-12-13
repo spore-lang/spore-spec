@@ -162,6 +162,46 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
   }
 });
 
+test("builtin preserves public identity and path parameters and supplies a definition of funext", () => {
+  const builtin = shape(
+    readFileSync(new URL("../spec/stdlib/builtin.sp", import.meta.url), "utf8"),
+  );
+  function check(name, implicit, explicit = [], scope = builtin) {
+    const decl = scope.c
+      .filter((item) => item.n === "VisibleDecl")
+      .map((item) => item.c[1])
+      .find((d) =>
+        d.c.some(
+          (n) => ["TypeBinder", "NameBinder"].includes(n.n) && identifiers(n.c).includes(name),
+        ),
+      );
+    assert.ok(decl, name);
+    const parts = nodes(decl);
+    const generics = parts.find((n) => ["GenericParams", "TypeGenericParams"].includes(n.n));
+    assert.deepEqual(
+      generics.c.map((p) => p.c[0].t),
+      implicit,
+      name,
+    );
+    if (decl.n === "TypeDecl") return decl.c.at(-1);
+    const parameters = parts.find((n) => n.n === "TypedParams");
+    assert.deepEqual(
+      parameters.c.map((p) => p.c[0].c[0].t),
+      explicit,
+      name,
+    );
+    return decl.c.at(-1);
+  }
+  for (const name of ["Id", "Path"]) {
+    const family = check(name, ["T", "x", "y"]);
+    check("refl", ["A"], ["a"], family);
+  }
+  for (const op of ["transport", "path_transport"]) check(op, ["A", "a", "b"], ["F", "p", "value"]);
+  for (const op of ["function_path_from_pointwise", "funext"])
+    assert.equal(check(op, ["A", "B", "f", "g"], ["pointwise"]).n, "FnTail_block");
+  check("path_squash", ["A", "a", "b"], ["unique", "p", "q"]);
+});
+
 test("explicit holes remain distinct from blocks, names and inference holes", () => {
   const source = "fn choose(x: A) -> @{} { @{}(x, @{}, @{}, @{}, _) }";
   const tree = nodes(shape(source));
