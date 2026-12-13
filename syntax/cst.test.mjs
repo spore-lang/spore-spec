@@ -136,15 +136,15 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
     const names = new Set(identifiers(tokens));
     for (const old of ["Prop", "Eq", "to_eq", "IsProp", "IsSet"]) assert.ok(!names.has(old), old);
 
-    // docs.toml already requires the public top-level names. Check the members here.
+    // docs.toml covers top-level names. Derived operations must also have bodies.
     const members = new Map(api.map((d) => [d.name, d]));
+    const defined = (name) => assert.ok(members.get(name)?.definition, name);
     for (const type of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
       assert.equal(members.get(type)?.kind, "type", type);
-      assert.ok(members.get(type + ".inductor")?.definition, type);
+      defined(type + ".inductor");
     }
     for (const type of ["Int", "Nat"]) {
-      for (const op of ["multiply", "same", "le", "lt", "ge", "gt"])
-        assert.ok(members.has(type + "." + op), type + "." + op);
+      for (const op of ["multiply", "same", "le", "lt", "ge", "gt"]) defined(type + "." + op);
     }
     for (const name of [
       "Nat.plus",
@@ -156,13 +156,26 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
       "Int.add_one_le_of_lt",
       "Int.is_nonzero",
       "Int.NonZero",
+      "transport",
+      "symm",
+      "compose",
+      "congr_arg",
+      "squash",
       "Path.refl",
+      "path_symm",
+      "path_compose",
+      "path_congr_arg",
+      "path_squash",
+      "id_to_path",
+      "path_to_id",
+      "function_path_from_pointwise",
+      "funext",
     ])
-      assert.ok(members.has(name), name);
+      defined(name);
   }
 });
 
-test("builtin preserves public identity and path parameters and supplies a definition of funext", () => {
+test("builtin keeps identity and path signatures distinct", () => {
   const builtin = shape(
     readFileSync(new URL("../spec/stdlib/builtin.sp", import.meta.url), "utf8"),
   );
@@ -190,15 +203,21 @@ test("builtin preserves public identity and path parameters and supplies a defin
       explicit,
       name,
     );
-    return decl.c.at(-1);
+    return { inputs: parameters.c, result: parts.find((n) => n.n === "ResultAnnotation") };
   }
-  for (const name of ["Id", "Path"]) {
+  for (const [name, op] of [
+    ["Id", "transport"],
+    ["Path", "path_transport"],
+  ]) {
     const family = check(name, ["T", "x", "y"]);
-    check("refl", ["A"], ["a"], family);
+    const refl = check("refl", ["A"], ["a"], family);
+    assert.deepEqual(identifiers(nodes(refl.result)), [name, "A", "a", "a"]);
+    const transport = check(op, ["A", "a", "b"], ["F", "p", "value"]);
+    assert.deepEqual(identifiers(nodes(transport.inputs[1])), ["p", name, "A", "a", "b"]);
+    assert.deepEqual(identifiers(nodes(transport.result)), ["F", "b"]);
   }
-  for (const op of ["transport", "path_transport"]) check(op, ["A", "a", "b"], ["F", "p", "value"]);
   for (const op of ["function_path_from_pointwise", "funext"])
-    assert.equal(check(op, ["A", "B", "f", "g"], ["pointwise"]).n, "FnTail_block");
+    check(op, ["A", "B", "f", "g"], ["pointwise"]);
   check("path_squash", ["A", "a", "b"], ["unique", "p", "q"]);
 });
 
