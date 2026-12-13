@@ -110,6 +110,7 @@ static example = """"
 | `static x: T = e;` | 容器侧绑定 |
 | `fn f(x: A) -> B;` | 待补定义的 `static` 函数绑定 |
 | `fn f(x: A) -> B { b }` | 用块体定义函数 |
+| `overload sum { Int.add; Nat.plus; }` | 声明[具名重载集](#g-overload) |
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
 | `property x: T = e;` | 直接引用实例成员的固定派生定义 |
@@ -142,7 +143,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 `type T = expression;` 已移除。类型值与其他值使用同一绑定语法：局部名字写 `let T = expression;`，容器侧名字写 `static T = expression;`。
 
-`type`、`module`、`static` 与其函数语法糖 `fn` 建立容器侧绑定，可递归嵌套。所有可标注可见性的声明默认私有，公开使用 `pub` 或 `pub(package.internal)`；`let` 只建立词法绑定，不接受 `pub`，不参与外部成员查找。可见性、定义完整性和继承默认值的合法性是静态义务。
+`type`、`module`、`static`、`fn` 和 `overload` 建立容器侧绑定，可递归嵌套。所有可标注可见性的声明默认私有，公开使用 `pub` 或 `pub(package.internal)`；`let` 只建立词法绑定，不接受 `pub`，不参与外部成员查找。可见性、定义完整性和继承默认值的合法性是静态义务。
 
 直接实例字段声明统一使用 `field ValueBinder: Expr`，注解必需；类型和分支中都采用这一形式。裸 `name: T;` 不引入字段或新名字，而是对已有项的归属检查。函数参数、泛型参数、模式字段和构造体里的 `name: value` 不加 `field`；`data` 仍是普通名字。
 
@@ -285,6 +286,18 @@ static pending: @{} = @{};
 
 `a+-b` 是 `a`、`+-`、`b`；`a + -b` 是中缀 `+` 和前缀 `-`。`a=-1` 中的 `=-` 不是定义等号与负号，定义应写 `static a = -1;`。空白分隔 token，不决定同一 token 的角色。层级结束符 `>` 单独作为分隔符：`F@<u>>x` 仍等同于 `F@<u> > x`。
 
+### G-overload
+
+`overload name { e1; e2; }` 在模块、类型、分支或表达式块中声明具名重载集。名字是单个标识符，不带层级、参数、类型注解或限定路径。允许通常的可见性修饰。花括号内至少有一个候选表达式，每项以分号结束。右花括号结束声明。
+
+```spore
+pub overload sum { Int.add; Nat.plus; }
+infixl:60 "+" = sum;
+static n = sum(1, 2);
+```
+
+[调用](#g-postfix)沿用普通后缀语法，`(sum)(1, 2)` 与 `sum(1, 2)` 等价。候选表达式可写 `keep[Int]`。集合名的使用位置由 [S-overload](semantics.md#s-overload) 检查。`overload` 只在声明头和匿名候选集开头是上下文关键字，`static overload = 1;` 仍合法。
+
 ### G-precedence
 
 期待操作数时符号是前缀，读到操作数后是中缀；没有符号后缀。`a ++ ++ b` 是中缀 `++` 后接前缀 `++`，两种角色分别登记。原始 `OperatorChain`、`PrefixOperand` 仅保存角色，不预设所有前缀都比中缀强。
@@ -299,7 +312,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 登记由结合方式、冒号、十进制自然数优先级、带引号的符号、`=`、目标和分号组成。`prefix` 指定前缀。中缀的 `infixl`、`infixr`、`infix` 分别指定左结合、右结合、非结合。优先级越大结合越紧。前缀先于同级中缀结合。
 
-目标可以是一个表达式，如 `infixl:60 "<+>" = (x: Int, y: Int) => f(x, y);`。`=>` 在这里引入 lambda 体，不能代替登记的 `=`。目标也可以写成 `overload { f; g; }`，花括号中至少有一个表达式，每项都以分号结束。只有在登记等号后紧接 `overload {` 时才识别这个上下文关键字。其他位置仍可使用名字 `overload`。候选集合不能作为值或独立声明。
+目标可以是一个表达式，如 `infixl:60 "<+>" = (x: Int, y: Int) => f(x, y);`。`=>` 在这里引入 lambda 体，不能代替登记的 `=`。也可以引用[具名重载集](#g-overload)，或在等号后紧接 `overload { f; g; }` 写出匿名集合。匿名形式只用于运算符目标，沿用相同的非空候选列表，登记仍以分号结束。
 
 模块、类型、分支和表达式块各有词法作用域。相同拼写可以各登记一次前缀和中缀。相同角色的第二次登记一律冲突。内层可以整条遮蔽继承的登记，退出作用域即恢复。登记覆盖整个当前作用域，包括声明前的用例，不进入兄弟或外层作用域。先按这张表确定分组，再按 [S-operator](semantics.md#s-operator) 检查目标和操作数。
 

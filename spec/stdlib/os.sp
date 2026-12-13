@@ -175,3 +175,11 @@ pub type Directory {
         })
     }
 }
+
+fn open_text(text: Str) -[FileRead]-> Result[Directory] {
+    Directory.open(Path.from_text(text))
+}
+
+## Opens a directory given a byte path or a string. Only the string is encoded as UTF-8.
+@doc.example("overload-directory")
+pub overload open_dir { Directory.open; open_text; }

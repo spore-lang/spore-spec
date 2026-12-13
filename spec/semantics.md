@@ -68,7 +68,7 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-principal-type
 
-在固定的上下文、参数及层级实例下，完成展开的项有唯一的主类型，按定义相等比较。名字使用声明或推断得到的类型。对仍需期望类型的源码（如空列表或未标参的 lambda），这条规则不保证可以脱离上下文推断类型。
+在固定的上下文、参数及层级实例下，完成展开的项有唯一的主类型，按定义相等比较。值名字使用声明或推断得到的类型。[重载集](#s-overload)只参与静态选择，选定并展开的应用按本规则取得主类型。对仍需期望类型的源码（如空列表或未标参的 lambda），这条规则不保证可以脱离上下文推断类型。
 
 检查同一项的其他判断时，可以使用定义相等。若需已核验的子类型转换或[默认解释](#s-interpretation)，展开结果显式包含对应的转换或函数应用，原项保留自己的主类型。独立断言、成员同名、字段形状和声明顺序都不能给它增加一份无关的主类型。
 
@@ -84,23 +84,38 @@ fn no_arguments() -> List[Str] { [] }
 
 普通数学函数 `A -> B` 对每个合法输入都必须纯、终止并返回 B 的值。具名函数、lambda、函数 field 和绑定接收者的方法都遵守同一约定，包括它们调用的回调。递归须有良基依据。无法保证终止的调用必须在函数契约中标注 `Diverge`，不能隐式当作普通箭头使用，也不能进入类型、证明或定义归约。所有箭头都须满足 [S-safety](#s-safety)。
 
-应用 `f(a1, ..., an)` 先取得 f 的函数类型，再检查参数组、实参个数和依赖类型。若 f 本身不可调用，按 [S-interpretation](#s-interpretation) 检查被调用位置。将 `Int`、`Bool` 或 `Str` 当作函数调用属于类型错误。
+被调用者是[具名重载集](#s-overload)时，先选定唯一目标。普通应用 `f(a1, ..., an)` 先取得 f 的函数类型，再检查参数组、实参个数和依赖类型。若 f 本身不可调用，按 [S-interpretation](#s-interpretation) 检查被调用位置。将 `Int`、`Bool` 或 `Str` 当作函数调用属于类型错误。
+
+#### S-overload
+
+[G-overload](syntax.md#g-overload) 声明一个封闭的候选集合。只收集显式列出的表达式，按声明处的词法环境解析并保留声明身份。名字在整个所在作用域可见。前置引用仍须满足局部变量的作用域和初始化要求。普通 `fn` 各自绑定一个函数值，同名定义不能自动组成候选集。
+
+具名集合按 [S-container-scope](#s-container-scope) 和 [S-visibility](#s-visibility) 查找。限定访问、[导入与再导出](conformance/cases/static/accept/overload-directory.sp)保留原集合和候选身份，公开集合不单独导出候选名字。禁止同域追加或合并，包括[导入冲突](conformance/cases/static/reject/overload-import-conflict.sp)。内层绑定[整体遮蔽](conformance/cases/dynamic/ok/overload-shadow.sp)外层名字，[匹配失败](conformance/cases/static/reject/overload-closed-shadow.sp)也不回到外层。变更公开集合可能改变调用的选择或引入歧义。
+
+集合名仅可直接接显式实参组，或作为[运算符登记](#s-operator)的完整目标。分组括号透明。集合本身没有函数值、主类型、层级或隐式参数，不能[赋给带注解的绑定](conformance/cases/static/reject/overload-expected-function.sp)、[传作回调](conformance/cases/static/reject/overload-as-callback.sp)、用作 `as fn` 的定义或直接[嵌套为候选](conformance/cases/static/reject/overload-nested.sp)。可用 `text => open_dir(text)` 包装调用，也可直接传入具体函数。
+
+即使没有使用点，也须在声明处检查每个候选可调用，并确定一组有序的显式输入类型。允许引用外层参数或[显式实例化](conformance/cases/static/accept/overload-explicit.sp)，如 `keep[A]`。若仍需本次调用才能[推断输入](conformance/cases/static/reject/overload-unfixed.sp)，或组内[后项输入依赖前项实参](conformance/cases/static/reject/overload-dependent-input.sp)，拒绝登记。[结果依赖实参](conformance/cases/static/accept/overload-dependent-result.sp)合法。按定义相等比较，含[透明别名](conformance/cases/static/reject/overload-alias-duplicate.sp)在内的相同输入组不得重复。返回类型、作用、擦除标记和源码顺序均不能区分这些项。
+
+选取依赖外层参数的成员时，先按 [S-associated-function](#s-associated-function) 确定容器实参并代入，再检查输入组唯一性。例如候选输入分别为 `A` 和 `Int` 时，[`Box[Str].classify`](conformance/cases/dynamic/ok/overload-container.sp) 可用，[`Box[Int].classify`](conformance/cases/static/reject/overload-container-collision.sp) 因输入重合而拒绝。
+
+具名调用和匿名运算符候选共用以下选择规则。
+
+1. 先保留显式实参数量相同的项。[`calc()`、`calc(())`、`calc((7, 3))`、`calc(7, 3)`](conformance/cases/dynamic/ok/overload-arity.sp) 分别提供零、一、一、两个实参。元组不拆包。
+2. 独立取得每个实参的[静态主类型](#s-principal-type)，保留分支、精化和参数身份。类型不确定时须补注解或直接调用具体函数，不能从候选签名或[期望结果](conformance/cases/static/reject/overload-no-result-search.sp)反推。
+3. 若有各位置都定义相等的输入组，立即选定。否则只保留各位置都定义相等或有已核验 `<:` 上行转换的项，此时须恰有一项。[没有匹配](conformance/cases/static/reject/overload-unbounded.sp)或[多个可行项](conformance/cases/static/reject/overload-ambiguous.sp)均为静态错误。不比较转换次数或路径长短。
+4. 选择不求值，不搜索同名成员、`as type`、`as fn`、`from`、精化构造或证明，也不以期望类型、作用和源码顺序消歧。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、证据、作用和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。
+
+只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 不能接受 [`divide(6, 2)`](conformance/cases/static/reject/overload-no-refinement.sp)，因为 `2` 的主类型是 `Int`。直接调用 `Int.divide(6, 2)` 时，已知形参类型允许按 [S-refinement-intro](#s-refinement-intro) 检查非零证据。
+
+在[泛型正文](conformance/cases/dynamic/ok/overload-definition-site.sp)中，按定义处的约束完成选择。`T <: Int` 只支持将 `T` 上行到 `Int`。此后即使代入 `Int.NonZero`，也只代入已选定的应用，不重新选择。展开结果参与普通的依赖、[终止性](#s-termination)、[作用](#s-effects)、[擦除](#s-erasure)、定义相等和[动态求值](#d-app)检查。内核无需候选集合或运行时派发。
 
 #### S-operator
 
-按 [G-precedence](syntax.md#g-precedence) 为每个普通运算符的出现点找到唯一登记并完成分组。`prefix` 需要一个显式输入，中缀需要两个。目标表达式中的名字、成员和运算符在登记处解析，保留其声明身份。使用处的同名绑定不能捕获目标。不得用前置登记绕过局部变量的作用域和初始化要求。即使没有使用点，每个目标也须可调用并满足对应元数。登记本身不求值。固定关系 `<:`、`~=`、`~~` 按各自的规则解释。
+按 [G-precedence](syntax.md#g-precedence) 为每个普通运算符的出现点找到唯一登记并完成分组。目标中的名字、成员和运算符在登记处解析。使用处的同名绑定不能捕获目标。前置登记仍须满足作用域和初始化要求。登记本身不求值。固定关系 `<:`、`~=`、`~~` 按各自的规则解释。
 
-单个目标 f 把 `-x` 或 `x + y` 直接展开为 `f(x)` 或 `f(x, y)`，此处的符号仅作示例。f 可以是函数名、结构字段、lambda 或其他可调用的表达式。按 [S-app](#s-app) 检查一次普通应用，包括隐式参数推断、上下文检查与[精化构造](#s-refinement-intro)。例如 `6 / 2` 直接调用 `Int.divide`，已确定的第二个形参类型要求提供非零证据。
+`prefix` 需要一个显式输入，中缀需要两个。即使没有使用点也须核验元数。目标为具名或匿名重载集时，[所有候选](conformance/cases/static/reject/overload-mixed-operator.sp)均须满足对应元数。对已经分组的操作数按 [S-overload](#s-overload) 选择，再展开为普通调用。例如 [`mul(v, k)` 与 `v * k`](conformance/cases/dynamic/ok/overload-operators.sp) 选中同一个缩放函数。调换输入顺序或给出两个向量可以选中不同的函数。
 
-`overload` 登记只在显式列出的候选中选择。每项在登记处必须能确定有序的显式输入类型组。组内可以引用外层参数。[泛型函数](conformance/cases/static/accept/operator-explicit-candidate.sp)可以在目标上先补传参数。仍须借助本次操作数、结果类型或证据才能确定输入组的[候选](conformance/cases/static/reject/operator-unresolved-candidate.sp)不合法。按定义相等去除透明别名后，[相同输入组](conformance/cases/static/reject/operator-same-inputs.sp)重复即拒绝，返回类型、作用和源码顺序均不能区分这两项。
-
-1. 对已经分组的操作数各自取得[静态主类型](#s-principal-type)，保留分支、精化和参数的身份。缺少确定类型时要求显式注解或直接调用具名函数。结果的期望类型不向候选选择传播。
-2. 找到各位置都定义相等的输入组即选定。仅在没有直接匹配时，保留每个位置都定义相等或有已核验 `<:` 上行转换的候选。此时必须恰有一项。[没有匹配](conformance/cases/static/reject/operator-no-match.sp)或[多个可行项](conformance/cases/static/reject/operator-ambiguous.sp)均为静态错误。不比较转换次数和路径长短。
-3. 选择过程中不执行表达式，不查找操作数的同名成员，不尝试 `as type`、`as fn`、`from` 构造或证明搜索。选定后才按 [S-app](#s-app) 对该目标及按源码顺序排列的实参检查普通调用。检查结果、证据、擦除或作用失败即拒绝，[不回退](conformance/cases/static/reject/operator-no-fallback.sp)到其他候选。
-
-例如 `one: Nat` 时 `one + one` 选择 `Nat.plus`，`1 + 1` 选择 `Int.add`。`Nat.Succ` 可向上转换为 `Nat`，`Int.NonZero` 可投影到 `Int`。反过来，即使常量 `2` 可证非零，[候选筛选](conformance/cases/static/reject/operator-no-evidence-search.sp)也不能把它的主类型从 `Int` 改为 `Int.NonZero`。[异构乘法](conformance/cases/dynamic/ok/operator-ordered-inputs.sp)按左右输入的顺序区分缩放和内积。
-
-登记引入的调用参与普通的依赖、[终止性](#s-termination)、[作用](#s-effects)和[擦除](#s-erasure)检查，定义相等与[动态求值](#d-app)均使用展开后的应用。登记不能绕过递归调用的终止性检查。内核无需候选集合或运行时派发。
+单个可调用表达式 `f` 把 `-x` 或 `x + y` 直接展开为 `f(x)` 或 `f(x, y)`，此处符号仅作示例。`f` 可以是函数名、结构字段、lambda 或其他可调用的表达式。直接按 [S-app](#s-app) 检查，包括隐式参数推断、上下文检查与精化构造。例如 `6 / 2` 直接调用 `Int.divide`。
 
 #### S-safety
 
@@ -236,11 +251,11 @@ fn no_arguments() -> List[Str] { [] }
 
 同一类型的 `field`、`property` 和 `method` 共用实例名字域。同一正文不能用多个声明定义同一实例名字，即使一个是 field、另一个恰好能实现它。只有继承来的独立 field 可以按 [S-member-specialization](#s-member-specialization) 特化。
 
-容器侧绑定与实例 field 分别查找。派生成员展开为带接收者的关联函数，在定义它的类型上保留该关联名字，不能再声明同名 `static` 或 `fn`。这个展开不自动提供可从源码选择的 `T.member`。`type`、`module`、`static` 和 `fn` 都不计作实例 field。
+容器侧绑定与实例 field 分别查找。派生成员展开为带接收者的关联函数，在定义它的类型上保留该关联名字，不能再声明同名 `static`、`fn` 或 `overload`。这个展开不自动提供可从源码选择的 `T.member`。`type`、`module`、`static`、`fn` 和 `overload` 都不计作实例 field。
 
 #### S-receiver-scope
 
-类型或分支在自己的声明中保留其名字。实例成员（含继承成员）、参数和局部绑定均不得遮蔽该名。当前容器侧的值和函数必须用类型项限定，如 `Mapper.op`。同名的 `field op` 和 `static op` 分属两个名字域，分别用 `op` 和 `Mapper.op` 读取。
+类型或分支在自己的声明中保留其名字。实例成员（含继承成员）、参数和局部绑定均不得遮蔽该名。当前容器侧的值、函数和具名重载集必须用类型项限定，如 `Mapper.op`。同名的 `field op` 和 `static op` 分属两个名字域，分别用 `op` 和 `Mapper.op` 读取。
 
 在字段类型、派生成员、`as type` 和 `as fn` 中，裸名先查声明内部的词法绑定，再查当前实例视图，最后查外层的参数和词法绑定。类型侧成员不参与这个查找。所有表达式和注解都按绑定身份解析，局部 lambda、模式及 `let` 保持词法作用域。不根据期望类型或后续选择器重新选取名字。字段类型仍受依赖规则限制，字段默认值、默认模式的构造头、类型侧 `static` 和 `fn` 不能隐式访问实例。
 
@@ -370,11 +385,11 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 
 #### S-static-unique
 
-容器侧的 `type`、`module`、`static` 和 `fn` 共享名字域，禁止同域的重复定义；待补声明与其唯一兼容定义是同一个绑定。它们与 `S-field-unique` 的实例域分别查找。
+容器侧的 `type`、`module`、`static`、`fn` 和 `overload` 共享名字域，禁止同域的重复定义。待补声明与其唯一兼容定义是同一个绑定。[同名函数与重载集](conformance/cases/static/reject/overload-fn-conflict.sp)冲突。它们与 `S-field-unique` 的实例域分别查找。
 
 #### S-static-no-inheritance
 
-`Child <: Parent` 只建立实例侧的可替代关系，不把 Parent 的容器侧成员加入 Child。`static` 数据、函数值与 `fn` 统一不继承；公设、嵌套类型和模块也不沿子类型关系复制名字。cases 建立的分支注入遵守同一边界，公共实例要求仍按 S-inductive 继承。
+`Child <: Parent` 只建立实例侧的可替代关系，不把 Parent 的容器侧成员加入 Child。`static` 数据、函数值、`fn` 与[具名重载集](conformance/cases/static/reject/overload-not-inherited.sp)统一不继承。公设、嵌套类型和模块也不沿子类型关系复制名字。cases 建立的分支注入遵守同一边界，公共实例要求仍按 S-inductive 继承。
 
 即使 Parent 的成员是 `pub`，缺失的 `Child.member` 也不能回退到 `Parent.member`；Child 的正文同样不能沿父类型关系补找未绑定的裸名字。普通词法作用域查找仍按定义位置进行，不沿子类型关系扩展或重新绑定。
 
@@ -465,13 +480,13 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 [运算符登记](#s-operator)按词法嵌套继承。一般的 `import` 和再导出不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
-模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os.Path;` 使裸名 `Path` 表示文件系统路径。
+模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os.Path;` 使裸名 `Path` 表示文件系统路径。
 
 语法固定展开的目标不受导入或同名绑定影响。`a ~= b` 和 `a ~~ b` 分别指向 `builtin.Id` 和 `builtin.Path`，`(:)` 与 `()` 指向标准库的零元组类型与值，`[]` 指向 `builtin.List`，`A when C` 使用 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`。
 
 模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。模块也可按自身完整路径再导出已声明的公开类型成员，如 `pub import builtin.Id.refl;`。该路径在本模块已收集的声明中解析。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import os;` 绑定模块名 `os`，`pub import builtin.Path;` 将标准库的立方路径类型绑定为局部名字 `Path` 并再导出。[包、库与模块](stdlib/README.md#包库与模块)
 
-`module` 是没有实例成员的容器。`type`、`module`、`static` 和 `fn` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
+`module` 是没有实例成员的容器。`type`、`module`、`static`、`fn` 和 `overload` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
 
 `field`、`property`、`method` 只能直接位于类型或分支，不能直接位于模块或结果块。嵌套容器按自身类别检查，外围类型不会赋予内部模块实例能力，外围函数也不会使内部模块允许 `let`；成员函数体或初值中的结果块则重新允许局部 `let`。
 
@@ -511,7 +526,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-visibility
 
-模块导入项及 `type`、`module`、`static`、`fn`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
+模块导入项及 `type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
@@ -905,7 +920,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-app
 
-lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[运算符展开](#s-operator)遵守相同顺序。候选筛选没有运行时步骤，未选择的目标不求值。[带作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，依次请求 `pick`、`left`、`right`。调用 `Int.subtract(8, 3)` 得到 5，处理臂按恢复的逆序分别追加 3、2、1，结果为 5321。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归。
+lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[重载调用](#s-overload)和[运算符展开](#s-operator)遵守相同顺序。声明和筛选均不求值。每次执行展开后的调用都求值一次选定的目标表达式，未选目标不求值。[带作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，`apply` 与 `++` 都依次请求 `pick`、`left`、`right`。调用 `Int.subtract(8, 3)` 得到 5，处理臂按恢复的逆序分别追加 3、2、1，结果为 5321。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归。
 
 ### D-erasure
 

@@ -24,6 +24,11 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
+id = "G-overload"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
 id = "G-precedence"
 layer = "syntax"
 status = "checked"
@@ -105,6 +110,11 @@ status = "checked"
 
 [[rule]]
 id = "S-app"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-overload"
 layer = "static"
 status = "checked"
 

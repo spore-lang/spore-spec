@@ -1,0 +1,26 @@
+rules = ["S-overload", "S-operator", "S-container-scope", "D-app"]
+
+[[binding]]
+name = "inner"
+type = "Int"
+value = "14"
+
+[[binding]]
+name = "outer"
+type = "Int"
+value = "10"
+
+[[binding]]
+name = "private_name"
+type = "Int"
+value = "4"
+
+[[binding]]
+name = "qualified"
+type = "Int"
+value = "10"
+
+[[binding]]
+name = "notation"
+type = "Int"
+value = "10"

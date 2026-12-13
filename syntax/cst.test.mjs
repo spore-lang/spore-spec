@@ -1171,14 +1171,14 @@ test("unary minus is preloaded, separate from subtraction and locally replaceabl
   assert.equal(value("static x = -1;").n, "Prefix");
 });
 
-test("successful programs must also resolve all operator chains", () => {
+test("successful programs must resolve operator chains and named overload references", () => {
   const parser = createParser(grammar);
   for (const dir of ["static/accept", "dynamic/ok"]) {
     const folder = new URL("../spec/conformance/cases/" + dir + "/", import.meta.url);
     for (const name of readdirSync(folder).filter((file) => file.endsWith(".sp"))) {
       const match = parser.match(readFileSync(new URL(name, folder), "utf8"));
       assert.ok(match.accepted, name);
-      assert.doesNotThrow(() => match.shape(), name);
+      assert.doesNotThrow(() => match.operatorBindings(), name);
     }
   }
 });

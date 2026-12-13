@@ -205,15 +205,41 @@ static total: Int = sum_pair(pair);
 
 ### 同一个符号怎样用于不同类型
 
-`1 + 1` 和 `one + one` 可以写在一起。无后缀的十进制整数属于 `Int`。下面的 `one` 是用构造子写出的 `Nat`。
+[标准库](stdlib/builtin.md#普通运算符)把加法的两个实现列在一个名字下，再把 `+` 指向它。
+
+```spore
+pub overload add { Int.add; Nat.plus; }
+infixl:60 "+" = add;
+```
+
+这两个声明已经随标准库预加载。应用代码可以混用两种写法。
 
 ```spore
 static one: Nat = Nat.Succ { previous: Nat.Zero {} };
-static integer = 1 + 1;
-static natural = one + one;
+static integer = add(1, 1);       # Int.add
+static natural = add(one, one);  # Nat.plus
+static ok = same(integer, 1 + 1);
+static also_ok = same(natural, one + one);
 ```
 
-[标准库](stdlib/builtin.md#普通运算符)中有一条 `infixl:60 "+" = overload { Int.add; Nat.plus; };`。两次应用分别选中 `Int.add` 与 `Nat.plus`。登记显式列出候选，因此函数可以各自取名。`one + 1` 找不到匹配的输入组。要得到整数可以写 `Int.of_nat(one) + 1`。
+无后缀整数属于 `Int`，`one` 属于 `Nat`。`add(one, 1)` 和 `one + 1` 都没有匹配项。要得到整数可以写 `Int.of_nat(one) + 1`。候选函数各自取名，`add`、`multiply` 和 `same` 也只是[普通的库声明](conformance/cases/dynamic/ok/overload-arithmetic.sp)。要让符号跟随自定义的同名集合，还须在当前作用域登记这个符号。
+
+### 怎样把重载调用传给回调
+
+[`os.open_dir`](stdlib/os.md#宿主操作与待补定义) 同时接受路径和字符串。直接传 `open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `open_dir(text)`。
+
+```spore
+import os;
+import os.open_dir;
+
+fn configured(result: os.Result[Str]) -[os.FileRead]-> os.Result[os.Directory] {
+    result.and_then(text => open_dir(text))
+}
+```
+
+若已有 `os.Result[os.Path]`，可以直接把具体函数 `os.Directory.open` 传给 `and_then`。即使写明函数类型，也不能把整个重载集赋给变量。
+
+### 泛型代码怎样指定比较方式
 
 泛型函数可以把比较方式交给调用者。下面的 `Eq` 是示例自己声明的记录。函数体内把 `==` 绑定到传入的字段，退出函数后继续使用标准库登记。
 

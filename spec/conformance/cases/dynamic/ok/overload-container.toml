@@ -1,0 +1,11 @@
+rules = ["S-overload", "S-associated-function", "S-container-scope", "D-app"]
+
+[[binding]]
+name = "text"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "number"
+type = "Int"
+value = "1"

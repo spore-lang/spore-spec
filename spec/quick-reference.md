@@ -31,7 +31,7 @@
 
 标准库 `builtin` 的公开名字默认可用，包括基础类型、`Refined`、`Id`、`Path` 和 `funext`。`refl(a)` 与 `Id.refl(a)` 指向同一声明。使用 `builtin.*` 限定名须显式写 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
-`type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
+`type`、`module`、`static`（包括 `fn`）和 `overload` 属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
 `type T;` 是完整空记录定义；`static x: T;`、`let x: T;`、`fn f(x: A) -> B;` 仍须补齐唯一兼容定义。已有定义不能覆盖，未解洞或缺失证明不自动成为公设。
 
@@ -40,12 +40,16 @@
 | 写法 | 含义 |
 | --- | --- |
 | `prefix:70 "-" = negate;` | 前缀，`-x` 调用 `negate(x)` |
-| `infixl:60 "+" = overload { Int.add; Nat.plus; };` | 左结合，按两个输入的静态类型选择 |
+| `pub overload add { Int.add; Nat.plus; }` | 封闭候选集，`add(x, y)` 按有序输入选择 |
+| `infixl:60 "+" = add;` | 左结合，与 `add(x, y)` 共用候选 |
+| `infixl:60 "+" = overload { Int.add; Nat.plus; };` | 只为该符号登记匿名集合 |
 | `infixr:80 "**" = power;` | 右结合，`a ** b ** c` 读作 `a ** (b ** c)` |
 | `infix:50 "==" = eq.test;` | 非结合，`x == y` 调用传入的比较器 |
 | `infixl:60 "<+>" = (x: Int, y: Int) => f(x, y);` | `=` 登记目标，`=>` 引入 lambda 体 |
 
-预设比较都非结合。连续比较写 `if (x < y, y < z) { true } else { false }`。局部登记遮蔽同一符号同一角色的整条外层登记。[分组](syntax.md#g-precedence)与[候选选择](semantics.md#s-operator)先后进行。
+[具名重载集](syntax.md#g-overload)只可直接调用或作为整个运算符目标。先按元数筛选，优先逐项定义相等，否则要求唯一可上行的候选。预期结果不参与选择。传回调可写 `(x, y) => add(x, y)` 或直接传 `Int.add`。
+
+预设比较都非结合。连续比较写 `if (x < y, y < z) { true } else { false }`。局部登记遮蔽同一符号同一角色的整条外层登记。[分组](syntax.md#g-precedence)与[候选选择](semantics.md#s-overload)先后进行。
 
 ### 作用与终止
 
