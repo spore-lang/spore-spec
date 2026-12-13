@@ -336,7 +336,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 `effect Ask[A: Type] { fn get() -> A; }` 在容器中声明一个或多个操作。每个操作只写签名，外层箭头固定为 `->`，应答本身可以是函数。请求写作 `perform Ask[Int].get()`。操作前必须有作用名。处理表达式为 `handle { e } with { on Ask[Int].get() resume k => k(42), return(let x) => x }`。臂之间用逗号，操作参数和返回臂使用普通模式。`resume k` 可省略，`resume _` 显式放弃续延。两者的行为不同，见 [D-handler](semantics.md#d-handler)。
 
-接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `perform io.Ask@<0>[Int].get()` 和处理臂 `on io.Ask@<0>[Int].get() => 42` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `perform Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: Effects@<e>]` 或 `[E: Effects]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
+接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `perform io.Ask@<0>[Int].get()` 和处理臂 `on io.Ask@<0>[Int].get() => 42` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `perform Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: EffectSet@<e>]` 或 `[E: EffectSet]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
 
 有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`perform`、`handle`、`with`、`return`、`on`、`resume`、`decreases` 均为上下文关键字。
 

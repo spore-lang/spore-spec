@@ -1,1 +1,1 @@
-static Alias = Effects;
+static Alias = EffectSet;

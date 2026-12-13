@@ -1,1 +1,1 @@
-fn bad[erased E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }
+fn bad[erased E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }

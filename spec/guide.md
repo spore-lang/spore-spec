@@ -300,7 +300,7 @@ effect Ask { fn get() -> Int; }
 
 fn read() -[Ask]-> Int { perform Ask.get() }
 
-fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }
+fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }
 
 fn run() -> Int {
     handle { apply(read) + 1 } with {
@@ -324,7 +324,7 @@ static answer = handle { read() } with { on Ask@<0>[Int].get() => 42 };
 static Callback: Type@<1> = () -[SendType]-> Unit;
 ```
 
-`Ask[Int]` 的应答是整数，层级为 0。`SendType` 的输入本身是一个类型，层级为 1。处理器可以取出传来的类型，所以即使 Callback 只返回 Unit，形成它时也要计入这一层。前面的 apply 可接收不同层级的作用，因为 `[E: Effects]` 省去了一个可泛化的层级。见[作用宇宙](semantics.md#s-effect-universe)。
+`Ask[Int]` 的应答是整数，层级为 0。`SendType` 的输入本身是一个类型，层级为 1。处理器可以取出传来的类型，所以即使 Callback 只返回 Unit，形成它时也要计入这一层。前面的 apply 可接收不同层级的作用，因为 `[E: EffectSet]` 省去了一个可泛化的层级。见[作用宇宙](semantics.md#s-effect-universe)。
 
 ## 5. 参数的类别与推断
 
@@ -332,7 +332,7 @@ static Callback: Type@<1> = () -[SendType]-> Unit;
 | --- | --- | --- | --- |
 | 宇宙层级 | `fn@<u> f` | `f@<u>` | 层级大小，不是普通整数值 |
 | 普通类型／项参数 | `[A: Type@<u>, n: Nat]`、`(x: A)` | `f[A, n](x)` | 类型、值索引、普通输入 |
-| 作用集合 | `[E: Effects@<e>]` | `-[E]->` | 静态调用上界 |
+| 作用集合 | `[E: EffectSet@<e>]` | `-[E]->` | 静态调用上界 |
 | 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
 `[]` 绑定隐式参数，允许省略实参并请求推断。`()` 绑定显式参数，调用者须提供实参。两组都能传类型和值。
@@ -364,7 +364,7 @@ static one: K[Bool] = 1;
 
 `F[_]` 展开后是 `List[_]`，从 `xs` 的类型可以读出 `X = Int`。`K[_]` 展开后只剩 `Int`，因此 `K` 的声明会收到警告，使用时写 `K[Bool]` 就能确定 X。只有 `[X: Type] -> Type` 这个签名时，检查器还不能判断 X 是否会保留，暂不警告。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
-类型宇宙 `Type@<u>` 和作用宇宙 `Effects@<e>` 共用层级，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
+类型宇宙 `Type@<u>` 和作用宇宙 `EffectSet@<e>` 共用层级，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 
 维度只属于结构环境，不能写成普通 `let i = ...` 的值，也不能传给 `f(i)` 或 `f[i]`。路径本身则是普通值，可以存入字段、返回或绑定。
 

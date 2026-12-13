@@ -1,1 +1,1 @@
-type Box { field row: Effects@<0>; }
+type Box { field row: EffectSet@<0>; }

@@ -1,1 +1,1 @@
-fn bad[E: Effects](f: () -[E]-> Int) -[E]-> Int { perform E.get() }
+fn bad[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { perform E.get() }

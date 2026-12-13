@@ -53,7 +53,7 @@
 | --- | --- |
 | `A -> B`、`A -[]-> B` | 纯全函数 |
 | `A -[E]-> B -[F]-> C` | 第一次调用允许 E，第二次允许 F |
-| `fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用 |
+| `fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用 |
 | `effect Ask { fn get() -> Int; }` | 声明请求与应答类型 |
 | `perform io.Ask@<0>[Int].get()` | 先定接口层级与参数，再选择操作 |
 | `handle { perform Ask.get() } with { on Ask.get() => 42 }` | 应答后自动恢复 |
@@ -107,7 +107,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `[A: Type] -> B` / `[A] => e` | 一等隐式函数类型与隐式 lambda（`static`／`let` 不在名字后附带 `[...]`） |
 | `fn@<u> f` / `f@<u>` | 声明层级参数／引用处实例化 |
 | `Type@<u>` | 普通类型的分层宇宙，省略层级时推断 |
-| `Effects@<e>` | [作用集合的分层宇宙](semantics.md#s-effect-universe)，省略层级时推断 |
+| `EffectSet@<e>` | [作用集合的分层宇宙](semantics.md#s-effect-universe)，省略层级时推断 |
 
 `fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处](semantics.md#s-implicit-parameter)确定没有推断来源时只警告，无法判断时暂不警告。`[X: Type] -> Type` 合法，能否推断 X 取决于展开后的约束。`combine[m: Monoid](x: m, y: m) -> m` 只暴露载体时可用 `combine[addition](6, 7)` 指定结构，也可以将 `m` 声明为普通参数。`Element[m]` 则能从索引确定整份结构。省略实参或写 `_` 时必须有唯一解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 

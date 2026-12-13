@@ -1,4 +1,4 @@
-fn leak[E: Effects](f: () -[E]-> Int) -[E]-> Int {
+fn leak[E: EffectSet](f: () -[E]-> Int) -[E]-> Int {
     let row = E;
     f()
 }
