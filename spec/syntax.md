@@ -109,24 +109,24 @@ static example = """"
 | `let (let x, _) = pair;` | 结果块中必须带初值的模式绑定 |
 | `static x: T = e;` | 容器侧绑定 |
 | `fn f(x: A) -> B;` | 待补定义的 `static` 函数绑定 |
-| `fn f(x: A) -> B { b }` 或 `fn f(x: A) -> B = e;` | 用块体定义函数或直接绑定函数值 |
+| `fn f(x: A) -> B { b }` | 用块体定义函数 |
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
 | `property x: T = e;` | 直接引用实例成员的固定派生定义 |
-| `method f(x: A) -> B { b }` 或 `method f(x: A) -> B = e;` | 函数值 property 的简写，必须有定义 |
+| `method f(x: A) -> B { b }` | 函数值 property 的简写，必须有块体 |
 | `field p: [X] -> P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
 | `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
 
-`fn` 和 `method` 都接受两种定义。直接跟结果块时，签名参数绑定在块体中，例如 `fn two() -> Int { 2 }`。跟 `= Expr;` 时，表达式给出完整函数值，例如 `fn two() -> Int = other_two;` 或 `fn two() -> Int = () => 2;`。等号后的块仍是初值表达式，必须以分号结束。文法接受任意 Expr，函数类型由[静态规则](semantics.md#s-container-scope)核验。
+`fn` 和 `method` 的定义只接受结果块。签名参数在块体内绑定，例如 `fn increment(n: Int) -> Int { n + 1 }`。文法拒绝定义位置的 `= Expr;`，即使给出的是 lambda 或块。要直接绑定函数值，可以写 `static two: () -> Int = other_two;` 或 `property run: A -> B = transform;`。见[函数绑定规则](semantics.md#s-container-scope)。
 
-两种定义都可省略结果注解。直接跟块体时，结果注解用 `HeaderExpr`，避免把 `{` 读成构造体。`fn f(x: A) -> B;` 是待补定义的声明，`method` 不接受这种声明。结果块允许以分号结尾的表达式语句 `expr;`，末尾可为结果表达式或至少一条语句，空块 `{}` 仍拒绝。
+块体前可省略结果注解。显式结果注解用 `HeaderExpr`，避免把 `{` 读成构造体。`fn f(x: A) -> B;` 是待补定义的声明，`method` 不接受这种声明。结果块允许以分号结尾的表达式语句 `expr;`，末尾可为结果表达式或至少一条语句，空块 `{}` 仍拒绝。
 
 `property` 是硬关键字。`property ValueBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。隐式参数写在冒号右侧的函数类型中，如 `property map: [B] -> (A -> B) -> Option[B] = f => box.map(f);`。文法拒绝 `property map[B]: ...`。层级参数仍紧跟关键字，如 `property@<u> id: [A: Type@<u>] -> A -> A = a => a;`。
 
 定义体可用结果块，如 `property area: Int = { let w = width; w * height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
 
-`method` 的隐式参数组写在名字后。例如 `method map[B](f: A -> B) -> Option[B] { Option.monad.map(f)(self) }`。也可绑定已有函数，如 `method run(x: A) -> B = self.transform;`。两种写法都有隐式接收者。[成员选择](semantics.md#s-member-lookup)
+`method` 的隐式参数组写在名字后。例如 `method map[B](f: A -> B) -> Option[B] { Option.monad.map(f)(self) }`。方法有隐式接收者。[成员选择](semantics.md#s-member-lookup)
 
 实例 field 可以有默认值；证明要求使用普通 field。`field p: [X] -> P;` 与 `field p: [X] -> () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
 

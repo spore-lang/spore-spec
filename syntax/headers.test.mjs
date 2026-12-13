@@ -239,25 +239,24 @@ test("a polymorphic property and method check the same inherited function", () =
   );
 });
 
-test("function initializers see the outer scope, blocks and lambdas bind their own inputs", () => {
+test("blocks and lambdas bind inputs in their own scope", () => {
   const prefix = "type Req; type Other; type Index[k: Req]; static k: Req = Req {}; ";
   const local = "static tag = Index[k]; ";
-  for (const declaration of [
-    (tail) => `fn pick(k: Other) -> Int ${tail}`,
-    (tail) => `type T { method pick(k: Other) -> Int ${tail} }`,
-  ]) {
-    accepts(prefix + declaration(`= { ${local}x => 2 };`));
-    rejects(prefix + declaration(`{ ${local}2 }`), "E_HEADER_BOUND");
-    rejects(prefix + declaration(`= (k: Other) => { ${local}2 };`), "E_HEADER_BOUND");
-    assert.equal(check(prefix + declaration(`= k => { ${local}2 };`)).status, "unknown");
-  }
+  accepts(prefix + `static pick = { ${local}x => 2 };`);
+  for (const body of [
+    `fn pick(k: Other) -> Int { ${local}2 }`,
+    `type T { method pick(k: Other) -> Int { ${local}2 } }`,
+    `static pick = (k: Other) => { ${local}2 };`,
+  ])
+    rejects(prefix + body, "E_HEADER_BOUND");
+  assert.equal(check(prefix + `static pick = k => { ${local}2 };`).status, "unknown");
 });
 
 test("implicit function types bind their arguments in nested type applications", () => {
   const box = "type Box[T: Type] { field x: T; } ";
   const view = box + "type Pack { field pack: [A] -> A -> Box[A]; } type View <: Pack ";
   accepts(view + "{ property pack: [B] -> B -> Box[B] = [B] => x => Box[B] { x: x }; }");
-  accepts(view + "{ method pack[B](x: B) -> Box[B] = [B] => y => Box[B] { x: y }; }");
+  accepts(view + "{ method pack[B](x: B) -> Box[B] { Box[B] { x: x } } }");
   const source =
     "type P; type B; type F[X <: P]; type View { property use: [B <: P] -> F[B] -> F[B] = x => x; }";
   assert.equal(check(source).status, "unknown");
@@ -384,7 +383,7 @@ test("interpretations infer direct projections and check explicit signatures by 
     as fn = op;
   }`);
   accepts("type T[A: Type] { as type = A; as fn: A -> A = a => a; }");
-  accepts("type T { as type = Int; method id(x: Int) -> Int = y => y; as fn = id; }");
+  accepts("type T { as type = Int; method id(x: Int) -> Int { x } as fn = id; }");
   accepts("type T { as type = Int -> Int; }");
   accepts("type T[Type: Type@<0>] { as type = Type; }");
   rejects("type T[Type: Type@<0>]: Type;", "E_TYPE_UNIVERSE");
@@ -488,12 +487,12 @@ test("transparent constants lose their indices, blocked reductions stay unknown"
     "static K = b => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
     "fn K(b: Bool) -> Type { Int } fn f[b: Bool](x: K(b)) -> Int { x }",
     "fn K(b: Bool) { Int } fn f[b: Bool](x: K(b)) -> Int { x }",
-    "fn K(b: Bool) -> Type = x => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
+    "static K: Bool -> Type = x => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
   ])
     rejects(source, "E_IMPLICIT_UNINFERABLE");
   for (const source of [
     "fn f[b: Bool](x: F(b)) -> Int { 0 }",
-    "fn K(b: Bool) -> Type = external; fn f[b: Bool](x: K(b)) -> Int { 0 }",
+    "static K: Bool -> Type = external; fn f[b: Bool](x: K(b)) -> Int { 0 }",
     "fn f[b: Bool](x: m.obj(b)) -> Int { 0 }",
     "fn f[A](x: Other[A]) -> Int { 0 }",
     "fn f[A](x: Int) { x }",

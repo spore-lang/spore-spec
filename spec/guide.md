@@ -47,17 +47,17 @@ static answer: Int = twice(21);
 
 声明默认私有。这里 arithmetic 内的 add 用 `pub`，因此外部可以选择 `arithmetic.add`。`pub(package.internal)` 可以限定公开范围；模块导入系统的完整设计仍未完成。
 
-`fn` 在容器侧绑定函数，没有隐式 self。用块体写调用时要做的事，用等号绑定完整函数值。
+`fn` 在容器侧定义函数，没有隐式 self。签名中的参数可以直接用在块体里。要给已有函数取另一个名字，用 `static`。
 
 ```spore
 fn other_two() -> Int { 2 }
-fn two() -> Int = other_two;
-fn increment(n: Int) -> Int = x => x + 1;
+static two: () -> Int = other_two;
+fn increment(n: Int) -> Int { n + 1 }
 
 static answer: Int = increment(two());
 ```
 
-`two` 和 `other_two` 都是 `() -> Int`。`two()` 才得到整数 2。`increment` 的签名用 n 命名输入，等号右侧的函数自己绑定 x。也可以写成 `fn increment(n: Int) -> Int { n + 1 }`。见[函数绑定的展开](semantics.md#s-container-scope)。
+`two` 和 `other_two` 都是 `() -> Int`。`two()` 得到整数 2，`increment(two())` 把这个值绑定到 n，得到 3。见[函数绑定的展开](semantics.md#s-container-scope)。
 
 `fn f(x: A) -> B;` 等待同一作用域内的定义。要明确引入公设，在 `fn` 或 `static` 前写 `axiom`。
 
@@ -96,7 +96,7 @@ static origin: Point = Point.origin();
 
 - `field` 是实例应提供的成员；构造时用 `x: 20` 填值，可以有经过检查的默认值。
 - `property` 可用裸名读取实例成员，只有方法能用 `self` 引用当前实例。`p.sum` 得到 42，构造 Point 时不能另填 sum。
-- `method` 是定义函数值 property 的简写。`p.shift` 绑定了 p，`move(1)` 与 `p.shift(1)` 得到同一个点。若改用等号，写成 `method shift(dx: Int) -> Point = d => Point { x: self.x + d, y: self.y };`。两种写法都能用 self。
+- `method` 是定义函数值 property 的简写。`p.shift` 绑定了 p，`move(1)` 与 `p.shift(1)` 得到同一个点。
 - `fn origin` 属于类型项 Point，调用写 `Point.origin()`。`p.origin()` 不会自动改查 Point。
 - `Point` 是类型项，`Point { ... }` 是 Point 的实例。相同拼写中的花括号承担构造，不是函数调用。
 

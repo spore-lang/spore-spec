@@ -50,7 +50,7 @@ test("only the method binds the receiver; selectors and local names remain lexic
   for (const body of [
     "method f(y: Int) -> Int { self.x + y }",
     "method f() -> Self { self }",
-    "method f(x: Int) -> Int = x => self.x + x;",
+    "method f(x: Int) -> Int { self.x + x }",
     "property y: Int = { let x = 1; x };",
     "property p: Int -> Int = self => self;",
     "property p: Type = Int when self > 0;",

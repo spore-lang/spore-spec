@@ -139,7 +139,7 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-unused-effect
 
-默认开启的 `unused_effect` 是警告。仅检查有定义的 `fn` 或 `method` 自己显式标出的调用箭头。块体检查调用时执行的代码。用 `= e;` 绑定函数时，比较 e 所给函数的调用作用，不把取得函数值的作用算入调用，也不因取值纯就判定调用纯。跳过无体声明、操作签名、公设、原语、推断箭头、独立 lambda、字段、类型别名、回调与返回类型内的箭头。警告不影响静态接受、函数类型或调用者看到的上界。
+默认开启的 `unused_effect` 是警告。仅检查有定义的 `fn` 或 `method` 自己显式标出的调用箭头。按块体检查调用时执行的代码。跳过无体声明、操作签名、公设、原语、推断箭头、独立 lambda、字段、类型别名、回调与返回类型内的箭头。警告不影响静态接受、函数类型或调用者看到的上界。
 
 独立推断定义体的向外作用，完成处理器消去和终止检查，再与声明比较。组内调用以递归组的必要作用求最小不动点，组外调用仍按签名传播。闭合集合对每个多余标签按源码顺序报告一次，位置为首次显式列出的标签。同一标签的重复拼写不能互相证明多余。开放集合只有在删除该项后对所有实例仍能满足约束、且可证该项没有被使用时才报告。证据不全、未知调用或洞均不得作为未使用的依据。
 
@@ -287,19 +287,17 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 | `field x: T;` 或 `field x: T = d;` | 投影当前实例的 x，函数值不额外绑定 self | 是，默认值只允许省略实参 |
 | `property x: T = b;` | 在接收者上求 b，直接使用成员名 | 否 |
 | `method f(x: A) -> B { b }` | 以接收者为 self，得到函数 `(x: A) => { b }` | 否 |
-| `method f(x: A) -> B = e;` | 以接收者为 self，求 e 得到完整函数值 | 否 |
 
-`property` 和 `method` 统称派生成员。`method` 完成名字解析后按[函数绑定规则](#s-container-scope)展开为函数值 property。两者在内部都保留接收者。例如 `method read() -> Int = self.source;` 要求 `self.source` 提供 `() -> Int`。若 `self.stored` 是整数，读取它写成 `method read() -> Int { self.stored }`。`e.read` 取得绑定函数，`e.read()` 才调用它。零参方法不能代替要求整数的 field。
+`property` 和 `method` 统称派生成员。`method` 完成名字解析后按[函数绑定规则](#s-container-scope)展开为函数值 property。两者在内部都保留接收者。若 `self.stored` 是整数，读取它写成 `method read() -> Int { self.stored }`。`e.read` 取得绑定函数，`e.read()` 才调用它。零参方法不能代替要求整数的 field。
 
-方法名后的隐式参数组进入函数类型。假设 `box: Option[A]` 是实例字段，以下三种声明各自给出同一个绑定函数。
+方法名后的隐式参数组进入函数类型。假设 `box: Option[A]` 是实例字段，以下两种声明各自给出同一个绑定函数。
 
 ```text
 method map[B](f: A -> B) -> Option[B] { box.map(f) }
-method map[B](f: A -> B) -> Option[B] = [B] => f => box.map(f);
 property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 ```
 
-三种声明都允许取出 `sample.map`、用 `sample.map(f)` 推断 B 或用 `sample.map[Int](f)` 补传 B。检查等号右侧时，期望的隐式函数类型允许省略外层 `[B] =>`。[隐式参数与推断](#s-generic-inference)
+两种声明都允许取出 `sample.map`、用 `sample.map(f)` 推断 B 或用 `sample.map[Int](f)` 补传 B。检查 property 的初值时，期望的隐式函数类型允许省略外层 `[B] =>`。[隐式参数与推断](#s-generic-inference)
 
 派生成员可直接声明，也可特化继承的 field。两者都在定义处固定。定义在 T 上的派生成员展开为带隐式接收者的关联函数，签名不含 `Self` 时接收者类型是 T，继承使用时先取得 T 视图。签名使用 `Self` 时，按 [S-open-self](#s-open-self) 以 `[Self <: T](self: Self, ...)` 检查。继承保留原声明身份与词法绑定，不在子类型中重新解析定义体。
 
@@ -422,15 +420,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 | --- | --- |
 | `fn f(x: A) -> B;` | `static f: (x: A) -> B;` |
 | `fn f(x: A) -> B { b }` | `static f: (x: A) -> B = (x: A) => { b };` |
-| `fn f(x: A) -> B = e;` | `static f: (x: A) -> B = e;` |
 | `method f(x: A) -> B { b }` | `property f: (x: A) -> B = (x: A) => { b };` |
-| `method f(x: A) -> B = e;` | `property f: (x: A) -> B = e;` |
 
-块体由声明引入参数，按结果类型检查块。`= e;` 按完整函数类型检查 e，包含全部参数组，即使显式参数组为空也必须提供函数。`= { ... };` 同样要求块的结果是函数。省略结果注解时从块体或所给函数的相应结果推断，仍须核对参数组和参数类型。
+签名中的参数可用于后续参数、依赖结果、`decreases` 度量和块体。按结果类型检查块体，省略结果注解时从块体推断。隐式参数沿用 [S-generic-inference](#s-generic-inference)。`method` 在 [S-member-lookup](#s-member-lookup) 的接收者环境中检查。`fn` 不额外绑定 self。
 
-签名的显式形参可用于后续参数、依赖结果和 `decreases` 度量。它们在块体内绑定，在等号右侧不引入名字。右侧的 lambda 自行绑定形参，允许改名。隐式参数沿用 [S-generic-inference](#s-generic-inference) 的检查规则。`method` 的两种写法都在 [S-member-lookup](#s-member-lookup) 的接收者环境中检查。`fn` 不额外绑定 self。
-
-例如给定 `other_two: () -> Int`，`fn two() -> Int = other_two;` 直接绑定该函数。`fn two() -> Int { 2 }` 等价于 `fn two() -> Int = () => 2;`。写成 `= 2;` 或 `= other_two();` 都只能得到 `Int`，须静态拒绝。若 `factory: () -> (() -> Int)`，则 `fn two() -> Int = factory();` 合法。参见[完整函数值的调用案例](conformance/cases/dynamic/ok/function-value-bindings.sp)。
+直接绑定已有函数用 `static` 或 `property`。例如给定 `factory: () -> (() -> Int)`，`static two: () -> Int = factory();` 在初始化时调用一次 factory。`fn two() -> Int { factory()() }` 在每次调用 two 时调用 factory。参见[函数值的调用案例](conformance/cases/dynamic/ok/function-value-bindings.sp)。
 
 `property` 必须有类型和定义体，`method` 必须有定义。先确定独立 field 与分支，再在声明处的词法作用域中检查派生定义。先按 [S-receiver-scope](#s-receiver-scope) 解析引用，再把方法展开为函数值属性。表中展开保留已解析的绑定。对影响其他字段类型的定义，须先按 [S-member-specialization](#s-member-specialization) 检查依赖，不能假设正在形成的实例已经可用。普通函数 field 不注入 self。
 
@@ -826,7 +820,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-app
 
-lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。等号右侧按 `static` 的初始化或 `property` 的选择规则求值得到函数，调用已取得的函数不重复求其初值。应用把实参求值后替换参数，再求值函数体。具名函数绑定的环境包含自身，以允许结构递归。
+lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。应用把实参求值后替换参数，再求值函数体。具名函数绑定的环境包含自身，以允许结构递归。
 
 ### D-erasure
 

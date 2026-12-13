@@ -1,9 +1,9 @@
 fn other_two() -> Int { 2 }
-fn two() -> Int = other_two;
+static two: () -> Int = other_two;
 fn factory() -> (() -> Int) { two }
-fn from_factory() -> Int = factory();
-fn increment(n: Int) -> Int = x => x + 1;
-fn plus_two(n: Int) -> Int = {
+static from_factory: () -> Int = factory();
+fn increment(n: Int) -> Int { n + 1 }
+static plus_two: Int -> Int = {
     let offset = from_factory();
     x => x + offset
 };
@@ -11,8 +11,8 @@ fn plus_two(n: Int) -> Int = {
 type Counter {
     pub field initial: Int;
     pub field step: Int -> Int;
-    pub method advance(n: Int) -> Int = self.step;
-    pub method read() -> Int = () => self.initial;
+    pub method advance(n: Int) -> Int { self.step(n) }
+    pub method read() -> Int { self.initial }
     pub method next() -> Int { self.advance(self.read()) }
 }
 

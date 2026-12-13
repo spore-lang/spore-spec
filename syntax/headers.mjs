@@ -275,8 +275,6 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "WhereSubject") return;
-    const outerEnv = env;
-    const outerHeads = heads;
     heads = collectSignature(node, heads, signatures);
     const binder = child(node, "NameBinder") ?? child(node, "PolymorphicParam");
     if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
@@ -309,16 +307,7 @@ function collect(root, reject) {
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
-    for (const part of node.children ?? []) {
-      if (part.kind === "FnTail_expression" || part.kind === "MethodTail_expression") {
-        // Parameters scope over the result and measure. The initializer
-        // supplies the entire function and introduces its own binders.
-        for (const clause of part.children) {
-          if (clause.kind === "Initializer") visit(clause, outerEnv, enclosing, outerHeads);
-          else visit(clause, env, enclosing, heads);
-        }
-      } else visit(part, env, enclosing, heads);
-    }
+    for (const part of node.children ?? []) visit(part, env, enclosing, heads);
   }
   const builtins = new Map(
     ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0", primitive: true }]),

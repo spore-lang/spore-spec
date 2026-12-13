@@ -731,11 +731,13 @@ test("fn definitions require result blocks and declarations retain their annotat
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "FnDecl").length, 1);
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "BlockExpr").length, 1);
     assert.equal(nodes(parsed.tree).filter((node) => node.n === "StaticDecl").length, 1);
-    for (const body of ["= x;", "\n# body\n= x;"]) {
-      assert.equal(recognize(`${head} ${body}`).accepted, true, `${head} ${body}`);
+    for (const body of ["= x;", "\n# body\n= x;", "= { x };", "= y => y;", "= other;"]) {
+      for (const source of [
+        `${head} ${body}`,
+        `type T { ${head.replace("fn", "method")} ${body} }`,
+      ])
+        assert.equal(recognize(source).accepted, false, source);
     }
-    const blockEq = recognize(`${head} = { x };`);
-    assert.equal(blockEq.accepted, true, `${head} = { x };`);
   }
   const declaration = recognize("fn f(x: Int) -> Int;");
   assert.ok(declaration.accepted, declaration.message);
@@ -1475,7 +1477,7 @@ test("effect rows stay with their arrow and leave subtraction and dimensions int
   assert.deepEqual(effectType("A -[E]-> T when c"), effectType("A -[E]-> (T when c)"));
   assert.notDeepEqual(effectType("A -[E]-> T when c"), effectType("(A -[E]-> T) when c"));
   assert.deepEqual(effectType("A when c -[E]-> T"), effectType("(A when c) -[E]-> T"));
-  assert.equal(recognize("fn f(n: Nat) -[E]-> Int decreases n = x => 0;").accepted, true);
+  assert.equal(recognize("fn f(n: Nat) -[E]-> Int decreases n = x => 0;").accepted, false);
   assert.equal(recognize("static F = @i -[E]-> A;").accepted, false);
   assert.equal(recognize("fn f() -[E]-> Int decreases 0;").accepted, false);
 });
