@@ -269,7 +269,7 @@ test("standard library modules own their primitives and expose builtin and cubic
   );
 });
 
-test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside Path", () => {
+test("standard library keeps the public binder names and shared Id interface", () => {
   const parser = createParser(grammar);
   const builtinTree = readModule("builtin.sp", parser);
   const cubicalTree = readModule("cubical.sp", parser);
@@ -306,18 +306,11 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
     const refl = decls.get(family + ".refl");
     assert.deepEqual(parameterNames(refl, "GenericParams", "GenericParam"), ["A"]);
     assert.deepEqual(parameterNames(refl, "TypedParams", "DeclaredParam"), ["a"]);
-    assert.deepEqual(identifiers(nodes(refl.find((node) => node.n === "ResultAnnotation"))), [
-      family,
-      "A",
-      "a",
-      "a",
-    ]);
   }
-  assert.ok(cubicalDecls.get("Path.refl").some((node) => node.n === "DimForm_lambda"));
-  for (const [decls, name, family] of [
-    [builtinDecls, "transport", "Id"],
-    [cubicalDecls, "transport", "Id"],
-    [cubicalDecls, "path_transport", "Path"],
+  for (const [decls, name] of [
+    [builtinDecls, "transport"],
+    [cubicalDecls, "transport"],
+    [cubicalDecls, "path_transport"],
   ]) {
     const operation = decls.get(name);
     assert.deepEqual(parameterNames(operation, "GenericParams", "GenericParam"), ["A", "a", "b"]);
@@ -326,10 +319,6 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
       "p",
       "value",
     ]);
-    const proof = nodes(operation.find((node) => node.n === "TypedParams")).filter(
-      (node) => node.n === "DeclaredParam",
-    )[1];
-    assert.deepEqual(identifiers(nodes(proof)), ["p", family, "A", "a", "b"]);
   }
   for (const name of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
     assert.ok(
@@ -342,32 +331,7 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
       name + ".inductor",
     );
   }
-  for (const name of ["Unit", "Subsingleton", "UniqueId", "squash"]) {
-    const parts = builtinDecls.get(name);
-    assert.ok(
-      parts.some((node) => node.n === "pubKw"),
-      `builtin.${name}`,
-    );
-    assert.ok(!parts.some((node) => node.n === "primitiveKw"), `builtin.${name}`);
-  }
-  for (const name of ["UniquePath", "path_squash", "Subsingleton", "UniqueId", "squash"]) {
-    const parts = cubicalDecls.get(name);
-    assert.ok(
-      parts.some((node) => node.n === "pubKw"),
-      `cubical.${name}`,
-    );
-    assert.ok(!parts.some((node) => node.n === "primitiveKw"), `cubical.${name}`);
-  }
-  assert.ok(builtinDecls.get("funext").some((node) => node.n === "axiomKw"));
-  assert.ok(!cubicalDecls.get("funext").some((node) => node.n === "axiomKw"));
   assert.ok(!nodes(cubicalTree).some((node) => node.t === "~="));
-  const cubicalFunextBody = cubicalDecls.get("funext").find((node) => node.n === "BlockExpr");
-  assert.ok(nodes(cubicalFunextBody).some((node) => node.n === "ident" && node.t === "path_to_id"));
-  assert.ok(
-    nodes(cubicalFunextBody).some(
-      (node) => node.n === "ident" && node.t === "function_path_from_pointwise",
-    ),
-  );
   for (const name of [
     "Id.inductor",
     "transport",
@@ -403,20 +367,6 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
     "g",
   ]);
   assert.deepEqual(parameterNames(functionPath, "TypedParams", "DeclaredParam"), ["pointwise"]);
-  for (const [decls, name, transport] of [
-    [builtinDecls, "symm", "transport"],
-    [builtinDecls, "compose", "transport"],
-    [cubicalDecls, "symm", "transport"],
-    [cubicalDecls, "compose", "transport"],
-    [cubicalDecls, "path_symm", "path_transport"],
-    [cubicalDecls, "path_compose", "path_transport"],
-  ]) {
-    const body = decls.get(name).find((node) => node.n === "BlockExpr");
-    assert.ok(
-      nodes(body).some((node) => node.n === "ident" && node.t === transport),
-      name,
-    );
-  }
 });
 
 test("explicit holes remain distinct from blocks, names and inference holes", () => {

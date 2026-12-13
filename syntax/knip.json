@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["cst.mjs", "*.test.mjs"],
+  "entry": ["cst.mjs", "proofs/check.mjs", "*.test.mjs"],
+  "ignoreBinaries": ["agda"],
   "project": ["**/*.mjs"]
 }

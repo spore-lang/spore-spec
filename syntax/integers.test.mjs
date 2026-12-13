@@ -5,7 +5,6 @@ import { ofNat, negSucc, intInductor } from "./integers.mjs";
 
 const skipped = () => assert.fail("unselected branch");
 const identity = (x) => x;
-const split = (z, p, q) => intInductor(null, p, q, z);
 test("integer induction reduces at a known sign and keeps neutral subjects intact", () => {
   const motive = { name: "C" };
   const n = { name: "n" };
@@ -30,39 +29,14 @@ test("integer induction reduces at a known sign and keeps neutral subjects intac
   assert.throws(() => intInductor(motive, skipped, skipped, 0), /integer/);
 });
 
-// Interpret the four sign combinations of builtin.sp using compact Nat
-// operations. Compare with independent signed BigInt operations, including
-// magnitudes for which iterating one successor at a time is impractical.
-function difference(a, b) {
-  return a >= b ? ofNat(a - b) : negSucc(b - a - 1n);
-}
-function bySign(x, y) {
-  return split(
-    x,
-    (a) =>
-      split(
-        y,
-        (b) => [ofNat(a + b), a <= b],
-        (b) => [difference(a, b + 1n), false],
-      ),
-    (a) =>
-      split(
-        y,
-        (b) => [difference(b, a + 1n), true],
-        (b) => [negSucc(a + b + 1n), b <= a],
-      ),
-  );
+function checkCompact(n) {
+  assert.equal(ofNat(n), n);
+  assert.equal(negSucc(n), -n - 1n);
+  assert.equal(intInductor(null, identity, skipped, n), n);
+  assert.equal(intInductor(null, skipped, identity, -n - 1n), n);
 }
 
-function check(x, y) {
-  assert.equal(intInductor(null, ofNat, negSucc, x), x);
-  assert.deepEqual(bySign(x, y), [x + y, x <= y]);
-  const [, reverse] = bySign(y, x);
-  assert.equal(!reverse, x < y);
-}
-
-test("closed integer introductions, addition and order agree with mathematical integers", () => {
-  for (const x of [-2n, -1n, 0n, 1n, 254n, 255n, 256n, -(1n << 2048n), 1n << 2048n])
-    for (const y of [-1n, 0n, 1n, x, -x, -x - 1n, -x + 1n]) check(x, y);
-  fc.assert(fc.property(fc.bigInt(), fc.bigInt(), check));
+test("compact signed integers round-trip through the eliminator at arbitrary precision", () => {
+  for (const n of [0n, 1n, 255n, 1n << 2048n]) checkCompact(n);
+  fc.assert(fc.property(fc.bigInt({ min: 0n }), checkCompact));
 });
