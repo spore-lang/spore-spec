@@ -63,9 +63,9 @@ test("shorthand and full judgments collect premises before checking the definiti
   }
   rejects(prefix + "type Box[T] where T <: P; type X; static bad = Box[X];", "E_HEADER_BOUND");
   rejects(prefix + "type Box[T] where T <: P; static bad = Box[Q,Q];", "E_HEADER_ARITY");
-  accepts("type P; type Child <: P; type Sink[-T :> Child]; static good = Sink[P];");
+  accepts("type P; type Child <: P; type Sink[-T <: P]; static good = Sink[Child];");
   rejects(
-    "type P; type Child <: P; type Sink[-T :> P]; static bad = Sink[Child];",
+    "type P; type Child <: P; type Sink[-T <: Child]; static bad = Sink[P];",
     "E_HEADER_BOUND",
   );
 });
@@ -157,13 +157,12 @@ test("named structure arguments preserve identity and instantiated signatures", 
   assert.equal(check("type Rec[m: Type]; static a: Rec[a] = a; a: Rec[a];").status, "unknown");
 });
 
-test("reverse relations check existing storage and lower bounds remain local", () => {
-  const suffix = "type P where P :> Child { field x: Int; }";
-  accepts("type Child { field x: Int; }" + suffix + "type F[T :> Child]; static pass = F[P];");
-  accepts("type Child; type P where P :> Child { field x: Int = 1; }");
-  rejects("type Child;" + suffix, "E_RELATION_INCOMPLETE");
-  rejects("type Child { field x: Str; }" + suffix, "E_RELATION_INCOMPLETE");
-  rejects("type P; type Child; type F[T] where T :> Child; static fail = F[P];", "E_HEADER_BOUND");
+test("only the child can declare a parent when it is defined", () => {
+  const prefix = "type Child; type Parent; ";
+  rejects(prefix + "type Child <: Parent;", "E_HEADER_DUPLICATE");
+  rejects(prefix + "type Adapter where Child <: Parent;", "E_WHERE_SUBJECT");
+  rejects(prefix + "static Alias = Child; type Adapter where Alias <: Parent;", "E_WHERE_SUBJECT");
+  rejects(prefix + "type F[T <: Parent]; static bad = F[Child];", "E_HEADER_BOUND");
   rejects("type P {field x: Int;} type A where A <: P {field x: Str;}", "E_RELATION_INCOMPLETE");
 });
 
@@ -267,12 +266,11 @@ test("implicit function types bind their arguments in nested type applications",
 });
 
 test("fixed definitions supply views but disappear from independent requirements", () => {
-  const existing = "type Source { property size: Int = 1; method read() -> Int { 1 } } ";
-  accepts(existing + "type View :> Source { field size: Int; field read: () -> Int; }");
-  const retroactive = "type Source; type View :> Source { property size: Int = 1; } ";
-  accepts(retroactive + "type Child <: Source;");
-  rejects(retroactive + "type Child <: Source { field size: Int; }", "E_MEMBER_FIXED");
-  rejects(existing + "type View :> Source { field size: Str; }", "E_RELATION_INCOMPLETE");
+  const source = "type Source <: View { property size: Int = 1; method read() -> Int { 1 } } ";
+  const view = "type View { field size: Int; field read: () -> Int; } ";
+  accepts(view + source + "type Child <: Source;");
+  rejects(view + source + "type Child <: Source { field size: Int; }", "E_MEMBER_FIXED");
+  rejects("type View { field size: Str; } " + source, "E_RELATION_INCOMPLETE");
   const shape = "type Shape { field x: Int; } type Fixed <: Shape { property x: Int = 1; } ";
   accepts(shape + "type Child <: Fixed; static item: Child = Child {};");
   rejects(shape + "type Item: Shape { property x: Int = 1; }", "E_TYPE_UNIVERSE");
@@ -285,9 +283,9 @@ test("specialized signatures respect local binders and all declared views", () =
   accepts(`type A; type B;
     type Base { field run: (A: Type, x: A) -> A; }
     type D <: Base { method run(B: Type, x: B) -> B { x } }`);
-  const input = "type In; type Wide; type Req { field f: In -> Int; } ";
+  const input = "type In <: Bridge; type Wide; type Req { field f: In -> Int; } ";
   const implementation = "type D <: Req { method f(x: Wide) -> Int { 1 } } ";
-  const bridge = "type Bridge :> In where Bridge <: Wide; ";
+  const bridge = "type Bridge <: Wide; ";
   accepts(input + implementation + bridge);
   accepts(input + bridge + implementation);
   const fixed = "type G[T] { property id: T -> T = x => x; } type A <: G[Int]; ";
@@ -299,7 +297,7 @@ test("specialized signatures respect local binders and all declared views", () =
 test("case and type specializations keep the type and visibility of a public field", () => {
   const family = "type X[A] { pub field v: A; cases { case L; case R[B] { pub field tag: B; } } } ";
   rejects(family + "type Item: X[Int].L { pub static v: Int = 1; }", "E_TYPE_UNIVERSE");
-  assert.equal(check(family + "type View :> X[Int].L;").status, "unknown");
+  accepts(family + "type View <: X[Int].L;");
   accepts(
     family + 'type S <: X[Int].R[Str] { pub property v: Int = 1; pub property tag: Str = "r"; }',
   );

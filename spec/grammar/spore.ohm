@@ -61,12 +61,12 @@ Spore {
   colon = ":" ~opChar
   equivalence = ("~=" | "~~") ~opChar
   subtype = "<:" ~opChar
-  supertype = ":>" ~opChar
-  relationOp = subtype | supertype
+  reservedReverseRelation = ":>" ~opChar
+  relationOp = subtype
   reservedQuestion = "?" ~opChar
 
   reservedOp = arrow | lambdaArrow | defineSign | colon
-             | equivalence | subtype | supertype | reservedQuestion
+             | equivalence | subtype | reservedReverseRelation | reservedQuestion
   builtinInfixOp = equivalence | relationOp
   customOp = ~reservedOp opChar+
   prefixOp = customOp
@@ -158,7 +158,7 @@ Spore {
   DimConstant = dimZero --zero
               | dimOne --one
 
-  // 07. Binders and constraints. <: and :> do not mean ordinary membership.
+  // 07. Binders and constraints. <: introduces an upper bound.
   TypeBinder = LevelParams? ident TypeGenericParams?
   NameBinder = LevelParams? ident GenericParams?
   ValueBinder = LevelParams? ident
@@ -175,7 +175,6 @@ Spore {
   PolymorphicParam = ident GenericParams
   ParamConstraint = colon Expr --membership
                   | subtype Expr --upperBound
-                  | supertype Expr --lowerBound
 
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>

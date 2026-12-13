@@ -1,1 +1,1 @@
-static value = (B :> A) -> R;
+static value = (A <: B) -> R;

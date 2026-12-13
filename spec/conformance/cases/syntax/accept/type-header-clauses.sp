@@ -9,5 +9,5 @@ where
     pub field value: T;
     pub method render() -> Str { "Box" }
 }
-type Parent where Parent :> Child, Parent :> Other;
-type Vec[A, n: Nat] { cases { case Nil where Nil <: Vec[A, zero], Nil :> Empty; } }
+type Child where Child <: Parent, Child <: Other;
+type Vec[A, n: Nat] { cases { case Nil where Nil <: Vec[A, zero], Nil <: Empty; } }

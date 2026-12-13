@@ -126,12 +126,12 @@
                                           "n": "ParamConstraint",
                                           "c": [
                                             {
-                                              "n": "ParamConstraint_lowerBound",
+                                              "n": "ParamConstraint_upperBound",
                                               "c": [
                                                 {
-                                                  "n": "supertype",
+                                                  "n": "subtype",
                                                   "c": [
-                                                    ":>"
+                                                    "<:"
                                                   ]
                                                 },
                                                 {
@@ -319,12 +319,12 @@
                                           "n": "ParamConstraint",
                                           "c": [
                                             {
-                                              "n": "ParamConstraint_lowerBound",
+                                              "n": "ParamConstraint_upperBound",
                                               "c": [
                                                 {
-                                                  "n": "supertype",
+                                                  "n": "subtype",
                                                   "c": [
-                                                    ":>"
+                                                    "<:"
                                                   ]
                                                 },
                                                 {
@@ -1211,12 +1211,12 @@
                                                                                   "n": "ParamConstraint",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "ParamConstraint_lowerBound",
+                                                                                      "n": "ParamConstraint_upperBound",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "supertype",
+                                                                                          "n": "subtype",
                                                                                           "c": [
-                                                                                            ":>"
+                                                                                            "<:"
                                                                                           ]
                                                                                         },
                                                                                         {

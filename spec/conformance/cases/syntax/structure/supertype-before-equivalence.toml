@@ -1,4 +1,0 @@
-id = "syntax-supertype-before-equivalence"
-sources = ["supertype-before-equivalence-left.sp", "supertype-before-equivalence-right.sp"]
-same = true
-rules = ["G-precedence"]

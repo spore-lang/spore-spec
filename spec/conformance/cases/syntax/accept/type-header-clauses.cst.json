@@ -1417,7 +1417,7 @@
                       "c": [
                         {
                           "n": "ident",
-                          "t": "Parent"
+                          "t": "Child"
                         }
                       ]
                     },
@@ -1451,7 +1451,7 @@
                                           "c": [
                                             {
                                               "n": "ident",
-                                              "t": "Parent"
+                                              "t": "Child"
                                             }
                                           ]
                                         }
@@ -1467,9 +1467,9 @@
                                               "n": "relationOp",
                                               "c": [
                                                 {
-                                                  "n": "supertype",
+                                                  "n": "subtype",
                                                   "c": [
-                                                    ":>"
+                                                    "<:"
                                                   ]
                                                 }
                                               ]
@@ -1500,7 +1500,7 @@
                                                                           "c": [
                                                                             {
                                                                               "n": "ident",
-                                                                              "t": "Child"
+                                                                              "t": "Parent"
                                                                             }
                                                                           ]
                                                                         }
@@ -1536,7 +1536,7 @@
                                           "c": [
                                             {
                                               "n": "ident",
-                                              "t": "Parent"
+                                              "t": "Child"
                                             }
                                           ]
                                         }
@@ -1552,9 +1552,9 @@
                                               "n": "relationOp",
                                               "c": [
                                                 {
-                                                  "n": "supertype",
+                                                  "n": "subtype",
                                                   "c": [
-                                                    ":>"
+                                                    "<:"
                                                   ]
                                                 }
                                               ]
@@ -2068,9 +2068,9 @@
                                                                               "n": "relationOp",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "supertype",
+                                                                                  "n": "subtype",
                                                                                   "c": [
-                                                                                    ":>"
+                                                                                    "<:"
                                                                                   ]
                                                                                 }
                                                                               ]

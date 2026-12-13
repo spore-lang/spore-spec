@@ -88,9 +88,9 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `type F[T] where T <: Base, F[T]: Type { ... }` | 约束 T 的上界及应用后 F[T] 的宇宙 |
 | `type F { pub static view: C = C { ... }; }` | F 提供一个具名结构值 `F.view` |
 | `F.view: C;` | 检查既有项的类型，不增加成员 |
-| `type Child <: Parent { ... }` / `type Parent :> Child { ... }` | 定义时声明的同向关系，由 coercion 展开 |
+| `type Child <: Parent { ... }` | 在 Child 的原定义中声明父类型，由 coercion 展开 |
 | `type Box[+A: Type]` / `type Sink[-A: Type]` | 声明端显式协变／逆变参数；不标 `+`／`-` 默认不变 |
-| `[T <: Base]` / `[T :> Base]` | 类型参数的上界／下界，不登记全局关系 |
+| `[T <: Base]` | 类型参数的上界，不登记全局关系 |
 | `[A, n: Nat]` / `F[Int, n]` | 声明隐式参数／按位置补传类型和值 |
 | `[A: Type] -> B` / `[A] => e` | 一等隐式函数类型与隐式 lambda（`static`／`let` 不在名字后附带 `[...]`） |
 | `fn@<u> f` / `f@<u>` | 声明层级参数／引用处实例化 |
@@ -99,7 +99,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 
 `fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处须有推断来源](semantics.md#s-implicit-parameter)。始终由调用者决定的输入写在 `()` 中，如 `choose(flag: Bool, x: Int, y: Int)`。[结构参数](guide.md)只投影出载体时显式传入，如 `combine(m: Monoid, x: m, y: m)`。名义索引保留了整个结构时可写 `combine_elements[m: Monoid](x: Element[m], y: Element[m])`。单次调用约束不足时须补传或加注解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
-`type Child <: Parent` 与 `type Parent :> Child` 都在定义头声明同一方向。子类型继承父契约，只有未特化的 field 进入新布局。超类型子句可以使用既有派生成员，不能补加必填 field。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
+父类型只能在子类型或分支的原定义中声明。多条关系写作 `type Child where Child <: P, Child <: Q`。子类型继承父契约，只有未特化的 field 进入新布局。适配既有类型时可定义包装类型或显式转换函数。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 
 `type` 和 `case` 的名字及参数后最多简写一条判断。其余判断放在同一个 `where` 列表中，每项都写明主语，用逗号分隔，允许尾逗号。类型项与分支的 `:` 只约束宇宙。`type Nat: Monoid[Nat]` 会被拒绝。见 [G-relations](syntax.md#g-relations)。
 
