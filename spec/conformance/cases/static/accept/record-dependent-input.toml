@@ -1,0 +1,1 @@
+rules = ["S-refinement-intro", "S-refinement-coverage", "S-holes", "S-match"]

@@ -60,13 +60,15 @@ field、property 和 method 只能直接出现在类型或分支中。初值／�
 | `field x: T;` | 构造实例时必须满足的成员要求 |
 | `field x: T = value;` | 可覆盖的字段默认初值 |
 | `field f: A -> B;` | 普通函数字段，调用不额外注入 self |
-| `property x: T = e;` | 在完整的 self 上计算的固定派生值，不能作为构造实参 |
+| `property x: T = e;` | 可直接引用实例成员的固定派生值，不能作为构造实参 |
 | `property map: [B] -> (A -> B) -> Option[B] = e;` | 函数值的隐式参数写在冒号右侧 |
 | `method map[B](f: A -> B) -> Option[B] = e;` | 隐式参数写在方法名后，`obj.map` 绑定接收者，`obj.map(f)` 执行 |
 | `field p: P;` / `field p: () -> P;` | 证明值／零参证明函数要求 |
 | `method p() -> P { proof }` | 类型封闭后检查的证明方法，不参与对象相等 |
 
-field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。`method f() -> T = e;` 等价于 `property f: () -> T = e;`。写成 `method f() -> T { b }` 时，函数值为 `() => { b }`。[声明语法](syntax.md#g-scope-declarations)和[成员选择](semantics.md#s-member-lookup)
+只有方法在签名和定义体中为当前实例绑定 `self`。裸名先查局部绑定，再查实例成员和外层作用域。类型侧值写成 `Mapper.op`，不能遮蔽当前类型名。见[实例作用域](semantics.md#s-receiver-scope)。
+
+field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。完成名字解析后，`method f() -> T = e;` 展开为 `property f: () -> T = e;`。写成 `method f() -> T { b }` 时，函数值为 `() => { b }`。[声明语法](syntax.md#g-scope-declarations)和[成员选择](semantics.md#s-member-lookup)
 
 只有继承来的独立 field 可改写默认值或[特化](semantics.md#s-member-specialization)。例如父类型的 `field read: () -> Int;` 可由子类型的 `method read() -> Int { self.stored }` 满足。特化后不再要求构造者提供 read，后代也不能再用任何实例声明改写它。允许独立选择的行为保留为函数 field。
 
@@ -103,10 +105,10 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 
 | 声明 | 用法 | 展开 |
 | --- | --- | --- |
-| `as type = self.target;` | `x: s`、`List[s]` | `x: s.target`、`List[s.target]` |
-| `as fn = self.apply;` | `s(x)` | `s.apply(x)` |
+| `as type = target;` | `x: s`、`List[s]` | `x: s.target`、`List[s.target]` |
+| `as fn = apply;` | `s(x)` | `s.apply(x)` |
 
-可选的结果注解写在冒号后，例如 `as type: Type@<0> = self.target;`、`as fn: A -> B = self.apply;`。省略时须能在声明处推断。`Nat.additive` 与 `Nat.multiplicative` 是两个具名值，调用者明确选择其中之一。族级值如 `Option.monad`，依赖类型参数的值如 `F[Int].applied`。子类型不继承父类型的 static。
+可选的结果注解写在冒号后，例如 `as type: Type@<0> = target;`、`as fn: A -> B = apply;`。省略时须能在声明处推断。`Nat.additive` 与 `Nat.multiplicative` 是两个具名值，调用者明确选择其中之一。族级值如 `Option.monad`，依赖类型参数的值如 `F[Int].applied`。子类型不继承父类型的 static。
 
 普通类型进入归纳家族须指向具体分支；归纳根之间核验完整覆盖。索引分支目前保留 `case Nil <: Vec[A, zero];` 的定义头子句，其最终展开仍在设计中。coercion 的一致性与成员义务见 [S-relation-completeness](semantics.md#s-relation-completeness)。
 
@@ -124,8 +126,8 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `if P = e, condition { a } else { b }` | 先显式匹配 e，再按 condition 的静态类型补全模式，依次短路 |
 | `true` / `false` | 在 `Bool` 下分别与 `Bool.True {}` / `Bool.False {}` 定义相等 |
 | `match Bool.True {};` | 类型直接指定成功模式 |
-| `match 0 = self.code;` | 类型指定要匹配的模式和表达式 |
-| `match = self.enabled;` | 委托给表达式的静态类型 |
+| `match 0 = code;` | 类型指定要匹配的模式和表达式 |
+| `match = enabled;` | 委托给表达式的静态类型 |
 | `{ let x = value; result }` / `{ f(); }` | 前者返回 result，后者执行调用后返回 `()` |
 
 构造头引用已有定义，模式新绑定写 let，`_` 不绑定；`Some { value: let x }` 与构造用的 `Some { value: x }` 不同。记录模式的 `...` 忽略其余字段。裸 true／false 不是绑定模式。
@@ -163,13 +165,15 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `when (C1, C2)` | 当前作用域中整组短路条件的成功证据类型，属于 `Type@<0>` |
 | `h: when (b)`（`b: Bool`） | h 是 b 匹配 `Bool.True {}` 的证据 |
 | `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
+| `as super = raw;` | [投影](semantics.md#s-record-projection)到字段类型并允许基础模式 |
+| `from raw;` | [按期望类型构造](semantics.md#s-refinement-intro)，其余独立字段用默认值或各自的 `_` |
 | `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
 
 预设前缀 `-` 的优先级为 70，`-a * b` 读作 `(-a) * b`。中缀减法的优先级为 60。两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
 相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。相等与重建都保留当前视图的分支和全部独立 field，包括私有字段。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `cubical.UniquePath` 后通过 `squash` 或 `cubical.path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
 
-`when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与精化值的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
+`when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与目标实际引用的记录投影所携带的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 
 `(x: Int, erased h: Int) -> Int` 要求实现[不在运行时读取 h](semantics.md#s-erased-parameter)。该承诺也适用于未知回调。未标注的参数由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数，`ignore(perform Ask.get())` 仍须按[原顺序](semantics.md#d-erasure)发出请求。
 

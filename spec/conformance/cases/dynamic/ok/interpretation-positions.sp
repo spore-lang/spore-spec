@@ -1,7 +1,7 @@
 type Offset {
     pub field amount: Int;
     as type = Int;
-    as fn: (Int -> Int) = x => self.amount + x;
+    as fn: (Int -> Int) = x => amount + x;
 }
 
 static shift = Offset { amount: 20 };

@@ -1,8 +1,8 @@
 type Monoid {
     pub field carrier: Type@<0>;
     pub field op: (carrier, carrier) -> carrier;
-    as type = self.carrier;
-    as fn = self.op;
+    as type = carrier;
+    as fn = op;
 }
 type Element[m: Monoid] { pub field value: m; }
 fn combine_elements[m: Monoid](x: Element[m], y: Element[m]) -> m {

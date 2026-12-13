@@ -1,0 +1,16 @@
+rules = ["S-record-projection", "S-refinement-intro", "S-refinement-pattern", "S-condition-evidence", "S-member-defaults", "D-record", "S-match"]
+
+[[binding]]
+name = "base"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "found"
+type = "Int"
+value = "10"
+
+[[binding]]
+name = "radix"
+type = "Int"
+value = "16"

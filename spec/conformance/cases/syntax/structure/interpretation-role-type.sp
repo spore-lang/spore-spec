@@ -1,1 +1,1 @@
-type T { as type = self.f; }
+type T { as type = f; }

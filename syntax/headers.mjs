@@ -1,4 +1,6 @@
 import { checkEffectHeader } from "./effect-levels.mjs";
+import { checkReceiverScope } from "./receivers.mjs";
+import { decreases, recordRules } from "./records.mjs";
 import { defaultMatch } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
@@ -128,6 +130,7 @@ function readMembers(owner, body, reject) {
         type: item.kind === "MethodDecl" ? item : item.children[3],
         isPublic: child(part, "Visibility")?.children.length === 1,
         fixed: item.kind !== "InstanceField",
+        default: child(item, "Initializer")?.children.at(-1),
         optional: item.kind === "InstanceField" && !!child(item, "Initializer"),
       });
     } else if (item.kind === "StaticDecl") {
@@ -509,8 +512,23 @@ function checkFixedMembers(owner, report) {
   }
 }
 
+// A projection proves a bound but never supplies layout, definitions or patterns.
 function subtype(actual, target) {
-  const supers = ancestors(actual);
+  const supers = new Set();
+  const active = new Map();
+  function follow(type) {
+    if (supers.has(type)) return;
+    supers.add(type);
+    const owner = type.origin ?? type;
+    const previous = active.get(owner);
+    if (!owner.projectedBase || (previous && !decreases(previous, type))) return;
+    active.set(owner, type);
+    const base = substitute(type, owner.projectedBase);
+    for (const parent of ancestors(base)) follow(parent);
+    if (previous) active.set(owner, previous);
+    else active.delete(owner);
+  }
+  for (const type of ancestors(actual)) follow(type);
   return supers.has(target) || [...target.lowers].some((lower) => supers.has(lower));
 }
 
@@ -601,6 +619,24 @@ function link(types, report) {
       else if (parameter) source.lowers.add(dest);
       else if (canLinkView(owner, dest)) dest.views.add(owner);
       if (!parameter) obligations.push({ owner, dest, op, clause });
+    }
+  }
+  for (const owner of types)
+    owner.references = checkReceiverScope(owner, instanceMembers(owner), report);
+  for (const owner of types) checkRecord(owner, report);
+  for (const owner of types) {
+    const active = new Map();
+    let type = owner;
+    while (type) {
+      const decl = type.origin ?? type;
+      const previous = active.get(decl);
+      if (previous && !decreases(previous, type)) {
+        report(owner.node, "E_RECORD_CYCLE", "non-decreasing projection path");
+        owner.projectedBase = undefined;
+        break;
+      }
+      active.set(decl, type);
+      type = substitute(type, decl.projectedBase);
     }
   }
   // Choose a parameter's declared type only after all subtype edges exist.
@@ -717,9 +753,18 @@ function checkRelation({ owner, dest, op, clause }, report) {
     return;
   }
   const existing = instanceMembers(derived);
+  const protectedFields = new Set();
+  for (const ancestor of ancestors(base)) {
+    const field = (ancestor.origin ?? ancestor).record?.projection;
+    if (field) protectedFields.add(field);
+  }
   for (const [name, required] of instanceMembers(base)) {
     if (required.fixed) continue;
     const field = existing.get(name);
+    if (protectedFields.has(name) && (!field || field.fixed)) {
+      report(clause, "E_RECORD_PATH", `projection must preserve independent field ${name}`);
+      continue;
+    }
     if (!field) {
       if (!required.optional)
         report(
@@ -832,24 +877,47 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
 // Calls, aliases, type applications and operator results need an elaborator.
 function delegationTarget(owner, expression) {
   const subject = ungroup(expression);
-  if (subject.kind === "ident" && subject.text === "self") return owner;
+  const field = owner.references.get(subject);
+  if (field) return resolve(field.type, field.env);
   if (subject.kind !== "TrailedExpr" || subject.children.length !== 2) return;
   const [receiver, trailer] = subject.children;
   const head = ungroup(receiver);
-  if (head.kind !== "ident") return;
-  let name;
-  if (head.text === "self" && trailer.kind === "StructuralTrailer_member") {
-    const field = owner.members.get(child(trailer, "ident")?.text);
-    if (!field) return;
-    const type = ungroup(field.type);
-    if (type.kind !== "ident") return;
-    name = type.text;
-  } else if (trailer.kind === "CtorBody") {
-    name = head.text;
-  } else return;
-  if (owner.values.has(name)) return;
-  const target = owner.nested.get(name) ?? owner.env.get(name);
+  if (head.kind !== "ident" || trailer.kind !== "CtorBody" || owner.references.has(head)) return;
+  const target = owner.env.get(head.text);
   if (target?.node && !target.formals.length) return target;
+}
+
+function checkRecord(owner, report) {
+  const fields = instanceMembers(owner);
+  const rules = recordRules(owner.node, fields, report);
+  owner.record = rules;
+  if (!rules.projection) return;
+  const field = fields.get(rules.projection);
+  const defining = [...ancestors(owner, true)].find(
+    (ancestor) => ancestor.members.get(rules.projection)?.declaration === field.declaration,
+  );
+  const references = (defining.origin ?? defining).references;
+  function dependent(node) {
+    return references.has(node) || node.children?.some(dependent);
+  }
+  if (dependent(field.type)) {
+    report(field.type, "E_RECORD_DEPENDENT", "projection type depends on this instance");
+    return;
+  }
+  const target = resolve(field.type, field.env);
+  const annotation = rules.annotation && resolve(rules.annotation, owner.env);
+  if (target && annotation && annotation !== target) {
+    report(rules.annotation, "E_RECORD_TARGET", "projection must have the declared field type");
+    return;
+  }
+  if (!target || (rules.annotation && !annotation)) {
+    owner.incomplete = true;
+    report(
+      rules.annotation ?? field.type,
+      "E_HEADER_UNKNOWN",
+      "projection type requires elaboration",
+    );
+  } else owner.projectedBase = target;
 }
 
 function checkInterpretations(owner, report) {
@@ -857,7 +925,7 @@ function checkInterpretations(owner, report) {
     const node = ungroup(expression);
     if (node.kind === "FunctionType" || node.kind === "MethodDecl") return "FunctionType";
     const name = nameOf(node);
-    if (owner.values.has(name) || owner.members.has(name)) return;
+    if (owner.references.has(node)) return;
     if (owner.nested.has(name)) return "Other";
     if (isUniverse(node, owner.env)) return "Universe";
     if (resolve(node, owner.env)) return "Other";
@@ -865,19 +933,12 @@ function checkInterpretations(owner, report) {
 
   function infer(expression) {
     const node = ungroup(expression);
-    const [receiver, member, ...rest] = node.children ?? [];
-    if (
-      member?.kind === "StructuralTrailer_member" &&
-      !rest.length &&
-      ungroup(receiver).text === "self"
-    ) {
-      const field = owner.members.get(child(member, "ident")?.text);
-      if (field) return classifyType(field.type);
-    }
+    const field = owner.references.get(node);
+    if (field) return classifyType(field.type);
     if (node.kind === "numberLiteral" || node.kind === "stringLiteral") return "Other";
     if (node.kind === "FunctionType") return "Universe";
     const name = nameOf(node);
-    if (owner.values.has(name) || owner.members.has(name)) return;
+    if (owner.references.has(node)) return;
     if (isUniverse(node, owner.env)) return "Universe";
     const decl = owner.nested.get(name) ?? resolve(node, owner.env, undefined, true);
     if (decl?.valueType) return "Other";

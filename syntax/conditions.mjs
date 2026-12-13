@@ -1,3 +1,4 @@
+import { enterRecord } from "./records.mjs";
 import { fail, requireTotal, ungroup } from "./source-tree.mjs";
 
 // S-default-match, S-if and S-refinement over sourceTree() nodes. Keep references to the
@@ -75,12 +76,12 @@ function expand(condition, facts) {
     if (!type) fail(source, "E_MATCH_TYPE", "cannot determine the static condition type");
     if (visited.has(type)) fail(source, "E_MATCH_CYCLE", "cyclic default match delegation");
     visited.add(type);
-    const rule = defaultMatch(type);
+    const rule = defaultMatch(type.declaration ?? type);
     if (!rule) fail(source, "E_MATCH_MISSING", "type has no default match");
     if (rule.pattern) checkPatternHeads(rule.pattern, facts, "E_MATCH_TOTAL");
     if (!rule.expression) return { subject, pattern: rule.pattern, owner: type };
     requireTotal(rule.expression, facts, "E_MATCH_TOTAL");
-    // let self = subject in expression. The binder belongs to this declaration;
+    // Bind the subject once for implicit member references in the declaration;
     // it scopes over the rule body only, never over either user branch.
     subject = { kind: "Let", binder: type, value: subject, body: rule.expression };
     if (rule.pattern) return { subject, pattern: rule.pattern, owner: type };
@@ -88,7 +89,7 @@ function expand(condition, facts) {
   }
 }
 
-// Expected types are canonical. A Refined descriptor points to its base, and
+// Expected types are canonical. A projection names a stored field, and
 // a record head resolves to a particular type, regardless of its spelling.
 // Only visit pattern positions: constructor arguments may contain expressions.
 export function lowerPattern(pattern, facts) {
@@ -117,34 +118,61 @@ export function lowerPattern(pattern, facts) {
     )
   )
     return result;
+  const path = new Map();
   const layers = [];
-  for (let type = expected; type?.kind === "Refined" && type !== head; type = type.base) {
+  for (
+    let type = expected;
+    type?.projection && type !== head;
+    type = type.fields.get(type.projection).type
+  ) {
     if (pattern.kind === "Pattern_record" && !head)
-      fail(pattern, "E_MATCH_HEAD", "a refined record pattern needs a resolved head");
-    if (layers.includes(type)) fail(pattern, "E_MATCH_CYCLE", "cyclic refinement view");
+      fail(pattern, "E_MATCH_HEAD", "a projected record pattern needs a resolved head");
+    enterRecord(type, path, pattern);
     layers.push(type);
   }
   return layers.reduceRight(
     (value, type) => ({
       kind: "RecordPattern",
       type,
-      fields: { value, valid: { kind: "Pattern_wildcard" } },
+      fields: Object.fromEntries(
+        [...type.fields]
+          .filter(([, entry]) => !entry.fixed)
+          .map(([name]) => [name, name === type.projection ? value : { kind: "Pattern_wildcard" }]),
+      ),
     }),
     result,
   );
 }
 
-// The coverage checker supplies one residual base pattern and the normal form
-// of P(value) in that branch. The fresh binder refers to the stored witness.
-export function lowerRefinementGap(pattern, facts) {
-  const { expected, validType } = facts.get(pattern) ?? {};
-  if (expected?.kind !== "Refined" || validType?.kind !== "Builtin" || validType.name !== "Empty")
-    fail(pattern, "E_MATCH_COVERAGE", "missing case has no definitionally empty witness type");
-  const valid = { kind: "Pattern_binding" };
-  return {
-    pattern: { kind: "RecordPattern", type: expected, fields: { value: pattern, valid } },
-    body: { kind: "Match", subject: { kind: "Reference", binder: valid }, arms: [] },
-  };
+// The coverage checker supplies types reduced in this residual branch.
+// Never inspect another record in the surrounding context.
+export function lowerRecordGap(pattern, facts) {
+  const {
+    expected,
+    fieldTypes,
+    split = pattern.fields ? undefined : expected?.projection,
+  } = facts.get(pattern) ?? {};
+  if (split ? !expected?.fields?.has(split) : !pattern.fields)
+    fail(pattern, "E_MATCH_COVERAGE", "missing record split");
+  for (const [name, type] of fieldTypes ?? []) {
+    const field = expected?.fields?.get(name);
+    if (
+      !field?.isPublic ||
+      field.fixed ||
+      name === split ||
+      type?.kind !== "Builtin" ||
+      type.name !== "Empty"
+    )
+      continue;
+    const witness = { kind: "Pattern_binding" };
+    const fields = split ? { [split]: pattern } : { ...pattern.fields };
+    fields[name] = witness;
+    return {
+      pattern: { kind: "RecordPattern", type: expected, fields },
+      body: { kind: "Match", subject: { kind: "Reference", binder: witness }, arms: [] },
+    };
+  }
+  fail(pattern, "E_MATCH_COVERAGE", "no accessible field reduces to Empty in this branch");
 }
 
 function binaryMatch({ subject, pattern, owner }, success, failure, facts, motive) {
@@ -184,7 +212,13 @@ export function lowerRefinement(node, facts) {
   const [base, refinement] = node.children;
   if (refinement?.kind !== "Refinement") throw new TypeError("expected a refinement expression");
   const predicate = lowerConditionType(refinement, facts);
-  return { kind: "Refined", base: facts.get(base)?.denotes ?? base, binder: refinement, predicate };
+  // Only this surface form names the prelude. Its declaration supplies both
+  // directions just like any other instantiated record.
+  const type = facts.get(base)?.denotes ?? base;
+  const family = { kind: "Lambda", binder: refinement, body: predicate };
+  const instantiate = facts.get(refinement)?.instantiate;
+  if (!instantiate) fail(refinement, "E_REFINEMENT_TYPE", "missing standard record instantiation");
+  return instantiate(type, family);
 }
 
 function lambda(name, body) {

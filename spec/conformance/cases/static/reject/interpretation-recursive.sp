@@ -1,1 +1,4 @@
-type Loop { as fn: (Int -> Int) = x => self(x); }
+type Loop {
+    method apply(x: Int) -> Int { self(x) }
+    as fn = apply;
+}

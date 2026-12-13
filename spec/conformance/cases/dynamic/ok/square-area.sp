@@ -3,13 +3,13 @@ type HasArea { pub field area: Int; }
 type Rectangle <: HasArea {
     pub field width: Int;
     pub field height: Int;
-    pub property area: Int = self.width * self.height;
+    pub property area: Int = width * height;
 }
 
 type Square <: Rectangle where Square <: HasArea {
     pub field side: Int;
-    pub property width: Int = self.side;
-    pub property height: Int = self.side;
+    pub property width: Int = side;
+    pub property height: Int = side;
 }
 
 static square = Square { side: 3 };

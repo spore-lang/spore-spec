@@ -142,7 +142,7 @@ test("one structure supplies its carrier and direct calls, with one binding per 
   for (const [subject, demand, target, body] of [
     [annotation, "type", small, "Int"],
     [annotation, small, small, "Int"],
-    ...calls.map((call) => [call, "function", endo, "x => self.amount + x"]),
+    ...calls.map((call) => [call, "function", endo, "x => amount + x"]),
   ]) {
     const rule = rules.get(target.kind);
     facts.set(subject, { type: owner, targets: new Map([[rule, target]]) });
@@ -197,7 +197,7 @@ test("a dependent signature is instantiated separately for each call", () => {
     facts.set(subject, { type: { declaration: owner }, targets: new Map([[rule, target]]) });
     const result = lowerInterpretation(subject, "function", facts);
     assert.equal(result.type, target);
-    assert.equal(text(result.body), "self.apply");
+    assert.equal(text(result.body), "apply");
   }
   facts.set(left, { type: owner });
   assert.throws(() => lowerInterpretation(left, "function", facts), { code: "E_AS_UNKNOWN" });

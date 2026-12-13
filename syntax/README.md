@@ -26,13 +26,17 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 默认规则和 `when` 模式中的构造头若含有调用或泛型应用，也须为整个头表达式给出 `pure` 和 `total`。例如 `List[Int].Item { ... }` 的判断挂在 `List[Int].Item` 上。直接引用的名字和限定名（如 `Bool.True`）无需额外判断。
 
-[条件测试](conditions.test.mjs)使用 `lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。普通与具名 `if` 都可在每个条件节点上提供 `resultFamily`，即针对该步实际匹配主语、在此前成功分支中已检查的结果族。具名形式为这个动机添加证据转换，仍在新主语处应用原结果族。若某步结果不依赖主语，具名形式可用 `if` 节点的常量 `resultType`。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。标准精化层以 `{ kind: "Refined", base }` 表示，同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
+[条件测试](conditions.test.mjs)使用 `lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。普通与具名 `if` 都可在每个条件节点上提供 `resultFamily`，即针对该步实际匹配主语、在此前成功分支中已检查的结果族。具名形式为这个动机添加证据转换，仍在新主语处应用原结果族。若某步结果不依赖主语，具名形式可用 `if` 节点的常量 `resultType`。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
 
-`lowerRefinementGap(pattern, facts)` 展示[精化覆盖](../spec/semantics.md#s-refinement-coverage)的最后一步。调用方提供未覆盖的基础模式、该位置的精化类型 `expected` 和在该分支上下文中归约过的 `validType`。只有标准库 `Empty` 可以触发空消去。接口不负责枚举缺口或计算类型的正规形。
+[记录规则](records.mjs)用 `recordRules(declaration, fields)` 读取当前声明。fields 是按依赖顺序排列、已特化的字段 Map。只有 `method` 引入当前实例的 `self`。[作用域检查](receivers.mjs)按源码节点记录裸名绑定，先处理局部遮蔽，字段默认值不能访问当前实例。声明头检查可以核对本地名义目标、上界和投影字段的保持。外部类型、一般等式与程序的全定义性仍交给展开器。
+
+`lowerRefinement` 从后缀节点的判断取 `instantiate(base, family)`，由调用方用标准库声明实例化。模式展开只看当前记录的 `projection` 和 `fields`。`lowerRecordGap(pattern, facts)` 读取 `expected`、残余分支归约后的 `fieldTypes` 和可选的拆分字段 `split`，只有可访问的独立空类型字段能补臂。显式记录缺口传入已经拆开的字段。
+
+`lowerRecord(subject, target, facts, check)` 先检查原类型与已核验的转换，再尝试投影和目标自己的 `from`。调用方用规范化类型对象表示定义相等，提供有序字段及选定的默认值。普通构造检查器的 `unify` 可在整个记录上解洞，`validate` 复核结果。`evidence` 提供当前目标的局部证据、实际触及的投影和可选的有限组合器 `derive`。合成器按独立字段的依赖集合 `dependsOn` 筛选候选，调用 `instantiate` 取得实际类型，按规范项 `normal` 或调用方提供的 `normalize` 合并同级解。歧义诊断带有 `goal` 和 `candidates`，候选保留声明名和可用的源码区间。参见[可执行案例](records.test.mjs)。这些接口验证给定判断上的展开，不代替一般统一或内核检查。
 
 ## 隐式解释展开
 
-[解释展开](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。对每个类型或分支调用 `interpretations(owner, facts)`，即使它没有使用处。每个 `AsDecl` 按 `typeKw` 或 `fnKw` 固定位置。定义体的判断给出 `type`（推断或检查后的类型）、`pure` 和 `total`。有显式注解时，`ValueSignature` 内的表达式还要用 `facts.get(target).denotes` 提供归约后的类型，与已检查的定义体类型共用对象。返回的 Map 按 `Universe` 和 `FunctionType` 索引直接声明。结果类别不符、缺少判断或同类重复都在声明处报错。
+[解释展开](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。对每个类型或分支调用 `interpretations(owner, facts)`，即使它没有使用处。位置解释的 `AsDecl` 按 `typeKw` 或 `fnKw` 固定位置。`superKw` 单独交给记录规则。定义体的判断给出 `type`（推断或检查后的类型）、`pure` 和 `total`。有显式注解时，`ValueSignature` 内的表达式还要用 `facts.get(target).denotes` 提供归约后的类型，与已检查的定义体类型共用对象。返回的 Map 按 `Universe` 和 `FunctionType` 索引直接声明。结果类别不符、缺少判断或同类重复都在声明处报错。
 
 `lowerInterpretation(subject, demand, facts)` 的 subject 是原源码中的接收者。需要类型时传 `"type"` 或已确定的宇宙对象，应用的被调用位置传 `"function"`。其他期望类型（包括函数值的类型）和未知目标 `undefined` 均不请求解释。接收者判断提供静态类型 `type`（实例通过 `declaration` 指向声明）、从规则到实例化目标的 `targets` 和可选的已核验子类型转换项 `coercion`。只需给出选中规则的实例化目标。定义相等的类型共用对象。
 

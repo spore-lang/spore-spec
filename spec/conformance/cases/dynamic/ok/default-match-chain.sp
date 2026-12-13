@@ -1,10 +1,10 @@
 type UserType {
     pub field score: Int;
-    match = self.score > 0;
+    match = score > 0;
 }
 type Session {
     pub field user: UserType;
-    match = self.user;
+    match = user;
 }
 
 fn access(s: Session) -> Int { if s { 1 } else { 0 } }
