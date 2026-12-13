@@ -35,6 +35,18 @@
 
 `type T;` 是完整空记录定义；`static x: T;`、`let x: T;`、`fn f(x: A) -> B;` 仍须补齐唯一兼容定义。已有定义不能覆盖，未解洞或缺失证明不自动成为公设。
 
+### 运算符登记
+
+| 写法 | 含义 |
+| --- | --- |
+| `prefix:70 "-" = negate;` | 前缀，`-x` 调用 `negate(x)` |
+| `infixl:60 "+" = overload { Int.add; Nat.plus; };` | 左结合，按两个输入的静态类型选择 |
+| `infixr:80 "**" = power;` | 右结合，`a ** b ** c` 读作 `a ** (b ** c)` |
+| `infix:50 "==" = eq.test;` | 非结合，`x == y` 调用传入的比较器 |
+| `infixl:60 "<+>" = (x: Int, y: Int) => f(x, y);` | `=` 登记目标，`=>` 引入 lambda 体 |
+
+预设比较都非结合。连续比较写 `if (x < y, y < z) { true } else { false }`。局部登记遮蔽同一符号同一角色的整条外层登记。[分组](syntax.md#g-precedence)与[候选选择](semantics.md#s-operator)先后进行。
+
 ### 作用与终止
 
 | 写法 | 读法 |
@@ -152,7 +164,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | --- | --- |
 | `a ~= b` / `Id@<u>[A, a, b]` | 默认使用 `builtin.Id`，显式 `import cubical;` 后使用 `cubical.Id`，均位于 `Type@<u>` |
 | `a ~~ b` / `cubical.Path@<u>[A, a, b]` | 第二阶段的立方路径（`import cubical;`），可作维度投射 |
-| `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
+| `a == b` | 普通中缀比较运算符（预设优先级 50、非结合），可重定义 |
 | `refl(a)` / `cubical.Path.refl(a)` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
 | `Subsingleton[A]` / `UniqueId[A]` / `squash` | `builtin` 中关于任意两项相等与 `Id` 唯一性的谓词与压缩函数 |
 | `cubical.UniquePath[A]` / `cubical.path_squash` | `cubical` 中关于同端点路径唯一性的谓词与压缩函数 |

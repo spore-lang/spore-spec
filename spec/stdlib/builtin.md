@@ -2,11 +2,28 @@
 
 [builtin.sp](builtin.sp) 定义预加载的公开名字。类型 T 的依赖归纳器统一写作 `T.inductor`，例如 `List.inductor`。每个归纳器的定义与公开说明都在所属类型的正文中。`Type`、函数和元组的绑定与投影由语言提供，零元组类型记号 `(:)` 与值记号 `()` 分别指向库中声明的普通空记录类型 `Unit` 和它的唯一值。[模块作用域](../semantics.md#s-container-scope)
 
+## 普通运算符
+
+[builtin.sp](builtin.sp) 顶层的登记同时给出[分组](../syntax.md#g-precedence)和[调用目标](../semantics.md#s-operator)。表中同一列的二元运算接收两个同类型参数，除法和取余的第二个参数须满足 `Int.NonZero`。空缺表示没有预设候选。
+
+| 符号 | `Int` | `Nat` | `Str` |
+| --- | --- | --- | --- |
+| 前缀 `-` | `Int.negate` | | |
+| `+` | `Int.add` | `Nat.plus` | |
+| 中缀 `-` | `Int.subtract` | | |
+| `*` | `Int.multiply` | `Nat.multiply` | |
+| `/`、`%` | `Int.divide`、`Int.remainder` | | |
+| `==` | `Int.same` | `Nat.same` | `Str.same` |
+| `!=` | 对 `Int.same` 取反 | 对 `Nat.same` 取反 | 对 `Str.same` 取反 |
+| `<`、`<=`、`>`、`>=` | `Int.lt`、`Int.le`、`Int.gt`、`Int.ge` | `Nat.lt`、`Nat.le`、`Nat.gt`、`Nat.ge` | |
+
+`Int` 和 `Nat` 的计算由普通定义与已有原语给出。`Str.same` 是按 Unicode 标量序列比较的原语，见 [D-lit](../semantics.md#d-lit)。[同一作用域里的运算](../conformance/cases/dynamic/ok/operator-values.sp)展示默认选择。[局部登记](../conformance/cases/dynamic/ok/operator-contains.sp)可以直接引用结构字段。
+
 ## 整数的分类、加法与比较
 
 `Int.of_nat(n)` 表示 n，`Int.neg_succ(n)` 表示 −(n+1)。`Int.inductor(C, p, q, x)` 按 x 的符号选取 p 或 q，传入的自然数分别为 x 和 −x−1。例如 [−7 的负数分支](../conformance/cases/dynamic/ok/integer-signs.sp)得到 6。更多计算例子见[整数的计算规则](../semantics.md#s-integer-model)。
 
-`Int.add`、`Int.le`、`Int.lt`、`Int.ge`、`Int.gt` 分别对应预设整数的 `+`、`<=`、`<`、`>=`、`>`。需要传递上界或下界时可以显式调用以下函数。
+需要传递上界或下界时可以显式调用以下函数。
 
 | 调用 | h 的类型 | 结果类型 |
 | --- | --- | --- |

@@ -59,6 +59,8 @@ const SOURCE_NODES = new Set([
   "DefaultMatchRule_delegate",
   "Visibility",
   "OperatorDecl",
+  "OperatorOverload",
+  "OperatorCandidate",
   "OperatorChain",
   "PrefixOperand",
   "InfixStep",

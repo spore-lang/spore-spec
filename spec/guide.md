@@ -196,6 +196,43 @@ static total: Int = sum_pair(pair);
 
 `add(20, 22)` 与 `sum_pair((20, 22))` 使用不同的参数组。语言不自动拆包或柯里化；`ready()`、`f(())`、`f((x, y))` 也不同。写 `type EmptyRecord;` 会得到独立名义记录，`EmptyRecord {}` 不自动等于内置 `()`。教程不依赖未定义的 Tuple 类型别名。
 
+### 同一个符号怎样用于不同类型
+
+`1 + 1` 和 `one + one` 可以写在一起。无后缀的十进制整数属于 `Int`。下面的 `one` 是用构造子写出的 `Nat`。
+
+```spore
+static one: Nat = Nat.Succ { previous: Nat.Zero {} };
+static integer = 1 + 1;
+static natural = one + one;
+```
+
+[标准库](stdlib/builtin.md#普通运算符)中有一条 `infixl:60 "+" = overload { Int.add; Nat.plus; };`。两次应用分别选中 `Int.add` 与 `Nat.plus`。登记显式列出候选，因此函数可以各自取名。`one + 1` 找不到匹配的输入组。要得到整数可以写 `Int.of_nat(one) + 1`。
+
+泛型函数可以把比较方式交给调用者。下面的 `Eq` 是示例自己声明的记录。函数体内把 `==` 绑定到传入的字段，退出函数后继续使用标准库登记。
+
+```spore
+type@<u> Eq[A: Type@<u>] {
+    pub field test: (A, A) -> Bool;
+}
+
+fn@<u> contains[A: Type@<u>](xs: List[A], target: A, eq: Eq[A]) -> Bool {
+    infix:50 "==" = eq.test;
+    match xs {
+        List[A].Empty {} => false,
+        List[A].Item { value: let x, rest: let tail } =>
+            if x == target { true } else { contains(tail, target, eq) }
+    }
+}
+
+fn same_parity(x: Int, y: Int) -> Bool { x % 2 == y % 2 }
+static exact = Eq[Int] { test: Int.same };
+static parity = Eq[Int] { test: same_parity };
+static missing = contains([1, 4], 2, exact);  # false
+static found = contains([1, 4], 2, parity);   # true
+```
+
+`x == target` 展开为 `eq.test(x, target)`。列表里没有 2，但 4 和 2 都是偶数。也可以从同一层作用域传入字符串比较器。[完整案例](conformance/cases/dynamic/ok/operator-contains.sp)还覆盖空列表和作用域外的比较。
+
 ### 除数可能是零时怎样写
 
 整数除法和取余都需要非零除数。已知非零的整数可以直接传入。若输入是任意整数，先检查，再在零分支给出结果。
@@ -392,7 +429,7 @@ static result: Int = twice(Increment {}, 40);
 | `static x = e;` | 建立定义 |
 | `x ~= y` | 默认使用 `builtin.Id[A, x, y]`，显式 `import cubical;` 后使用 `cubical.Id[A, x, y]`。证据用于依赖替换 |
 | `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
-| `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
+| `x == y` | 普通中缀运算符（预设优先级 50、非结合），可按作用域重定义 |
 
 比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
 

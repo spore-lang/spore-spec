@@ -1,0 +1,81 @@
+rules = ["S-operator", "S-integer-model", "S-primitive", "D-lit", "D-app"]
+
+[[binding]]
+name = "two"
+type = "Nat"
+value = "Nat.Succ { previous: Nat.Succ { previous: Nat.Zero {} } }"
+
+[[binding]]
+name = "four"
+type = "Nat"
+value = "Nat.Succ { previous: Nat.Succ { previous: Nat.Succ { previous: Nat.Succ { previous: Nat.Zero {} } } } }"
+
+[[binding]]
+name = "sum"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "opposite"
+type = "Int"
+value = "-3"
+
+[[binding]]
+name = "difference"
+type = "Int"
+value = "-2"
+
+[[binding]]
+name = "product"
+type = "Int"
+value = "6"
+
+[[binding]]
+name = "integer_equal"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "natural_equal"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "natural_le"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "natural_lt"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "natural_ge"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "natural_gt"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "text_equal"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "text_distinct"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "integer_distinct"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "natural_distinct"
+type = "Bool"
+value = "true"

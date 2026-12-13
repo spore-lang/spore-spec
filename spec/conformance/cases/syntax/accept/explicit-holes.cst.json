@@ -1234,41 +1234,46 @@
                       "t": "\"??\""
                     },
                     {
-                      "n": "lambdaArrow",
+                      "n": "defineSign",
                       "c": [
-                        "=>"
+                        "="
                       ]
                     },
                     {
-                      "n": "Expr",
+                      "n": "OperatorTarget",
                       "c": [
                         {
-                          "n": "Expression",
+                          "n": "Expr",
                           "c": [
                             {
-                              "n": "OperatorChain",
+                              "n": "Expression",
                               "c": [
                                 {
-                                  "n": "PrefixOperand",
+                                  "n": "OperatorChain",
                                   "c": [
                                     {
-                                      "n": "TrailedExpr",
+                                      "n": "PrefixOperand",
                                       "c": [
                                         {
-                                          "n": "PrimaryExpr",
+                                          "n": "TrailedExpr",
                                           "c": [
                                             {
-                                              "n": "Atom",
+                                              "n": "PrimaryExpr",
                                               "c": [
                                                 {
-                                                  "n": "Atom_name",
+                                                  "n": "Atom",
                                                   "c": [
                                                     {
-                                                      "n": "NameReference",
+                                                      "n": "Atom_name",
                                                       "c": [
                                                         {
-                                                          "n": "ident",
-                                                          "t": "fallback"
+                                                          "n": "NameReference",
+                                                          "c": [
+                                                            {
+                                                              "n": "ident",
+                                                              "t": "fallback"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     }

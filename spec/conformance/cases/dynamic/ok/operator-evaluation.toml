@@ -1,0 +1,6 @@
+rules = ["S-operator", "S-effects", "D-app", "D-handler", "D-erasure"]
+
+[[binding]]
+name = "order"
+type = "Int"
+value = "5321"

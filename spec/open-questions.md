@@ -10,6 +10,10 @@
 
 [隐式输入](semantics.md#s-implicit-parameter)必须有推断来源。单凭结构的载体不能确定该结构，直接保留结构值的名义索引可以。待细化的是如何判定高阶模式与依赖投影在归约后能提供哪些约束，如何在整条应用链中收集并求解，以及是否提供命名补传 `f[A = T]` 或交错参数组。若 `F.obj(A)` 恒等于 Int 且无其他来源，声明已不合法。若另有来源但本次调用约束不足，按 [S-generic-inference](semantics.md#s-generic-inference) 补传。
 
+## 普通调用的重载
+
+[封闭候选集合](semantics.md#s-operator)仅用于运算符登记。是否允许在普通名字或其他调用位置声明和引用 `overload`，以及这些位置如何保持主类型唯一，留待后续决定。
+
 ## 示例的模块依赖
 
 跨包引用仍需确定包名、清单如何声明依赖，以及怎样从入口找到特定版本的模块。实现装配时，列表字面量和库源码需要引用同一份标准 `List`，CLI 与应用也需要共享 `os.Path` 的身份。模块内查找和再导出见 [S-container-scope](semantics.md#s-container-scope)，现有模块见[标准库规约](stdlib/README.md)。

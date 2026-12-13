@@ -86,6 +86,22 @@ fn no_arguments() -> List[Str] { [] }
 
 应用 `f(a1, ..., an)` 先取得 f 的函数类型，再检查参数组、实参个数和依赖类型。若 f 本身不可调用，按 [S-interpretation](#s-interpretation) 检查被调用位置。将 `Int`、`Bool` 或 `Str` 当作函数调用属于类型错误。
 
+#### S-operator
+
+按 [G-precedence](syntax.md#g-precedence) 为每个普通运算符的出现点找到唯一登记并完成分组。`prefix` 需要一个显式输入，中缀需要两个。目标表达式中的名字、成员和运算符在登记处解析，保留其声明身份。使用处的同名绑定不能捕获目标。不得用前置登记绕过局部变量的作用域和初始化要求。即使没有使用点，每个目标也须可调用并满足对应元数。登记本身不求值。固定关系 `<:`、`~=`、`~~` 按各自的规则解释。
+
+单个目标 f 把 `-x` 或 `x + y` 直接展开为 `f(x)` 或 `f(x, y)`，此处的符号仅作示例。f 可以是函数名、结构字段、lambda 或其他可调用的表达式。按 [S-app](#s-app) 检查一次普通应用，包括隐式参数推断、上下文检查与[精化构造](#s-refinement-intro)。例如 `6 / 2` 直接调用 `Int.divide`，已确定的第二个形参类型要求提供非零证据。
+
+`overload` 登记只在显式列出的候选中选择。每项在登记处必须能确定有序的显式输入类型组。组内可以引用外层参数。[泛型函数](conformance/cases/static/accept/operator-explicit-candidate.sp)可以在目标上先补传参数。仍须借助本次操作数、结果类型或证据才能确定输入组的[候选](conformance/cases/static/reject/operator-unresolved-candidate.sp)不合法。按定义相等去除透明别名后，[相同输入组](conformance/cases/static/reject/operator-same-inputs.sp)重复即拒绝，返回类型、作用和源码顺序均不能区分这两项。
+
+1. 对已经分组的操作数各自取得[静态主类型](#s-principal-type)，保留分支、精化和参数的身份。缺少确定类型时要求显式注解或直接调用具名函数。结果的期望类型不向候选选择传播。
+2. 找到各位置都定义相等的输入组即选定。仅在没有直接匹配时，保留每个位置都定义相等或有已核验 `<:` 上行转换的候选。此时必须恰有一项。[没有匹配](conformance/cases/static/reject/operator-no-match.sp)或[多个可行项](conformance/cases/static/reject/operator-ambiguous.sp)均为静态错误。不比较转换次数和路径长短。
+3. 选择过程中不执行表达式，不查找操作数的同名成员，不尝试 `as type`、`as fn`、`from` 构造或证明搜索。选定后才按 [S-app](#s-app) 对该目标及按源码顺序排列的实参检查普通调用。检查结果、证据、擦除或作用失败即拒绝，[不回退](conformance/cases/static/reject/operator-no-fallback.sp)到其他候选。
+
+例如 `one: Nat` 时 `one + one` 选择 `Nat.plus`，`1 + 1` 选择 `Int.add`。`Nat.Succ` 可向上转换为 `Nat`，`Int.NonZero` 可投影到 `Int`。反过来，即使常量 `2` 可证非零，[候选筛选](conformance/cases/static/reject/operator-no-evidence-search.sp)也不能把它的主类型从 `Int` 改为 `Int.NonZero`。[异构乘法](conformance/cases/dynamic/ok/operator-ordered-inputs.sp)按左右输入的顺序区分缩放和内积。
+
+登记引入的调用参与普通的依赖、[终止性](#s-termination)、[作用](#s-effects)和[擦除](#s-erasure)检查，定义相等与[动态求值](#d-app)均使用展开后的应用。登记不能绕过递归调用的终止性检查。内核无需候选集合或运行时派发。
+
 #### S-safety
 
 语言不允许运行时失败。每个原语都必须在声明的输入域内给出契约规定的行为。调用方须在静态检查时满足其前置条件，不能将未证义务推迟为运行时断言、陷阱或异常。此规则同样约束有作用的箭头、回调、默认值和类型中的计算。`Diverge` 只允许发散。可预期的错误可以作为普通返回值表示，例如 `Either[Error, A]`。需要按下标访问时，须有合法下标的证据，或检查范围并在越界时返回约定的值。
@@ -102,9 +118,9 @@ fn no_arguments() -> List[Str] { [] }
 
 给定 `C: Int -> Type@<v>`、`p: (n: Nat) -> C(Int.of_nat(n))`、`q: (n: Nat) -> C(Int.neg_succ(n))` 和 `x: Int`，`Int.inductor(C, p, q, x)` 的类型为 `C(x)`。在 P(n) 上归约到 p(n)，在 N(n) 上归约到 q(n)，即使 n 仍是变量。对符号未知的中性 x 保留消去项。两臂不接收递归假设，分支内按需使用 `Nat.inductor`。将两臂分别取为 P、N 可[证明重建](conformance/cases/static/accept/integer-computation.sp)，这条等式不参加定义归约。
 
-预设整数的 `+`、`<=`、`<`、`>=`、`>` 依次调用 `Int.add`、`Int.le`、`Int.lt`、`Int.ge`、`Int.gt`。这些成员是纯全的普通定义。按声明身份解析后才适用这些规则，同形的用户定义仍按自己的正文检查。对已保存的两个输入，`lt(x,y)` 取 `le(y,x)` 的布尔反，`ge(x,y)` 计算 `le(y,x)`，`gt(x,y)` 计算 `lt(y,x)`。
+按 [S-operator](#s-operator) 选定后，预设整数的 `+`、`<=`、`<`、`>=`、`>` 依次调用 `Int.add`、`Int.le`、`Int.lt`、`Int.ge`、`Int.gt`。这些成员是纯全的普通定义。按声明身份解析后才适用这些规则，同形的用户定义仍按自己的正文检查。对已保存的两个输入，`lt(x,y)` 取 `le(y,x)` 的布尔反，`ge(x,y)` 计算 `le(y,x)`，`gt(x,y)` 计算 `lt(y,x)`。
 
-下列是源码展开所得的计算方程。S 为自然数后继，A、B、D 分别简写私有的自然数加法、非严格比较与有符号差。A 和 D 先消去第二个参数，B 先消去第一个参数。整数加法和非严格比较先消去左操作数，再消去右操作数。所需的消去卡住时保留该项，不能按代数恒等式继续改写。
+下列是源码展开所得的计算方程。S 为自然数后继，A、B、D 分别简写 `Nat.plus`、`Nat.le` 与私有的 `Int.difference`。A 和 D 先消去第二个参数，B 先消去第一个参数。整数加法和非严格比较先消去左操作数，再消去右操作数。所需的消去卡住时保留该项，不能按代数恒等式继续改写。
 
 | 项 | 归约结果 |
 | --- | --- |
@@ -120,7 +136,7 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-integer-division
 
-预设的整数 `x / y` 和 `x % y` 分别按 `builtin.Int.divide(x, y)` 和 `builtin.Int.remainder(x, y)` 检查。两者的输入为 `(Int, Int.NonZero)`，结果为 `Int`，调用纯且终止。此规则只约束这两个[整数原语](stdlib/builtin.sp)及其预设记号。
+按 [S-operator](#s-operator) 展开预设的整数 `x / y` 和 `x % y` 后，分别按 `builtin.Int.divide(x, y)` 和 `builtin.Int.remainder(x, y)` 检查。两者的输入为 `(Int, Int.NonZero)`，结果为 `Int`，调用纯且终止。此规则只约束这两个[整数原语](stdlib/builtin.sp)及其预设记号。
 
 `Int.NonZero` 是 `Int when Int.is_nonzero(self)` 的透明别名。按 [S-refinement-intro](#s-refinement-intro) 和 [S-condition-evidence](#s-condition-evidence) 检查同一稳定除数的证据。非零常量、已有的精化值和 `if Int.is_nonzero(y)` 成功分支中的 y 都可使用。求值一次后保存的 y 供检查与计算共享。裸 `y: Int` 不能单独满足要求。基础子集可直接判定闭整数除数，无需用户写出精化类型。
 
@@ -444,7 +460,9 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供模块 `builtin`（保留单数拼写，不改名 `builtins`）、`cubical` 和 `os`。`builtin` 按第一阶段的内涵 MLTT 设计，直接声明基础类型、`Refined`、`Id`、`UniqueId`、`squash` 与过渡期公设 `funext`。第二阶段的 Cartesian-Minimal 立方路径操作和独立立方 `Id` 暂置于非预加载模块 `cubical` 中，未来完整立方内核落地后将迁回 `builtin` 并以定理无缝替换 `builtin.funext`。[cubical 模块](stdlib/cubical.md)
 
-每个模块的外层默认作用域只预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字与内建的 `Type`、`Effects`，供应 `Int`、`Str`、`List`、`Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。`builtin` 再导出 `Id.refl`，裸名 `refl(a)` 与 `Id.refl(a)` 指向同一声明。`cubical`（实验特性）与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
+每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建的 `Type`、`Effects`，供应 `Int`、`Str`、`List`、`Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash` 与 `funext` 等名字。`builtin` 再导出 `Id.refl`，裸名 `refl(a)` 与 `Id.refl(a)` 指向同一声明。`cubical`（实验特性）与 `os` 均不预加载，使用其中声明必须显式 `import cubical;` 或 `import os;`。
+
+[运算符登记](#s-operator)按词法嵌套继承。一般的 `import` 和再导出不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
 模块名 `builtin` 本身不在该外层默认作用域中；使用 `builtin.refl`、`builtin.Id` 等限定形式必须显式写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突；遮蔽后仍可通过 `import builtin;` 按 `builtin.<name>` 访问标准库原声明。实验性模块 `cubical` 通过 `import cubical;` 引入后，其导出的 `Id`、`refl`、`transport`、`symm`、`compose`、`congr_arg`、`Subsingleton`、`UniqueId`、`squash`、`funext` 与中缀 `~=` 在当前模块作用域中覆盖 `builtin` 的对应绑定。其余语法层固定展开的目标（如 `(:)` 与 `()` 指向标准库的零元组类型与值、`[]` 指向 `builtin.List`、`a ~~ b` 指向 `cubical.Path`、`A when C` 指向 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`）保持指向标准库原声明，不因局部同名绑定改变。未来 `cubical` 迁回 `builtin` 后，`a ~~ b` 指向 `builtin.Path`。
 
@@ -843,7 +861,9 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-lit
 
-整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。`Int` 上的预设前缀 `-x` 求值一次后取相反数。中缀 `+`、`-`、`*` 按数学整数计算，不发生定宽溢出。
+整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。[标准库登记](stdlib/builtin.md#普通运算符)选定的 `Int.negate`、`Int.add`、`Int.subtract`、`Int.multiply` 按数学整数计算，不发生定宽溢出。`Nat.plus` 与 `Nat.multiply` 对第二个输入做归纳。两种数值的相等判定均按双向非严格比较计算。
+
+`builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 的三个目标分别对相应的 `same` 结果取布尔反。
 
 闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的作用调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
 
@@ -870,7 +890,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-app
 
-lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。应用把实参求值后替换参数，再求值函数体。具名函数绑定的环境包含自身，以允许结构递归。
+lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[运算符展开](#s-operator)遵守相同顺序。候选筛选没有运行时步骤，未选择的目标不求值。[带作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，依次请求 `pick`、`left`、`right`。调用 `Int.subtract(8, 3)` 得到 5，处理臂按恢复的逆序分别追加 3、2、1，结果为 5321。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归。
 
 ### D-erasure
 

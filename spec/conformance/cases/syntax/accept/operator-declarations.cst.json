@@ -43,41 +43,46 @@
                       "t": "\"-\""
                     },
                     {
-                      "n": "lambdaArrow",
+                      "n": "defineSign",
                       "c": [
-                        "=>"
+                        "="
                       ]
                     },
                     {
-                      "n": "Expr",
+                      "n": "OperatorTarget",
                       "c": [
                         {
-                          "n": "Expression",
+                          "n": "Expr",
                           "c": [
                             {
-                              "n": "OperatorChain",
+                              "n": "Expression",
                               "c": [
                                 {
-                                  "n": "PrefixOperand",
+                                  "n": "OperatorChain",
                                   "c": [
                                     {
-                                      "n": "TrailedExpr",
+                                      "n": "PrefixOperand",
                                       "c": [
                                         {
-                                          "n": "PrimaryExpr",
+                                          "n": "TrailedExpr",
                                           "c": [
                                             {
-                                              "n": "Atom",
+                                              "n": "PrimaryExpr",
                                               "c": [
                                                 {
-                                                  "n": "Atom_name",
+                                                  "n": "Atom",
                                                   "c": [
                                                     {
-                                                      "n": "NameReference",
+                                                      "n": "Atom_name",
                                                       "c": [
                                                         {
-                                                          "n": "ident",
-                                                          "t": "negate"
+                                                          "n": "NameReference",
+                                                          "c": [
+                                                            {
+                                                              "n": "ident",
+                                                              "t": "negate"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     }
@@ -148,41 +153,46 @@
                       "t": "\"**\""
                     },
                     {
-                      "n": "lambdaArrow",
+                      "n": "defineSign",
                       "c": [
-                        "=>"
+                        "="
                       ]
                     },
                     {
-                      "n": "Expr",
+                      "n": "OperatorTarget",
                       "c": [
                         {
-                          "n": "Expression",
+                          "n": "Expr",
                           "c": [
                             {
-                              "n": "OperatorChain",
+                              "n": "Expression",
                               "c": [
                                 {
-                                  "n": "PrefixOperand",
+                                  "n": "OperatorChain",
                                   "c": [
                                     {
-                                      "n": "TrailedExpr",
+                                      "n": "PrefixOperand",
                                       "c": [
                                         {
-                                          "n": "PrimaryExpr",
+                                          "n": "TrailedExpr",
                                           "c": [
                                             {
-                                              "n": "Atom",
+                                              "n": "PrimaryExpr",
                                               "c": [
                                                 {
-                                                  "n": "Atom_name",
+                                                  "n": "Atom",
                                                   "c": [
                                                     {
-                                                      "n": "NameReference",
+                                                      "n": "Atom_name",
                                                       "c": [
                                                         {
-                                                          "n": "ident",
-                                                          "t": "power"
+                                                          "n": "NameReference",
+                                                          "c": [
+                                                            {
+                                                              "n": "ident",
+                                                              "t": "power"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     }
@@ -253,41 +263,46 @@
                       "t": "\"<>\""
                     },
                     {
-                      "n": "lambdaArrow",
+                      "n": "defineSign",
                       "c": [
-                        "=>"
+                        "="
                       ]
                     },
                     {
-                      "n": "Expr",
+                      "n": "OperatorTarget",
                       "c": [
                         {
-                          "n": "Expression",
+                          "n": "Expr",
                           "c": [
                             {
-                              "n": "OperatorChain",
+                              "n": "Expression",
                               "c": [
                                 {
-                                  "n": "PrefixOperand",
+                                  "n": "OperatorChain",
                                   "c": [
                                     {
-                                      "n": "TrailedExpr",
+                                      "n": "PrefixOperand",
                                       "c": [
                                         {
-                                          "n": "PrimaryExpr",
+                                          "n": "TrailedExpr",
                                           "c": [
                                             {
-                                              "n": "Atom",
+                                              "n": "PrimaryExpr",
                                               "c": [
                                                 {
-                                                  "n": "Atom_name",
+                                                  "n": "Atom",
                                                   "c": [
                                                     {
-                                                      "n": "NameReference",
+                                                      "n": "Atom_name",
                                                       "c": [
                                                         {
-                                                          "n": "ident",
-                                                          "t": "compare"
+                                                          "n": "NameReference",
+                                                          "c": [
+                                                            {
+                                                              "n": "ident",
+                                                              "t": "compare"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     }
@@ -358,41 +373,46 @@
                       "t": "\"++\""
                     },
                     {
-                      "n": "lambdaArrow",
+                      "n": "defineSign",
                       "c": [
-                        "=>"
+                        "="
                       ]
                     },
                     {
-                      "n": "Expr",
+                      "n": "OperatorTarget",
                       "c": [
                         {
-                          "n": "Expression",
+                          "n": "Expr",
                           "c": [
                             {
-                              "n": "OperatorChain",
+                              "n": "Expression",
                               "c": [
                                 {
-                                  "n": "PrefixOperand",
+                                  "n": "OperatorChain",
                                   "c": [
                                     {
-                                      "n": "TrailedExpr",
+                                      "n": "PrefixOperand",
                                       "c": [
                                         {
-                                          "n": "PrimaryExpr",
+                                          "n": "TrailedExpr",
                                           "c": [
                                             {
-                                              "n": "Atom",
+                                              "n": "PrimaryExpr",
                                               "c": [
                                                 {
-                                                  "n": "Atom_name",
+                                                  "n": "Atom",
                                                   "c": [
                                                     {
-                                                      "n": "NameReference",
+                                                      "n": "Atom_name",
                                                       "c": [
                                                         {
-                                                          "n": "ident",
-                                                          "t": "append"
+                                                          "n": "NameReference",
+                                                          "c": [
+                                                            {
+                                                              "n": "ident",
+                                                              "t": "append"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     }
