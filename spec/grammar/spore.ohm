@@ -166,9 +166,12 @@ Spore {
   TypeGenericParam = Variance? ident ParamConstraint?
   Variance = ("+" | "-") ~opChar
   GenericParams = "[" NonemptyTrailingList<GenericParam> "]"
-  GenericParam = ident ParamConstraint?
+  // Contextual: (erased: T) still binds the ordinary name "erased".
+  Erased = erasedKw ~(~paramIdent)
+  erasedKw = "erased" keywordBoundary
+  GenericParam = Erased? ident ParamConstraint?
   TypedParams = "(" TrailingList<DeclaredParam> ")"
-  DeclaredParam = (PolymorphicParam | paramIdent) ParamConstraint
+  DeclaredParam = Erased? (PolymorphicParam | paramIdent) ParamConstraint
   PolymorphicParam = ident GenericParams
   ParamConstraint = colon Expr --membership
                   | subtype Expr --upperBound
@@ -318,7 +321,7 @@ Spore {
   LambdaBind = "(" TrailingList<LambdaParam> ")" --params
              | GenericParams --implicit
              | paramIdent --single
-  LambdaParam = (PolymorphicParam | paramIdent) ParamConstraint?
+  LambdaParam = Erased? (PolymorphicParam | paramIdent) ParamConstraint?
   // TODO: full pattern lambda parameters. No speculative pattern desugaring here.
 
   // 14. Unresolved operator chains. These are not final precedence trees.

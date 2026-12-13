@@ -29,7 +29,9 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 [作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
 
-对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)。
+对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、[参数擦除标记](../semantics.md#s-erased-parameter)、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)和[擦除契约不匹配](cases/static/reject/erased-method-mismatch.sp)。
+
+[核心项示例](../../syntax/README.md#参数擦除)检查显式承诺和运行时需求，覆盖未知回调和严格实参的执行顺序。声明头检查不验证函数体内对已擦除参数的全部使用。
 
 限定函数声明和独立归属判断的正文在语法阶段拒绝。声明头检查器可以检查同一作用域内的类型项宇宙，以及带已知名义类型注解的具名成员和父视图。需要求解层级、量化前缀或计算项时报告 `unknown`。
 

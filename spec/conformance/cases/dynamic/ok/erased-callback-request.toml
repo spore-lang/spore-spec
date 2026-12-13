@@ -1,0 +1,11 @@
+rules = ["S-erased-parameter", "D-erasure", "D-handler"]
+
+[[binding]]
+name = "aborted"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "resumed"
+type = "Int"
+value = "43"

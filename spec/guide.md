@@ -210,6 +210,17 @@ static no: Bool = demo(false);
 
 两者的源码函数类型相同。编译器可对直接调用分别省去 b 或 x。这里构造 t 也可一起省去。若 t 的字段初值发出请求，就必须保留请求。见[隐式擦除](semantics.md#s-erasure)和[求值规则](semantics.md#d-erasure)。
 
+### 怎样让回调也能省去证据
+
+```spore
+axiom static assumed: (1 ~= 1);
+fn known(x: Int, erased h: 1 ~= 1) -> Int { x }
+fn via(f: (x: Int, erased h: 1 ~= 1) -> Int) -> Int { f(42, assumed) }
+static answer = via(known);
+```
+
+检查 via 时只知道 f 的类型。它的第二个参数有 [`erased` 承诺](semantics.md#s-erased-parameter)，所以可以在逻辑项中传入 assumed，无须在运行时取得公设的值。结果是 42。若把 known 改成读取 h 的实现，定义本身就会被拒绝。若只去掉 known 的标记，即使函数体仍然只返回 x，传给 via 时也会因签名不匹配而被拒绝。
+
 ### 调用在哪一步发出请求
 
 ```spore

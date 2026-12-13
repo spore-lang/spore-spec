@@ -1,0 +1,5 @@
+id = "syntax-erased-distinct"
+left = "erased-parameter.sp"
+right = "ordinary-parameter.sp"
+same = false
+rules = ["G-parameter-constraints", "G-lambda-arrow"]

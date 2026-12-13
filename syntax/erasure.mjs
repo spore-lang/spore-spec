@@ -1,3 +1,5 @@
+import { parameterQuantity } from "./source-tree.mjs";
+
 // S-erasure on a checked, let-normalized Core fragment. Operands are references
 // to earlier bindings. Removing an argument never moves its producer.
 function demand() {
@@ -32,11 +34,53 @@ function bind(env, name) {
   return slot;
 }
 
+// Project one parameter group from the source tree. The ordinary slots form
+// the conservative interface, even if a particular body never reads them.
+export function parameterContract(group) {
+  if (!["GenericParams", "TypedParams", "ArrowParams", "LambdaBind_params"].includes(group.kind))
+    throw new Error("expected a parameter group");
+  return group.children.filter((p) => p.kind !== "token").map(parameterQuantity);
+}
+
+function checkContract(contract, arity) {
+  if (
+    !Array.isArray(contract) ||
+    contract.length !== arity ||
+    Array.from(contract).some((q) => q !== 0 && q !== "ω")
+  )
+    throw new Error("invalid Core parameter contract");
+}
+
 function signature(fn) {
   const env = new Map();
   const captures = (fn.captures ?? []).map((name) => bind(env, name));
   const params = fn.params.map((name) => bind(env, name));
-  return { env, captures, params, run: demand(), result: demand() };
+  const contract = fn.contract === undefined ? fn.params.map(() => "ω") : fn.contract;
+  checkContract(contract, params.length);
+  const publicInputs = [];
+  for (const [i, slot] of params.entries()) {
+    if (contract[i] === 0) slot.erased = true;
+    else publicInputs.push(slot);
+  }
+  for (const [name, callback] of Object.entries(fn.callbacks ?? {})) {
+    checkContract(callback, callback?.length);
+    lookup(env, name).callback = callback;
+  }
+  return { env, captures, params, contract, publicInputs, run: demand(), result: demand() };
+}
+
+function checkCallback(actual, expected) {
+  if (!actual && !expected) return;
+  if (!actual || !expected) {
+    if (!(actual ?? expected).includes(0)) return;
+  } else if (actual.length === expected.length && actual.every((q, i) => q === expected[i])) {
+    return;
+  }
+  throw new Error("incompatible Core callback erasure contract");
+}
+
+function checkRead(slot, name) {
+  if (slot.erased) throw new Error(`runtime use of erased parameter: ${name}`);
 }
 
 function checkedSafe(facts, step) {
@@ -80,6 +124,7 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
       requireWhen(value, execute);
       let needed = false;
       let slots;
+      let contract;
       let arms;
       switch (step.op) {
         case "const":
@@ -89,16 +134,18 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
         case "closure": {
           const callee = lookup(signatures, step.target);
           if (step.op === "call") {
+            contract = callee.contract;
             if (callee.captures.length) throw new Error("missing closure environment");
             needed = !checkedSafe(facts, step);
             requireWhen(execute, callee.run);
             requireWhen(value, callee.result);
             slots = callee.params;
           } else {
-            // A surviving closure can be called with the full source arity.
+            // Every caller sees the declared convention, including zero slots.
             // Keep its code, without executing it when the closure is built.
             requireWhen(value, callee.result);
-            for (const param of callee.params) requireWhen(value, param);
+            value.callback = callee.contract;
+            for (const param of callee.publicInputs) requireWhen(value, param);
             slots = callee.captures;
           }
           break;
@@ -114,35 +161,60 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
           needed = arms.some((arm) => arm.mustRun);
           break;
         case "perform":
+          contract = facts.get(step)?.contract;
           needed = true;
           break;
-        case "apply":
+        case "apply": {
+          if (!operands.length) throw new Error("missing Core callback");
+          const mask = operands[0].callback;
+          if (mask) contract = ["ω", ...mask];
+          needed = !checkedSafe(facts, step);
+          break;
+        }
         case "primitive":
+          contract = facts.get(step)?.contract;
           needed = !checkedSafe(facts, step);
           break;
         default:
           throw new Error(`unknown Core operation: ${step.op}`);
       }
+      const resultContract = facts.get(step)?.callback;
+      if (resultContract !== undefined) {
+        checkContract(resultContract, resultContract?.length);
+        if (value.callback) checkCallback(value.callback, resultContract);
+        value.callback = resultContract;
+      }
       if (slots && slots.length !== operands.length) throw new Error("Core arity mismatch");
-      // A live formal alone cannot make an unreachable call evaluate its argument.
-      operands.forEach((operand, i) => requireWhen(execute, operand, slots?.[i]));
+      if (contract !== undefined) checkContract(contract, operands.length);
+      // Check every definition before liveness, including unused definitions
+      // and branches. Only a declared zero slot authorizes forwarding.
+      operands.forEach((operand, i) => {
+        if (step.op === "call" || step.op === "closure")
+          checkCallback(operand.callback, slots[i].callback);
+        if (contract?.[i] === 0) return;
+        checkRead(operand, args[i]);
+        requireWhen(execute, operand, slots?.[i]);
+      });
       if (needed) {
         requireWhen(run, execute);
         mustRun = true;
       }
       if (decisions.has(step)) throw new Error("duplicate Core instruction");
       decisions.set(step, { execute, value });
-      steps.push({ step, execute, value, slots, arms });
+      steps.push({ step, execute, value, slots, contract, arms });
     }
-    requireWhen(result, lookup(env, body.result));
+    const output = lookup(env, body.result);
+    checkRead(output, body.result);
+    requireWhen(result, output);
 
     function lower() {
       const runtime = [];
-      for (const { step, execute, value, slots, arms } of steps) {
+      for (const { step, execute, value, slots, contract, arms } of steps) {
         if (!execute.live) continue;
         if (step.op === "axiom") throw new Error(`runtime dependency on axiom: ${step.bind}`);
         const item = { ...step, bind: value.live ? step.bind : null };
         if (slots) item.args = retained(step.args ?? [], slots);
+        else if (contract) item.args = (step.args ?? []).filter((_, i) => contract[i] !== 0);
         if (step.op === "record") item.fields = retained(step.fields, slots);
         if (arms) item.arms = arms.map((arm) => arm.lower());
         runtime.push(item);
@@ -159,7 +231,7 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
     if (entrySet.has(fn.name) || fn.exported) {
       if (sig.captures.length) throw new Error("entry requires a closure environment");
       roots.push(sig.result);
-      if (fn.exported) roots.push(...sig.params);
+      if (fn.exported) roots.push(...sig.publicInputs);
     }
     return { fn, sig, body: block(fn.body, sig.env, sig.run, sig.result) };
   });

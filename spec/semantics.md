@@ -684,9 +684,21 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 例如 [非空列表](conformance/cases/static/accept/refinement-coverage.sp) 的 `Item` 臂已经覆盖所有非空情形。剩下的 `End` 使条件匹配确定失败，故可用存储的空类型证据消去该分支。所有缺口都必须分别排除。若证据类型仍然中性、归约为 `Unit` 或只是可以证明与 `Empty` 等价，此规则均不能排除该情形。不得凭条件文字推断整数范围，也不得靠运行时断言补齐覆盖。
 
+### S-erased-parameter
+
+`erased` 在可调用签名中承诺一个参数的运行时数量为 0。普通参数没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[隐式输入](#s-implicit-parameter)仍须有推断来源，调用者仍须给出或推断出完整实参。标记可以用于函数、方法、函数类型、lambda 和作用操作的项参数。接口形成参数、独立归属判断的量词和静态作用集合参数不接受该标记。
+
+完成[完整项检查](#s-erasure)后，按绑定身份检查每个定义、每个分支和每个处理臂，包括没有调用者的定义。检查在可达性分析、特化和自动擦除之前进行。不能证明以下限制成立时拒绝定义。
+
+- 可在类型、索引、定义相等和纯静态证明中引用该参数，也可以直接转发到另一个有 `erased` 承诺的位置。例如 [forward](conformance/cases/static/accept/erased-index.sp) 将索引 b 传给 payload。实参中仍要执行的计算必须独立满足这些限制。
+- 禁止返回其运行时值、用它选择分支、存入普通字段、捕获为运行时环境、作为函数调用，或传给[没有承诺的回调](conformance/cases/static/reject/erased-ordinary-callback.sp)。即使已知某个实现没有读取普通参数，也不能依赖优化结果通过检查。需要运行时输入的消去和运输同样受限。
+- 操作的承诺对每个处理器都有效。对应的 `on` 模式只能忽略或绑定整个输入，绑定继承同一限制，不能[读出请求参数](conformance/cases/static/reject/erased-handler-read.sp)。原语或外部实现须满足公开的承诺。
+
+逐层比较函数类型时，每组参数的标记按位置一致，之后再检查参数和结果的变型、依赖代入与调用作用。该规则同样适用于[成员特化](conformance/cases/static/accept/erased-method.sp)、回调和逃逸闭包。按期望函数类型检查 lambda 时可继承未写出的标记，仍须检查主体。不能凭实现推断出的数量将[已有普通函数值](conformance/cases/static/reject/erased-callback-mismatch.sp)改作带承诺的回调。标记不改变逻辑实参、证明义务或定义归约。
+
 ### S-erasure
 
-隐式擦除决定运行时需要传递、存储和捕获哪些值。源码无须标记。对同一份已检查的程序，调用者能否省略实参由 [S-generic-inference](#s-generic-inference) 决定，实参的求值由 [D-erasure](#d-erasure) 约束。
+[显式承诺](#s-erased-parameter)检查通过后，自动擦除按具体实现分析未标注的输入、字段和捕获。对同一份已检查的程序，调用者能否省略实参由 [S-generic-inference](#s-generic-inference) 决定，实参的求值由 [D-erasure](#d-erasure) 约束。
 
 先完成名字解析、隐式实参补全、证据合成和展开，按完整项检查类型、作用、终止性及所有证明义务。分析对象包含默认值、接收者、派生成员、解释、父视图转换和依赖匹配引入的项。不能借擦除接受[未解洞](conformance/cases/static/reject/erasure-hole.sp)、[缺失的证据](conformance/cases/static/reject/erasure-missing-evidence.sp)、[未声明的作用](conformance/cases/static/reject/erasure-undeclared-effect.sp)或[可能发散的纯函数](conformance/cases/static/reject/erasure-diverge.sp)。
 
@@ -704,15 +716,15 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 | 执行分支选择或匹配 | 判别所需的主语、标签和模式数据。向可能到达的分支传播执行与结果需求 |
 | 保留闭包 | 可被调用的函数体和体内有运行时需求的捕获。构造时不执行函数体 |
 | 读取字段或匹配其内容 | 接收者及相应布局的字段。保留该布局的构造时也保留此字段的初值 |
-| 执行请求、未知回调或未给出更精确契约的原语 | 其运行时输入，包括操作参数及恢复计算所需的值 |
+| 执行请求、未知回调或未给出更精确契约的原语 | 保留无擦除承诺的输入及恢复计算所需的值。已核验的 `erased` 位置不产生载荷需求 |
 
 按绑定身份求 `0 < ω` 上满足这些约束的最小不动点。已知调用边只在调用需要执行时传播形参需求。例如 [forward](conformance/cases/dynamic/ok/erasure-forwarding.sp) 把 y 传给 first 的 b，b 无运行时读取，因此 y 和 b 都可擦除。递归组内只相互转发而没有其他读取的环也不会自行产生需求。可以用工作队列实现，同一位置至多从 0 提升到 ω 一次。
 
 #### 逻辑项与接口
 
-- 数量附着在核心程序上，不进入源码函数类型、定义相等、子类型或隐式解释的选择。保留完整逻辑项、索引与公设依赖。相同运行时布局不推出[记录相等](conformance/cases/static/reject/erasure-logical-equality.sp)。[公设](#s-axiom)没有运行时实现。[只传到无运行时需求的位置](conformance/cases/dynamic/ok/erasure-logical-axiom.sp)时不读取其值，仍可能读取公设值时拒绝生成可执行代码。
+- 自动推断出的数量附着在核心程序上，不进入源码函数类型、定义相等、子类型或隐式解释的选择。保留完整逻辑项、索引与公设依赖。相同运行时布局不推出[记录相等](conformance/cases/static/reject/erasure-logical-equality.sp)。[公设](#s-axiom)没有运行时实现。[只传到无运行时需求的位置](conformance/cases/dynamic/ok/erasure-logical-axiom.sp)时不读取其值，仍可能读取公设值时拒绝生成可执行代码。
 - `Type`、`when`、`Id`、`Path`、`Subsingleton` 或字段名本身都不授权擦除。保留 [Refined.valid 的可观察内容](conformance/cases/dynamic/ok/refinement-witness.sp)。运行时的相等消去、运输和空消去保留其所需输入，除非已有保持行为的专门计算规则。仍须核验不可能分支的排除依据。
-- 已知目标可同时精简形参和调用点。相同函数类型的不同实现可以有不同的内部数量。函数值逃逸或目标未知时，使用统一调用约定，保守保留输入或提供适配函数。所有参数都可擦除时仍保留调用这一层。
+- 已知目标可同时精简形参和调用点。相同函数类型的不同实现可以有不同的内部数量。函数值逃逸或目标未知时，统一调用约定按声明省去 `erased` 输入，保守保留其余输入。特化或适配必须维持这个公开接口。所有参数都可擦除时仍保留调用这一层。
 - 独立编译时，外部可以读取的字段、未封闭的布局和无更精确约定的导出接口按 ω 处理。只有所有构造、投影、模式、捕获、父视图和外部消费者对布局的要求都已知时，才可省去相应载荷。未知用途不能按 0 处理。
 
 ## 动态语义
@@ -752,7 +764,7 @@ lambda 求值为捕获当前环境的闭包；`fn` 按其 `static` 函数绑定�
 
 ### D-erasure
 
-以完整程序的严格求值为准。[擦除分析](#s-erasure)可以去掉数量为 0 的值传递、存储和捕获。只有结果无需求且已确认纯、终止、不会失败的计算才可随之省略。缺少任一保证时，仍须在原控制流和处理器边界内按原顺序执行，丢弃不需要的结果。空作用集不能代替无失败的依据。
+以完整程序的严格求值为准。[显式承诺](#s-erased-parameter)和[自动擦除](#s-erasure)都只允许省去数量为 0 的值传递、存储和捕获。即使回调的形参标记为 `erased`，实参中的[请求及中止](conformance/cases/dynamic/ok/erased-callback-request.sp)和[除零失败](conformance/cases/dynamic/fail/erased-input-division.sp)仍须保留。只有结果无需求且已确认纯、终止、不会失败的计算才可随之省略。缺少任一保证时，仍须在原控制流和处理器边界内按原顺序执行，丢弃不需要的结果。空作用集不能代替无失败的依据。
 
 1. 先求被调用者，再从左到右求到达的实参，最后调用。保留求值次数和共享关系。不得把请求复制到依赖它的索引、证据或多次投影处。字段初值、默认值和闭包捕获来源同样适用。
 2. 保留分支选择、短路、请求次序、应答、转发、恢复与中止，未进入的路径不执行。擦除不能把调用提前到[闭包的构造](conformance/cases/dynamic/ok/erasure-closure.sp)，也不能使发散或[除零失败](conformance/cases/dynamic/fail/erasure-div-zero.sp)变成成功返回。

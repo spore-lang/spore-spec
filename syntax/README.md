@@ -38,9 +38,9 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 运行 `node --test syntax/interpretations.test.mjs` 可检查声明分类、位置选择、转换冲突和单次绑定。类型归约、依赖代入、全定义性证明及展开后的实参和宇宙层级检查由调用方负责。
 
-## 隐式擦除
+## 参数擦除
 
-[擦除示例](erasure.mjs)在已经检查的核心项子集上执行 [S-erasure](../spec/semantics.md#s-erasure)。运行 `node --test syntax/erasure.test.mjs` 可以比较擦除前后的值、请求顺序和形参布局。例子直接建立核心项，省略的实参已填入，纯类型引用留在逻辑项中。工具不从源码推断类型、证明或作用。
+[擦除示例](erasure.mjs)在已经检查的核心项子集上先核验 [S-erased-parameter](../spec/semantics.md#s-erased-parameter)，再执行 [S-erasure](../spec/semantics.md#s-erasure)。运行 `node --test syntax/erasure.test.mjs` 可以比较擦除前后的值、请求顺序和形参布局。示例从源码参数组读取标记，手工建立对应的核心项。省略的实参已填入，纯类型引用留在逻辑项中。工具不从源码推断类型、证明或作用。
 
 ```js
 import { erase } from "./syntax/erasure.mjs";
@@ -51,7 +51,8 @@ const { inputs, runtime } = erase([index], { entries: ["index"] });
 ```
 
 - 每个函数的 `params` 和可选的 `captures` 使用独立绑定名。`body` 按顺序给出 `steps` 和结果引用 `result`。每步是独立对象，包含 `op`、`bind` 和可选的 `args`。操作数只能引用已有绑定。调用者、实参和字段初值已经按原求值顺序分别绑定。
-- `call` 用 `target` 指向已知定义。`closure` 的 `args` 依次对应目标的捕获，`apply` 首项是函数值。闭包入口与 `exported` 函数保留完整参数组。`branch` 的各个 `arms` 是独立结果块。请求用 `perform`，原语用 `primitive`，逻辑假设用 `axiom`，常量用 `const`。带处理器的源码须在处理器边界内保持执行顺序，本示例仅借测试回调模拟请求与中止。
+- `parameterContract(group)` 从源码树的一组形参读取显式标记。核心函数的 `contract` 按形参顺序给出数量，如 `["ω", 0]`。`callbacks` 按形参或捕获名给出回调契约，如 `{ f: ["ω", 0] }`。未提供时保守处理。检查覆盖所有定义和分支，禁止运行时读取已擦除输入，允许直接转发到承诺擦除的位置。
+- `call` 用 `target` 指向已知定义。`closure` 的 `args` 依次对应目标的捕获，`apply` 首项是函数值。闭包入口与 `exported` 函数按公开契约保留未标记的输入。`branch` 的各个 `arms` 是独立结果块。请求用 `perform`，原语用 `primitive`，逻辑假设用 `axiom`，常量用 `const`。带处理器的源码须在处理器边界内保持执行顺序，本示例仅借测试回调模拟请求与中止。
 - `record.fields` 与 `args` 逐项对应，`get.field` 标明投影目标。字段按布局和声明身份唯一命名。只有调用方已经证明所有消费者已知的字段才能列入 `closedFields`。其余字段保守保留。
-- `entries` 指定入口。`facts` 是以指令对象为键的 Map。只有已核验的 `pure`、`total` 和 `noFailure` 都为 true，才能省去结果无需求的调用或原语。缺失判断保留执行。`perform` 始终按原控制流执行。
+- `entries` 指定入口。`facts` 是以指令对象为键的 Map。请求和原语可用 `contract` 提供已核验的参数契约，产生函数值的步骤可用 `callback` 提供其已核验的签名。只有已核验的 `pure`、`total` 和 `noFailure` 都为 true，才能省去结果无需求的调用或原语。缺失判断保留执行。`perform` 始终按原控制流执行。
 - 返回的 `inputs`、`steps` 和 `layout` 分别按函数名、原指令和字段身份给出需求，数量用 0 和 `"ω"` 表示。`runtime` 给出精简后的函数和调用，`bind: null` 表示执行后丢弃结果。原核心项保留供逻辑检查使用。
