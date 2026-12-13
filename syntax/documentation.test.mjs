@@ -161,7 +161,7 @@ test("declaration tails omit implementations without truncating record arguments
       ' @doc("t") pub type T {',
       "   pub field f: T = x;",
       "   pub property p: T = x;",
-      "   pub method y() -> F(T {}) = x;",
+      "   pub method y() -> F(T {}) = () => x;",
       "   pub method z() -> T { x }",
       "   pub static s: T = x;",
       "   pub fn f() { x }",

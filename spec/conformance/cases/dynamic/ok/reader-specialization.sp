@@ -1,11 +1,11 @@
 type Reader {
     pub field read: () -> Int = () => 0;
-    pub method read_twice() -> Int = self.read() + self.read();
+    pub method read_twice() -> Int { self.read() + self.read() }
 }
 
 type StoredReader <: Reader {
     pub field stored: Int;
-    pub method read() -> Int = self.stored;
+    pub method read() -> Int { self.stored }
 }
 
 type ConstantReader <: Reader {

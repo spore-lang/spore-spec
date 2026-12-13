@@ -8,10 +8,12 @@ type Maybe {
         }
     }
 
-    pub method is_some() -> Bool = match self {
-        Maybe.None {} => false,
-        Maybe.Some { value: _ } => true
-    };
+    pub method is_some() -> Bool {
+        match self {
+            Maybe.None {} => false,
+            Maybe.Some { value: _ } => true
+        }
+    }
 }
 
 fn rebuild_identity[value: Maybe](witness: Maybe.rebuild(value) ~= value) -> (Maybe.rebuild(value) ~= value) {

@@ -1,7 +1,7 @@
 type Box[A: Type] {
     pub field value: A;
-    pub method map[B](f: A -> B) -> Box[B] = Box[B] { value: f(self.value) };
-    pub method bind[B](next: A -> Box[B]) -> Box[B] = next(self.value);
+    pub method map[B](f: A -> B) -> Box[B] { Box[B] { value: f(self.value) } }
+    pub method bind[B](next: A -> Box[B]) -> Box[B] = [B] => f => f(self.value);
 }
 
 type View[A: Type] {

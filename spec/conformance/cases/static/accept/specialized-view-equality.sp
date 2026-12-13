@@ -1,7 +1,7 @@
 type Reader { pub field read: () -> Int; }
 type Stored <: Reader {
     pub field stored: Int;
-    pub method read() -> Int = self.stored;
+    pub method read() -> Int { self.stored }
 }
 fn rebuild(s: Stored) -> (Stored { stored: s.stored } ~= s) { refl(s) }
 fn as_reader(s: Stored) -> Reader { s }
