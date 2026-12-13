@@ -111,3 +111,35 @@ test("unresolved and recursive signatures do not silently default to zero", () =
   ])
     assert.equal(check(s + "static K: Type@<0> = Int -[Read]-> Unit;").status, "unknown");
 });
+
+test("closed callback levels are instantiated afresh and shared only by explicit equations", () => {
+  const prefix = `effect SendType { fn send(T: Type@<0>) -> Unit; }
+fn@<e> relay[E: Effects@<e>](f: () -[E]-> Unit) -[E]-> Unit { f() }
+fn send() -[SendType]-> Unit { perform SendType.send(Int) }
+fn pure() -> Unit { () }
+fn@<e> both[E: Effects@<e>, F: Effects@<e>](f: () -[E]-> Unit, g: () -[F]-> Unit)
+    -[E, F]-> Unit { f(); g() }
+`;
+  const valid = `fn high() -[SendType]-> Unit { relay@<1>(send) }
+fn low() -> Unit { relay@<0>(pure) }
+fn same() -[SendType]-> Unit { both(send, send) }`;
+  assert.equal(check(prefix + valid).status, "ok");
+  for (const call of [
+    "relay@<0>[SendType](send)",
+    "relay@<0>(send)",
+    "relay@<1>(pure)",
+    "both(send, pure)",
+    "both(pure, send)",
+  ]) {
+    const result = check(prefix + "fn bad() -[SendType]-> Unit { " + call + " }");
+    assert.equal(result.diagnostics[0]?.code, "E_EFFECT_LEVEL", call);
+  }
+});
+
+test("static set arguments remain available to interface instances and requests", () => {
+  const prefix =
+    "effect Outer[E: Effects] { fn get() -> (() -[E]-> Int); } " +
+    "fn relay[E: Effects](f: () -[E]-> Int) -[Outer[E]]-> (() -[E]-> Int) ";
+  assert.equal(check(prefix + "{ perform Outer[E].get() }").status, "ok");
+  assert.equal(check(ask + "static bad = Ask[Int];").diagnostics[0].code, "E_EFFECT_SORT");
+});

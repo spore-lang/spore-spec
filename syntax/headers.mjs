@@ -1,4 +1,4 @@
-import { checkEffectHeader, checkEffectPosition } from "./effect-levels.mjs";
+import { checkEffectHeader } from "./effect-levels.mjs";
 import { defaultMatch } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
@@ -162,7 +162,7 @@ function symbol(name) {
 // lazily, like a named static, so forward and applied types are available.
 function bindValue(env, param) {
   const poly = child(param, "PolymorphicParam");
-  const name = child(poly ?? param, "ident")?.text;
+  const name = param.kind === "ident" ? param.text : child(poly ?? param, "ident")?.text;
   if (!name) return;
   const annotation = child(param, "ParamConstraint_membership")?.children[1];
   if (annotation && !poly) {
@@ -177,9 +177,7 @@ function collect(root, reject) {
   const uses = [];
   const assertions = [];
   const signatures = [];
-  function visit(node, env, enclosing, heads, parent) {
-    checkEffectHeader(node, env, reject);
-    checkEffectPosition(node, parent, env, reject);
+  function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
       const items = members(node);
@@ -200,6 +198,7 @@ function collect(root, reject) {
               ? { name, type: tail.children[1], instances: new WeakMap() }
               : undefined;
           if (item.kind === "EffectDecl") scope.set(name, { effect: item, scope });
+          else if (item.kind === "FnDecl") scope.set(name, { fn: item, scope });
           else scope.set(name, value ? { value, scope } : undefined);
         }
       }
@@ -236,6 +235,7 @@ function collect(root, reject) {
         types.push(owner);
       }
       heads = familyHeads(items, heads, local);
+      checkEffectHeader(node, scope, reject);
       for (const item of items) {
         if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
           const owner = local.get(signature(item).name);
@@ -280,27 +280,21 @@ function collect(root, reject) {
         if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
-      for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
+      let inputs = children(child(node, "TypedParams"), "DeclaredParam");
+      if (node.kind === "Lambda") {
+        const group = node.children[0];
+        inputs = group.kind === "ident" ? [group] : children(group, "LambdaParam");
+      }
+      for (const param of inputs) {
         const name = bindValue(env, param);
         heads = shadow(heads, [name]);
       }
-      if (node.kind === "Lambda") {
-        const inputs = node.children[0];
-        if (inputs.kind === "ident") env.set(inputs.text, undefined);
-        for (const param of children(inputs, "LambdaParam")) bindValue(env, param);
-      }
     }
+    checkEffectHeader(node, env, reject);
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
-    for (const part of node.children ?? [])
-      visit(
-        part,
-        env,
-        enclosing,
-        heads,
-        node.kind === "ParamConstraint_membership" ? parent : node,
-      );
+    for (const part of node.children ?? []) visit(part, env, enclosing, heads);
   }
   const builtins = new Map(
     ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0", primitive: true }]),
@@ -402,7 +396,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
   const path = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind);
   const [head, ...trailers] = path ? node.children : [node];
   let type = env.get(nameOf(head));
-  if (type?.effect) return;
+  if (type?.effect || type?.fn) return;
   if (type?.value) {
     if (allowValue && !path) return declaredValue(type.value, type.scope);
     return;

@@ -62,6 +62,24 @@ function typeLevel(expr, env, assignment, active) {
   return join(sizes);
 }
 
+// Each reference gets a fresh substitution. Only a bare level parameter can
+// be solved by a single equality. Never invert joins or symbolic offsets.
+function levelInstance(binder, ref, assignment) {
+  const values = actuals(ref);
+  const subst = new Map();
+  levels(binder).forEach((p, i) => subst.set(p.text, level(values[i], assignment)));
+  function accepts(type, size) {
+    if (size === undefined) return true;
+    const variable = actuals(type)[0];
+    const expected = level(variable, subst);
+    if (expected !== undefined) return size === expected;
+    if (!values.length && variable?.kind === "ident" && subst.has(variable.text))
+      subst.set(variable.text, size);
+    return true;
+  }
+  return { subst, accepts };
+}
+
 function instantiate(ref, binding, env, assignment, active, report) {
   const binder = first(binding.effect, "NameBinder");
   const formal = parts(first(binder, "GenericParams"), "GenericParam");
@@ -69,24 +87,13 @@ function instantiate(ref, binding, env, assignment, active, report) {
     .slice(1)
     .filter((p) => p.kind !== "LevelArgs");
   if (formal.length !== supplied.length) return;
-  const values = actuals(ref);
-  const subst = new Map();
-  levels(binder).forEach((p, i) => subst.set(p.text, level(values[i], assignment)));
+  const { subst, accepts } = levelInstance(binder, ref, assignment);
   const local = new Map(binding.scope);
   for (const [i, param] of formal.entries()) {
     const type = ungroup(annotation(param));
     if (name(type) !== "Type" || local.has("Type")) return;
     const actual = typeLevel(supplied[i], env, assignment, active);
-    const variable = actuals(type)[0];
-    if (
-      variable?.kind === "ident" &&
-      !values.length &&
-      subst.has(variable.text) &&
-      subst.get(variable.text) === undefined
-    )
-      subst.set(variable.text, actual);
-    const expected = level(variable, subst);
-    if (expected !== undefined && actual !== undefined && expected !== actual)
+    if (!accepts(type, actual))
       report?.(supplied[i], "E_EFFECT_LEVEL", "type argument disagrees with the interface level");
     if (actual === undefined) return;
     local.set(first(param, "ident").text, { typeLevel: actual });
@@ -136,6 +143,13 @@ function checkArity(node, binder, report) {
 }
 
 export function checkEffectHeader(node, env, report) {
+  if (node.kind === "TrailedExpr") checkApplication(node, env, report);
+  if (node.kind !== "ParamConstraint_membership" && node.kind !== "Atom_group") {
+    for (const part of node.children ?? []) {
+      const expr = part.kind === "ParamConstraint_membership" ? part.children[1] : part;
+      if (expr.kind === "OperatorChain") checkPosition(expr, node.kind, env, report);
+    }
+  }
   if (node.kind === "EffectRef" || node.kind === "OperationRef") {
     const items = node.children;
     const dot = items.findLastIndex((p) => p.text === ".");
@@ -143,7 +157,7 @@ export function checkEffectHeader(node, env, report) {
     const id = items[0].text;
     if (!id || parts(head, "ident").length !== 1) return;
     const binding = env.get(id);
-    if (name(binding?.value?.type) === "Effects" && !binding.scope.has("Effects")) {
+    if (isSet(binding)) {
       if (items.length !== 1)
         report(node, "E_EFFECT_SORT", "an effect set is not an interface family");
       return;
@@ -190,20 +204,91 @@ export function checkEffectHeader(node, env, report) {
   }
 }
 
-export function checkEffectPosition(node, parent, env, report) {
-  if (node.kind !== "OperatorChain" || env.has("Effects")) return;
-  const id = name(node);
-  const head = ungroup(node);
-  if (id === "Effects") {
-    if (!["GenericParam", "TypeGenericParam"].includes(parent?.kind))
-      report(node, "E_EFFECT_SORT", "Effects classifies static set parameters only");
+// An interface instance in an implicit argument has ordinary expression
+// syntax. Reuse the same level calculation as for its arrow spelling.
+function asReference(expr) {
+  const node = ungroup(expr);
+  if (!node) return;
+  const [head, trailer, rest] = node.kind === "TrailedExpr" ? node.children : [node];
+  if (rest || (trailer && trailer.kind !== "StructuralTrailer_generic")) return;
+  if (!["ident", "NameReference"].includes(head.kind)) return;
+  const path = head.kind === "ident" ? [head] : head.children;
+  return { children: [...path, ...(trailer?.children ?? [])] };
+}
+
+function isSet(binding) {
+  return name(binding?.value?.type) === "Effects" && !binding.scope.has("Effects");
+}
+
+function checkPosition(expr, parent, env, report) {
+  const head = ungroup(expr);
+  const id = name(head);
+  if (id === "Effects" && !env.has(id)) {
+    if (!["GenericParam", "TypeGenericParam"].includes(parent))
+      report(expr, "E_EFFECT_SORT", "Effects classifies static set parameters only");
     else if (actuals(head).length > 1)
       report(head, "E_EFFECT_LEVEL", "Effects takes one universe level");
-  } else if (
-    parent?.kind !== "StructuralTrailer_generic" &&
-    name(env.get(id)?.value?.type) === "Effects" &&
-    !env.get(id).scope.has("Effects")
-  ) {
-    report(node, "E_EFFECT_SORT", "effect sets cannot be used as ordinary terms");
+    return;
+  }
+  if (["StructuralTrailer_generic", "EffectRef", "OperationRef"].includes(parent)) return;
+  const binding = env.get(asReference(head)?.children[0].text);
+  if (binding?.effect || isSet(binding))
+    report(expr, "E_EFFECT_SORT", "effect sets cannot be used as ordinary terms");
+}
+
+// A direct callback's written result annotation gives its public upper bound.
+// Never look through its implementation or infer purity from a missing arrow.
+function callbackLevel(expr, env) {
+  const node = ungroup(expr);
+  if (node?.kind !== "ident") return;
+  const binding = env.get(node.text);
+  if (!binding?.fn) return;
+  const binder = first(binding.fn, "NameBinder");
+  if (first(binder, "GenericParams") || levels(binder).length) return;
+  const result = first(binding.fn.children.at(-1), "ResultAnnotation");
+  if (!result) return;
+  const refs = parts(first(result, "EffectArrow"), "EffectRef");
+  return join(refs.map((ref) => effectLevel(ref, binding.scope, new Map(), new Set())));
+}
+
+// Check closed calls where a parameter receives the whole callback effect.
+// A composite constraint such as [E, IO] needs the full set solver.
+function checkApplication(node, env, report) {
+  const [head, next, tail] = node.children;
+  const binding = env.get(name(head));
+  if (!binding?.fn || binding.scope.has("Effects")) return;
+  const binder = first(binding.fn, "NameBinder");
+  const params = parts(first(binder, "GenericParams"), "GenericParam");
+  const explicit = next?.kind === "StructuralTrailer_generic";
+  const call = explicit ? tail : next;
+  if (!params.length || call?.kind !== "StructuralTrailer_call") return;
+  const { accepts } = levelInstance(binder, head, new Map());
+  const inputs = parts(first(binding.fn, "TypedParams"), "DeclaredParam");
+  const argumentsList = args(call);
+  for (const [i, param] of params.entries()) {
+    const type = ungroup(annotation(param));
+    if (name(type) !== "Effects") continue;
+    let actual;
+    if (explicit) {
+      const ref = asReference(args(next)[i]);
+      if (ref) actual = effectLevel(ref, env, new Map(), new Set());
+    } else {
+      const sizes = [];
+      for (const [j, input] of inputs.entries()) {
+        const callback = ungroup(annotation(input));
+        if (callback?.kind !== "FunctionType") continue;
+        const refs = parts(first(callback.children[0], "EffectArrow"), "EffectRef");
+        if (refs.length !== 1 || refs[0].children.length !== 1) continue;
+        if (refs[0].children[0].text === first(param, "ident").text)
+          sizes.push(callbackLevel(argumentsList[j], env));
+      }
+      if (sizes.length) actual = join(sizes);
+    }
+    if (!accepts(type, actual))
+      report(
+        explicit ? args(next)[i] : call,
+        "E_EFFECT_LEVEL",
+        "effect set disagrees with its declared universe",
+      );
   }
 }
