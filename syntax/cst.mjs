@@ -449,6 +449,8 @@ export function parserRevision() {
     "documentation.mjs",
     "block-strings.mjs",
     "headers.mjs",
+    "effect-levels.mjs",
+    "inferability.mjs",
     "conditions.mjs",
     "package-lock.json",
   ]) {

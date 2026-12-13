@@ -504,6 +504,11 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
+id = "S-effect-universe"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-effects"
 layer = "static"
 status = "documented"

@@ -25,6 +25,7 @@
 
 ## 作用与处理器
 
+- 验证 [S-effect-universe](semantics.md#s-effect-universe) 的主层级、泛化和实例化保持形成。核验依赖请求树在签名合层中封闭，覆盖高层输入、应答、嵌套箭头、递归签名和多态操作。证明处理器不能通过低层函数类型把高层类型缩小。
 - 对 [S-effects](semantics.md#s-effects) 证明依赖应答的保赋型、稳定结果的代入和调用上界的安全性。验证处理前后的作用包含约束和恢复环境一致。
 - 对 [S-termination](semantics.md#s-termination) 与 [S-handler](semantics.md#s-handler) 构造可核验的下降证据及严格正的请求树解释。证明对该树的归纳与深处理器恢复一致，覆盖空应答、同名转发、隐藏的高阶循环以及一次性续延。不得假定处理后空集本身蕴含规范化。
 
@@ -32,7 +33,7 @@
 
 - 追踪证明对显式公设的依赖，并验证独立内核能拒绝错误证据、缺失成员和未解洞。[S-axiom](semantics.md#s-axiom)
 - 核验第二阶段 `cubical.function_path_from_pointwise` 的两个端点与无公设定理 `cubical.funext`。第一阶段须追踪使用过渡期公设 `builtin.funext` 产生的依赖，并保证迁回 `cubical` 后可直接切换为定理实现。[S-path](semantics.md#s-path)
-- 验证单一分层宇宙的形成、闭包、非累积约束和 `fhcom` 计算。[S-universe](semantics.md#s-universe)
+- 验证类型宇宙的形成、闭包、非累积约束和 `fhcom` 计算。[S-universe](semantics.md#s-universe)
 - 对 [S-erasure](semantics.md#s-erasure) 证明约束生成覆盖展开后每个运行时读取，有限需求系统有最小解，且删除的绑定不会被闭包、模式、父视图或其他模块读取。分别验证精简直接调用与统一高阶调用的对应关系。
 - 对 [D-erasure](semantics.md#d-erasure) 建立完整项与运行时项之间的模拟。比较可观察返回值、失败及发散，按相同应答比较请求序列、一次性恢复和中止。覆盖丢弃结果但必须执行的实参、字段默认值、所有形参都擦除的函数和未调用的闭包。分别验证 `Id`、`Path` 的消去和运输，不把运行时表示相同提升为逻辑相等。
 - 证明 [S-erased-parameter](semantics.md#s-erased-parameter) 的承诺在代入、成员特化、捕获、处理臂和独立编译下保持。验证已检查的回调只依赖签名保留的输入，自动分析和特化不能使无效承诺通过检查。

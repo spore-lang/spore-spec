@@ -321,9 +321,11 @@ static value = -a ** b; # 即 -(a ** b)
 
 普通函数类型、显式或隐式参数组、`fn` 与 `method` 的结果注解可把 `->` 换成 `-[E, F]->`。两种箭头优先级相同且右结合。`A -[E]-> B -> C` 的作用标在第一次调用，`A -> B -[E]-> C` 标在第二次。维度绑定仍只写 `@i -> A`。参数值与隐式参数的应用写法不变。
 
-`-[` 和 `]->` 各自连续。中间是可空、可带尾逗号的限定名字列表，每项可带一组非空实参，如 `io.State[Int]`。完整箭头优先于减号和列表，`x-[a]` 仍可表示减法。CST 和结构比较保留标签、参数、顺序及所属箭头，集合相等另按 [S-effects](semantics.md#s-effects) 判断。
+`-[` 和 `]->` 各自连续。中间是可空、可带尾逗号的限定名字列表。每项在接口名后依次允许一组层级实参和一组形成实参，如 `io.State@<0>[Int]`。两组均可省略，写出时非空。完整箭头优先于减号和列表，`x-[a]` 仍可表示减法。CST 和结构比较保留标签、参数、顺序及所属箭头，集合相等另按 [S-effects](semantics.md#s-effects) 判断。
 
 `effect Ask[A: Type] { fn get() -> A; }` 在容器中声明一个或多个操作。每个操作只写签名，外层箭头固定为 `->`，应答本身可以是函数。请求写作 `perform Ask[Int].get()`。操作前必须有作用名。处理表达式为 `handle { e } with { on Ask[Int].get() resume k => k(42), return(let x) => x }`。臂之间用逗号，操作参数和返回臂使用普通模式。`resume k` 可省略，`resume _` 显式放弃续延。两者的行为不同，见 [D-handler](semantics.md#d-handler)。
+
+接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `perform io.Ask@<0>[Int].get()` 和处理臂 `on io.Ask@<0>[Int].get() => 42` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `perform Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: Effects@<e>]` 或 `[E: Effects]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
 
 有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`perform`、`handle`、`with`、`return`、`on`、`resume`、`decreases` 均为上下文关键字。
 
@@ -392,7 +394,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 
 层级包括名字、洞 `_`、十进制自然数、`+` 自然数偏移、合层 `\/` 和分组。声明与引用都允许普通名字 `max`，合层不再使用单词 `max`。`+` 高于 `\/`；`@<u + 1 \/ v>` 与 `@<(u + 1) \/ v>` 同构。层级不是运行时数值，不接受后缀、科学记数法、函数调用或变量偏移。层级和泛型列表均非空，允许尾逗号。
 
-声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。独立归属判断的层级组位于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
+声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`effect`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。独立归属判断的层级组位于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
 
 ### G-dimension
 

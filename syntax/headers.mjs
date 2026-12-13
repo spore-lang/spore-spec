@@ -1,3 +1,4 @@
+import { checkEffectHeader } from "./effect-levels.mjs";
 import { defaultMatch } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
@@ -161,7 +162,7 @@ function symbol(name) {
 // lazily, like a named static, so forward and applied types are available.
 function bindValue(env, param) {
   const poly = child(param, "PolymorphicParam");
-  const name = child(poly ?? param, "ident")?.text;
+  const name = param.kind === "ident" ? param.text : child(poly ?? param, "ident")?.text;
   if (!name) return;
   const annotation = child(param, "ParamConstraint_membership")?.children[1];
   if (annotation && !poly) {
@@ -196,7 +197,9 @@ function collect(root, reject) {
             item.kind === "StaticDecl" && child(tail, "Initializer")
               ? { name, type: tail.children[1], instances: new WeakMap() }
               : undefined;
-          scope.set(name, value ? { value, scope } : undefined);
+          if (item.kind === "EffectDecl") scope.set(name, { effect: item, scope });
+          else if (item.kind === "FnDecl") scope.set(name, { fn: item, scope });
+          else scope.set(name, value ? { value, scope } : undefined);
         }
       }
       for (const item of items) {
@@ -232,6 +235,7 @@ function collect(root, reject) {
         types.push(owner);
       }
       heads = familyHeads(items, heads, local);
+      checkEffectHeader(node, scope, reject);
       for (const item of items) {
         if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
           const owner = local.get(signature(item).name);
@@ -249,7 +253,11 @@ function collect(root, reject) {
               part.kind.startsWith("ParamConstraint"),
             );
             if (constraint) owner.paramScopes.set(constraint, new Map(owner.env));
-            owner.env.set(name, { ...symbol(name), parameter: true });
+            const effectSet =
+              constraint?.kind === "ParamConstraint_membership" &&
+              !owner.env.has("Effects") &&
+              nameOf(constraint.children[1]) === "Effects";
+            owner.env.set(name, { ...symbol(name), parameter: true, effectSet });
           }
           const nested = shadow(heads, owner.formals);
           for (const part of item.children) visit(part, owner.env, owner, nested);
@@ -282,11 +290,17 @@ function collect(root, reject) {
         if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
-      for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
+      let inputs = children(child(node, "TypedParams"), "DeclaredParam");
+      if (node.kind === "Lambda") {
+        const group = node.children[0];
+        inputs = group.kind === "ident" ? [group] : children(group, "LambdaParam");
+      }
+      for (const param of inputs) {
         const name = bindValue(env, param);
         heads = shadow(heads, [name]);
       }
     }
+    checkEffectHeader(node, env, reject);
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
@@ -392,6 +406,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
   const path = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind);
   const [head, ...trailers] = path ? node.children : [node];
   let type = env.get(nameOf(head));
+  if (type?.effect || type?.effectSet || type?.fn) return;
   if (type?.value) {
     if (allowValue && !path) return declaredValue(type.value, type.scope);
     return;
@@ -545,6 +560,7 @@ function link(types, report) {
       const parameter = subject !== owner.name;
       const source = parameter ? owner.env.get(subject) : owner;
       const scope = owner.paramScopes.get(clause) ?? owner.env;
+      if (source.effectSet && owner.paramScopes.has(clause)) continue;
       if (op === ":" && isUniverse(target, scope)) {
         checkUniverse(owner, source, judgment, report);
         if (parameter) owner.bounds.push({ ...judgment, universe: true });
@@ -755,6 +771,10 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
   if (args.length !== owner.formals.length) {
     report(node, "E_HEADER_ARITY", `expected ${owner.formals.length} arguments for ${owner.name}`);
     return;
+  }
+  for (const [i, formal] of owner.formals.entries()) {
+    if (owner.env.get(formal)?.effectSet && actuals[i])
+      report(args[i], "E_EFFECT_SORT", "an ordinary type or term cannot instantiate an effect set");
   }
   if (!owner.bounds.length) return;
   for (const { subject, op, dest, universe } of owner.bounds) {

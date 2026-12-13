@@ -42,6 +42,7 @@
 | `A -[E]-> B -[F]-> C` | 第一次调用允许 E，第二次允许 F |
 | `fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用 |
 | `effect Ask { fn get() -> Int; }` | 声明请求与应答类型 |
+| `perform io.Ask@<0>[Int].get()` | 先定接口层级与参数，再选择操作 |
 | `handle { perform Ask.get() } with { on Ask.get() => 42 }` | 应答后自动恢复 |
 | `on Ask.get() resume k => k(42)`、`on Ask.get() resume _ => 42` | 显式恢复、直接结束 |
 | `decreases n`、`decreases (m, n)` | 在定义体前给出下降度量 |
@@ -88,7 +89,8 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `[A, n: Nat]` / `F[Int, n]` | 声明隐式参数／按位置补传类型和值 |
 | `[A: Type] -> B` / `[A] => e` | 一等隐式函数类型与隐式 lambda（`static`／`let` 不在名字后附带 `[...]`） |
 | `fn@<u> f` / `f@<u>` | 声明层级参数／引用处实例化 |
-| `Type@<u>` | 单一分层宇宙（语言内建构造）；省略层级时推断 |
+| `Type@<u>` | 普通类型的分层宇宙，省略层级时推断 |
+| `Effects@<e>` | [作用集合的分层宇宙](semantics.md#s-effect-universe)，省略层级时推断 |
 
 `fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处须有推断来源](semantics.md#s-implicit-parameter)。始终由调用者决定的输入写在 `()` 中，如 `choose(flag: Bool, x: Int, y: Int)`。[结构参数](guide.md)只投影出载体时显式传入，如 `combine(m: Monoid, x: m, y: m)`。名义索引保留了整个结构时可写 `combine_elements[m: Monoid](x: Element[m], y: Element[m])`。单次调用约束不足时须补传或加注解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 

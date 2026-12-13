@@ -172,7 +172,10 @@ function sourceIn(expr, target, heads, position = "type") {
   }
   if (node.kind === "EffectArrow") {
     const refs = node.children.filter((part) => part.kind === "EffectRef");
-    if (refs.length === 1 && refs[0].children.length === 1 && nameOf(refs[0]) === name)
+    if (
+      heads.get(name)?.param === target &&
+      refs.some((ref) => ref.children.length === 1 && nameOf(ref) === name)
+    )
       return RECOVERABLE;
   }
   if (node.kind === "TrailedExpr" || node.kind === "RestrictedTrailedExpr") {
