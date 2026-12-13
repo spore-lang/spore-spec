@@ -22,7 +22,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 ## 声明头检查
 
-`match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。[隐式参数检查](inferability.mjs)按绑定逐一查找来源，仅在确定无来源时附加 `severity: "warning"`、`code: "W_IMPLICIT_UNINFERABLE"` 的诊断。已知有来源或仍需展开时不发出诊断。警告不改变 `tree.status`。运行 `node --test syntax/headers.test.mjs` 可核对影响诊断的作用域、常值族和字节区间。检查边界见[套件指南](../spec/conformance/README.md#声明头检查)。
+`match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。[隐式参数检查](inferability.mjs)按绑定逐一查找来源，仅在确定无来源时附加 `severity: "warning"`、`code: "W_IMPLICIT_UNINFERABLE"` 的诊断。已知有来源或仍需展开时不发出诊断。警告不改变 `tree.status`。分析 `as type` 与 `as fn` 时，解释体使用定义处的作用域，实参保留各自的绑定。运行 `node --test syntax/headers.test.mjs` 可核对解释归约、同名遮蔽、常值族和字节区间。检查边界见[套件指南](../spec/conformance/README.md#声明头检查)。
 
 ## 条件与精化展开
 

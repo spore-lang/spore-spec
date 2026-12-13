@@ -613,6 +613,150 @@ test("a transparent function interpretation can discard its receiver", () => {
   accepts(prefix + "X => List[X]; } type E[m: Ops]; fn get[m: Ops](xs: m(E[m])) -> Int { 0 }");
 });
 
+function warnedParameters(source) {
+  const { status, diagnostics } = check(source);
+  assert.equal(status, "ok", JSON.stringify(diagnostics));
+  return diagnostics.map(({ start, end, code, severity }) => {
+    assert.equal(severity, "warning");
+    assert.equal(code, "W_IMPLICIT_UNINFERABLE");
+    return Buffer.from(source).subarray(start, end).toString();
+  });
+}
+
+test("both interpretations agree with the reduced stored projection", () => {
+  for (const body of ["carrier", "List[carrier]", "carrier -> carrier"]) {
+    const ops = `type Ops {
+      pub field carrier: Type;
+      as type: Type = ${body};
+      as fn: Type -> Type = X => ${body};
+    }`;
+    for (const type of ["m", "m(Int)", body.replaceAll("carrier", "m.carrier")]) {
+      const source = ops + `fn get[m: Ops](xs: ${type}) -> Int { 0 }`;
+      assert.deepEqual(warnedParameters(source), ["m: Ops"], source);
+    }
+  }
+});
+
+test("a direct interpretation and an explicit projection resolve the same inherited field", () => {
+  const ops = `type Base { pub field carrier: Type; }
+    type Ops <: Base { as type = carrier; as fn: Type -> Type = X => carrier; }`;
+  for (const type of ["m", "m(Int)", "m.carrier"])
+    warns(ops + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+});
+
+test("interpretations substitute type parameters and call arguments by binding", () => {
+  const ops = `type Ops[T: Type] {
+    pub field carrier: Type;
+    as type: Type = List[T];
+    as fn: (Type, Type) -> Type = (carrier, Y) => (T -> List[carrier]);
+  }`;
+  const get = (type) =>
+    ops + `fn get[A: Type, Y: Type, B: Type, m: Ops[A]](xs: ${type}) -> Int { 0 }`;
+  for (const type of ["m", "List[A]"])
+    assert.deepEqual(warnedParameters(get(type)), ["Y: Type", "B: Type", "m: Ops[A]"], type);
+  for (const type of ["m(Y, B)", "A -> List[Y]"])
+    assert.deepEqual(warnedParameters(get(type)), ["B: Type", "m: Ops[A]"], type);
+});
+
+test("beta reduction can drop an argument even when it contains the receiver", () => {
+  const source = `type Ops {
+    pub field carrier: Type;
+    as fn: Type -> Type = X => Result;
+  }
+  type Element[m: Ops];
+  fn get[m: Ops](x: m(Element[m])) -> Int { 0 }`;
+  for (const body of ["carrier", "Int"]) warns(source.replace("Result", body));
+  for (const body of ["X", "List[X]", "External[X]"]) accepts(source.replace("Result", body));
+});
+
+test("an actual can itself be the receiver of a projection", () => {
+  const ops = "type Ops { pub field carrier: Type; as fn: Ops -> Type = s => s.carrier; } ";
+  for (const type of ["m(m)", "(s => s.carrier)(m)", "m.carrier"])
+    warns(ops + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+});
+
+test("a function interpretation can consume implicit and ordinary argument groups", () => {
+  const ops = `type Ops {
+    pub field carrier: Type;
+    as fn: [A: Type] -> A -> Type = [A] => x => carrier;
+  }`;
+  warns(ops + "fn get[m: Ops](x: m[Int](1)) -> Int { 0 }");
+  // Checking an omitted group or wrong arity needs application elaboration.
+  accepts(ops + "fn get[m: Ops](x: m(1)) -> Int { 0 }");
+  accepts(ops + "fn get[m: Ops](x: m[Int](1, 2)) -> Int { 0 }");
+});
+
+test("only transparent definitions can be unfolded at the call site", () => {
+  const ops = `type Ops {
+    pub field carrier: Type;
+    property project: Type -> Type = X => carrier;
+    as fn = project;
+  }`;
+  for (const type of ["m(Int)", "m.project(Int)", "m.carrier"])
+    warns(ops + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+  const optional = "type Ops { pub field op: Type -> Type = X => Int; as fn = op; } ";
+  accepts(optional + "fn get[m: Ops](x: m(Int)) -> Int { 0 }");
+});
+
+test("local families reduce in their defining scope and stop on cycles", () => {
+  const ops = "type Ops { pub field carrier: Type; as fn: Type -> Type = X => F(X); } ";
+  const use = "fn get[A: Type, m: Ops](xs: m(A)) -> Int { 0 }";
+  const dropped = ["A: Type", "m: Ops"];
+  assert.deepEqual(warnedParameters(ops + use + "fn F(X: Type) -> Type { List[Int] }"), dropped);
+  assert.deepEqual(warnedParameters(ops + use + "static F = A => List[A];"), ["m: Ops"]);
+  accepts(ops + use + "static F = X => F(X);");
+});
+
+test("an explicit receiver also determines which argument survives", () => {
+  const ops = "type Ops { pub field carrier: Type; as fn: Type -> Type = X => carrier; } ";
+  const get = "fn get[A: Type](m: Ops, x: m(A)) -> Int { 0 }";
+  warns(ops + get);
+  accepts(ops.replace("X => carrier", "X => List[X]") + get);
+});
+
+test("a bound name in a reduced type cannot capture the actual argument", () => {
+  const ops = "type Ops { as fn: Type -> Type = X => (A: Type) -> X; } ";
+  const use = "fn get[A: Type, m: Ops](x: m(A)) -> Int { 0 }";
+  assert.deepEqual(warnedParameters(ops + use), ["m: Ops"]);
+});
+
+test("type arguments are interpreted before substitution into equality endpoints", () => {
+  const ops = `type Ops {
+    pub field carrier: Type;
+    as type = carrier;
+    as fn: Type -> Type = X => X ~= X;
+  }`;
+  for (const type of ["m(m)", "m.carrier ~= m.carrier"])
+    warns(ops + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+  accepts(ops.replace("as fn: Type", "as fn: Ops") + "fn get[m: Ops](x: m(m)) -> Int { 0 }");
+  accepts(ops + "fn get[m: Ops](x: m ~= m) -> Int { 0 }");
+});
+
+test("a local property alias preserves the same projection for both interpretations", () => {
+  const ops = `type Ops {
+    pub field carrier: Type;
+    property alias: Type = carrier;
+    as type = alias;
+    as fn: Type -> Type = X => alias;
+  }`;
+  for (const type of ["m", "m(Int)", "m.alias", "m.carrier"])
+    warns(ops + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+  accepts(ops.replace("= carrier;", "= alias;") + "fn get[m: Ops](x: m(Int)) -> Int { 0 }");
+});
+
+test("abstract operations and opaque properties stay inconclusive after expansion", () => {
+  const ops = `type Ops {
+    pub field op: Type -> Type;
+    property carrier: Type = compute();
+    as type = carrier;
+    as fn: Type -> Type = X => carrier;
+  }`;
+  for (const type of ["m", "m.carrier", "m(Int)"])
+    accepts(ops + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+  for (const type of ["m(Int)", "m.op(Int)"])
+    accepts(ops.replace("X => carrier", "op") + `fn get[m: Ops](x: ${type}) -> Int { 0 }`);
+});
+
 test("local, forward and applied nominal indices use the exact declared value type", () => {
   const get = "fn get[m: Monoid](x: Element[m]) -> m { x.value }";
   const element = "type Element[m: Monoid] { pub field value: m; }";
