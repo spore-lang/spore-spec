@@ -1,7 +1,8 @@
 import { checkEffectHeader } from "./effect-levels.mjs";
+import { checkResumption } from "./handlers.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
-import { indexDefaultMatches, patternHeads } from "./conditions.mjs";
+import { conditionsOf, indexDefaultMatches, patternBinders, patternHeads } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { parameterQuantity, ungroup } from "./source-tree.mjs";
@@ -178,6 +179,13 @@ function bindValue(env, param) {
   return name;
 }
 
+function hideBindings(env, bound) {
+  if (!bound.length) return env;
+  const inner = new Map(env);
+  for (const name of bound) inner.set(name, undefined);
+  return inner;
+}
+
 function collect(root, reject) {
   const types = [];
   const uses = [];
@@ -186,7 +194,7 @@ function collect(root, reject) {
   const initializers = new WeakMap();
   function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
-      const scope = new Map(env);
+      let scope = new Map(env);
       const items = members(node);
       const local = new Map();
       const overloadNames = new Set(
@@ -196,6 +204,8 @@ function collect(root, reject) {
       );
       const declared = new Set();
       for (const item of items) {
+        // A let only hides the outer binding after its initializer.
+        if (item.kind === "LetDecl") continue;
         // An ordinary binding may hide the universe or another outer type.
         const binding = child(item, "NamedBinding");
         const binder =
@@ -208,7 +218,7 @@ function collect(root, reject) {
           (["OverloadDecl", "ModuleDecl", "ImportDecl"].includes(item.kind)
             ? child(item, "ident")?.text
             : undefined);
-        if (!["InstanceField", "PropertyDecl", "MethodDecl", "LetDecl"].includes(item.kind)) {
+        if (!["InstanceField", "PropertyDecl", "MethodDecl"].includes(item.kind)) {
           const key = name ?? child(child(item, "TypeBinder"), "ident")?.text;
           if (overloadNames.has(key) && declared.has(key))
             reject(item, "E_HEADER_DUPLICATE", `duplicate declaration of ${key}`);
@@ -292,8 +302,51 @@ function collect(root, reject) {
           assertions.push({ declaration: item, env: node === root ? scope : local });
         } else {
           visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing, heads);
+          if (item.kind === "LetDecl") {
+            const binding = item.children.at(-1);
+            const binder = child(binding, "ValueBinder");
+            const bound = binder
+              ? names(binder)
+              : Array.from(patternBinders(binding.children[0]), (id) => id.text);
+            scope = hideBindings(scope, bound);
+            heads = shadow(heads, bound);
+          }
         }
       }
+      return;
+    }
+    if (node.kind === "IfExpr") {
+      let success = env;
+      let nested = heads;
+      for (const condition of conditionsOf(node)) {
+        visit(condition, success, enclosing, nested);
+        if (condition.kind !== "Condition_match") continue;
+        const bound = Array.from(patternBinders(condition.children[0]), (id) => id.text);
+        success = hideBindings(success, bound);
+        nested = shadow(nested, bound);
+      }
+      const evidence = names(child(node, "NamedCondition"));
+      visit(
+        node.children.at(-3),
+        hideBindings(success, evidence),
+        enclosing,
+        shadow(nested, evidence),
+      );
+      visit(node.children.at(-1), hideBindings(env, evidence), enclosing, shadow(heads, evidence));
+      return;
+    }
+    if (node.kind === "MatchArm" || node.kind === "HandlerArm_operation") {
+      if (node.kind === "HandlerArm_operation") checkResumption(node, reject);
+      const bound = [];
+      for (const part of node.children.slice(0, -1)) {
+        visit(part, env, enclosing, heads);
+        for (const id of patternBinders(part)) bound.push(id.text);
+        if (part.kind === "Resumption" && part.children[0].kind === "ident")
+          bound.push(part.children[0].text);
+      }
+      const inner = hideBindings(env, bound);
+      checkEffectHeader(node, inner, reject);
+      visit(node.children.at(-1), inner, enclosing, shadow(heads, bound));
       return;
     }
     if (node.kind === "WhereSubject") return;

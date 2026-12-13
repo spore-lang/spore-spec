@@ -347,11 +347,16 @@ static value = -a ** b; # 即 -(a ** b)
 
 `-[` 和 `]->` 各自连续。中间是可空、可带尾逗号的限定名字列表。每项在接口名后依次允许一组层级实参和一组形成实参，如 `io.State@<0>[Int]`。两组均可省略，写出时非空。完整箭头优先于减号和列表，`x-[a]` 仍可表示减法。CST 和结构比较保留标签、参数、顺序及所属箭头，集合相等另按 [S-effects](semantics.md#s-effects) 判断。
 
-`effect Ask[A: Type] { fn get() -> A; }` 在容器中声明一个或多个操作。每个操作只写签名，外层箭头固定为 `->`，应答本身可以是函数。请求写作 `perform Ask[Int].get()`。操作前必须有作用名。处理表达式为 `handle { e } with { on Ask[Int].get() resume k => k(42), return(let x) => x }`。臂之间用逗号，操作参数和返回臂使用普通模式。`resume k` 可省略，`resume _` 显式放弃续延。两者的行为不同，见 [D-handler](semantics.md#d-handler)。
+`effect Ask[A: Type] { fn get() -> A; }` 在容器中声明一个或多个操作。每个操作只写签名，外层箭头固定为 `->`，应答本身可以是函数。请求直接写作 `Ask[Int].get()`。它与普通成员调用共用语法，按[名称解析](semantics.md#s-effects)区分。
 
-接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `perform io.Ask@<0>[Int].get()` 和处理臂 `on io.Ask@<0>[Int].get() => 42` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `perform Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: EffectSet@<e>]` 或 `[E: EffectSet]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
+`handle read() { Ask[Int].get() => k => k(42), let x => x }` 与 `match` 共用主语的表达式限制，也可以写 `handle { read() + 1 } { Ask[Int].get() => _ => 0 }`。花括号内至少有一臂，臂之间用逗号分隔，可以带尾逗号。
 
-有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`perform`、`handle`、`with`、`return`、`on`、`resume`、`decreases` 均为上下文关键字。
+- 正常结果臂复用 `match` 的 `pattern => e`，可以有多臂，也可全部省略。
+- 操作臂写作 `E.op(patterns) => k => e`。操作路径必须限定到接口，参数使用普通模式。两个 `=>` 之间必须写单个名字或 `_`。名字绑定本臂的续延，`_` 放弃续延。应答只能通过调用续延送回，见 [D-handler](semantics.md#d-handler)。
+
+接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `io.Ask@<0>[Int].get()` 和处理臂 `io.Ask@<0>[Int].get() => k => k(42)` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: EffectSet@<e>]` 或 `[E: EffectSet]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
+
+有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`handle`、`decreases` 均为上下文关键字。
 
 ### G-interpretation
 

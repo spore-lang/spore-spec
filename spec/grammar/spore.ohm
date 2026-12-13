@@ -252,12 +252,7 @@ Spore {
   // Nominal effects. Only operation signatures appear inside this interface.
   effectKw = "effect" keywordBoundary
   decreasesKw = "decreases" keywordBoundary
-  performKw = "perform" keywordBoundary
   handleKw = "handle" keywordBoundary
-  withKw = "with" keywordBoundary
-  returnKw = "return" keywordBoundary
-  onKw = "on" keywordBoundary
-  resumeKw = "resume" keywordBoundary
   EffectDecl = effectKw NameBinder "{" EffectOperation+ "}"
   EffectOperation = fnKw NameBinder TypedParams arrow Expr ";"
   effectClose = "]->" ~opChar
@@ -374,20 +369,19 @@ Spore {
             | BlockItem+ --statements
   // Final else remains required. A nonempty statement-only block returns unit.
 
-  // Effect requests keep the operation distinct from an ordinary call.
+  // Requests use ordinary calls. Only operation patterns need a separate path.
   // Leave the final selector for the operation, even when both names have arguments.
   OperationRef = ident ("." ident ~OperationEnd)*
                  LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
                  "." ident LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
   OperationEnd = LevelArgs? ("[" NonemptyTrailingList<Expr> "]")? ~"."
-  PerformExpr = performKw OperationRef "(" TrailingList<Expr> ")"
-  HandleExpr = handleKw BlockExpr withKw "{" NonemptyTrailingList<HandlerArm> "}"
-  HandlerArm = returnKw "(" Pattern ")" lambdaArrow Expr --return
-             | onKw OperationRef "(" TrailingList<Pattern> ")" Resumption? lambdaArrow Expr --operation
-  Resumption = resumeKw paramIdent
+  HandleExpr = handleKw (BlockExpr | ControlExpr) "{" NonemptyTrailingList<HandlerArm> "}"
+  HandlerArm = OperationRef "(" TrailingList<Pattern> ")" lambdaArrow Resumption lambdaArrow Expr --operation
+             | MatchArm
+  Resumption = paramIdent
 
   // 17. Atomic expressions.
-  Atom = PerformExpr | HandleExpr
+  Atom = HandleExpr
        | explicitHole --explicitHole
        | underscore --hole
        | numberLiteral --number

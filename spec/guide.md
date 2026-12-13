@@ -324,20 +324,36 @@ static answer = via(known);
 ```spore
 effect Ask { fn get() -> Int; }
 
-fn read() -[Ask]-> Int { perform Ask.get() }
+fn read() -[Ask]-> Int { Ask.get() }
 
 fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }
 
 fn run() -> Int {
-    handle { apply(read) + 1 } with {
-        on Ask.get() => 41
+    handle { apply(read) + 1 } {
+        Ask.get() => k => k(41)
     }
 }
 ```
 
-传递 `read` 时没有发出请求。`apply` 调用它，E 取为只含 Ask 的集合。处理臂用 41 恢复计算，`run()` 得到 42。改成 `on Ask.get() resume _ => 41` 会跳过加法，直接得到 41。
+传递 `read` 时没有发出请求。`apply` 调用它，E 取为只含 Ask 的集合。处理臂用 41 恢复计算，`run()` 得到 42。改成 `Ask.get() => _ => 41` 会跳过加法，直接得到 41。
 
 如果把 `run` 的箭头写成 `-[Ask, Diverge]->`，检查器应报告两条 `unused_effect`。Ask 已被处理，整个定义也可证明终止。警告不会替调用者改写声明。回调类型中的 E 描述允许的调用，只有定义本身显式声明的作用才会受检查。见[静态规则](semantics.md#s-unused-effect)。
+
+### 应答本身是函数时
+
+```spore
+effect Factory { fn create() -> (Int -> Int); }
+
+static answer: Int = handle Factory.create()(41) {
+    Factory.create() => k => k(x => x + 1),
+    0 => 100,
+    let n => n,
+};
+```
+
+操作臂的第一个 `=>` 后绑定续延 k。`k(x => x + 1)` 把一个函数交回请求点，正文用 41 调用它，得到 42。随后按 `match` 的顺序尝试正常结果臂。0 没匹配上，`let n` 接住 42。若省略全部正常结果臂，正文的值会原样返回。
+
+每条路径最多直接调用一次 k。写 `Factory.create() => x => x + 1` 时，x 绑定的是续延，不能把它当作整数相加。
 
 ### 作用签名也有层级
 
@@ -345,8 +361,8 @@ fn run() -> Int {
 effect@<u> Ask[A: Type@<u>] { fn get() -> A; }
 effect SendType { fn send(T: Type@<0>) -> Unit; }
 
-fn read() -[Ask@<0>[Int]]-> Int { perform Ask@<0>[Int].get() }
-static answer = handle { read() } with { on Ask@<0>[Int].get() => 42 };
+fn read() -[Ask@<0>[Int]]-> Int { Ask@<0>[Int].get() }
+static answer = handle read() { Ask@<0>[Int].get() => k => k(42) };
 static Callback: Type@<1> = () -[SendType]-> Unit;
 ```
 

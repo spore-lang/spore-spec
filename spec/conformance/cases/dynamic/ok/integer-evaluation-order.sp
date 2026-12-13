@@ -7,10 +7,10 @@ effect Read {
 }
 
 fn compare() -[Read]-> Int {
-    if perform Read.left() > perform Read.right() { 1 } else { 0 }
+    if Read.left() > Read.right() { 1 } else { 0 }
 }
 fn advance() -[Read]-> os.Byte {
-    let x = perform Read.byte();
+    let x = Read.byte();
     if h: x.value < 255 {
         let lo = Int.succ_nonneg(x.value, _);
         let hi = Int.succ_lt_succ(x.value, 255, h);
@@ -18,13 +18,13 @@ fn advance() -[Read]-> os.Byte {
     } else { x }
 }
 
-static order: Int = handle { compare() } with {
-    on Read.left() resume k => 10 * k(4) + 1,
-    on Read.right() resume k => 10 * k(2) + 2,
-    on Read.byte() resume _ => 0
+static order: Int = handle compare() {
+    Read.left() => k => 10 * k(4) + 1,
+    Read.right() => k => 10 * k(2) + 2,
+    Read.byte() => _ => 0
 };
-static once: Int = handle { advance().value } with {
-    on Read.left() resume _ => 0,
-    on Read.right() resume _ => 0,
-    on Read.byte() resume k => 1000 + k(254)
+static once: Int = handle advance().value {
+    Read.left() => _ => 0,
+    Read.right() => _ => 0,
+    Read.byte() => k => 1000 + k(254)
 };

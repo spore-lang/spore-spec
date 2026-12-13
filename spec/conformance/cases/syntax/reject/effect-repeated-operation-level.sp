@@ -1,1 +1,1 @@
-fn run() { handle { 1 } with { on Ask.get@<0>@<1>() => 2 } }
+fn run() { handle { 1 } { Ask.get@<0>@<1>() => k => k(2) } }

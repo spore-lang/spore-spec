@@ -233,8 +233,8 @@ test("only the chosen callee and the original ordered requests reach application
   assert.equal(call.callee, choose);
   assert.equal(call.callee.c[0].t, "choose");
   assert.deepEqual(
-    call.args.map((arg) => arg.c[1].c.at(-1).t),
-    ["left", "right"],
+    call.args.map((arg) => name(arg.c[0])),
+    ["Step.left", "Step.right"],
   );
   assert.equal(call.args[0], node.c[0]);
   assert.equal(call.args[1], node.c[2]);

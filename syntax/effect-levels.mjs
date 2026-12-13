@@ -160,35 +160,63 @@ function checkArity(node, binder, report) {
     report(first(node, "LevelArgs"), "E_EFFECT_LEVEL", "wrong number of level arguments");
 }
 
+// The arrow and operation pattern have explicit paths. A request instead
+// has the same trailers as a method call. Resolve its head before assigning
+// any meaning to the selector. Imported paths need module elaboration.
+function checkReference(node, head, operation, env, report) {
+  if (parts(head, "ident").length !== 1) return;
+  const binding = env.get(head.children[0].text);
+  if (isSet(binding)) {
+    if (operation || head.children.length !== 1)
+      report(node, "E_EFFECT_SORT", "an effect set is not an interface family");
+    return;
+  }
+  if (!binding?.effect) return;
+  checkArity(head, first(binding.effect, "NameBinder"), report);
+  instantiate(head, binding, env, new Map(), new Set(), report);
+  if (!operation) return;
+  const id = operation.kind === "ident" ? operation.text : first(operation, "ident")?.text;
+  const op = parts(binding.effect, "EffectOperation").find(
+    (p) => first(first(p, "NameBinder"), "ident").text === id,
+  );
+  if (!op) report(operation, "E_EFFECT_SORT", "unknown operation on this effect interface");
+  else checkArity(operation, first(op, "NameBinder"), report);
+}
+
+function checkRequest(node, env, report) {
+  const [base, ...steps] = node.children;
+  const binding = env.get(name(base));
+  if (!binding?.effect && !isSet(binding)) return;
+  const head = asReference(base);
+  if (!head) return;
+  if (steps[0]?.kind === "StructuralTrailer_generic") head.children.push(...steps.shift().children);
+  if (!steps.length) return; // An instance can be passed as a static set argument.
+  const selector = steps.shift();
+  if (steps[0]?.kind === "StructuralTrailer_generic") steps.shift();
+  if (selector.kind !== "StructuralTrailer_member" || steps[0]?.kind !== "StructuralTrailer_call") {
+    report(node, "E_EFFECT_SORT", "an effect operation must be called directly");
+    return;
+  }
+  checkReference(node, head, selector.children[1], env, report);
+}
+
 export function checkEffectHeader(node, env, report) {
-  if (node.kind === "TrailedExpr") checkApplication(node, env, report);
+  if (node.kind === "TrailedExpr" || node.kind === "RestrictedTrailedExpr") {
+    checkRequest(node, env, report);
+    checkApplication(node, env, report);
+  }
   if (node.kind !== "ParamConstraint_membership" && node.kind !== "Atom_group") {
     for (const part of node.children ?? []) {
       const expr = part.kind === "ParamConstraint_membership" ? part.children[1] : part;
       if (expr.kind === "OperatorChain") checkPosition(expr, node.kind, env, report);
     }
   }
-  if (node.kind === "EffectRef" || node.kind === "OperationRef") {
-    const items = node.children;
-    const dot = items.findLastIndex((p) => p.text === ".");
-    const head = dot < 0 ? node : { children: items.slice(0, dot) };
-    const id = items[0].text;
-    if (!id || parts(head, "ident").length !== 1) return;
-    const binding = env.get(id);
-    if (isSet(binding)) {
-      if (items.length !== 1)
-        report(node, "E_EFFECT_SORT", "an effect set is not an interface family");
-      return;
-    }
-    if (!binding?.effect) return;
-    checkArity(head, first(binding.effect, "NameBinder"), report);
-    instantiate(head, binding, env, new Map(), new Set(), report);
-    if (dot >= 0) {
-      const op = parts(binding.effect, "EffectOperation").find(
-        (p) => first(first(p, "NameBinder"), "ident").text === items[dot + 1].text,
-      );
-      if (op) checkArity({ children: items.slice(dot + 1) }, first(op, "NameBinder"), report);
-    }
+  if (node.kind === "EffectRef") checkReference(node, node, undefined, env, report);
+  if (node.kind === "OperationRef") {
+    const dot = node.children.findLastIndex((p) => p.text === ".");
+    const head = { children: node.children.slice(0, dot) };
+    const operation = { ...node, children: node.children.slice(dot + 1) };
+    checkReference(node, head, operation, env, report);
   }
   if (node.kind === "EffectOperation") {
     const binder = first(node, "NameBinder");
