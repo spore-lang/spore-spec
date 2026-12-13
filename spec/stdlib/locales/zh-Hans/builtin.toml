@@ -5,8 +5,8 @@ module = "builtin"
 [[entry]]
 kind = "module"
 name = "builtin"
-based_on = "v1:sha256:aeebd88b615937e7fd71426a077bd947aae3bb91ec92803495f5c80294b9e8fa"
-text = "默认预加载的基础类型、依赖归纳器和同一类型。默认情况下，`a ~= b` 使用本模块的 `Id`。"
+based_on = "v1:sha256:89b234938caaa0a082f963f7256f6d09ac7fe288f746496dcb1d511fa4481689"
+text = "Spore 预加载这些基础类型、依赖归纳器、同一证明和立方路径。`a ~= b` 表示 `Id`，`a ~~ b` 表示 `Path`。"
 
 [[entry]]
 kind = "type"
@@ -405,13 +405,13 @@ text = "用 `step` 处理节点。除标签和子树函数外，步骤还能按�
 [[entry]]
 kind = "type"
 name = "builtin.Id"
-based_on = "v1:sha256:b937b1bdadcfc35ac88f2007b1e098abf8afe06109b9844a96ab73eae8b72a76"
-text = "载体 A 上从 a 到 b 的内涵同一类型，表面写作 `a ~= b`。"
+based_on = "v1:sha256:6fa81b2cb2729728bf575dcca3c2f66fbeb5889c85d0edf75a8b694be68adbf3"
+text = "载体 A 上从 a 到 b 的同一类型，写作 `a ~= b`。它的 Kan 结构允许沿路径运输，`Id.inductor` 在反身证明上按定义计算。"
 
 [[entry]]
 kind = "fn"
 name = "builtin.Id.refl"
-based_on = "v1:sha256:86ab68748221483cf8cb43a0b314c173ffb9ab9ab3b6e15ca3f26f18876a851c"
+based_on = "v1:sha256:8c65c862ed30d964e65c774f146e2ed86c739d579e02f3b23b046d1e471d2fc1"
 text = '''
 给出从 a 到自身的同一证明，两端按定义相等时也可使用。
 
@@ -420,7 +420,7 @@ text = '''
 [[entry]]
 kind = "fn"
 name = "builtin.Id.inductor"
-based_on = "v1:sha256:6a7fdca881c6bd821c595f57ba227f64685b11ca96292f3537feba1cb01c0c51"
+based_on = "v1:sha256:a730f733af17ee5d4f7135321d27fc9c13d04473a3f86040a597537991970020"
 text = '''
 沿同一证明进行依赖归纳。证明为 `Id.refl(a)` 时按定义归约为 `base`。
 
@@ -430,7 +430,7 @@ text = '''
 [[entry]]
 kind = "import"
 name = "builtin.refl"
-based_on = "v1:sha256:e532d8de3c7e0a357663f88bc45cad9e349dbe210c0a94dca7f1236f3928e45d"
+based_on = "v1:sha256:f358d68e361acb6b67b43ac4dbc6c4a28d84391d8be75874adb670e84a474170"
 text = "以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。"
 
 [[entry]]
@@ -476,7 +476,96 @@ based_on = "v1:sha256:3cb75b27321281588192883fc38d6ffc1e7c429a10750f18fb9c4e1b28
 text = "用 `UniqueId[A]` 的证据证明同端点的 p 和 q 相等。"
 
 [[entry]]
+kind = "type"
+name = "builtin.Path"
+based_on = "v1:sha256:ee02c2e540628ee51cf912c9c54750888bd27402c7e048367791e05a3306d880"
+text = "从 a 到 b 的立方路径。写作 `a ~~ b`，沿维度的两个端点分别取 a 和 b。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Path.refl"
+based_on = "v1:sha256:5c6f25e2be9744b47833e28c315c40d556113a3fc48d57750960aff419b7064e"
+text = "构造停在 a 的常值路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Path.inductor"
+based_on = "v1:sha256:af70af4654736e22039ec1dd7deb8a675309f7450a7ec390e59730323d33e72b"
+text = "沿路径作依赖归纳，返回 `motive(path)`。反身情形的计算见 `Path.inductor_refl`。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Path.inductor_refl"
+based_on = "v1:sha256:c37aeeea9ad34a76d08f64ecee0971b9f5c8acc762634d61c36392fe4c4c97d7"
+text = '''
+给出 `Path.inductor(motive, base, Path.refl(a)) ~~ base` 的见证。
+对任意动机都能使用这条路径。两端按定义相等时也可以写常值路径。
+
+与 `builtin.Id.inductor` 的计算规则不同，这里一般需要显式提供路径见证。
+反例展示了直接写 `Path.refl(d)` 缺少的定义相等。'''
+
+[[entry]]
+kind = "static"
+name = "builtin.UniquePath"
+based_on = "v1:sha256:1b78ebece2d0786e3fc2a82734e1dcb7e1866c36eef0f7e13e0ae93060aa8776"
+text = "要求 A 中任意两条同端点路径之间也存在路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_squash"
+based_on = "v1:sha256:4610f7a2a378815f34ee3ddae0fa0343599f27e3c331c6d21b4b2beaa7ba31e6"
+text = "用 `UniquePath[A]` 的证据构造从路径 p 到路径 q 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_symm"
+based_on = "v1:sha256:0805d52009787fd0fb34c68d4641c67436bf860f1e6042bab9494391ae81fbce"
+text = "反转路径的方向，得到从 b 到 a 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_congr_arg"
+based_on = "v1:sha256:d599291218487170cc26c45bab1d5d1fb9b0ce1cab59afb0ca52b449c739b400"
+text = "逐点将 f 作用于 p，得到连接 `f(a)` 和 `f(b)` 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.function_path_from_pointwise"
+based_on = "v1:sha256:35407266ccf17023710b97d9ab91b432eacc7f5d760f67a728a90ab04ae28eec"
+text = "把每个输入处的路径组成依赖函数之间的一条路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_transport"
+based_on = "v1:sha256:4fcacdb55323d14870d77b0076318453b71042f5003c85a4515f00325f456c24"
+text = "沿路径 p 把 `F(a)` 的值运到 `F(b)`，由立方 Kan 运算提供。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_transport_refl"
+based_on = "v1:sha256:43864c8929f993d387f42f7c8a474e5952226be3c4108851d572f32bc3573a3a"
+text = "给出从沿常值路径的运输结果到原值的路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_compose"
+based_on = "v1:sha256:bbe24ca37422cea3956c5b5d50ae124e6ba5bfe14455206d4089c80ea8a77d78"
+text = "先经过 p 再经过 q，构造从 a 到 c 的路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.id_to_path"
+based_on = "v1:sha256:bb6de88d8343e24d582094944cfd892f20c36d9378737db971cce75ef96f97cc"
+text = "把 `Id` 证明转为同端点的立方路径。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.path_to_id"
+based_on = "v1:sha256:a621c7df3748d2b75658f9faaad1e5f4b75479eab402c4841653fd1b5b6b9faf"
+text = "沿路径运输反身证明，得到同端点的 `Id` 证明。"
+
+[[entry]]
 kind = "fn"
 name = "builtin.funext"
-based_on = "v1:sha256:ce47f634b2f2d39c4d0e2b03459a170935425e2a49317c0ffcd555cd8924469c"
-text = "第一阶段的函数外延性公设，由逐点同一得到依赖函数之间的同一。"
+based_on = "v1:sha256:ba2bee30c043e3c922deeedb37394b8c8e37d72bbd274f50045f9917226eb1c7"
+text = "从逐点同一证明得到依赖函数之间的同一证明。`id_to_path` 将各点的证明转为路径，`function_path_from_pointwise` 把它们组合成函数之间的路径，`path_to_id` 再将其转为同一证明。"

@@ -1,6 +1,6 @@
 @doc.module("""
-Spore preloads these basic types, dependent inductors and the identity type.
-By default, `a ~= b` uses `Id` from this module.
+Spore preloads these basic types, dependent inductors, identity proofs and cubical paths.
+Write `a ~= b` for `Id` and `a ~~ b` for `Path`.
 """)
 
 ## Mathematical integers, including negative values.
@@ -479,7 +479,10 @@ pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     }
 }
 
-## The intensional identity type from a to b in A, written `a ~= b`.
+@doc("""
+The identity type from a to b in A, written `a ~= b`.
+Its Kan structure allows transport along paths while `Id.inductor` computes definitionally at reflexivity.
+""")
 @doc.example("id-record-construction")
 pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     @doc("""
@@ -503,6 +506,7 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     Use `builtin.transport` when only the endpoint matters.
     """)
     @doc.example("builtin-mltt-computation#from_id")
+    @doc.example("identity-path-bridges")
     @doc.example("id-fixed-endpoint-motive")
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
         motive[x: A]: (witness: Id[A, a, x]) -> Type@<v>,
@@ -561,12 +565,118 @@ pub fn@<u> squash[A: Type@<u>, a: A, b: A](
 }
 
 @doc("""
-The stage-one axiom of function extensionality.
-Pointwise identity yields identity of dependent functions.
+A cubical path from a to b, written `a ~~ b`.
+Its values at the two ends of the dimension are a and b respectively.
 """)
-pub axiom fn@<u, v> funext[
+@doc.example("path-record-construction")
+pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
+    ## Constructs the constant path at a.
+    pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
+
+    @doc("""
+    Performs dependent induction on a path and returns `motive(path)`.
+    See `Path.inductor_refl` for computation at reflexivity.
+    """)
+    @doc.example("identity-path-bridges")
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>,
+        base: motive(Path.refl(a)), path: Path[A, a, b]
+    ) -> motive(path);
+
+    @doc("""
+    Witnesses `Path.inductor(motive, base, Path.refl(a)) ~~ base` for any motive.
+    A constant path also works when the endpoints are definitionally equal.
+
+    In general, this computation needs an explicit path witness.
+    The computation rule for `builtin.Id.inductor` holds definitionally.
+    The counterexample shows why `Path.refl(d)` alone would require an additional definitional equality.
+    """)
+    @doc.example("path-isset")
+    @doc.example("path-induction-refl-not-defeq")
+    pub primitive fn@<u, v> inductor_refl[A: Type@<u>, a: A](
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>, base: motive(Path.refl(a))
+    ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
+}
+
+## Requires a path between any two paths with the same endpoints in A.
+pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
+    [A] => [a: A, b: A] -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
+
+## Uses evidence of `UniquePath[A]` to construct a path from p to q.
+pub fn@<u> path_squash[A: Type@<u>, a: A, b: A](
+    unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
+) -> Path[Path[A, a, b], p, q] {
+    unique(p, q)
+}
+
+## Reverses a path to go from b to a.
+pub fn@<u> path_symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a] {
+    # Dimensions have no reversal operation. Transport the constant path along p instead.
+    path_transport[A, a, b](x => Path[A, x, a], p, Path.refl(a))
+}
+
+## Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`.
+@doc.example("builtin-path-computation#end")
+pub fn@<u, v> path_congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    f: A -> B, p: Path[A, a, b]
+) -> Path[B, f(a), f(b)] { @i => f(p@i) }
+
+## Assembles paths at each input into a path between dependent functions.
+@doc.example("builtin-path-computation#applied")
+pub fn@<u, v> function_path_from_pointwise[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
-](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
+](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g] {
+    @i => (x: A) => pointwise(x)@i
+}
+
+## Uses the cubical Kan operation to transport a value of `F(a)` to `F(b)` along p.
+pub primitive fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
+) -> F(b);
+
+## Gives a path from the result of transport along a constant path to the original value.
+@doc.example("path-isset")
+@doc.example("path-transport-refl-not-defeq")
+pub primitive fn@<u, v> path_transport_refl[A: Type@<u>, a: A](
+    F: A -> Type@<v>, value: F(a)
+) -> Path[F(a), path_transport[A, a, a](F, Path.refl(a), value), value];
+
+## Follows p and then q to construct a path from a to c.
+pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
+    p: Path[A, a, b], q: Path[A, b, c]
+) -> Path[A, a, c] {
+    path_transport[A, b, c](x => Path[A, a, x], q, p)
+}
+
+## Converts an `Id` proof into a cubical path with the same endpoints.
+@doc.example("identity-path-bridges")
+@doc.example("builtin-path-computation#start")
+@doc.example("id-to-path-implicit")
+pub fn@<u> id_to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b] {
+    transport[A, a, b](x => Path[A, a, x], p, Path.refl(a))
+}
+
+## Transports reflexivity along a path to obtain an `Id` proof with the same endpoints.
+@doc.example("identity-path-bridges")
+@doc.example("path-to-id-implicit")
+pub fn@<u> path_to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b] {
+    path_transport[A, a, b](x => Id[A, a, x], p, Id.refl(a))
+}
+
+@doc("""
+Derives identity of dependent functions from pointwise identity.
+`id_to_path` converts each proof to a path. `function_path_from_pointwise` assembles
+a path between the functions, and `path_to_id` turns it into an identity proof.
+""")
+@doc.example("identity-path-bridges")
+@doc.example("funext-unfolds")
+pub fn@<u, v> funext[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g) {
+    path_to_id[(x: A) -> B(x), f, g](
+        function_path_from_pointwise[A, B, f, g](x => id_to_path[B(x), f(x), g(x)](pointwise(x)))
+    )
+}
 
 # Preloaded notation. Each declaration binds one role in the surrounding scope.
 prefix:70 "-" = Int.negate;

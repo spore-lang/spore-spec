@@ -66,7 +66,7 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 与 `cubical` 模块可以声明原语。第一阶段 `builtin` 把同一类型写成 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`，并由过渡期公设 `funext` 提供函数外延性。这些名字默认可用，显式 `import builtin;` 后可通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
+只有标准库的 `builtin` 模块可以声明原语。同一类型写作 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`。立方路径写作 `x ~~ y`，`Path.refl(x)` 给出常值路径。两套写法都可以直接使用。显式 `import builtin;` 后还可以通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
 
 ```spore
 import builtin;
@@ -434,13 +434,13 @@ static result: Int = twice(Increment {}, 40);
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x ~= y` | 默认使用 `builtin.Id[A, x, y]`，显式 `import cubical;` 后使用 `cubical.Id[A, x, y]`。证据用于依赖替换 |
-| `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
+| `x ~= y` | `builtin.Id[A, x, y]`，证据用于依赖替换 |
+| `x ~~ y` | `builtin.Path[A, x, y]`，可取维度上的值 |
 | `x == y` | 普通中缀运算符（预设优先级 50、非结合），可按作用域重定义 |
 
-比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `builtin.UniquePath` 证据时，通过 `builtin.squash` 或 `builtin.path_squash` 构造高阶证据。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl(a)` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。例如 [`funext`](stdlib/builtin.md#同一证明路径与函数外延性) 是有证明体的定理。它用 `id_to_path` 把逐点同一证明转换为路径，用 `function_path_from_pointwise` 得到函数路径，再用 `path_to_id` 得到函数的同一证明。
 
 精化类型把基础值和证据放在一起。普通记录也能单独选择怎样使用这些字段。
 
@@ -525,18 +525,18 @@ fn head(xs: NonEmpty) -> Int {
 
 假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。因此可以通过空类型消去排除这一情形。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。字段 `.valid` 直接给出 `P(value)` 的项。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
 
-## 7. 第二阶段的路径与边界
+## 7. 立方路径与边界
 
 ```spore
-static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
-    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
+static constant: (7 ~~ 7) = Path.refl(7);
+static proof: (7 ~= 7) = path_to_id(constant);
 
 fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
     p@1
 }
 ```
 
-Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `cubical.path_symm` 经 `cubical.path_transport` 给出，不在维度里写对径。第二阶段的这些定义当前放在非预加载模块 [cubical](stdlib/cubical.md) 中，未来将整体迁回 `builtin`。
+预加载的 `Path[A, a, b]` 按定义展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。沿维度 i 取到的项属于 A，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转路径可用 [`path_symm`](stdlib/builtin.md#立方路径与-kan-契约)，它通过 `path_transport` 实现。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 
@@ -544,7 +544,7 @@ Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端�
 
 二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。表面面条件只有端点等式。图式见[维度规范](dimensions.md)。
 
-这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。迁移前的 De Morgan 结构层还没有接入这里的源码表达式，也不实现本次选定的 Cartesian Kan。`coe`、`hcom` 与 `fhcom` 的类型构造规则仍待实现，这部分源码展示语言设计。
+验证工具检查这些源码的语法。各个类型构造上的 `coe`、`hcom` 与 `fhcom` 计算规则仍需逐项给出并[核验](proof-goals.md#结构维度的后续验证)。
 
 ## 8. 从程序切换到演算
 

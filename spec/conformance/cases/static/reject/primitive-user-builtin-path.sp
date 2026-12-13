@@ -1,4 +1,4 @@
-# Declaring the same family and members in a user package's cubical.sp grants no primitive status.
+# Declaring the Path family and members in a user package's builtin.sp grants no primitive status.
 pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
 

@@ -1,0 +1,16 @@
+rules = ["S-container-scope", "S-id", "S-path", "S-dimension-apply", "D-builtin-mltt", "D-dimension", "D-app"]
+
+[[binding]]
+name = "start"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "end"
+type = "Int"
+value = "8"
+
+[[binding]]
+name = "applied"
+type = "Int"
+value = "4"

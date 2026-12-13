@@ -1,5 +1,5 @@
 import builtin;
-pub import cubical.Path;
+pub import builtin.Path;
 module paths {
     pub import builtin.refl;
 }

@@ -4,8 +4,8 @@
 
 ## 相等与归约
 
-- 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, Id.refl(a)) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
-- 第二阶段核验 `cubical.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `cubical.Id` 在维度上下文中的 Kan 结构。验证 `cubical` 迁回 `builtin` 后第一阶段的类型判断和定义等式仍成立，并核验 `cubical.id_to_path` 与 `cubical.path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
+- 核验 `builtin.Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, Id.refl(a)) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
+- 核验 `builtin.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `builtin.Id` 在维度上下文中的 Kan 结构。验证维度代入保持 `Id.inductor` 的定义计算，并核验 `id_to_path` 与 `path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
 - 证明定义相等在 beta、定义展开、字段投影、模式匹配与结构递归下保持类型，并给出记录／元组 eta 的适用条件。[S-eq-refl](semantics.md#s-eq-refl)
 - 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留当前视图的分支与全部独立字段（包括私有字段），相等不依赖访问权限，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)
 - 核验 `path_transport_refl` 和 `Path.inductor_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，分别验证沿 `Id` 与 `Path` 对齐依赖字段的情形。[S-path](semantics.md#s-path)
@@ -32,7 +32,7 @@
 ## 证明与运行时边界
 
 - 追踪证明对显式公设的依赖，并验证独立内核能拒绝错误证据、缺失成员和未解洞。[S-axiom](semantics.md#s-axiom)
-- 核验第二阶段 `cubical.function_path_from_pointwise` 的两个端点与无公设定理 `cubical.funext`。第一阶段须追踪使用过渡期公设 `builtin.funext` 产生的依赖，并保证迁回 `cubical` 后可直接切换为定理实现。[S-path](semantics.md#s-path)
+- 核验 `function_path_from_pointwise` 的两个端点和 `builtin.funext` 的[定义展开](conformance/cases/static/accept/funext-unfolds.sp)，确认推导只依赖所给逐点证明和标准库定义与原语。[S-equality](semantics.md#s-equality)
 - 验证类型宇宙的形成、闭包、非累积约束和 `fhcom` 计算。[S-universe](semantics.md#s-universe)
 - 对 [S-erasure](semantics.md#s-erasure) 证明约束生成覆盖展开后每个运行时读取，有限需求系统有最小解，且删除的绑定不会被闭包、模式、父视图或其他模块读取。分别验证精简直接调用与统一高阶调用的对应关系。
 - 对 [D-erasure](semantics.md#d-erasure) 建立完整项与运行时项之间的模拟。比较可观察返回值及发散，按相同应答比较请求序列、一次性恢复和中止。覆盖丢弃结果但必须执行的实参、字段默认值、所有形参都擦除的函数和未调用的闭包。分别验证 `Id`、`Path` 的消去和运输，不把运行时表示相同提升为逻辑相等。
@@ -44,7 +44,7 @@
 ## 子类型、方法与路径
 
 - 把定义头关系展开成 `coerce_{S <: T}`，并核验记录投影及派生值补入父 field 的定义级复合与归纳容器 coercion 的命题级复合。父视图不恢复隐藏源类型。
-- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、property、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Id`、第二阶段的 `cubical.Path`、记录和递归归纳容器。明确区分第一阶段 `Id`（经 `congr_arg` 仅具命题级复合，同递归归纳容器）与第二阶段具备原语 `ap_id` 时的定义级复合。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
+- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、property、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Id`、`Path`、记录和递归归纳容器。核验 `Path` 的逐点提升，证明 `Id` 经 `congr_arg` 提升满足命题级复合。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
 - 形式化 method 到函数值 property、派生成员到关联函数的展开，包括 `Self` 上界。核验成员特化对依赖字段的代入、纯性、终止性与路径合同性，覆盖经父视图转换产生的间接递归。
 - 默认证明 field 按最终字段实现核验，不成为公设。归纳类型上的重建等式只依赖分支和 field，不依赖方法槽。
 

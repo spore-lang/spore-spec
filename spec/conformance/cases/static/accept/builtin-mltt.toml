@@ -1,1 +1,1 @@
-rules = ["S-builtin-mltt", "S-associated-function", "S-id", "S-axiom", "D-builtin-mltt", "S-eq-refl"]
+rules = ["S-builtin-mltt", "S-associated-function", "S-id", "S-path", "D-builtin-mltt", "S-eq-refl"]

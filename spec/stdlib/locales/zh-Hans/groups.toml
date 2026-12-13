@@ -34,12 +34,6 @@ title = "立方路径"
 
 [[entry]]
 kind = "group"
-name = "cubical_identity"
-based_on = "v1:sha256:3999e88d30c46d2b1bc412acbcf6de28ea030faa700501995bb9b81ae448a556"
-title = "立方同一"
-
-[[entry]]
-kind = "group"
 name = "bridges"
 based_on = "v1:sha256:ea4006791a04ddee0411347551bf8869343f0960c91343380e8fe25ebaedadda"
 title = "路径与同一的转换"

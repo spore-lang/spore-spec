@@ -146,7 +146,7 @@ function assertPublic(bindings, names, label) {
   }
 }
 
-test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
+test("builtin owns the standard library primitives and exports identity and path operations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
     "builtin.sp": [
@@ -159,16 +159,11 @@ test("standard library modules own their primitives and expose builtin and cubic
       "Int.neg_succ",
       "Int.of_nat",
       "Int.remainder",
-      "Str",
-      "Str.same",
-    ],
-    "cubical.sp": [
-      "Id",
-      "Id.inductor",
-      "Id.refl",
       "Path",
       "Path.inductor",
       "Path.inductor_refl",
+      "Str",
+      "Str.same",
       "path_transport",
       "path_transport_refl",
     ],
@@ -176,7 +171,7 @@ test("standard library modules own their primitives and expose builtin and cubic
   const files = readdirSync(stdlib, { recursive: true })
     .filter((name) => name.endsWith(".sp"))
     .map((name) => name.replaceAll("\\", "/"));
-  assert.deepEqual(files.toSorted(), ["builtin.sp", "cubical.sp", "os.sp"]);
+  assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp"]);
   for (const file of files) {
     const tree = readModule(file, parser);
     const { declarations } = moduleBindings(tree);
@@ -189,19 +184,6 @@ test("standard library modules own their primitives and expose builtin and cubic
   }
   const builtin = moduleBindings(readModule("builtin.sp", parser));
   assert.deepEqual([...builtin.imports], [["builtin.Id.refl", "pub"]]);
-  const sharedIdNames = [
-    "Id",
-    "Id.refl",
-    "Id.inductor",
-    "transport",
-    "symm",
-    "compose",
-    "congr_arg",
-    "Subsingleton",
-    "UniqueId",
-    "squash",
-    "funext",
-  ];
   assertPublic(
     builtin,
     [
@@ -250,18 +232,17 @@ test("standard library modules own their primitives and expose builtin and cubic
       "List.inductor",
       "W",
       "W.inductor",
-      ...sharedIdNames,
-    ],
-    "builtin",
-  );
-  for (const cubicalOnly of ["Path", "Path.refl", "UniquePath", "path_squash", "path_transport"]) {
-    assert.equal(builtin.declarations.has(cubicalOnly), false, `builtin.${cubicalOnly}`);
-  }
-  const cubical = moduleBindings(readModule("cubical.sp", parser));
-  assert.deepEqual([...cubical.imports], [["cubical.Id.refl", "pub"]]);
-  assertPublic(
-    cubical,
-    [
+      "Id",
+      "Id.refl",
+      "Id.inductor",
+      "transport",
+      "symm",
+      "compose",
+      "congr_arg",
+      "Subsingleton",
+      "UniqueId",
+      "squash",
+      "funext",
       "Path",
       "Path.refl",
       "UniquePath",
@@ -274,31 +255,21 @@ test("standard library modules own their primitives and expose builtin and cubic
       "path_compose",
       "Path.inductor",
       "Path.inductor_refl",
-      ...sharedIdNames,
       "id_to_path",
       "path_to_id",
     ],
-    "cubical",
+    "builtin",
   );
 });
 
-test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside Path", () => {
-  const parser = createParser(grammar);
-  const builtinTree = readModule("builtin.sp", parser);
-  const cubicalTree = readModule("cubical.sp", parser);
-  for (const [label, tree] of [
-    ["builtin.sp", builtinTree],
-    ["cubical.sp", cubicalTree],
-  ]) {
-    assert.ok(
-      !identifiers(nodes(tree)).some((name) =>
-        ["Prop", "Eq", "to_eq", "IsProp", "IsSet"].includes(name),
-      ),
-      label,
-    );
-  }
-  const { declarations: builtinDecls } = moduleBindings(builtinTree);
-  const { declarations: cubicalDecls } = moduleBindings(cubicalTree);
+test("builtin derives function extensionality from identity and path operations", () => {
+  const tree = readModule("builtin.sp", createParser(grammar));
+  assert.ok(
+    !identifiers(nodes(tree)).some((name) =>
+      ["Prop", "Eq", "to_eq", "IsProp", "IsSet"].includes(name),
+    ),
+  );
+  const { declarations } = moduleBindings(tree);
   const parameterNames = (parts, group, binding) => {
     const parameters = parts.find((node) => node.n === group);
     const list = nodes(parameters).find((node) => node.n === "NonemptyListOf");
@@ -306,17 +277,12 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
       .filter((node) => node.n === binding)
       .map((node) => nodes(node.c[0]).find((token) => token.n === "ident").t);
   };
-  for (const [decls, family] of [
-    [builtinDecls, "Id"],
-    [cubicalDecls, "Id"],
-    [cubicalDecls, "Path"],
-  ]) {
-    assert.deepEqual(parameterNames(decls.get(family), "TypeGenericParams", "TypeGenericParam"), [
-      "T",
-      "x",
-      "y",
-    ]);
-    const refl = decls.get(family + ".refl");
+  for (const family of ["Id", "Path"]) {
+    assert.deepEqual(
+      parameterNames(declarations.get(family), "TypeGenericParams", "TypeGenericParam"),
+      ["T", "x", "y"],
+    );
+    const refl = declarations.get(family + ".refl");
     assert.deepEqual(parameterNames(refl, "GenericParams", "GenericParam"), ["A"]);
     assert.deepEqual(parameterNames(refl, "TypedParams", "DeclaredParam"), ["a"]);
     assert.deepEqual(identifiers(nodes(refl.find((node) => node.n === "ResultAnnotation"))), [
@@ -326,13 +292,12 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
       "a",
     ]);
   }
-  assert.ok(cubicalDecls.get("Path.refl").some((node) => node.n === "DimForm_lambda"));
-  for (const [decls, name, family] of [
-    [builtinDecls, "transport", "Id"],
-    [cubicalDecls, "transport", "Id"],
-    [cubicalDecls, "path_transport", "Path"],
+  assert.ok(declarations.get("Path.refl").some((node) => node.n === "DimForm_lambda"));
+  for (const [name, family] of [
+    ["transport", "Id"],
+    ["path_transport", "Path"],
   ]) {
-    const operation = decls.get(name);
+    const operation = declarations.get(name);
     assert.deepEqual(parameterNames(operation, "GenericParams", "GenericParam"), ["A", "a", "b"]);
     assert.deepEqual(parameterNames(operation, "TypedParams", "DeclaredParam"), [
       "F",
@@ -346,89 +311,51 @@ test("builtin exposes Id with funext axiom and cubical keeps Id parity alongside
   }
   for (const name of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
     assert.ok(
-      builtinDecls.get(name).some((node) => node.n === "TypeDecl"),
+      declarations.get(name).some((node) => node.n === "TypeDecl"),
       name,
     );
-    const member = builtinDecls.get(name + ".inductor");
+    const member = declarations.get(name + ".inductor");
     assert.ok(
       member.some((node) => node.n === "FnTail_block"),
       name + ".inductor",
     );
   }
-  for (const name of ["Unit", "Subsingleton", "UniqueId", "squash"]) {
-    const parts = builtinDecls.get(name);
+  for (const name of ["Unit", "Subsingleton", "UniqueId", "squash", "UniquePath", "path_squash"]) {
+    const parts = declarations.get(name);
     assert.ok(
       parts.some((node) => node.n === "pubKw"),
       `builtin.${name}`,
     );
     assert.ok(!parts.some((node) => node.n === "primitiveKw"), `builtin.${name}`);
   }
-  for (const name of ["UniquePath", "path_squash", "Subsingleton", "UniqueId", "squash"]) {
-    const parts = cubicalDecls.get(name);
-    assert.ok(
-      parts.some((node) => node.n === "pubKw"),
-      `cubical.${name}`,
-    );
-    assert.ok(!parts.some((node) => node.n === "primitiveKw"), `cubical.${name}`);
+  for (const name of ["function_path_from_pointwise", "funext"]) {
+    const parts = declarations.get(name);
+    assert.deepEqual(parameterNames(parts, "GenericParams", "GenericParam"), ["A", "B", "f", "g"]);
+    assert.deepEqual(parameterNames(parts, "TypedParams", "DeclaredParam"), ["pointwise"]);
   }
-  assert.ok(builtinDecls.get("funext").some((node) => node.n === "axiomKw"));
-  assert.ok(!cubicalDecls.get("funext").some((node) => node.n === "axiomKw"));
-  assert.ok(!nodes(cubicalTree).some((node) => node.t === "~="));
-  const cubicalFunextBody = cubicalDecls.get("funext").find((node) => node.n === "BlockExpr");
-  assert.ok(nodes(cubicalFunextBody).some((node) => node.n === "ident" && node.t === "path_to_id"));
-  assert.ok(
-    nodes(cubicalFunextBody).some(
-      (node) => node.n === "ident" && node.t === "function_path_from_pointwise",
-    ),
-  );
-  for (const name of [
-    "Id.inductor",
-    "transport",
-    "symm",
-    "compose",
-    "congr_arg",
-    "squash",
-    "funext",
-  ]) {
-    assert.deepEqual(
-      parameterNames(cubicalDecls.get(name), "GenericParams", "GenericParam"),
-      parameterNames(builtinDecls.get(name), "GenericParams", "GenericParam"),
-      `generic params parity: ${name}`,
-    );
-    assert.deepEqual(
-      parameterNames(cubicalDecls.get(name), "TypedParams", "DeclaredParam"),
-      parameterNames(builtinDecls.get(name), "TypedParams", "DeclaredParam"),
-      `typed params parity: ${name}`,
-    );
-  }
-  const pathSquash = cubicalDecls.get("path_squash");
+  const pathSquash = declarations.get("path_squash");
   assert.deepEqual(parameterNames(pathSquash, "GenericParams", "GenericParam"), ["A", "a", "b"]);
   assert.deepEqual(parameterNames(pathSquash, "TypedParams", "DeclaredParam"), [
     "unique",
     "p",
     "q",
   ]);
-  const functionPath = cubicalDecls.get("function_path_from_pointwise");
-  assert.deepEqual(parameterNames(functionPath, "GenericParams", "GenericParam"), [
-    "A",
-    "B",
-    "f",
-    "g",
-  ]);
-  assert.deepEqual(parameterNames(functionPath, "TypedParams", "DeclaredParam"), ["pointwise"]);
-  for (const [decls, name, transport] of [
-    [builtinDecls, "symm", "transport"],
-    [builtinDecls, "compose", "transport"],
-    [cubicalDecls, "symm", "transport"],
-    [cubicalDecls, "compose", "transport"],
-    [cubicalDecls, "path_symm", "path_transport"],
-    [cubicalDecls, "path_compose", "path_transport"],
+  for (const [name, operations] of [
+    ["symm", ["transport"]],
+    ["compose", ["transport"]],
+    ["path_symm", ["path_transport"]],
+    ["path_compose", ["path_transport"]],
+    ["id_to_path", ["transport", "Path", "refl"]],
+    ["path_to_id", ["path_transport", "Id", "refl"]],
+    ["funext", ["path_to_id", "function_path_from_pointwise", "id_to_path"]],
   ]) {
-    const body = decls.get(name).find((node) => node.n === "BlockExpr");
-    assert.ok(
-      nodes(body).some((node) => node.n === "ident" && node.t === transport),
-      name,
-    );
+    const parts = declarations.get(name);
+    assert.ok(!parts.some((node) => node.n === "axiomKw"), name);
+    const body = parts.find((node) => node.n === "BlockExpr");
+    const calls = identifiers(nodes(body));
+    for (const operation of operations) {
+      assert.ok(calls.includes(operation), `${name} should use ${operation}`);
+    }
   }
 });
 
