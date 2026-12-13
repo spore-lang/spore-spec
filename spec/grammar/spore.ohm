@@ -280,7 +280,11 @@ Spore {
 
   // 12. Scoped operator notation: prefix and infix only.
   OperatorDecl = OperatorFixity colon naturalLiteral operatorLiteral
-                 lambdaArrow Expr ";"
+                 defineSign OperatorTarget ";"
+  OperatorTarget = OperatorOverload | ~(overloadKw "{") Expr
+  OperatorOverload = overloadKw "{" OperatorCandidate+ "}"
+  OperatorCandidate = Expr ";"
+  overloadKw = "overload" keywordBoundary
   OperatorFixity = prefixKw | infixKw | infixlKw | infixrKw
   // The checker rejects reserved-operator redefinitions and conflicting fixities.
   // The same custom spelling may have one prefix entry and one infix entry.

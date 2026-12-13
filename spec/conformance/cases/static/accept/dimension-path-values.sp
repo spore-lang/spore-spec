@@ -1,4 +1,3 @@
-static@<u> Path = [A: Type@<u>, a: A, b: A] => @i -> A @[i = 0 => a, i = 1 => b];
 static@<u> Square = [
     A: Type@<u>, a00: A, a01: A, a10: A, a11: A,
     left: Path[A, a00, a01], right: Path[A, a10, a11],

@@ -1,1 +1,1 @@
-infixl "++" => append;
+infixl "++" = append;

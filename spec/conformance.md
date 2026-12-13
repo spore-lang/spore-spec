@@ -2,7 +2,7 @@
 
 本规范分别约束具体语法、静态语义、动态语义与符合性选择点。检查覆盖到哪里由报告展示；未支持或未检查不能自动变成不适用。当前只有一个规范目标，不定义 profile。
 
-相等按[两个阶段](semantics.md#s-id)实现。只支持第一阶段的检查器可以核验 `Id` 和 `Id.inductor`，涉及 `Path`、维度或 Kan 的静态与计算观察应报 `unknown`。识别 `~~` 只提供语法观察。支持第二阶段的实现还须满足第一阶段的全部计算约定。
+[同一类型](semantics.md#s-id)与[立方路径](semantics.md#s-path)属于同一规范目标。实现按实际覆盖报告观察。只核验了 `Id.inductor` 反身计算的检查器，对于尚未支持的维度、路径和 Kan 运算应报告 `unknown`。识别 `~~` 只提供语法观察。将 `funext` 作为公设引入不能验证其[定义展开](conformance/cases/static/accept/funext-unfolds.sp)。
 
 语言定义与稳定规则 ID 见[规范入口](README.md)。案例引用规则 ID，不引用章节路径。一个案例是一份程序加上它在管线中的停层，不是单独一个结论；沿途的语法、类型、值和选择点观察共用该案例 ID。文件格式见[接入协议](conformance/protocol.md)，运行与提交步骤见[套件指南](conformance/README.md)。
 

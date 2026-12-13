@@ -22,15 +22,18 @@ def test_public_index_retains_distinct_names_owners_and_source_ranges() -> None:
     assert not problems
     assert all(e.docstring.strip() for e in ref.entries.values())
     assert ref.lookup("builtin.refl").target == "builtin.Id.refl"
-    assert ref.lookup("cubical.refl").target == "cubical.Id.refl"
-    assert ref.lookup("builtin.funext").origin == "axiom"
-    assert ref.lookup("cubical.funext").origin is None
+    assert ref.lookup("Id.refl") is ref.lookup("builtin.Id.refl")
+    assert ref.lookup("funext").origin is None
+    assert ref.lookup("funext").definition
     assert ref.lookup("builtin.Id").origin == "primitive"
+    assert ref.lookup("builtin.Path").origin == "primitive"
+    assert ref.lookup("Path.refl").definition
+    assert ref.lookup("Path.inductor").origin == "primitive"
     assert ref.lookup("os.Result.Err.error").kind == "field"
     assert ref.lookup("List.Item.rest").group == ref.lookup("List").group
     assert "os.canonicalize" not in ref.entries
-    with pytest.raises(ValueError, match=r"builtin.Id.refl.*cubical.Id.refl"):
-        ref.lookup("Id.refl")
+    with pytest.raises(ValueError, match=r"builtin\.Path.*os\.Path"):
+        ref.lookup("Path")
     with pytest.raises(ValueError, match="unknown"):
         ref.lookup("os.join_byte")
     for item in ref.entries.values():
@@ -67,6 +70,8 @@ def test_lookup_and_offline_reference_use_the_same_examples(tmp_path) -> None:
     assert "Expected static rejection" in page and "Expected value  9" in page
     assert "os.canonicalize" not in page
     result = runner.invoke(cli, ["docs", "Id.inductor"])
+    assert result.exit_code == 0 and "builtin.Id.inductor" in result.output
+    result = runner.invoke(cli, ["docs", "Path"])
     assert result.exit_code == 2
     assert "ambiguous" in result.output
 

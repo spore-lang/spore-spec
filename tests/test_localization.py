@@ -131,20 +131,20 @@ def test_english_source_and_optional_chinese_translation(tmp_path: Path) -> None
     assert updated.ref.lookup("T").docstring == "Updated type."
 
 
-def test_real_aliases_proof_observations_and_expectations() -> None:
+def test_real_reexport_proof_observations_and_expectations() -> None:
     files = stdlib_files(paths.ROOT)
     ref, errors = read_reference(files, load_cases())
     assert not errors
     lib = Library(ref, files[0].parent)
     assert ref.source_language == "en" and "zh-Hans" in ref.translations
     en = lib.read([])
-    a, b = [en.ref.lookup(name + ".refl") for name in ("builtin", "cubical")]
-    assert a.target != b.target
+    alias = en.ref.lookup("builtin.refl")
+    assert alias.target == "builtin.Id.refl"
     assert (
         lib.materials["import:builtin.refl"].based_on
-        != lib.materials["import:cubical.refl"].based_on
+        != lib.materials["fn:builtin.Id.refl"].based_on
     )
-    assert "cubical.Id.refl" in render_text(en.ref, b, en)
+    assert "builtin.Id.refl" in render_text(en.ref, alias, en)
     entry = ref.lookup("builtin.Id.inductor")
     assert lib.export(en, entry)["examples"] == lib.export(None, entry)["examples"]
     example = ref.examples["builtin-mltt-computation#from_id"]

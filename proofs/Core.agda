@@ -6,28 +6,19 @@ open import Agda.Primitive using (Setω; _⊔_)
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Agda.Builtin.List public using (List; []; _∷_)
 
--- Keep the two nominal Id families distinct even in the same client.
-data Stage : Set where
-  first second : Stage
+data Id {u} (A : Set u) (a : A) : A → Set u where
+  refl : Id A a a
 
-module Identity (stage : Stage) where
-  data Id {u} (A : Set u) (a : A) : A → Set u where
-    refl : Id A a a
+id-refl : ∀ {u} {A : Set u} (a : A) → Id A a a
+id-refl a = refl
 
-  id-refl : ∀ {u} {A : Set u} (a : A) → Id A a a
-  id-refl a = refl
+inductor : ∀ {u v} {A : Set u} {a b : A}
+  (C : {x : A} → Id A a x → Set v) →
+  C refl → (p : Id A a b) → C p
+inductor C d refl = d
 
-  inductor : ∀ {u v} {A : Set u} {a b : A}
-    (C : {x : A} → Id A a x → Set v) →
-    C refl → (p : Id A a b) → C p
-  inductor C d refl = d
-
-  Funext : Setω
-  Funext = ∀ {u v} {A : Set u} {B : A → Set v} {f g : (x : A) → B x} →
-    ((x : A) → Id (B x) (f x) (g x)) → Id ((x : A) → B x) f g
-
--- Assumptions on the second-stage model. The two computation witnesses
--- are paths. Neither operation reduces definitionally at a constant path.
+-- The computation witnesses are paths. Neither operation reduces
+-- definitionally at a constant path.
 record Paths : Setω where
   field
     Path : ∀ {u} (A : Set u) → A → A → Set u

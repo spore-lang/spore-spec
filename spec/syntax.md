@@ -2,7 +2,7 @@
 
 具体语法以 [`grammar/spore.ohm`](grammar/spore.ohm) 为准：文法名 `Spore`，默认入口 `Module = ModuleDoc? ModuleItem*`，完整消费输入。处理[块字符串](#块字符串)时先进行等宽定界和缩进检查。识别负责保留源码角色和结构；名字、可见性、类型、关联一致性和证明检查见[语义](semantics.md)。规则 ID 登记在 [rules.toml](rules.toml)。
 
-`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。第一阶段的 `~=` 固定表示 `Id`，第二阶段的 `~~` 固定表示 `Path`。`==` 是普通中缀运算符。
+`if C { a } else { b }` 是唯一的两路条件，省略模式时查询[类型中的匹配声明](#g-default-match)。带臂的 `match` 始终匹配原主语。`~=` 与 `~~` 分别固定表示 `builtin.Id` 与 `builtin.Path`。`==` 是普通中缀运算符。
 
 ## 词法与字面量
 
@@ -99,7 +99,7 @@ static example = """"
 
 | 表面形式 | 角色 |
 | --- | --- |
-| `import builtin;` / `pub import cubical.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
+| `import builtin;` / `pub import builtin.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
 | `module m { ... }` / `module m;` | 没有类型能力的嵌套容器，分号表示空体 |
 | `type T { ... }` / `type T;` | 新类型的容器侧绑定，分号表示空体 |
 | `type T { cases { ... } }` | 显式分支集合，无本体记录构造器 |
@@ -116,7 +116,7 @@ static example = """"
 | `method f(x: A) -> B { b }` | 函数值 property 的简写，必须有块体 |
 | `field p: [X] -> P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
-| `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 或 `cubical` 模块中绑定到理论原语的签名 |
+| `primitive type T { ... }` / `primitive static t: T;` / `primitive fn f(x: A) -> B;` | 标准库 `builtin` 模块中绑定到理论原语的签名 |
 
 `fn` 和 `method` 的定义只接受结果块。签名参数在块体内绑定，例如 `fn increment(n: Int) -> Int { n + 1 }`。文法拒绝定义位置的 `= Expr;`，即使给出的是 lambda 或块。要直接绑定函数值，可以写 `static two: () -> Int = other_two;` 或 `property run: A -> B = transform;`。见[函数绑定规则](semantics.md#s-container-scope)。
 
@@ -164,13 +164,13 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 `primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性和签名形式。
 
-`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [builtin 模块](stdlib/builtin.md#同一类型与相等)与 [cubical 模块](stdlib/cubical.md#立方路径与-kan-契约)。
+`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [同一类型](stdlib/builtin.md#同一类型与相等)与[立方路径](stdlib/builtin.md#立方路径与-kan-契约)。
 
 ## G-parameter-constraints
 
 `TypeBinder = LevelParams? ident TypeGenericParams?` 专用于 `type` 与 `case` 声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
 
-`fn` 与 `method` 使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`field`、`字段初始化`、`property`、`static`、`let` 及带来源修饰符的 `static` 统一使用 `ValueBinder = LevelParams? ident`，名字后不能附带 `[...]`，隐式参数写在冒号右侧的函数类型中。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: Vec[A, n])` 中，A 和 n 是隐式参数，x 是显式参数。类型与值都可以放在显式或隐式参数组中。函数签名须通过[推断来源检查](semantics.md#s-implicit-parameter)。
+`fn` 与 `method` 使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`field`、`字段初始化`、`property`、`static`、`let` 及带来源修饰符的 `static` 统一使用 `ValueBinder = LevelParams? ident`，名字后不能附带 `[...]`，隐式参数写在冒号右侧的函数类型中。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: Vec[A, n])` 中，A 和 n 是隐式参数，x 是显式参数。类型与值都可以放在显式或隐式参数组中。确定没有推断来源时在[声明处警告](semantics.md#s-implicit-parameter)，调用者可以按位置补传。
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。当整个方括号组直接位于 `->` 或作用箭头之前时，该组只按隐式参数解析。即使缺少合法绑定项也不回退为列表参数域，故 `[1] -> R` 和 `[A, 1] -[IO]-> R` 都拒绝。换行或注释不改变这个判断。若组只是复合参数域中的一部分，如 `[] ~= xs -> R` 或 `F[1] -> R`，仍按通常表达式规则解析。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
@@ -290,23 +290,31 @@ static pending: @{} = @{};
 期待操作数时符号是前缀，读到操作数后是中缀；没有符号后缀。`a ++ ++ b` 是中缀 `++` 后接前缀 `++`，两种角色分别登记。原始 `OperatorChain`、`PrefixOperand` 仅保存角色，不预设所有前缀都比中缀强。
 
 ```spore
-prefix: 70 "-" => negate;
-infixr: 80 "**" => power;
+prefix:70 "-" = negate;
+infixr:80 "**" = power;
+infixl:60 "+" = overload { Int.add; Nat.plus; };
+infix:50 "==" = eq.test;
 static value = -a ** b; # 即 -(a ** b)
 ```
 
-登记形式为 `prefix/infix/infixl/infixr: 自然数 "符号" => expression;`。同一作用域内以“拼写、角色”为键，重复登记冲突；内层作用域继承外层登记并可局部遮蔽，不能泄漏到兄弟或外层作用域。登记对整个当前作用域生效，不由操作数类型反向决定优先级。
+登记由结合方式、冒号、十进制自然数优先级、带引号的符号、`=`、目标和分号组成。`prefix` 指定前缀。中缀的 `infixl`、`infixr`、`infix` 分别指定左结合、右结合、非结合。优先级越大结合越紧。前缀先于同级中缀结合。
 
-结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 默认指向 `builtin.Id`，显式 `import cubical;` 后在当前模块指向 `cubical.Id`，见[模块作用域](semantics.md#s-container-scope)。`~~` 指向 `cubical.Path`。两者与 `<:` 均不可重定义。`==` 和前缀 `-` 都可在局部作用域重定义。
+目标可以是一个表达式，如 `infixl:60 "<+>" = (x: Int, y: Int) => f(x, y);`。`=>` 在这里引入 lambda 体，不能代替登记的 `=`。目标也可以写成 `overload { f; g; }`，花括号中至少有一个表达式，每项都以分号结束。只有在登记等号后紧接 `overload {` 时才识别这个上下文关键字。其他位置仍可使用名字 `overload`。候选集合不能作为值或独立声明。
+
+模块、类型、分支和表达式块各有词法作用域。相同拼写可以各登记一次前缀和中缀。相同角色的第二次登记一律冲突。内层可以整条遮蔽继承的登记，退出作用域即恢复。登记覆盖整个当前作用域，包括声明前的用例，不进入兄弟或外层作用域。先按这张表确定分组，再按 [S-operator](semantics.md#s-operator) 检查目标和操作数。
+
+普通预设登记来自 [builtin.sp](stdlib/builtin.sp)。其他符号必须显式登记。`~=` 和 `~~` 分别固定指向 `builtin.Id` 和 `builtin.Path`，不受[作用域中的同名绑定](semantics.md#s-container-scope)影响。两者与 `<:` 均不可重定义。
 
 | 运算符 | 优先级 | 结合性 |
 | --- | ---: | --- |
-| `-`（前缀） | 70 | 先于同级中缀，`-a * b` 读作 `(-a) * b` |
+| `-`（前缀） | 70 | `-a * b` 读作 `(-a) * b` |
 | `* / %` | 70 | 左结合 |
 | `+ -` | 60 | 左结合 |
-| `== != < > <= >=` | 50 | 左结合 |
+| `== != < > <= >=` | 50 | 非结合 |
 | `<:` | 40 | 非结合，固定 |
 | `~=`、`~~` | 30 | 非结合，固定 |
+
+预设的 `a < b < c`、`a < b == c` 均无法分组。判断两个相邻区间条件可写 `if (a < b, b < c) { true } else { false }`。写成 `(a < b) < c` 只确定分组，随后仍须检查左操作数的布尔类型。
 
 同级非结合链与左右结合冲突需要显式括号；弱前缀不能绕过这个要求。优先级只作用于单个运算符链，不跨越括号、箭头或结构尾随边界。未知符号、登记冲突和结合冲突可以通过 Ohm 识别，但结构消解须失败。
 

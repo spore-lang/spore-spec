@@ -4,6 +4,10 @@
 
 [cst.mjs](cst.mjs) 导出的 `createParser(grammarSource)` 编译一次文法。对每份源码调用 `match(source, "Module")`。成功后可从同一次匹配取得原始金树 `cst()`、运算符消解后的 `shape()`，或带半开 UTF-8 字节区间的 `sourceTree({ maxNodes, maxDepth })`。失败结果携带 `diagnostic`。Proof 用带区间的树展开声明并重检证书。解析器提供实际引擎版本和文法 SHA-256。
 
+`match.operatorBindings()` 返回与 `shape()` 相同的分组树 `tree`、当前源码的登记及用到的预设登记 `declarations`，以及从前缀或中缀节点到其声明的 `uses`。预设优先级和目标取自 [builtin.sp](../spec/stdlib/builtin.sp)，固定关系单独处理。声明与使用点按节点身份关联，结构树可以独立序列化。
+
+[checkOperators(bindings, facts, canWiden)](operators.mjs) 检查各登记，返回逐个应用展开的 `lowerOperator(node)`。调用方在 `facts` 中为目标表达式提供 `inputs` 数组，为需要选择的操作数提供 `type`，用同一对象表示定义相等的类型。`canWiden` 只回答已核验的上行转换。所得 `Call` 的 `callee` 和 `args` 交给普通应用检查。此接口验证[给定类型判断下的选择](operators.test.mjs)，不推断任意源码的类型或证明前置条件。
+
 `primitive type` 在 CST 与 `sourceTree()` 中使用普通的 `TypeDecl`，直接子节点 `primitiveKw` 标明来源。其类型头和成员仍可按普通类型读取。函数和值的带来源签名在 CST 中按 `fn` 或 `static` 分支，保留 `SourceModifier`。供 Proof 使用的 v1 `sourceTree()` 按语义来源投影为 `AxiomDecl` 或 `PrimitiveDecl`，各自保留值／函数签名和源码区间。
 
 Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"inputs":[{"source":"type T;","mode":"recognize"}]}`，也可用 `path` 指定源码文件。`results` 按输入顺序返回每份源码的 `accepted`、`message` 和 `tree`。`recognize` 跳过树投影，`cst` 和 `shape` 分别用于金树与结构对。语法拒绝是一项结果，工具故障使整个批次失败。
@@ -18,7 +22,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 ## 声明头检查
 
-`match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。[隐式参数检查](inferability.mjs)按绑定逐一查找来源，区分确定可推断、确定无来源与需要展开三种结果。运行 `node --test syntax/headers.test.mjs` 可核对影响诊断的作用域、常值族和字节区间。检查边界见[套件指南](../spec/conformance/README.md#声明头检查)。
+`match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。[隐式参数检查](inferability.mjs)按绑定逐一查找来源，仅在确定无来源时附加 `severity: "warning"`、`code: "W_IMPLICIT_UNINFERABLE"` 的诊断。已知有来源或仍需展开时不发出诊断。警告不改变 `tree.status`。运行 `node --test syntax/headers.test.mjs` 可核对影响诊断的作用域、常值族和字节区间。检查边界见[套件指南](../spec/conformance/README.md#声明头检查)。
 
 ## 条件与精化展开
 

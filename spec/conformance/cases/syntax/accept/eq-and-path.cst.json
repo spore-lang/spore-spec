@@ -5,46 +5,6 @@
       "n": "ModuleItem",
       "c": [
         {
-          "n": "ImportDecl",
-          "c": [
-            {
-              "n": "importKw",
-              "c": [
-                "import",
-                {
-                  "n": "keywordBoundary",
-                  "c": []
-                }
-              ]
-            },
-            {
-              "n": "ScopePath",
-              "c": [
-                {
-                  "n": "ident",
-                  "t": "cubical"
-                },
-                {
-                  "n": "ScopePathStep",
-                  "c": [
-                    ".",
-                    {
-                      "n": "ident",
-                      "t": "Path"
-                    }
-                  ]
-                }
-              ]
-            },
-            ";"
-          ]
-        }
-      ]
-    },
-    {
-      "n": "ModuleItem",
-      "c": [
-        {
           "n": "VisibleDecl",
           "c": [
             {

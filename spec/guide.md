@@ -66,7 +66,7 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 与 `cubical` 模块可以声明原语。第一阶段 `builtin` 把同一类型写成 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`，并由过渡期公设 `funext` 提供函数外延性。这些名字默认可用，显式 `import builtin;` 后可通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
+只有标准库的 `builtin` 模块可以声明原语。同一类型写作 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`。立方路径写作 `x ~~ y`，`Path.refl(x)` 给出常值路径。两套写法都可以直接使用。显式 `import builtin;` 后还可以通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
 
 ```spore
 import builtin;
@@ -203,6 +203,43 @@ static total: Int = sum_pair(pair);
 
 `add(20, 22)` 与 `sum_pair((20, 22))` 使用不同的参数组。语言不自动拆包或柯里化；`ready()`、`f(())`、`f((x, y))` 也不同。写 `type EmptyRecord;` 会得到独立名义记录，`EmptyRecord {}` 不自动等于内置 `()`。教程不依赖未定义的 Tuple 类型别名。
 
+### 同一个符号怎样用于不同类型
+
+`1 + 1` 和 `one + one` 可以写在一起。无后缀的十进制整数属于 `Int`。下面的 `one` 是用构造子写出的 `Nat`。
+
+```spore
+static one: Nat = Nat.Succ { previous: Nat.Zero {} };
+static integer = 1 + 1;
+static natural = one + one;
+```
+
+[标准库](stdlib/builtin.md#普通运算符)中有一条 `infixl:60 "+" = overload { Int.add; Nat.plus; };`。两次应用分别选中 `Int.add` 与 `Nat.plus`。登记显式列出候选，因此函数可以各自取名。`one + 1` 找不到匹配的输入组。要得到整数可以写 `Int.of_nat(one) + 1`。
+
+泛型函数可以把比较方式交给调用者。下面的 `Eq` 是示例自己声明的记录。函数体内把 `==` 绑定到传入的字段，退出函数后继续使用标准库登记。
+
+```spore
+type@<u> Eq[A: Type@<u>] {
+    pub field test: (A, A) -> Bool;
+}
+
+fn@<u> contains[A: Type@<u>](xs: List[A], target: A, eq: Eq[A]) -> Bool {
+    infix:50 "==" = eq.test;
+    match xs {
+        List[A].Empty {} => false,
+        List[A].Item { value: let x, rest: let tail } =>
+            if x == target { true } else { contains(tail, target, eq) }
+    }
+}
+
+fn same_parity(x: Int, y: Int) -> Bool { x % 2 == y % 2 }
+static exact = Eq[Int] { test: Int.same };
+static parity = Eq[Int] { test: same_parity };
+static missing = contains([1, 4], 2, exact);  # false
+static found = contains([1, 4], 2, parity);   # true
+```
+
+`x == target` 展开为 `eq.test(x, target)`。列表里没有 2，但 4 和 2 都是偶数。也可以从同一层作用域传入字符串比较器。[完整案例](conformance/cases/dynamic/ok/operator-contains.sp)还覆盖空列表和作用域外的比较。
+
 ### 除数可能是零时怎样写
 
 整数除法和取余都需要非零除数。已知非零的整数可以直接传入。若输入是任意整数，先检查，再在零分支给出结果。
@@ -298,20 +335,34 @@ static Callback: Type@<1> = () -[SendType]-> Unit;
 | 作用集合 | `[E: Effects@<e>]` | `-[E]->` | 静态调用上界 |
 | 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
-`[]` 绑定隐式参数，`()` 绑定显式参数。两组都能传类型和值。隐式输入必须能从实参的类型、接收者或期望结果类型推断。以 `choose` 为例，两个整数及结果类型都不能告诉我们该选哪一个，所以 flag 必须显式传入。下面的 `empty` 则可以从期望结果推断元素类型。
+`[]` 绑定隐式参数，允许省略实参并请求推断。`()` 绑定显式参数，调用者须提供实参。两组都能传类型和值。
 
 ```spore
-fn choose(flag: Bool, x: Int, y: Int) -> Int {
+fn choose[flag: Bool](x: Int, y: Int) -> Int {
     if flag { x } else { y }
 }
 fn empty[A: Type]() -> List[A] { [] }
 
-static one = choose(true, 1, 2);
+static one = choose[true](1, 2);
 static xs: List[Int] = empty();
 static ys = empty[Int]();
 ```
 
-没有类型注解时，`static ys = empty();` 的这次调用缺少约束。按位置补传可以解决这种问题。对于从来没有推断来源的输入，补传不能使声明合法。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
+两个整数和结果类型都不能告诉我们该选哪一个。`choose` 的声明会在 `flag` 处收到警告，`choose[true](1, 2)` 合法，`choose(1, 2)` 会报错。如果希望每次调用都显式选择，可以把 `flag: Bool` 放到 `()` 中。`empty` 则能从期望的 `List[Int]` 推断元素类型。去掉期望类型后，`static ys = empty();` 仍须补传 `Int`。
+
+再看两个签名相同的类型族。
+
+```spore
+static F: [X: Type] -> Type = [X] => List[X];
+static K: [X: Type] -> Type = [X] => Int;
+fn keep(xs: List[Int]) -> List[Int] {
+    let ys: F[_] = xs;
+    ys
+}
+static one: K[Bool] = 1;
+```
+
+`F[_]` 展开后是 `List[_]`，从 `xs` 的类型可以读出 `X = Int`。`K[_]` 展开后只剩 `Int`，因此 `K` 的声明会收到警告，使用时写 `K[Bool]` 就能确定 X。只有 `[X: Type] -> Type` 这个签名时，检查器还不能判断 X 是否会保留，暂不警告。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
 类型宇宙 `Type@<u>` 和作用宇宙 `Effects@<e>` 共用层级，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 
@@ -372,7 +423,7 @@ static indexed_sum: Int = combine_elements(six, seven);
 
 `-> m` 是返回类型，后面的 `{ m(x, y) }` 是函数体。按 `as type` 展开，`x`、`y` 和返回值的类型都是 `m.carrier`。函数体最后一个表达式 `m(x, y)` 按 `as fn` 展开为 `m.op(x, y)`，它的值就是返回值。
 
-两次调用 `combine` 时，`x`、`y` 和结果的类型都是 `Int`。给定 6 和 7，加法得到 13，乘法得到 42。仅凭 `Int` 无法决定用哪份运算，所以 `m` 要显式传入。写成 `combine[m: Monoid](x: m, y: m) -> m` 会在声明处被拒绝，即使每次调用都写 `combine[Arithmetic.additive](6, 7)`。
+两次调用 `combine` 时，`x`、`y` 和结果的类型都是 `Int`。给定 6 和 7，加法得到 13，乘法得到 42。仅凭 `Int` 无法决定用哪份运算，所以 `m` 要显式传入。如果把签名改成 `combine[m: Monoid](x: m, y: m) -> m`，声明处会警告。此时 `combine[Arithmetic.additive](6, 7)` 合法，`combine(6, 7)` 会在调用处报错。
 
 `combine_elements` 则能从 `Element[Arithmetic.additive]` 的索引确定 `m`。这里 `indexed_sum` 为 13。两个实参的索引必须一致，不能[混用两份结构](conformance/cases/static/reject/inconsistent-structure-indices.sp)。自定义自然数的完整例子见 [Nat 上的加法和乘法](conformance/cases/dynamic/ok/named-monoids.sp)。
 
@@ -397,13 +448,13 @@ static result: Int = twice(Increment {}, 40);
 | 写法 | 结果或角色 |
 | --- | --- |
 | `static x = e;` | 建立定义 |
-| `x ~= y` | 默认使用 `builtin.Id[A, x, y]`，显式 `import cubical;` 后使用 `cubical.Id[A, x, y]`。证据用于依赖替换 |
-| `x ~~ y` | 第二阶段的 `cubical.Path[A, x, y]`（须显式 `import cubical;`），可取维度上的值 |
-| `x == y` | 普通中缀运算符（prelude 优先级 50、左结合），可按作用域重定义 |
+| `x ~= y` | `builtin.Id[A, x, y]`，证据用于依赖替换 |
+| `x ~~ y` | `builtin.Path[A, x, y]`，可取维度上的值 |
+| `x == y` | 普通中缀运算符（预设优先级 50、非结合），可按作用域重定义 |
 
-比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `cubical.UniquePath` 证据时，通过 `builtin.squash` 或 `cubical.path_squash` 构造高阶证据。
+比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `builtin.UniquePath` 证据时，通过 `builtin.squash` 或 `builtin.path_squash` 构造高阶证据。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl(a)` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。例如 [`funext`](stdlib/builtin.md#同一证明路径与函数外延性) 是有证明体的定理。它用 `id_to_path` 把逐点同一证明转换为路径，用 `function_path_from_pointwise` 得到函数路径，再用 `path_to_id` 得到函数的同一证明。
 
 精化类型把基础值和证据放在一起。普通记录也能单独选择怎样使用这些字段。
 
@@ -488,18 +539,18 @@ fn head(xs: NonEmpty) -> Int {
 
 假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。因此可以通过空类型消去排除这一情形。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。字段 `.valid` 直接给出 `P(value)` 的项。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
 
-## 7. 第二阶段的路径与边界
+## 7. 立方路径与边界
 
 ```spore
-static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
-    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
+static constant: (7 ~~ 7) = Path.refl(7);
+static proof: (7 ~= 7) = path_to_id(constant);
 
 fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
     p@1
 }
 ```
 
-Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转由 `cubical.path_symm` 经 `cubical.path_transport` 给出，不在维度里写对径。第二阶段的这些定义当前放在非预加载模块 [cubical](stdlib/cubical.md) 中，未来将整体迁回 `builtin`。
+预加载的 `Path[A, a, b]` 按定义展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。沿维度 i 取到的项属于 A，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转路径可用 [`path_symm`](stdlib/builtin.md#立方路径与-kan-契约)，它通过 `path_transport` 实现。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 
@@ -507,7 +558,7 @@ Path 的定义读作：沿维度 i 返回 A 的项，端点 0 必须是 a，端�
 
 二维值写 `@(i, j) => body`，应用写 `sq@(r, s)`；`sq@r` 消耗前缀并返回剩余维度的函数。部分应用只推断对已消耗形式维度稳定的边界，不能因输入碰巧是 0 就随意强化类型。表面面条件只有端点等式。图式见[维度规范](dimensions.md)。
 
-这些源码语法可以识别，Lab 当前 Type 工作台尚无维度、Path 或边界计算。迁移前的 De Morgan 结构层还没有接入这里的源码表达式，也不实现本次选定的 Cartesian Kan。`coe`、`hcom` 与 `fhcom` 的类型构造规则仍待实现，这部分源码展示语言设计。
+验证工具检查这些源码的语法。各个类型构造上的 `coe`、`hcom` 与 `fhcom` 计算规则仍需逐项给出并[核验](proof-goals.md#结构维度的后续验证)。
 
 ## 8. 从程序切换到演算
 

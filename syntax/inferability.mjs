@@ -63,7 +63,7 @@ export function shadow(heads, names) {
 }
 
 // Three outcomes for one binder. Unsupported computation is never evidence
-// either for recoverability or for rejecting the declaration.
+// either for recoverability or for warning at the declaration.
 const ABSENT = 0;
 const UNKNOWN = 1;
 const RECOVERABLE = 2;
@@ -134,6 +134,7 @@ function argumentPosition(head, index) {
 function sourceIn(expr, target, heads, position = "type") {
   const node = ungroup(expr);
   if (!node) return ABSENT;
+  if (node.kind === "underscore" || node.kind === "explicitHole") return UNKNOWN;
   const name = nameOf(target);
   if (node.kind === "ident") return identifierSource(heads.get(node.text), target, position);
   if (node.kind === "NameReference") return ABSENT; // Explicit universe arguments.
@@ -185,6 +186,15 @@ function sourceIn(expr, target, heads, position = "type") {
     if (node.children.length === 2 && ["ident", "NameReference"].includes(head.kind)) {
       const kind = heads.get(head.text ?? nameOf(head));
       if (storedProjection(node, name, kind?.owner)) return ABSENT;
+      // A receiver-free interpretation drops m from m(T), but the
+      // supplied arguments can still mention m in their own right.
+      if (
+        trailer.kind === "StructuralTrailer_call" &&
+        kind?.param === target &&
+        kind.owner?.functionIgnoresReceiver &&
+        !mentions(trailer, name)
+      )
+        return ABSENT;
       if (
         kind === "constant" &&
         ["StructuralTrailer_call", "StructuralTrailer_generic"].includes(trailer.kind)
@@ -229,9 +239,30 @@ function signatureSource(inputs, effect, result, target, heads) {
   );
 }
 
+// The implicit lambda may rename the binders. Keep their declared domains
+// and resolve free names in the scope outside the annotated arrow.
+function familyBody(init, parameters, heads, outer) {
+  if (init?.kind !== "Lambda") return;
+  const args = params(child(init, "GenericParams"));
+  if (args.length !== parameters.length) return;
+  const scope = new Map(outer);
+  for (const [i, arg] of args.entries())
+    scope.set(nameOf(arg), { ...heads.get(nameOf(parameters[i])), param: arg });
+  return { body: init.children.at(-1), args, scope };
+}
+
 // Capture lexical scope now. Check after nominal bounds and interpretations
 // have been linked, including declarations later in this scope.
-export function collectSignature(node, heads, signatures) {
+export function collectSignature(node, heads, signatures, initializers) {
+  // Associate only the outer annotated arrow with its own definition.
+  if (node.kind === "BindingTail_annotated" || node.kind === "PropertyDecl") {
+    const init = child(node, "Initializer");
+    if (init) {
+      const type = ungroup(node.children[node.children.indexOf(init) - 1]);
+      const arrow = child(type, "FunctionType_implicitList");
+      if (arrow) initializers.set(arrow, ungroup(init.children.at(-1)));
+    }
+  }
   const binder = child(node, "NameBinder") ?? child(node, "PolymorphicParam");
   const group = child(binder ?? node, "GenericParams");
   if (!group) return heads;
@@ -243,15 +274,9 @@ export function collectSignature(node, heads, signatures) {
   });
   let inputs = [];
   let result;
+  let block;
   if (node.kind === "FunctionType_implicitList") {
     result = node.children[2];
-    // A type family has formation arguments, not optional call inputs.
-    const output = ungroup(result);
-    if (
-      !parameters.some((p) => nameOf(p) === "Type") &&
-      (output.text === "Type" || (output.kind === "NameReference" && nameOf(output) === "Type"))
-    )
-      return heads;
   } else if (node.kind === "DeclaredParam") {
     result = domain(node);
   } else if (node.kind === "EffectOperation") {
@@ -263,16 +288,31 @@ export function collectSignature(node, heads, signatures) {
     const tail = signature === node ? node.children.at(-1) : signature;
     inputs = child(signature, "TypedParams").children.filter((p) => p.kind === "DeclaredParam");
     result = child(tail, "ResultAnnotation")?.children[1];
+    block = child(tail, "BlockExpr");
   } else return heads;
-  signatures.push({ inputs, result, parameters, scopes, heads });
+  // The universe alone cannot distinguish [X] => List[X] from [X] => Int.
+  // Use a transparent type expression if available. An abstract family or
+  // a block needing elaboration leaves the question open.
+  const output = ungroup(result);
+  let family;
+  if (
+    !heads.has("Type") &&
+    (output?.text === "Type" || (output?.kind === "NameReference" && nameOf(output) === "Type"))
+  ) {
+    result = block?.children.length === 3 ? block.children[1] : undefined;
+    family = familyBody(initializers.get(node), parameters, heads, scopes[0]);
+  }
+  signatures.push({ inputs, result, parameters, scopes, heads, family });
   return heads;
 }
 
-export function checkParameterSources({ inputs, result, parameters, scopes, heads }, report) {
+export function checkParameterSources({ inputs, result, parameters, scopes, heads, family }, warn) {
   // Recovering a later argument also exposes its type. Walk backwards
   // through the telescope, so an unreachable binder cannot seed a chain.
-  const states = parameters.map((param) =>
-    signatureSource(inputs, undefined, result, param, heads),
+  const states = parameters.map((param, i) =>
+    family
+      ? sourceIn(family.body, family.args[i], family.scope)
+      : signatureSource(inputs, undefined, result, param, heads),
   );
   for (let i = parameters.length - 1; i >= 0; --i) {
     if (states[i] === ABSENT) continue;
@@ -282,15 +322,11 @@ export function checkParameterSources({ inputs, result, parameters, scopes, head
     }
   }
   for (const [index, param] of parameters.entries()) {
-    const name = nameOf(param);
-    const state = states[index];
-    if (state === ABSENT)
-      report(
+    if (states[index] === ABSENT)
+      warn(
         param,
-        "E_IMPLICIT_UNINFERABLE",
-        `cannot infer ${name} from this signature; use an explicit parameter`,
+        "W_IMPLICIT_UNINFERABLE",
+        `cannot infer ${nameOf(param)} from local constraints. Supply it explicitly or declare an ordinary parameter`,
       );
-    if (state === UNKNOWN)
-      report(param, "E_HEADER_UNKNOWN", `inferring ${name} requires elaboration`);
   }
 }

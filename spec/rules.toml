@@ -109,6 +109,11 @@ layer = "static"
 status = "checked"
 
 [[rule]]
+id = "S-operator"
+layer = "static"
+status = "checked"
+
+[[rule]]
 id = "S-safety"
 layer = "static"
 status = "checked"

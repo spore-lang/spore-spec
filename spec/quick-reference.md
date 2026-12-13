@@ -2,7 +2,7 @@
 
 按“声明什么、属于谁、如何使用”分类。初学者先读[语言与演算导览](guide.md)。完整规则见[具体语法](syntax.md)与[语义](semantics.md)；尚未确定的规则集中在[待定设计](open-questions.md)。语法通过不等于类型或证明已核验。
 
-本速览展示当前解析器的写法。在 `Type@<u>` 中，第一阶段用 `~=` 表达 `Id`，第二阶段用 `~~` 表达 `Path`。`==` 是普通中缀运算符。`if` 是唯一的两路条件；带臂的 `match` 不查默认匹配。
+本速览展示当前解析器的写法。在 `Type@<u>` 中，`~=` 表示 `Id`，`~~` 表示 `Path`。`==` 是普通中缀运算符。`if` 是唯一的两路条件；带臂的 `match` 不查默认匹配。
 
 ## 1. 容器与名字
 
@@ -11,7 +11,7 @@
 | 写法 | 含义 |
 | --- | --- |
 | `## A distance in meters.`、`@doc("A distance in meters.")` | 在声明头之前写[文档和属性](syntax.md#声明属性) |
-| `import builtin;` / `pub import cubical.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
+| `import builtin;` / `pub import builtin.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
 | `module m { ... }` / `module m;` | 模块；分号表示空体 |
 | `type T { ... }` / `type T;` | 普通类型，省略 cases 时有记录构造形式 |
 | `type T { cases { case C; } }` | 显式分支集合，根没有本体构造器 |
@@ -24,16 +24,28 @@
 | `type T { pub fn f(x: T) -> R { body } }` | 在类型声明体内定义关联函数，通过 `T.f(x)` 调用 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
-| `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 或 `cubical` 模块中声明，将签名绑定到理论原语 |
+| `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 模块中声明，将签名绑定到理论原语 |
 | `pub` / `pub(package.internal)` | 公开／限定公开；声明默认私有 |
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。`case` 继承所属类型的可见性，不单独标注 `pub`。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 按第一阶段设计，提供 `Int`、`Str`、MLTT 基础、`Refined`、`Id`、`refl`、`Id.inductor`、`UniqueId`、`squash` 与过渡期公设 `funext`；预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明，使用 `builtin.*` 限定名须显式写 `import builtin;`。第二阶段的 `Path`、`Path.refl`、`UniquePath`、`path_squash`、`function_path_from_pointwise` 与独立立方 `Id`／`funext` 定理位于实验性非预加载模块 `cubical`（显式 `import cubical;` 后覆盖 `builtin` 的同一类型与 `~=`，未来迁回 `builtin`）。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 的公开名字默认可用，包括基础类型、`Refined`、`Id`、`Path` 和 `funext`。`refl(a)` 与 `Id.refl(a)` 指向同一声明。使用 `builtin.*` 限定名须显式写 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 
 `type T;` 是完整空记录定义；`static x: T;`、`let x: T;`、`fn f(x: A) -> B;` 仍须补齐唯一兼容定义。已有定义不能覆盖，未解洞或缺失证明不自动成为公设。
+
+### 运算符登记
+
+| 写法 | 含义 |
+| --- | --- |
+| `prefix:70 "-" = negate;` | 前缀，`-x` 调用 `negate(x)` |
+| `infixl:60 "+" = overload { Int.add; Nat.plus; };` | 左结合，按两个输入的静态类型选择 |
+| `infixr:80 "**" = power;` | 右结合，`a ** b ** c` 读作 `a ** (b ** c)` |
+| `infix:50 "==" = eq.test;` | 非结合，`x == y` 调用传入的比较器 |
+| `infixl:60 "<+>" = (x: Int, y: Int) => f(x, y);` | `=` 登记目标，`=>` 引入 lambda 体 |
+
+预设比较都非结合。连续比较写 `if (x < y, y < z) { true } else { false }`。局部登记遮蔽同一符号同一角色的整条外层登记。[分组](syntax.md#g-precedence)与[候选选择](semantics.md#s-operator)先后进行。
 
 ### 作用与终止
 
@@ -97,7 +109,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `Type@<u>` | 普通类型的分层宇宙，省略层级时推断 |
 | `Effects@<e>` | [作用集合的分层宇宙](semantics.md#s-effect-universe)，省略层级时推断 |
 
-`fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处须有推断来源](semantics.md#s-implicit-parameter)。始终由调用者决定的输入写在 `()` 中，如 `choose(flag: Bool, x: Int, y: Int)`。[结构参数](guide.md)只投影出载体时显式传入，如 `combine(m: Monoid, x: m, y: m)`。名义索引保留了整个结构时可写 `combine_elements[m: Monoid](x: Element[m], y: Element[m])`。单次调用约束不足时须补传或加注解。见 [S-generic-inference](semantics.md#s-generic-inference)。
+`fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处](semantics.md#s-implicit-parameter)确定没有推断来源时只警告，无法判断时暂不警告。`[X: Type] -> Type` 合法，能否推断 X 取决于展开后的约束。`combine[m: Monoid](x: m, y: m) -> m` 只暴露载体时可用 `combine[addition](6, 7)` 指定结构，也可以将 `m` 声明为普通参数。`Element[m]` 则能从索引确定整份结构。省略实参或写 `_` 时必须有唯一解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
 父类型只能在子类型或分支的原定义中声明。多条关系写作 `type Child where Child <: P, Child <: Q`。子类型继承父契约，只有未特化的 field 进入新布局。适配既有类型时可定义包装类型或显式转换函数。内核在检查边界插入 `coerce_{S <: T}`，不保留原生子类型。类型参数默认不变，使用 `+A`／`-A` 显式声明协变／逆变并按 field、property、method 与分支签名中的极性核验，见 [S-variance](semantics.md#s-variance)。
 
@@ -150,16 +162,17 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 | 写法 | 能力 |
 | --- | --- |
-| `a ~= b` / `Id@<u>[A, a, b]` | 默认使用 `builtin.Id`，显式 `import cubical;` 后使用 `cubical.Id`，均位于 `Type@<u>` |
-| `a ~~ b` / `cubical.Path@<u>[A, a, b]` | 第二阶段的立方路径（`import cubical;`），可作维度投射 |
-| `a == b` | 普通中缀比较运算符（prelude 优先级 50、左结合），可重定义 |
-| `refl(a)` / `cubical.Path.refl(a)` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
+| `a ~= b` / `Id@<u>[A, a, b]` | `builtin.Id` 形成的同一类型，位于 `Type@<u>` |
+| `a ~~ b` / `Path@<u>[A, a, b]` | `builtin.Path` 形成的立方路径类型，位于 `Type@<u>`，可作维度投射 |
+| `a == b` | 普通中缀比较运算符（预设优先级 50、非结合），可重定义 |
+| `refl(a)` / `Path.refl(a)` | 分别构造 `a ~= a` 的证据与 `a ~~ a` 的常值路径 |
 | `Subsingleton[A]` / `UniqueId[A]` / `squash` | `builtin` 中关于任意两项相等与 `Id` 唯一性的谓词与压缩函数 |
-| `cubical.UniquePath[A]` / `cubical.path_squash` | `cubical` 中关于同端点路径唯一性的谓词与压缩函数 |
-| `funext(pointwise)` / `cubical.function_path_from_pointwise` | 第一阶段由 `builtin.funext` 公设提供函数 `Id`；第二阶段由逐点路径构造并经 `cubical.funext` 证明为定理 |
-| `transport(F, p, v)` / `cubical.path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
+| `UniquePath[A]` / `path_squash` | 同端点路径唯一性的谓词与压缩函数 |
+| `funext(h)` / `function_path_from_pointwise(h)` | 前者由逐点同一证明推导函数同一，后者由逐点路径构造函数路径 |
+| `transport(F, p, v)` / `path_transport(F, q, v)` | 分别沿 `Id` 或 `Path` 把 `v: F(a)` 搬到 `F(b)` |
 | `compose(p, q)` / `Id.inductor(motive, base, proof)` | `Id` 的传递与依赖消去，`Id.inductor(motive, base, Id.refl(a)) ≡ base` |
-| `cubical.id_to_path(p)` / `cubical.path_to_id(q)` | `cubical` 模块内独立立方 `Id` 与 `Path` 之间的显式转换 |
+| `path_compose(p, q)` / `Path.inductor(motive, base, path)` | `Path` 的复合与依赖消去，反身计算由 `Path.inductor_refl` 给出路径见证 |
+| `id_to_path(p)` / `path_to_id(q)` | `Id` 与 `Path` 之间的显式转换 |
 | `@i => e` / `p@i` / `p@(i, j)` | 维度抽象／投射／多维投射 |
 | `@i -> A@[i = 0 => a, i = 1 => b]` | 带端点边界的维度类型 |
 | `A when p -> B when q` | 读作 `(A when p) -> (B when q)`。精化整个函数写 `(A -> B) when q` |
@@ -175,7 +188,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 预设前缀 `-` 的优先级为 70，`-a * b` 读作 `(-a) * b`。中缀减法的优先级为 60。两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
-相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。相等与重建都保留当前视图的分支和全部独立 field，包括私有字段。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `cubical.UniquePath` 后通过 `squash` 或 `cubical.path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
+相等在确定载体／视图下判断：子类型相等经 coercion 向父类型保持，反向不成立。相等与重建都保留当前视图的分支和全部独立 field，包括私有字段。property 和 method 不单独比较，转换后成为父 field 的值在父视图参与比较。同端点的两条 `Id` 或两条路径都不自动定义相等；分别在给出 `UniqueId` 或 `UniquePath` 后通过 `squash` 或 `path_squash` 构造高阶证据。证明 field 仅命题相等时不能直接使用 `refl`。
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与目标实际引用的记录投影所携带的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 

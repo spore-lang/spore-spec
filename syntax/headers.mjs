@@ -178,6 +178,7 @@ function collect(root, reject) {
   const uses = [];
   const assertions = [];
   const signatures = [];
+  const initializers = new WeakMap();
   function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
@@ -273,7 +274,7 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "WhereSubject") return;
-    heads = collectSignature(node, heads, signatures);
+    heads = collectSignature(node, heads, signatures, initializers);
     const binder = child(node, "NameBinder") ?? child(node, "PolymorphicParam");
     if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
       env = new Map(env);
@@ -847,6 +848,10 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
   }
 }
 
+function dependsOnReceiver(node, references) {
+  return references.has(node) || node.children?.some((part) => dependsOnReceiver(part, references));
+}
+
 function checkRecord(owner, report) {
   const fields = instanceMembers(owner);
   const rules = recordRules(owner.node, fields, report);
@@ -857,10 +862,7 @@ function checkRecord(owner, report) {
     (ancestor) => ancestor.members.get(rules.projection)?.declaration === field.declaration,
   );
   const references = (defining.origin ?? defining).references;
-  function dependent(node) {
-    return references.has(node) || node.children?.some(dependent);
-  }
-  if (dependent(field.type)) {
+  if (dependsOnReceiver(field.type, references)) {
     report(field.type, "E_RECORD_DEPENDENT", "projection type depends on this instance");
     return;
   }
@@ -927,6 +929,8 @@ function checkInterpretations(owner, report) {
     report,
   );
   owner.typeInterpretation = child(rules.get("Universe"), "Initializer")?.children.at(-1);
+  const fn = ungroup(child(rules.get("FunctionType"), "Initializer")?.children.at(-1));
+  owner.functionIgnoresReceiver = fn?.kind === "Lambda" && !dependsOnReceiver(fn, owner.references);
 }
 
 function checkDefaultMatches(owner, report) {
@@ -958,10 +962,14 @@ export function checkHeaders(root) {
     checkInterpretations(owner, report);
     checkDefaultMatches(owner, report);
   }
-  for (const entry of signatures) checkParameterSources(entry, report);
   for (const obligation of obligations) checkRelation(obligation, report);
   for (const assertion of assertions) checkAssertion(assertion, report);
   for (const { node, env } of uses) resolve(node, env, (use) => checkUse(use, report));
   const failed = diagnostics.some((issue) => issue.code !== "E_HEADER_UNKNOWN");
-  return { status: failed ? "rejected" : diagnostics.length ? "unknown" : "ok", diagnostics };
+  const status = failed ? "rejected" : diagnostics.length ? "unknown" : "ok";
+  function warn({ start, end }, code, message) {
+    diagnostics.push({ start, end, code, message, severity: "warning" });
+  }
+  for (const entry of signatures) checkParameterSources(entry, warn);
+  return { status, diagnostics };
 }

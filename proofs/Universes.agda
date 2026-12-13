@@ -6,7 +6,6 @@ open import Agda.Builtin.Nat using (Nat; zero; suc)
 open import Agda.Builtin.Unit using (⊤)
 open import Agda.Builtin.Sigma using (Σ)
 open import Core
-open Identity first
 
 -- Each stage supplies a small type of codes and a decoder.
 record Universe : Set₁ where

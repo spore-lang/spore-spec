@@ -6,8 +6,8 @@
 
 ## 相等与归约
 
-- 第一阶段核验 `Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, Id.refl(a)) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
-- 第二阶段核验 `cubical.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `cubical.Id` 在维度上下文中的 Kan 结构。验证 `cubical` 迁回 `builtin` 后第一阶段的类型判断和定义等式仍成立，并核验 `cubical.id_to_path` 与 `cubical.path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
+- 核验 `builtin.Id` 的形成、`refl` 与依赖消去 `Id.inductor`，特别是动机和基例均为变量时的定义计算 `Id.inductor(C, d, Id.refl(a)) ≡ d`。检查依赖匹配的展开只使用允许的消去，保留证明相关性。[S-id](semantics.md#s-id)
+- 核验 `builtin.Path`（`x ~~ y`）的端点、路径归纳的反身见证及 `builtin.Id` 在维度上下文中的 Kan 结构。验证维度代入保持 `Id.inductor` 的定义计算，并核验 `id_to_path` 与 `path_to_id` 的[逐点往返路径](conformance/cases/static/accept/identity-path-bridges.sp)。[S-path](semantics.md#s-path)
 - 证明定义相等在 beta、定义展开、字段投影、模式匹配与结构递归下保持类型，并给出记录／元组 eta 的适用条件。[S-eq-refl](semantics.md#s-eq-refl)
 - 证明视图 coercion 保持相等，合法观察满足合同性。分别处理普通 field、函数 field 和携带路径证据的依赖 field，核验重建保留当前视图的分支与全部独立字段（包括私有字段），相等不依赖访问权限，并覆盖派生值补入父视图字段后的比较。[S-equality](semantics.md#s-equality)
 - 核验 `path_transport_refl` 和 `Path.inductor_refl` 的结果类型。转换检查须能区分定义归约与所构造的路径，分别验证沿 `Id` 与 `Path` 对齐依赖字段的情形。[S-path](semantics.md#s-path)
@@ -34,18 +34,19 @@
 ## 证明与运行时边界
 
 - 追踪证明对显式公设的依赖，并验证独立内核能拒绝错误证据、缺失成员和未解洞。[S-axiom](semantics.md#s-axiom)
-- 核验第二阶段 `cubical.function_path_from_pointwise` 的两个端点与无公设定理 `cubical.funext`。第一阶段须追踪使用过渡期公设 `builtin.funext` 产生的依赖，并保证迁回 `cubical` 后可直接切换为定理实现。[S-path](semantics.md#s-path)
+- 核验 `function_path_from_pointwise` 的两个端点和 `builtin.funext` 的[定义展开](conformance/cases/static/accept/funext-unfolds.sp)，确认推导只依赖所给逐点证明和标准库定义与原语。[S-equality](semantics.md#s-equality)
 - 验证类型宇宙的形成、闭包、非累积约束和 `fhcom` 计算。[S-universe](semantics.md#s-universe)
 - 对 [S-erasure](semantics.md#s-erasure) 证明约束生成覆盖展开后每个运行时读取，有限需求系统有最小解，且删除的绑定不会被闭包、模式、父视图或其他模块读取。分别验证精简直接调用与统一高阶调用的对应关系。
 - 对 [D-erasure](semantics.md#d-erasure) 建立完整项与运行时项之间的模拟。比较可观察返回值及发散，按相同应答比较请求序列、一次性恢复和中止。覆盖丢弃结果但必须执行的实参、字段默认值、所有形参都擦除的函数和未调用的闭包。分别验证 `Id`、`Path` 的消去和运输，不把运行时表示相同提升为逻辑相等。
 - 证明 [S-erased-parameter](semantics.md#s-erased-parameter) 的承诺在代入、成员特化、捕获、处理臂和独立编译下保持。验证已检查的回调只依赖签名保留的输入，自动分析和特化不能使无效承诺通过检查。
+- 证明 [S-operator](semantics.md#s-operator) 分组与类型选择的独立性，候选重排保持唯一解或歧义，局部遮蔽不改变已有登记的声明身份。核验选定的应用保留普通调用的类型、前置条件和作用顺序，覆盖未选目标与两个实参各自带作用的情形。
 - [整数模型](../proofs/IntegerLaws.agda)已核验源码加法与比较。还须证明[整数分类](semantics.md#s-integer-model)的两种引入不相交、覆盖全部闭整数且消去保类型。验证字面量消去与符号分类相容、紧凑表示的加法与比较符合源码方程、反向比较保持作用顺序。逐项核验三个后继引理与跨模块字节构造，证明开放项归约在代入下保持。
 - 证明 [S-safety](semantics.md#s-safety) 在代入、传递调用、证据擦除和处理器恢复下保持。纯全闭项须产生规定类型的值。对整数除法和取余证明除数非零、商余存在且唯一，定义归约与动态求值一致。
 
 ## 子类型、方法与路径
 
 - 把定义头关系展开成 `coerce_{S <: T}`，并核验记录投影及派生值补入父 field 的定义级复合与归纳容器 coercion 的命题级复合。父视图不恢复隐藏源类型。
-- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、property、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Id`、第二阶段的 `cubical.Path`、记录和递归归纳容器。明确区分第一阶段 `Id`（经 `congr_arg` 仅具命题级复合，同递归归纳容器）与第二阶段具备原语 `ap_id` 时的定义级复合。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
+- 按 S-variance 核验类型头 `+A`／`-A` 声明变型与 field、property、method、分支签名极性的一致性，覆盖函数、元组、依赖对、`Id`、`Path`、记录和递归归纳容器。核验 `Path` 的逐点提升，证明 `Id` 经 `congr_arg` 提升满足命题级复合。未标 `+`／`-` 的参数默认不变，不插入隐式 coercion。
 - 形式化 method 到函数值 property、派生成员到关联函数的展开，包括 `Self` 上界。核验成员特化对依赖字段的代入、纯性、终止性与路径合同性，覆盖经父视图转换产生的间接递归。
 - 默认证明 field 按最终字段实现核验，不成为公设。归纳类型上的重建等式只依赖分支和 field，不依赖方法槽。
 
@@ -54,7 +55,7 @@
 - 验证[隐式解释](semantics.md#s-interpretation)的单步展开。证明 `as type` 和 `as fn` 的显式与推断结果均满足声明指定的类别，并在代入后保持该类别，同一静态视图和使用位置至多选出一条直接规则。对选定的依赖函数证明保赋型、已展开项的代入相容性、依赖结果的路径运输和接收者单次求值。
 - 区分类型构造 Option、应用后的 Option[A] 和其中的数据值。数学上的 Monad 结构覆盖整个构造，不能由一个固定载体代替。
 - 形式化类型正文中族级函数的独立参数和应用后成员对外围参数的代入。证明已展开项的[主类型唯一性](semantics.md#s-principal-type)（按定义相等比较），核验应用后 `F[A]` 的宇宙及具名值 `F[A].view` 的类型，证明独立断言的顺序不改变成员集合或主类型。
-- 形式化[声明处的推断来源](semantics.md#s-implicit-parameter)及[调用处的唯一求解](semantics.md#s-generic-inference)。证明透明归约、绑定改名和依赖代入保持合法的推断途径。核验显式补传不为不可推断的声明提供来源，某次应用缺少期望类型也不使声明失效。
+- 形式化[声明处的推断警告](semantics.md#s-implicit-parameter)与[应用处的唯一求解](semantics.md#s-generic-inference)。核验警告不影响类型判断、按位置补传或展开结果。区分透明族归约后保留索引、丢失索引和暂时无法判断的情形。证明对省略和 `_` 求得的解满足代入后的约束，不能唯一求解时不产生完成的核心项。
 - 采用局部约束求解与期望类型引导；歧义要求显式参数，不引入隐式结构搜索或对任意类型映射求逆。
 - 明确未解变量、层级泛化、部分应用及索引统一的接受条件。不导入 typeclass、trait 或默认值规则。
 

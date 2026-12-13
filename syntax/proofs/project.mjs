@@ -1,6 +1,7 @@
 // Project only the pure forms used by the proof suite. Work on the parser's
 // resolved shape, never splice source text or fill in missing proof bodies.
 import assert from "node:assert/strict";
+import { checkOperators, operatorTargets } from "../operators.mjs";
 
 function parts(node, kind, size) {
   assert.equal(node.n, kind);
@@ -20,27 +21,39 @@ function path(node) {
   return path(owner) + "." + ident(name);
 }
 
-function binding(decl) {
-  if (decl.n === "StaticDecl") return parts(decl.c[1], "NamedBinding", 2)[0];
-  return decl.c.find((n) => n.n === "NameBinder" || n.n === "TypeBinder");
+function header(decl) {
+  const binder =
+    decl.n === "StaticDecl"
+      ? parts(decl.c[1], "NamedBinding", 2)[0]
+      : decl.c.find((n) => n.n === "NameBinder" || n.n === "TypeBinder");
+  assert.ok(binder, decl.n);
+  const levels = binder.c.find((c) => c.n === "LevelParams");
+  const generic = binder.c.find((c) => c.n === "GenericParams" || c.n === "TypeGenericParams");
+  const signature = decl.n === "ModifiedDecl_function" ? decl.c.at(-1) : decl;
+  return {
+    decl,
+    id: ident(binder.c.find((n) => n.n === "ident")),
+    levels: levels ? levels.c.slice(1, -1).map(level) : [],
+    implicit: generic?.c ?? [],
+    params: signature.c.find((n) => n.n === "TypedParams")?.c ?? [],
+  };
 }
 
-export function declarations(shape) {
+function declarations(tree) {
   const found = new Map();
   function collect(scope, prefix) {
     for (const item of scope.c) {
       const decl = item.n === "VisibleDecl" ? parts(item, "VisibleDecl", 2)[1] : item;
-      if (decl.n === "ImportDecl") continue;
-      const binder = binding(decl);
-      assert.ok(binder, decl.n);
-      const key = prefix + ident(binder.c.find((n) => n.n === "ident"));
+      if (["ImportDecl", "OperatorDecl", "CasesBlock"].includes(decl.n)) continue;
+      const entry = header(decl);
+      const key = prefix + entry.id;
       assert.ok(!found.has(key), "duplicate " + key);
-      found.set(key, decl);
-      if (decl.n === "TypeDecl" && decl.c[0] === "primitive" && ["Id", "Path", "Int"].includes(key))
+      found.set(key, entry);
+      if (decl.n === "TypeDecl" && (key === "Nat" || decl.c[0] === "primitive"))
         collect(decl.c.at(-1), key + ".");
     }
   }
-  collect(shape, "");
+  collect(tree, "");
   return found;
 }
 
@@ -67,18 +80,7 @@ const model = new Map([
   ["Empty.inductor", "empty-inductor"],
   ["List", "List"],
   ["List.inductor", "list-inductor"],
-  ["refl", "s-Id·refl"],
 ]);
-const operators = new Map([
-  ["~=", "s-Id _"],
-  ["~~", "s-Path _"],
-  ["+", "s-Int·add"],
-  ["<", "s-Int·lt"],
-  ["<=", "s-Int·le"],
-  [">", "s-Int·gt"],
-  [">=", "s-Int·ge"],
-]);
-
 const name = (s) => "s-" + s.replaceAll("_", "-").replaceAll(".", "·");
 const app = (...args) => "(" + args.join(" ") + ")";
 const hidden = (x) => "{" + x + "}";
@@ -88,16 +90,28 @@ function implicitNames(group) {
   return params.map((p) => hidden(name(ident(parts(p, "GenericParam", 1)[0]))));
 }
 
-function levels(binder) {
-  const params = binder.c.find((c) => c.n === "LevelParams");
-  return params ? params.c.slice(1, -1).map(level) : [];
+function local(node) {
+  const key = path(node).replace(/^builtin\./, "");
+  return key === "refl" ? "Id.refl" : key;
 }
 
-export function projection(library, libraryDecls) {
-  function local(node) {
-    const key = path(node);
-    assert.ok(!key.startsWith(library === "builtin" ? "cubical." : "builtin."), key);
-    return key.replace(/^(builtin|cubical)\./, "");
+export function projection({ tree, uses }, builtin) {
+  const decls = declarations(tree);
+  const lookup = (key) => decls.get(key) ?? builtin?.decls.get(key);
+
+  // The ordinary operators in this fragment have Int operands. Resolve the
+  // actual lexical binding and overloads, then check the call in Agda.
+  function arithmetic(node, ...operands) {
+    const declaration = uses.get(node);
+    const facts = new Map();
+    for (const target of operatorTargets(declaration)) {
+      const { params } = lookup(local(target));
+      facts.set(target, { inputs: params.map((p) => local(p.c[1].c[0])) });
+    }
+    for (const operand of operands) facts.set(operand, { type: "Int" });
+    const lower = checkOperators({ declarations: [declaration], uses }, facts);
+    const { callee, args } = lower(node);
+    return app(term(callee), ...args.map(term));
   }
 
   function parameter(node, kind = "DeclaredParam") {
@@ -181,7 +195,6 @@ export function projection(library, libraryDecls) {
       case "StructuralTrailer_member": {
         if (c?.t === "0" || c?.t === "value") return app("fst", term(a));
         if (c?.t === "1" || c?.t === "valid") return app("snd", term(a));
-        if (library === "cubical" && path(node) === "builtin.refl") return "Builtin.s-Id·refl";
         const key = local(node);
         return model.get(key) ?? name(key);
       }
@@ -201,17 +214,17 @@ export function projection(library, libraryDecls) {
         if (a.n === "StructuralTrailer_levels") return app(term(a), ...args.map(hidden));
         const key = local(a);
         if (["Id", "Path", "List"].includes(key)) return app(term(a), ...args);
-        const head = libraryDecls.get(key);
+        const head = lookup(key);
         assert.ok(head, key);
         // Spore [args] instantiate terms, skipping inferred universe levels.
-        return app(term(a), ...levels(binding(head)).map(() => "{_}"), ...args.map(hidden));
+        return app(term(a), ...head.levels.map(() => "{_}"), ...args.map(hidden));
       }
       case "StructuralTrailer_call": {
         // A literal at a declared Byte parameter needs evidence. Agda reduces
         // the actual os.Byte predicate before accepting the unit witness.
-        const params = libraryDecls.get(a.t)?.c.find((n) => n.n === "TypedParams");
+        const params = lookup(a.t)?.params;
         const args = node.c.slice(1).map((arg, i) => {
-          const type = params?.c[i]?.c[1]?.c[0];
+          const type = params?.[i]?.c[1]?.c[0];
           if (
             arg.n === "numberLiteral" &&
             type?.n === "StructuralTrailer_member" &&
@@ -223,8 +236,11 @@ export function projection(library, libraryDecls) {
         return app(term(a), ...args);
       }
       case "Infix":
-        assert.ok(operators.has(b.t), b.t);
-        return app(operators.get(b.t), term(a), term(c));
+        if (b.t === "~=" || b.t === "~~")
+          return app(b.t === "~=" ? "s-Id" : "s-Path", "_", term(a), term(c));
+        return arithmetic(node, a, c);
+      case "Prefix":
+        return arithmetic(node, b);
       case "FunctionType":
         return app(
           ...parts(a, "Parameters").map(
@@ -250,16 +266,9 @@ export function projection(library, libraryDecls) {
       case "TupleType": {
         const [field, rest] = parts(node, "TupleType", 2);
         const [x, type] = parts(field, "TupleTypeField", 2);
-        return app(
-          "Σ",
-          term(type),
-          app(
-            "λ",
-            term(parts(x, "paramIdent_named", 1)[0]),
-            "→",
-            term(parts(rest, "TupleTypeField", 1)[0]),
-          ),
-        );
+        const binder = term(parts(x, "paramIdent_named", 1)[0]);
+        const family = term(parts(rest, "TupleTypeField", 1)[0]);
+        return app("Σ", term(type), app("λ", binder, "→", family));
       }
       case "Tuple":
         if (!node.c.length) return "tt";
@@ -276,31 +285,21 @@ export function projection(library, libraryDecls) {
           .slice(0, -3)
           .reduceRight((yes, cond) => app("branch", term(cond), yes, no), term(node.c.at(-3)));
       }
-      case "BlockBody_result":
-        return node.c.slice(0, -1).reduceRight(
-          (body, decl) => {
-            const [id, init] = parts(parts(decl, "LetDecl", 2)[1], "NamedBinding", 2);
-            return app(
-              "let",
-              name(ident(parts(id, "ValueBinder", 1)[0])),
-              "=",
-              term(parts(init, "Initializer", 2)[1]),
-              "in",
-              body,
-            );
-          },
-          term(node.c.at(-1)),
-        );
+      case "BlockBody_result": {
+        let body = term(node.c.at(-1));
+        for (const decl of node.c.slice(0, -1).toReversed()) {
+          const [id, init] = parts(parts(decl, "LetDecl", 2)[1], "NamedBinding", 2);
+          const variable = name(ident(parts(id, "ValueBinder", 1)[0]));
+          body = app("let", variable, "=", term(parts(init, "Initializer", 2)[1]), "in", body);
+        }
+        return body;
+      }
       case "RefinedExpr":
         assert.equal(ident(a), "Int");
         return app("Σ", "Int", app("λ s-self → holds", term(parts(b, "Refinement", 2)[1])));
       case "numberLiteral":
         assert.match(node.t, /^\d+$/);
         return app("pos", node.t);
-      case "Prefix":
-        assert.equal(a.t, "-");
-        assert.equal(b.n, "numberLiteral");
-        return BigInt(b.t) === 0n ? "(pos 0)" : app("negsuc", BigInt(b.t) - 1n);
       case "RecordExpr": {
         if (local(a) === "os.Byte") {
           const fields = parts(b, "CtorBody", 2).map((field, i) => {
@@ -324,23 +323,19 @@ export function projection(library, libraryDecls) {
     }
   }
 
-  function definition(key, decl) {
+  function definition(key, { decl, levels: ls, implicit, params }) {
     const id = name(key);
-    const binder = binding(decl);
-    const ls = levels(binder);
     const prefix = ls.length ? "∀ " + hidden(ls.join(" ")) + " → " : "";
     const signature = (type, rhs, vars = []) =>
       id + " : " + prefix + type + "\n" + [id, ...vars, "=", rhs].join(" ");
     if (decl.n === "TypeDecl") {
       assert.equal(decl.c[0], "primitive");
       if (key === "Int") {
-        parts(binder, "TypeBinder", 1);
+        parts(decl.c[2], "TypeBinder", 1);
         return signature("Set", "Int");
       }
       assert.equal(ls.length, 1);
-      const args = parts(binder.c.at(-1), "TypeGenericParams").map((p) =>
-        parameter(p, "TypeGenericParam"),
-      );
+      const args = implicit.map((p) => parameter(p, "TypeGenericParam"));
       return signature(args.join(" ") + " → Set " + ls[0], key);
     }
     if (decl.n === "StaticDecl") {
@@ -360,40 +355,39 @@ export function projection(library, libraryDecls) {
       }
       return signature(term(type), term(value), vars);
     }
-    const implicit = binder.c.find((n) => n.n === "GenericParams");
-    const contract = primitives.has(key) || (key === "funext" && library === "builtin");
-    let params, result, body;
+    const contract = primitives.get(key);
+    let result, body;
     if (contract) {
       const [modifier, , , fn] = parts(decl, "ModifiedDecl_function", 4);
-      assert.equal(
-        parts(modifier, "SourceModifier", 1)[0],
-        key === "funext" ? "axiom" : "primitive",
-      );
-      [params, result] = parts(fn, "FunctionSignature", 2);
+      assert.equal(parts(modifier, "SourceModifier", 1)[0], "primitive");
+      [, result] = parts(fn, "FunctionSignature", 2);
     } else {
-      const [, , args, tail] = parts(decl, "FnDecl", 4);
-      params = args;
+      const tail = parts(decl, "FnDecl", 4)[3];
       [result, body] = parts(tail, "FnTail_block", 2);
     }
-    const args = parts(params, "TypedParams");
-    const inputs = [...(implicit ? [generics(implicit)] : []), ...args.map((p) => parameter(p))];
+    const inputs = [
+      ...implicit.map((p) => parameter(p, "GenericParam")),
+      ...params.map((p) => parameter(p)),
+    ];
     const output = term(parts(result, "ResultAnnotation", 2)[1]);
     const type = inputs.length ? inputs.join(" ") + " → " + output : output;
-    if (contract) return signature(type, primitives.get(key) ?? "ext");
+    if (contract) return signature(type, contract);
     const vars = [
       ...ls.map(hidden),
-      ...(implicit?.c ?? []).map((p) => hidden(name(ident(p.c[0])))),
-      ...args.map((p) => name(ident(p.c[0].c[0]))),
+      ...implicit.map((p) => hidden(name(ident(p.c[0])))),
+      ...params.map((p) => name(ident(p.c[0].c[0]))),
     ];
     return signature(type, term(body), vars);
   }
-  return (key) => {
-    const decl = libraryDecls.get(key);
+  function emit(key) {
+    const decl = decls.get(key);
     assert.ok(decl, "missing " + key);
     try {
       return definition(key, decl);
     } catch (error) {
       throw new Error("Cannot project " + key, { cause: error });
     }
-  };
+  }
+  const imports = tree.c.filter((n) => n.n === "ImportDecl").map((n) => n.c.at(-1).t);
+  return { decls, emit, imports };
 }

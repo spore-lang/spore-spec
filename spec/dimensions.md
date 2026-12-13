@@ -1,6 +1,6 @@
 # 结构维度、边界与多维应用
 
-本文规定 Spore 第二阶段的维度与边界。`a ~~ b` 对应带两个端点边界的 `cubical.Path[A, a, b]`（暂置于非预加载模块 `cubical`，未来迁回 `builtin`）。第一阶段的 `a ~= b` 由 [Id 的规则](semantics.md#s-id)给出，检查该阶段的程序无需引入维度上下文。语法由 `G-dimension` 覆盖；以下静态与计算规则处于 `documented`，符合性案例规定预期，不代表已有完整 CuTT 检查器。层级、维度、面条件、[作用集合](semantics.md#s-effect-universe)与普通项各有独立的判断。`B-Paren` 不作为规范术语。
+本文规定 Spore 的维度与边界。`a ~~ b` 对应带两个端点边界的 `builtin.Path[A, a, b]`。`a ~= b` 对应 [`builtin.Id`](semantics.md#s-id)。语法由 `G-dimension` 覆盖。以下静态与计算规则处于 `documented`，符合性案例规定预期，完整的 CuTT 检查仍待实现。层级、维度、面条件、[作用集合](semantics.md#s-effect-universe)与普通项各有独立的判断。`B-Paren` 不作为规范术语。
 
 ## 表面形式与结构归属
 
@@ -86,9 +86,6 @@ Ext_J(A[σ]; (∀I φk) => bk[σ])
 这条规则不因实际参数碰巧是端点就合成更强的类型，因此在外层维度代入下稳定。结果可能丢失推断层面的约束；有更强目标类型时，可以按该目标作有限、类型导向的 η 展开，检查展开体及全部目标边界。不能直接建立任意 Extension 类型相等，也不引入一般子类型搜索。
 
 ```spore
-static@<u> Path: [A: Type@<u>, a: A, b: A] -> Type@<u> =
-    [A, a, b] => @i -> A@[i = 0 => a, i = 1 => b];
-
 static@<u> Square = [
     A: Type@<u>, a00: A, a01: A, a10: A, a11: A,
     left: Path[A, a00, a01], right: Path[A, a10, a11],

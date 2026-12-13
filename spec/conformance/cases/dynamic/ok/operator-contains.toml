@@ -1,0 +1,26 @@
+rules = ["S-operator", "S-generic-inference", "S-termination", "D-app", "D-list-literals", "D-if"]
+
+[[binding]]
+name = "missing"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "found"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "empty"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "word"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "outside"
+type = "Bool"
+value = "false"

@@ -31,7 +31,7 @@ plus-suc : ∀ a b → a + suc b ≡ suc (a + b)
 plus-suc zero b = refl
 plus-suc (suc a) b rewrite plus-suc a b = refl
 
-nat-add : ∀ a b → s-Int·nat-add a b ≡ a + b
+nat-add : ∀ a b → s-Nat·plus a b ≡ a + b
 nat-add a zero rewrite plus-zero a = refl
 nat-add a (suc b) rewrite nat-add a b | plus-suc a b = refl
 
@@ -52,7 +52,17 @@ addition (pos a) (negsuc b) rewrite plus-zero a = difference a (suc b)
 addition (negsuc a) (pos b) rewrite plus-zero a = difference b (suc a)
 addition (negsuc a) (negsuc b) rewrite plus-suc a b | nat-add a b = refl
 
-nat-le : ∀ a b → s-Int·nat-le a b ≡ (a < suc b)
+negation : ∀ x → positive (s-Int·negate x) ≡ negative x
+negation (pos zero) = refl
+negation (pos (suc n)) = refl
+negation (negsuc n) = refl
+
+involution : ∀ x → s-Int·negate (s-Int·negate x) ≡ x
+involution (pos zero) = refl
+involution (pos (suc n)) = refl
+involution (negsuc n) = refl
+
+nat-le : ∀ a b → s-Nat·le a b ≡ (a < suc b)
 nat-le zero b = refl
 nat-le (suc a) zero = refl
 nat-le (suc a) (suc b) = nat-le a b
