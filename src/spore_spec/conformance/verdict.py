@@ -21,6 +21,8 @@ def judge(spec: CaseSpec, observation: Observation, implementation: Implementati
         return Verdict(spec.id, observation.layer, "fail", observation.detail, observation)
     if observation.status == "unknown":
         return Verdict(spec.id, observation.layer, "uncovered", observation.detail, observation)
+    if "failure" in observation.observed:
+        return _fail(spec, observation, "runtime failure is not a language result")
     if spec.same is not None:
         return _structure(spec, observation)
     if observation.layer == "contract":
@@ -68,11 +70,8 @@ def _pipeline(spec: CaseSpec, observation: Observation) -> Verdict:
                     )
         return _pass(spec, observation)
     if observation.layer == "dynamic":
-        if spec.failure is not None:
-            actual = observation.observed.get("failure")
-            if actual == spec.failure:
-                return _pass(spec, observation)
-            return _fail(spec, observation, f"failure {actual!r} != {spec.failure!r}")
+        if spec.stop != "dynamic/ok" or observation.status != "ok":
+            return _fail(spec, observation, "expected successful evaluation of a dynamic case")
         binding = _binding(spec, observation)
         if binding is None or binding.value is None:
             return _fail(spec, observation, "missing dynamic binding")
@@ -116,7 +115,7 @@ def _defined(spec: CaseSpec, observation: Observation, implementation: Implement
 
 def _token(observation: Observation) -> object:
     observed = observation.observed
-    for key in ("choice", "failure", "value", "type", "same", "accepted"):
+    for key in ("choice", "value", "type", "same", "accepted"):
         if key in observed:
             return observed[key]
     return observation.status

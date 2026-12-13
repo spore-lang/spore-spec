@@ -12,7 +12,6 @@ cases/syntax/accept/      只检查具体语法，并对照同名 .cst.json 金�
 cases/syntax/structure/   同构或异构对，不进入语义管线
 cases/static/reject/      文法接受，静态拒绝
 cases/static/accept/      文法接受，静态接受；可列出绑定的类型
-cases/dynamic/fail/       静态之后的规范运行期失败，或落在该叶子上的选择点
 cases/dynamic/ok/         跑完动态；每个 binding 同时给出类型和值
 ```
 
@@ -24,9 +23,8 @@ cases/dynamic/ok/         跑完动态；每个 binding 同时给出类型和值
 | `rules` | 案例引用的已登记规则 ID |
 | `[[binding]]` | `name`，以及适用的 `type` / `value`。类型属于静态观察，值属于动态观察 |
 | `[[binding]]` 内的 `unused_effects` | 可选，限 `static/accept`，按源码顺序列出应收到 `unused_effect` 警告的不同标签。空数组明确要求没有该警告 |
-| `failure` | `dynamic/fail` 中规范规定的运行期失败种类 |
 | `requirement` | `must`（缺省）、`may` 或 `implementation-defined`；后两者只约束选择点观察 |
-| `choice` / `allowed` / `consistency` | 选择点、允许结果与一致性约定。选择点写在该程序的 toml 里，不另开目录 |
+| `choice` / `allowed` / `consistency` | 选择点、允许结果与一致性约定。选择点须列入该程序的 rules 并登记为 contract 规则 |
 
 停层由目录决定，toml 不写 `expect` 或 `source`。除结构对外，源码是同目录、同名的 `.sp`。
 
@@ -39,7 +37,7 @@ id                  稳定案例 ID
 stop                停层目录，如 dynamic/ok
 layer               stop 的第一段：syntax / static / dynamic
 sources             相对仓库根目录的源码路径列表
-claims              沿管线要提交的观察；每项含 layer、kind，以及适用的 expect / binding / failure / choice
+claims              沿管线要提交的观察；每项含 layer、kind，以及适用的 expect / binding / choice
 source_sha256       按清单顺序计算的源码内容哈希
 grammar_sha256      spec/grammar/spore.ohm 的内容哈希
 ```
@@ -57,7 +55,6 @@ name = "example-compiler"
 version = "0.1.0"
 
 [choices]
-C-div-zero = "runtime-failure"
 C-diag-text = "unspecified"
 C-uncovered = "unknown"
 ```
@@ -88,7 +85,6 @@ checker.revision          产生观察的实现版本
 | 语法结构 | `same`：两份源码是否同构 |
 | 静态类型 | `type` 为指定绑定的类型字符串。案例要求时同时提供 `unused_effects` 数组，按标签源码拼写与顺序精确比较，缺字段不能代替空数组 |
 | 动态值 | `value`：指定绑定的值字符串 |
-| 运行期失败 | `failure`：失败种类字符串 |
 | 符合性选择 | `choice`：选择结果字符串 |
 
 [警告案例](cases/static/accept/effect-unused-definition.toml)按绑定报告。给出 `unused_effects` 的观察仍用 `claim.kind = "type"` 和 `result.status = "ok"`，警告不改变签名。未实现检查时提交 `unknown`。
@@ -101,7 +97,7 @@ checker.revision          产生观察的实现版本
 
 `builtin-reexports` 使用标准库原文件，验证按需导入与再导出保留 `builtin` 中 `Id`、`refl`、公设与原语，以及 `cubical` 中 `Path`、反身见证与原语的原始身份。`builtin-preloaded-names` 与 `builtin-shadowing-and-import` 验证不写 `import` 时 `builtin` 内公开名字默认可用、可被本地绑定遮蔽且显式 `import builtin;` 后可按 `builtin.*` 访问；`builtin-module-not-in-scope` 要求拒绝未写 `import builtin;` 时的 `builtin.*` 引用；`cubical-not-preloaded` 要求拒绝未写 `import cubical;` 时直接按裸名使用 `Path` 等 `cubical` 声明。[标准库公共入口](../stdlib/builtin.sp)与 [cubical 入口](../stdlib/cubical.sp)
 
-`unknown` 表示未覆盖；`crashed` 是实现失败，不能充当规范规定的 `failure`。源码或文法哈希过期时，该记录记为 `stale` 并报告为未覆盖，不阻断。
+动态观察只接受 `ok` 与规定的值。报告运行时失败的观察不能通过，即使同时包含期望值也一样。`unknown` 表示未覆盖，`crashed` 表示实现失败。源码或文法哈希过期时，该记录记为 `stale` 并报告为未覆盖，不阻断。
 
 ## 证据记录
 

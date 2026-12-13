@@ -7,10 +7,15 @@ from pathlib import Path
 import pytest
 
 from spore_spec.catalog import digest_files, grammar_digest
-from spore_spec.conformance.evidence import check_evidence_files, record_observation
+from spore_spec.conformance.evidence import (
+    check_evidence_files,
+    load_implementation,
+    record_observation,
+)
 from spore_spec.conformance.verdict import judge
 from spore_spec.models import (
     Binding,
+    CaseLoadError,
     CaseSpec,
     Implementation,
     Layer,
@@ -23,7 +28,7 @@ def _impl() -> Implementation:
     return Implementation(
         name="reference",
         version="0.1.0",
-        choices={"C-div-zero": "runtime-failure"},
+        choices={"C-uncovered": "unknown"},
     )
 
 
@@ -64,9 +69,9 @@ def _obs(
             {"value": "42"},
         ),
         (
-            CaseSpec("demo", "dynamic/fail", (), requirement="may", allowed=("runtime-failure",)),
+            CaseSpec("demo", "static/reject", (), requirement="may", allowed=("unknown",)),
             "contract",
-            {"choice": "runtime-failure"},
+            {"choice": "unknown"},
         ),
     ],
     ids=["structure", "static", "dynamic", "contract"],
@@ -86,6 +91,8 @@ def test_non_results_cannot_satisfy_matching_claims(
     [
         ({"value": "42"}, "pass"),
         ({"value": "42", "matched": False}, "pass"),
+        ({"failure": "division by zero"}, "fail"),
+        ({"value": "42", "failure": "division by zero"}, "fail"),
         ({"value": "41"}, "fail"),
         ({"value": "41", "matched": True}, "fail"),
         ({}, "fail"),
@@ -106,16 +113,22 @@ def test_must_value_is_compared_by_the_suite(observed, expected) -> None:
     assert verdict.status == expected
 
 
+def test_rejected_evaluation_cannot_supply_a_value() -> None:
+    spec = CaseSpec("demo", "dynamic/ok", (), bindings=(Binding("answer", value="42"),))
+    result = _obs(status="rejected", observed={"value": "42"})
+    assert judge(spec, result, _impl()).status == "fail"
+
+
 def test_may_allows_listed_outcomes() -> None:
     spec = CaseSpec(
         id="demo",
-        stop="dynamic/fail",
+        stop="static/reject",
         sources=(),
         requirement="may",
-        allowed=("runtime-failure", "static-reject"),
-        choice="C-div-zero",
+        allowed=("unknown", "checked"),
+        choice="C-uncovered",
     )
-    ok = _obs(layer="contract", observed={"choice": "runtime-failure"})
+    ok = _obs(layer="contract", observed={"choice": "unknown"})
     bad = _obs(layer="contract", observed={"choice": "ok"})
     assert judge(spec, ok, _impl()).status == "pass"
     assert judge(spec, bad, _impl()).status == "fail"
@@ -124,13 +137,13 @@ def test_may_allows_listed_outcomes() -> None:
 def test_implementation_defined_matches_catalog() -> None:
     spec = CaseSpec(
         id="demo",
-        stop="dynamic/fail",
+        stop="static/reject",
         sources=(),
         requirement="implementation-defined",
-        choice="C-div-zero",
+        choice="C-uncovered",
     )
-    ok = _obs(layer="contract", observed={"choice": "runtime-failure"})
-    bad = _obs(layer="contract", observed={"choice": "static-reject"})
+    ok = _obs(layer="contract", observed={"choice": "unknown"})
+    bad = _obs(layer="contract", observed={"choice": "checked"})
     assert judge(spec, ok, _impl()).status == "pass"
     assert judge(spec, bad, _impl()).status == "fail"
 
@@ -201,3 +214,12 @@ def test_unused_effects_are_checked_per_definition(expected: tuple[str, ...]) ->
     for invalid in invalid_results:
         assert judge(spec, _obs(layer="static", observed=invalid), _impl()).status == "fail"
     assert judge(spec, replace(valid, status="unknown"), _impl()).status == "uncovered"
+
+
+def test_implementation_cannot_select_runtime_division_failure(tmp_path: Path) -> None:
+    (tmp_path / "old.toml").write_text(
+        'name = "old"\nversion = "1"\n[choices]\nC-div-zero = "runtime-failure"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(CaseLoadError, match="unknown implementation choice"):
+        load_implementation("old", tmp_path)

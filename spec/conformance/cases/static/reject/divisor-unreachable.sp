@@ -1,0 +1,1 @@
+static bad = if false { 1 / 0 } else { 1 };

@@ -15,6 +15,30 @@ based_on = "v1:sha256:73ec26c4d49b27c616f196bcc9701e4d09deab688b30b277dae266dc4b
 text = "数学整数，包括负数。"
 
 [[entry]]
+kind = "fn"
+name = "builtin.Int.is_nonzero"
+based_on = "v1:sha256:a19394818903253363fb01fee9dcb7b865f16b919d6e235988404e259cff7967"
+text = "零返回 `false`，其他整数返回 `true`。"
+
+[[entry]]
+kind = "static"
+name = "builtin.Int.NonZero"
+based_on = "v1:sha256:02eef73a975a473b86938e592f8df8239968aa960b1d0f089092dc42f1f859dc"
+text = "带有 `Int.is_nonzero` 成立的证据的整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.divide"
+based_on = "v1:sha256:64d4e2430284c8acb13e30d5e6f29a7f920ed6b442a5ef55052407c421cf48de"
+text = "返回 `x` 除以 `y` 的欧几里得商，对应的余数非负。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.remainder"
+based_on = "v1:sha256:a8ef27b4b9cb94931522501c835248280fdce9786c6089a5a418d06a54201f09"
+text = "返回 `x` 除以 `y` 的欧几里得余数，取值从零开始，小于 `y` 的绝对值。"
+
+[[entry]]
 kind = "type"
 name = "builtin.Str"
 based_on = "v1:sha256:e9984485560fa71d485e673897f5b73777564ae629243ca1fa1b6f4e100e85a1"

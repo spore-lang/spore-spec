@@ -31,17 +31,17 @@ def test_structure_cannot_pass_a_non_result(wanted, status):
 
 @given(
     keys=st.lists(
-        st.sampled_from(["choice", "failure", "value", "type", "same", "accepted"]),
+        st.sampled_from(["choice", "value", "type", "same", "accepted"]),
         min_size=1,
         unique=True,
     ),
     token=st.text(min_size=1),
 )
 def test_contract_claim_priority_does_not_depend_on_insertion_order(keys, token):
-    priority = ["choice", "failure", "value", "type", "same", "accepted"]
+    priority = ["choice", "value", "type", "same", "accepted"]
     winner = min(keys, key=priority.index)
     claims = {key: token if key == winner else token + "-different" for key in keys}
-    spec = CaseSpec("demo", "dynamic/fail", (), requirement="may", allowed=(token,))
+    spec = CaseSpec("demo", "static/reject", (), requirement="may", allowed=(token,))
     result = judge(spec, observation(claims, layer="contract"), Implementation("test", "1"))
     assert result.status == "pass"
     claims[winner] = token + "-different"
@@ -52,7 +52,7 @@ def test_contract_claim_priority_does_not_depend_on_insertion_order(keys, token)
 
 
 def test_contract_without_claim_uses_status():
-    spec = CaseSpec("demo", "dynamic/fail", (), requirement="may", allowed=("ok",))
+    spec = CaseSpec("demo", "static/reject", (), requirement="may", allowed=("ok",))
     assert (
         judge(spec, observation({}, layer="contract"), Implementation("test", "1")).status == "pass"
     )

@@ -49,6 +49,8 @@
 | `decreases n`、`decreases (m, n)` | 在定义体前给出下降度量 |
 | `A -[Diverge]-> B` | 调用可能发散，普通处理器无法消除 |
 
+所有箭头都禁止运行时失败。整数 `/`、`%` 要求 `Int.NonZero`，可在 `if Int.is_nonzero(y)` 的成功分支使用 y。余数非负。见[整数除法](semantics.md#s-integer-division)。
+
 缺少必要作用时报错。有体 `fn`、`method` 自己的显式作用多余时报告 `unused_effect` 警告。[语法](syntax.md#g-effects)与[判断规则](semantics.md#s-effects)
 
 ## 2. 实例成员

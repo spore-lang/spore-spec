@@ -1,0 +1,46 @@
+rules = ["S-safety", "S-integer-division", "S-primitive", "S-refinement-intro", "S-condition-evidence", "D-app", "D-lit"]
+
+[[binding]]
+name = "checked"
+type = "Int"
+value = "2"
+
+[[binding]]
+name = "fallback"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "negative_quotient"
+type = "Int"
+value = "-3"
+
+[[binding]]
+name = "negative_remainder"
+type = "Int"
+value = "2"
+
+[[binding]]
+name = "negative_divisor"
+type = "Int"
+value = "-2"
+
+[[binding]]
+name = "both_negative"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "both_negative_remainder"
+type = "Int"
+value = "2"
+
+[[binding]]
+name = "exact"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "large"
+type = "Int"
+value = "18446744073709551616"

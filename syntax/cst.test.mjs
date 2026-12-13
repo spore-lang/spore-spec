@@ -149,7 +149,7 @@ function assertPublic(bindings, names, label) {
 test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["Id", "Id.inductor", "Id.refl", "Int", "Str"],
+    "builtin.sp": ["Id", "Id.inductor", "Id.refl", "Int", "Int.divide", "Int.remainder", "Str"],
     "cubical.sp": [
       "Id",
       "Id.inductor",
@@ -193,6 +193,11 @@ test("standard library modules own their primitives and expose builtin and cubic
   assertPublic(
     builtin,
     [
+      "Int",
+      "Int.is_nonzero",
+      "Int.NonZero",
+      "Int.divide",
+      "Int.remainder",
       "Unit",
       "Unit.inductor",
       "Empty",

@@ -276,3 +276,50 @@ test("projection and input cycles terminate even for growing applications", () =
     { code: "E_RECORD_CYCLE" },
   );
 });
+
+test("Int.NonZero uses Refined input elaboration and evidence for the same divisor", () => {
+  const declarations = parse(read("stdlib/builtin.sp")).sourceTree().children;
+  const refined = declarations
+    .map((node) => node.children.at(-1))
+    .find((node) =>
+      node.children.some(
+        (part) =>
+          part.kind === "TypeBinder" && part.children.some((item) => item.text === "Refined"),
+      ),
+    );
+  const zero = { kind: "Int", value: 0n };
+  const three = { kind: "Int", value: 3n };
+  const goal = { kind: "Condition", subject };
+  const nonzero = recordRules(
+    refined,
+    fields({
+      value: { type: int },
+      valid: {
+        instantiate(record) {
+          const y = record.fields.get("value");
+          if (y === subject) return goal;
+          return y.value === 0n ? empty : unit;
+        },
+      },
+    }),
+  );
+  function check(y, locals = []) {
+    return lowerRecord(y, nonzero, new Map([[y, { type: int }]]), {
+      unify(record) {
+        assert.equal(record.fields.get("value"), y);
+      },
+      evidence: () => ({ locals }),
+      validate(record) {
+        assert.notEqual(record.fields.get("valid").kind, "Hole");
+      },
+    });
+  }
+  const witness = { type: goal };
+  assert.equal(check(three).fields.get("valid").kind, "Unit");
+  assert.equal(check(subject, [witness]).fields.get("valid"), witness);
+  assert.throws(() => check(zero), { code: "E_RECORD_HOLE" });
+  assert.throws(() => check(subject), { code: "E_RECORD_HOLE" });
+  assert.throws(() => check(subject, [{ type: { kind: "Condition", subject: three } }]), {
+    code: "E_RECORD_HOLE",
+  });
+});

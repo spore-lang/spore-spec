@@ -4,7 +4,25 @@ By default, `a ~= b` uses `Id` from this module.
 """)
 
 ## Mathematical integers, including negative values.
-pub primitive type Int;
+pub primitive type Int {
+    ## Returns `false` for zero and `true` for every other integer.
+    @doc.example("integer-division#fallback")
+    pub fn is_nonzero(x: Int) -> Bool {
+        if 0 = x { false } else { true }
+    }
+
+    ## An integer with evidence that `Int.is_nonzero` holds.
+    @doc.example("integer-division#checked")
+    pub static NonZero: Type@<0> = Int when Int.is_nonzero(self);
+
+    ## Returns the Euclidean quotient of `x` by `y` with a nonnegative remainder.
+    @doc.example("integer-division#negative_quotient")
+    pub primitive fn divide(x: Int, y: Int.NonZero) -> Int;
+
+    ## Returns the Euclidean remainder of `x` by `y`, from zero up to but excluding the absolute value of `y`.
+    @doc.example("integer-division#negative_remainder")
+    pub primitive fn remainder(x: Int, y: Int.NonZero) -> Int;
+}
 
 ## Unicode strings.
 pub primitive type Str;

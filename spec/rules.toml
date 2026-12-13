@@ -109,6 +109,16 @@ layer = "static"
 status = "checked"
 
 [[rule]]
+id = "S-safety"
+layer = "static"
+status = "checked"
+
+[[rule]]
+id = "S-integer-division"
+layer = "static"
+status = "checked"
+
+[[rule]]
 id = "S-record-field"
 layer = "static"
 status = "checked"
@@ -246,11 +256,6 @@ status = "checked"
 [[rule]]
 id = "D-nat-match"
 layer = "dynamic"
-status = "checked"
-
-[[rule]]
-id = "C-div-zero"
-layer = "contract"
 status = "checked"
 
 [[rule]]

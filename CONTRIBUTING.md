@@ -42,7 +42,7 @@ mise run check
 
 1. 先按[阅读顺序与权威](spec/README.md#阅读顺序与权威)找到负责该要求的正文。导览用完整程序解释用法，速览列常用拼写，两者都引用对应规则。
 2. 按[规则登记表](spec/rules.toml)的 ID 同步修改正文和相应案例。移动章节时保留规则 ID。
-3. [案例目录](spec/conformance/cases/)按管线停层组织：`syntax/{reject,accept,structure}`、`static/{reject,accept}`、`dynamic/{fail,ok}`。一个案例是一份程序和它的停层，源码与 toml 同目录。格式见[接入协议](spec/conformance/protocol.md)。
+3. [案例目录](spec/conformance/cases/)按管线停层组织：`syntax/{reject,accept,structure}`、`static/{reject,accept}`、`dynamic/ok`。一个案例是一份程序和它的停层，源码与 toml 同目录。格式见[接入协议](spec/conformance/protocol.md)。
 4. `syntax/accept` 的源码必须有同名 CST 金树，`syntax/reject` 必须被文法拒绝，`syntax/structure` 用同构或异构对约束结构解释。其余案例的源码必须通过语法识别。
 5. `spec/guide.md` 中标为 spore 的代码块是完整模块，由 `spore-spec check` 和 pytest 检查；概念片段使用 text。导览的演算 JSON 与命令由相邻 Lab 的 `just guide-check` 对照真实共享案例执行。
 6. 完整设计示例维护在相邻 Lab 的 `examples/`，由 Lab 的 `just examples-check` 或本仓库的 `uv run --frozen spore-spec check --examples ../spore-lab/examples` 检查。示例只作为语法门禁与设计目标。修改示例不能替代规范规则或符合性案例，证明和语义进度须有实现观察支持。
