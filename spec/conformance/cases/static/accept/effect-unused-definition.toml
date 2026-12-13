@@ -16,6 +16,11 @@ type = "() -[Ask]-> Int"
 unused_effects = ["Ask"]
 
 [[binding]]
+name = "Reader.read"
+type = "() -[Ask]-> Int"
+unused_effects = []
+
+[[binding]]
 name = "opaque"
 type = "() -[Ask]-> Int"
 unused_effects = []

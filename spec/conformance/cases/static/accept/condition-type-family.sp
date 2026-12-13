@@ -3,7 +3,7 @@ type Switch {
     pub field payload: Type@<0>;
     match = self.enabled;
     as type = self.payload;
-    pub method evidence_type() -> Type@<0> = when (self.enabled);
+    pub method evidence_type() -> Type@<0> { when (self.enabled) }
 }
 
 fn witness(s: Switch, h: s.evidence_type()) -> when (s.enabled) { h }

@@ -1213,26 +1213,58 @@
                                                               "n": "Expression",
                                                               "c": [
                                                                 {
-                                                                  "n": "OperatorChain",
+                                                                  "n": "Lambda",
                                                                   "c": [
                                                                     {
-                                                                      "n": "PrefixOperand",
+                                                                      "n": "LambdaBind",
                                                                       "c": [
                                                                         {
-                                                                          "n": "TrailedExpr",
+                                                                          "n": "LambdaBind_params",
+                                                                          "c": [
+                                                                            "(",
+                                                                            {
+                                                                              "n": "TrailingList",
+                                                                              "c": []
+                                                                            },
+                                                                            ")"
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "n": "lambdaArrow",
+                                                                      "c": [
+                                                                        "=>"
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "n": "Expression",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "OperatorChain",
                                                                           "c": [
                                                                             {
-                                                                              "n": "PrimaryExpr",
+                                                                              "n": "PrefixOperand",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "Atom",
+                                                                                  "n": "TrailedExpr",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "Atom_number",
+                                                                                      "n": "PrimaryExpr",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "numberLiteral",
-                                                                                          "t": "1"
+                                                                                          "n": "Atom",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "Atom_number",
+                                                                                              "c": [
+                                                                                                {
+                                                                                                  "n": "numberLiteral",
+                                                                                                  "t": "1"
+                                                                                                }
+                                                                                              ]
+                                                                                            }
+                                                                                          ]
                                                                                         }
                                                                                       ]
                                                                                     }
@@ -1404,11 +1436,41 @@
                                                                                   "n": "Atom",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "Atom_number",
+                                                                                      "n": "Atom_name",
                                                                                       "c": [
                                                                                         {
-                                                                                          "n": "numberLiteral",
-                                                                                          "t": "1"
+                                                                                          "n": "NameReference",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "ident",
+                                                                                              "t": "self"
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "n": "StructuralTrailer",
+                                                                              "c": [
+                                                                                {
+                                                                                  "n": "StructuralTrailer_member",
+                                                                                  "c": [
+                                                                                    ".",
+                                                                                    {
+                                                                                      "n": "MemberSelector",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "MemberSelector_named",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "ident",
+                                                                                              "t": "n"
+                                                                                            }
+                                                                                          ]
                                                                                         }
                                                                                       ]
                                                                                     }

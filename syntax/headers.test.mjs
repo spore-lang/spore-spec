@@ -207,11 +207,11 @@ test("a bound method and a function property satisfy the same field signature", 
   accepts(f + "{ method run(x: A, y: Int) -> B { B {} } }");
   rejects(f + "{ method run(x: B, y: Str) -> A { x } }", "E_RELATION_INCOMPLETE");
   rejects(
-    "type T { field x: Int; } type S <: T { method x() -> Int = 1; }",
+    "type T { field x: Int; } type S <: T { method x() -> Int { 1 } }",
     "E_RELATION_INCOMPLETE",
   );
   rejects(
-    "type T { method x() = 1; } type S <: T { property x: () -> Int = () => 1; }",
+    "type T { method x() { 1 } } type S <: T { property x: () -> Int = () => 1; }",
     "E_MEMBER_FIXED",
   );
 });
@@ -219,7 +219,7 @@ test("a bound method and a function property satisfy the same field signature", 
 test("a polymorphic property and method check the same inherited function", () => {
   const prefix =
     "type A; type B; type Base { field run: [A] -> (A, Int) -> A; } type Impl <: Base ";
-  accepts(prefix + "{ method run[B](x: B, n: Int) -> B = x; }");
+  accepts(prefix + "{ method run[B](x: B, n: Int) -> B { x } }");
   accepts(prefix + "{ property run: [B] -> (B, Int) -> B = [B] => (x, n) => x; }");
   rejects(
     prefix + "{ property run: [B] -> (B, Str) -> B = (x, s) => x; }",
@@ -239,11 +239,25 @@ test("a polymorphic property and method check the same inherited function", () =
   );
 });
 
+test("function initializers see the outer scope, blocks and lambdas bind their own inputs", () => {
+  const prefix = "type Req; type Other; type Index[k: Req]; static k: Req = Req {}; ";
+  const local = "static tag = Index[k]; ";
+  for (const declaration of [
+    (tail) => `fn pick(k: Other) -> Int ${tail}`,
+    (tail) => `type T { method pick(k: Other) -> Int ${tail} }`,
+  ]) {
+    accepts(prefix + declaration(`= { ${local}x => 2 };`));
+    rejects(prefix + declaration(`{ ${local}2 }`), "E_HEADER_BOUND");
+    rejects(prefix + declaration(`= (k: Other) => { ${local}2 };`), "E_HEADER_BOUND");
+    assert.equal(check(prefix + declaration(`= k => { ${local}2 };`)).status, "unknown");
+  }
+});
+
 test("implicit function types bind their arguments in nested type applications", () => {
   const box = "type Box[T: Type] { field x: T; } ";
   const view = box + "type Pack { field pack: [A] -> A -> Box[A]; } type View <: Pack ";
   accepts(view + "{ property pack: [B] -> B -> Box[B] = [B] => x => Box[B] { x: x }; }");
-  accepts(view + "{ method pack[B](x: B) -> Box[B] = Box[B] { x: x }; }");
+  accepts(view + "{ method pack[B](x: B) -> Box[B] = [B] => y => Box[B] { x: y }; }");
   const source =
     "type P; type B; type F[X <: P]; type View { property use: [B <: P] -> F[B] -> F[B] = x => x; }";
   assert.equal(check(source).status, "unknown");
@@ -254,7 +268,7 @@ test("implicit function types bind their arguments in nested type applications",
 });
 
 test("fixed definitions supply views but disappear from independent requirements", () => {
-  const existing = "type Source { property size: Int = 1; method read() -> Int = 1; } ";
+  const existing = "type Source { property size: Int = 1; method read() -> Int { 1 } } ";
   accepts(existing + "type View :> Source { field size: Int; field read: () -> Int; }");
   const retroactive = "type Source; type View :> Source { property size: Int = 1; } ";
   accepts(retroactive + "type Child <: Source;");
@@ -273,7 +287,7 @@ test("specialized signatures respect local binders and all declared views", () =
     type Base { field run: (A: Type, x: A) -> A; }
     type D <: Base { method run(B: Type, x: B) -> B { x } }`);
   const input = "type In; type Wide; type Req { field f: In -> Int; } ";
-  const implementation = "type D <: Req { method f(x: Wide) -> Int = 1; } ";
+  const implementation = "type D <: Req { method f(x: Wide) -> Int { 1 } } ";
   const bridge = "type Bridge :> In where Bridge <: Wide; ";
   accepts(input + implementation + bridge);
   accepts(input + bridge + implementation);
@@ -295,7 +309,7 @@ test("case and type specializations keep the type and visibility of a public fie
     'type Root { pub field n: Int; cases { case Leaf { pub property n: Str = "bad"; } } }',
     "type Root { pub field n: Int; cases { case Leaf { property n: Int = 1; } } }",
     "type Base { pub field n: Int; } type Child <: Base { property n: Int = 1; }",
-    "type Base { pub field f: () -> Int; } type Child <: Base { pub(package.internal) method f() = 1; }",
+    "type Base { pub field f: () -> Int; } type Child <: Base { pub(package.internal) method f() { 1 } }",
   ]) {
     rejects(source, "E_RELATION_INCOMPLETE");
   }
@@ -370,7 +384,7 @@ test("interpretations infer direct projections and check explicit signatures by 
     as fn = self.op;
   }`);
   accepts("type T[A: Type] { as type = A; as fn: A -> A = a => a; }");
-  accepts("type T { as type = Int; method id(x: Int) -> Int = x; as fn = self.id; }");
+  accepts("type T { as type = Int; method id(x: Int) -> Int = y => y; as fn = self.id; }");
   accepts("type T { as type = Int -> Int; }");
   accepts("type T[Type: Type@<0>] { as type = Type; }");
   rejects("type T[Type: Type@<0>]: Type;", "E_TYPE_UNIVERSE");
@@ -473,10 +487,13 @@ test("transparent constants lose their indices, blocked reductions stay unknown"
     "static K = [b: Bool] => Int; fn f[b: Bool](x: K[b]) -> Int { x }",
     "static K = b => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
     "fn K(b: Bool) -> Type { Int } fn f[b: Bool](x: K(b)) -> Int { x }",
+    "fn K(b: Bool) { Int } fn f[b: Bool](x: K(b)) -> Int { x }",
+    "fn K(b: Bool) -> Type = x => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
   ])
     rejects(source, "E_IMPLICIT_UNINFERABLE");
   for (const source of [
     "fn f[b: Bool](x: F(b)) -> Int { 0 }",
+    "fn K(b: Bool) -> Type = external; fn f[b: Bool](x: K(b)) -> Int { 0 }",
     "fn f[b: Bool](x: m.obj(b)) -> Int { 0 }",
     "fn f[A](x: Other[A]) -> Int { 0 }",
     "fn f[A](x: Int) { x }",
@@ -515,7 +532,7 @@ test("a carrier projection cannot recover the structure, even with an explicit c
     "fn combine[m: Monoid](x: m, y: m) -> m { m(x, y) } fn use(t: Monoid, x: t) -> t { combine[t](x, x) }",
     "fn unit[m: Monoid]() -> m { m.unit }",
     "fn f[m: Monoid, u: m](p: u ~= u) -> m { u }",
-    "type T { method f[m: Monoid](x: m) -> m = x; }",
+    "type T { method f[m: Monoid](x: m) -> m { x } }",
     "type T { field f: [m: Monoid] -> m -> m; }",
     "fn run(f[m: Monoid]: m -> m) -> Int { 0 }",
     "effect E { fn read[m: Monoid]() -> m; }",

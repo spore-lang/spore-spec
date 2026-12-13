@@ -1475,7 +1475,7 @@ test("effect rows stay with their arrow and leave subtraction and dimensions int
   assert.deepEqual(effectType("A -[E]-> T when c"), effectType("A -[E]-> (T when c)"));
   assert.notDeepEqual(effectType("A -[E]-> T when c"), effectType("(A -[E]-> T) when c"));
   assert.deepEqual(effectType("A when c -[E]-> T"), effectType("(A when c) -[E]-> T"));
-  assert.equal(recognize("fn f(n: Nat) -[E]-> Int decreases n = 0;").accepted, true);
+  assert.equal(recognize("fn f(n: Nat) -[E]-> Int decreases n = x => 0;").accepted, true);
   assert.equal(recognize("static F = @i -[E]-> A;").accepted, false);
   assert.equal(recognize("fn f() -[E]-> Int decreases 0;").accepted, false);
 });

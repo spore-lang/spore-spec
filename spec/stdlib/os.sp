@@ -28,10 +28,12 @@ pub type Path {
     @doc.example("os-path-bytes#empty_absolute")
     @doc.example("os-path-bytes#slash_absolute")
     @doc.example("os-path-bytes#byte_relative")
-    pub method is_absolute() -> Bool = match self.bytes {
-        List[Byte].Item { value: 47, rest: _ } => true,
-        _ => false
-    };
+    pub method is_absolute() -> Bool {
+        match self.bytes {
+            List[Byte].Item { value: 47, rest: _ } => true,
+            _ => false
+        }
+    }
 
     @doc("""
     Appends a relative path to an absolute base. An empty relative path leaves the base unchanged.
@@ -97,10 +99,12 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#mapped")
     @doc.example("os-result-branches#mapped_error")
-    pub method map[Next: Type, E: Effects](transform: Value -[E]-> Next) -[E]-> Result[Next] = match self {
-        Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
-        Result[Value].Err { error: let error } => Result[Next].Err { error: error }
-    };
+    pub method map[Next: Type, E: Effects](transform: Value -[E]-> Next) -[E]-> Result[Next] {
+        match self {
+            Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
+            Result[Value].Err { error: let error } => Result[Next].Err { error: error }
+        }
+    }
 
     @doc("""
     On success, calls `next` once and returns its `Result` directly.
@@ -108,10 +112,12 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#chained")
     @doc.example("os-result-branches#chained_error")
-    pub method and_then[Next: Type, E: Effects](next: Value -[E]-> Result[Next]) -[E]-> Result[Next] = match self {
-        Result[Value].Ok { value: let value } => next(value),
-        Result[Value].Err { error: let error } => Result[Next].Err { error: error }
-    };
+    pub method and_then[Next: Type, E: Effects](next: Value -[E]-> Result[Next]) -[E]-> Result[Next] {
+        match self {
+            Result[Value].Ok { value: let value } => next(value),
+            Result[Value].Err { error: let error } => Result[Next].Err { error: error }
+        }
+    }
 }
 
 @doc("""

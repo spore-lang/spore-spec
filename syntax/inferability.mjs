@@ -33,14 +33,15 @@ export function familyHeads(items, outer, local) {
       continue;
     }
     heads.delete(name);
-    if (item.kind === "FnDecl" && !child(child(item, "NameBinder"), "GenericParams")) {
-      const tail = item.children.at(-1);
-      const body = child(tail, "BlockExpr") ?? tail;
-      const value = ungroup(child(tail, "Initializer")?.children[1] ?? body.children[1]);
+    const tail = item.kind === "FnDecl" ? item.children.at(-1) : binding?.children[1];
+    const block = tail?.kind === "BlockExpr" ? tail : child(tail, "BlockExpr");
+    if (block && !child(child(item, "NameBinder"), "GenericParams")) {
+      const value = ungroup(block.children[1]);
       if (value?.kind === "ident" && !mentions(child(item, "TypedParams"), value.text))
         heads.set(name, "constant");
     }
-    const init = ungroup(child(binding?.children[1], "Initializer")?.children[1]);
+    // A function name on the right of "=" is an alias, not a constant result.
+    const init = ungroup(child(tail, "Initializer")?.children[1]);
     if (init?.kind === "Lambda") {
       const body = ungroup(init.children.at(-1));
       if (body.kind === "ident" && !mentions(init.children[0], body.text))

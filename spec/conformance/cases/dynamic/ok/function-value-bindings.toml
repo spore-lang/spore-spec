@@ -1,0 +1,16 @@
+rules = ["S-container-scope", "S-bind", "S-app", "S-member-lookup", "D-app", "D-record"]
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "second"
+type = "Int"
+value = "4"
+
+[[binding]]
+name = "third"
+type = "Int"
+value = "6"

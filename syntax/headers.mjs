@@ -161,7 +161,7 @@ function symbol(name) {
 // lazily, like a named static, so forward and applied types are available.
 function bindValue(env, param) {
   const poly = child(param, "PolymorphicParam");
-  const name = child(poly ?? param, "ident")?.text;
+  const name = param.kind === "ident" ? param.text : child(poly ?? param, "ident")?.text;
   if (!name) return;
   const annotation = child(param, "ParamConstraint_membership")?.children[1];
   if (annotation && !poly) {
@@ -264,6 +264,8 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "WhereSubject") return;
+    const outerEnv = env;
+    const outerHeads = heads;
     heads = collectSignature(node, heads, signatures);
     const binder = child(node, "NameBinder") ?? child(node, "PolymorphicParam");
     if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
@@ -276,7 +278,12 @@ function collect(root, reject) {
         if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
-      for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
+      let inputs = children(child(node, "TypedParams"), "DeclaredParam");
+      if (node.kind === "Lambda") {
+        const group = node.children[0];
+        inputs = group.kind === "ident" ? [group] : children(group, "LambdaParam");
+      }
+      for (const param of inputs) {
         const name = bindValue(env, param);
         heads = shadow(heads, [name]);
       }
@@ -284,7 +291,16 @@ function collect(root, reject) {
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
-    for (const part of node.children ?? []) visit(part, env, enclosing, heads);
+    for (const part of node.children ?? []) {
+      if (part.kind === "FnTail_expression" || part.kind === "MethodTail_expression") {
+        // Parameters scope over the result and measure. The initializer
+        // supplies the entire function and introduces its own binders.
+        for (const clause of part.children) {
+          if (clause.kind === "Initializer") visit(clause, outerEnv, enclosing, outerHeads);
+          else visit(clause, env, enclosing, heads);
+        }
+      } else visit(part, env, enclosing, heads);
+    }
   }
   const builtins = new Map(
     ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0", primitive: true }]),
