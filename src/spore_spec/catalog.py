@@ -23,7 +23,6 @@ _RULE_PREFIX: dict[Layer, str] = {"syntax": "G", "static": "S", "dynamic": "D", 
 _PROGRAM_STOPS: tuple[Stop, ...] = (
     "static/reject",
     "static/accept",
-    "dynamic/fail",
     "dynamic/ok",
 )
 _PROGRAM_FIELDS = {
@@ -34,7 +33,6 @@ _PROGRAM_FIELDS = {
     "allowed",
     "consistency",
     "requirement",
-    "failure",
 }
 _STRUCTURE_FIELDS = {"id", "left", "right", "same", "rules", "sources"}
 
@@ -139,7 +137,7 @@ def inspect_cases(
         for path in sorted(directory.glob("*.toml")):
             if path.stem not in stems:
                 problems.append((path.stem, f"orphan case toml {path.name}"))
-    for name in ("programs", "contracts"):
+    for name in ("programs", "contracts", "dynamic/fail"):
         folder = base / name
         if folder.is_dir() and any(folder.iterdir()):
             problems.append((name, f"{name}/ is not a case directory"))
@@ -194,8 +192,6 @@ def claims_for(spec: CaseSpec) -> list[dict[str, Any]]:
         claims.extend(
             {"layer": "dynamic", "kind": "value", "binding": item.name} for item in spec.bindings
         )
-    elif spec.failure is not None:
-        claims.append({"layer": "dynamic", "kind": "value", "failure": spec.failure})
     if spec.choice is not None:
         claims.append({"layer": "contract", "kind": "choice", "choice": spec.choice})
     return claims
@@ -254,7 +250,6 @@ def _load_program(path: Path, stop: Stop, source: Path, rules: RuleIndex) -> Cas
     _unknown(path, data, _PROGRAM_FIELDS)
     bindings = _bindings(path, data.get("binding", []))
     choice = data.get("choice")
-    failure = data.get("failure")
     if stop == "static/accept" and any(item.type_name is None for item in bindings):
         raise CaseLoadError(f"{path}: static accept binding needs a type")
     if stop != "static/accept" and any(item.unused_effects is not None for item in bindings):
@@ -266,20 +261,20 @@ def _load_program(path: Path, stop: Stop, source: Path, rules: RuleIndex) -> Cas
         not bindings or any(item.value is None or item.type_name is None for item in bindings)
     ):
         raise CaseLoadError(f"{path}: dynamic ok binding needs type and value")
-    if stop == "dynamic/fail" and choice is None and failure is None:
-        raise CaseLoadError(f"{path}: dynamic fail needs choice or failure")
+    cited = _rules(path, data, rules)
+    if choice is not None and (choice not in cited or rules[choice].layer != "contract"):
+        raise CaseLoadError(f"{path}: choice must cite a registered contract rule")
     requirement: Requirement = data.get("requirement", "must")
     return CaseSpec(
         id=str(data.get("id", path.stem)),
         stop=stop,
         sources=(source,),
         requirement=requirement,
-        rules=_rules(path, data, rules),
+        rules=cited,
         bindings=bindings,
         allowed=tuple(str(item) for item in data.get("allowed", [])),
         choice=None if choice is None else str(choice),
         consistency=None if data.get("consistency") is None else str(data["consistency"]),
-        failure=None if failure is None else str(failure),
     )
 
 

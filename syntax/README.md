@@ -34,6 +34,10 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 `lowerRecord(subject, target, facts, check)` 先检查原类型与已核验的转换，再尝试投影和目标自己的 `from`。调用方用规范化类型对象表示定义相等，提供有序字段及选定的默认值。普通构造检查器的 `unify` 可在整个记录上解洞，`validate` 复核结果。`evidence` 提供当前目标的局部证据、实际触及的投影和可选的有限组合器 `derive`。合成器按独立字段的依赖集合 `dependsOn` 筛选候选，调用 `instantiate` 取得实际类型，按规范项 `normal` 或调用方提供的 `normalize` 合并同级解。歧义诊断带有 `goal` 和 `candidates`，候选保留声明名和可用的源码区间。参见[可执行案例](records.test.mjs)。这些接口验证给定判断上的展开，不代替一般统一或内核检查。
 
+## 整数除法与取余
+
+[闭项归约](integer-division.mjs)给出 [D-lit](../spec/semantics.md#d-lit) 的可执行示例。`reduceIntegerDivision(x, y)` 接收已核验的两个闭整数的 BigInt 值，返回 `quotient` 和非负的 `remainder`。调用前按 [S-integer-division](../spec/semantics.md#s-integer-division) 通过普通记录构造核验 `Int.NonZero`。未确定的操作数保留在核心项中。直接提交零除数属于归约器输入错误，不能作为 Spore 的求值结果。
+
 ## 隐式解释展开
 
 [解释展开](interpretations.mjs)使用同一份 `sourceTree()` 上的判断。对每个类型或分支调用 `interpretations(owner, facts)`，即使它没有使用处。位置解释的 `AsDecl` 按 `typeKw` 或 `fnKw` 固定位置。`superKw` 单独交给记录规则。定义体的判断给出 `type`（推断或检查后的类型）、`pure` 和 `total`。有显式注解时，`ValueSignature` 内的表达式还要用 `facts.get(target).denotes` 提供归约后的类型，与已检查的定义体类型共用对象。返回的 Map 按 `Universe` 和 `FunctionType` 索引直接声明。结果类别不符、缺少判断或同类重复都在声明处报错。
@@ -58,5 +62,5 @@ const { inputs, runtime } = erase([index], { entries: ["index"] });
 - `parameterContract(group)` 从源码树的一组形参读取显式标记。核心函数的 `contract` 按形参顺序给出数量，如 `["ω", 0]`。`callbacks` 按形参或捕获名给出回调契约，如 `{ f: ["ω", 0] }`。未提供时保守处理。检查覆盖所有定义和分支，禁止运行时读取已擦除输入，允许直接转发到承诺擦除的位置。
 - `call` 用 `target` 指向已知定义。`closure` 的 `args` 依次对应目标的捕获，`apply` 首项是函数值。闭包入口与 `exported` 函数按公开契约保留未标记的输入。`branch` 的各个 `arms` 是独立结果块。请求用 `perform`，原语用 `primitive`，逻辑假设用 `axiom`，常量用 `const`。带处理器的源码须在处理器边界内保持执行顺序，本示例仅借测试回调模拟请求与中止。
 - `record.fields` 与 `args` 逐项对应，`get.field` 标明投影目标。字段按布局和声明身份唯一命名。只有调用方已经证明所有消费者已知的字段才能列入 `closedFields`。其余字段保守保留。
-- `entries` 指定入口。`facts` 是以指令对象为键的 Map。请求和原语可用 `contract` 提供已核验的参数契约，产生函数值的步骤可用 `callback` 提供其已核验的签名。只有已核验的 `pure`、`total` 和 `noFailure` 都为 true，才能省去结果无需求的调用或原语。缺失判断保留执行。`perform` 始终按原控制流执行。
+- `entries` 指定入口。`facts` 是以指令对象为键的 Map。请求和原语可用 `contract` 提供已核验的参数契约，产生函数值的步骤可用 `callback` 提供其已核验的签名。擦除只接受已通过[安全检查](../spec/semantics.md#s-safety)的 Core。只有已核验的 `pure` 和 `total` 都为 true，才能省去结果无需求的调用或原语。缺失判断保留执行。`perform` 始终按原控制流执行。
 - 返回的 `inputs`、`steps` 和 `layout` 分别按函数名、原指令和字段身份给出需求，数量用 0 和 `"ω"` 表示。`runtime` 给出精简后的函数和调用，`bind: null` 表示执行后丢弃结果。原核心项保留供逻辑检查使用。

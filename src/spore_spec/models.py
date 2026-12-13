@@ -11,7 +11,6 @@ type Stop = Literal[
     "syntax/structure",
     "static/reject",
     "static/accept",
-    "dynamic/fail",
     "dynamic/ok",
 ]
 type Requirement = Literal["must", "may", "implementation-defined"]
@@ -52,7 +51,6 @@ class CaseSpec:
     allowed: tuple[str, ...] = ()
     choice: str | None = None
     consistency: str | None = None
-    failure: str | None = None
 
     @property
     def layer(self) -> Layer:
@@ -94,7 +92,7 @@ class Observation:
             return "structure"
         if "type" in self.observed:
             return "type"
-        if "value" in self.observed or "failure" in self.observed:
+        if "value" in self.observed:
             return "value"
         return "accept"
 

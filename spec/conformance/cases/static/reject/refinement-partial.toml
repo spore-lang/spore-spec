@@ -1,1 +1,1 @@
-rules = ["S-refinement"]
+rules = ["S-refinement", "S-integer-division"]

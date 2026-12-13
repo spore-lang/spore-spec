@@ -11,6 +11,7 @@ from spore_spec.catalog import (
     digest_files,
     grammar_digest,
     load_cases,
+    load_rules,
 )
 from spore_spec.conformance.verdict import judge
 from spore_spec.models import CaseLoadError, CaseSpec, Implementation, Layer, Observation, Verdict
@@ -23,6 +24,10 @@ def load_implementation(name: str, root: Path | None = None) -> Implementation:
         raise CaseLoadError(f"missing implementation catalog {path}")
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     choices = {str(key): str(value) for key, value in data.get("choices", {}).items()}
+    rules = load_rules()
+    for key in choices:
+        if key not in rules or rules[key].layer != "contract":
+            raise CaseLoadError(f"{path}: unknown implementation choice {key}")
     return Implementation(name=str(data["name"]), version=str(data["version"]), choices=choices)
 
 

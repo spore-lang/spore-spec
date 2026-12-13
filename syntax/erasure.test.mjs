@@ -6,7 +6,7 @@ import { erase, parameterContract } from "./erasure.mjs";
 
 const runtimeOf = (program, options) => erase(program, options).runtime;
 
-const pure = { pure: true, total: true, noFailure: true };
+const pure = { pure: true, total: true };
 const fn = (name, params, steps, result) => ({ name, params, body: { steps, result } });
 const call = (bind, target, ...args) => ({ op: "call", bind, target, args });
 const literal = (bind, value) => ({ op: "const", bind, value });
@@ -193,15 +193,10 @@ test("a discarded branch runs effects only on the taken path", () => {
   }
 });
 
-test("failure, divergence and missing facts prevent dropping strict producers", () => {
+test("effects, divergence and missing facts prevent dropping strict producers", () => {
   const step = { op: "primitive", bind: "unused", args: ["x"], operation: "compute" };
   const main = fn("main", ["x"], [step, literal("n", 1)], "n");
-  for (const fact of [
-    undefined,
-    { ...pure, total: false },
-    { ...pure, noFailure: false },
-    { ...pure, pure: false },
-  ]) {
+  for (const fact of [undefined, { ...pure, total: false }, { ...pure, pure: false }]) {
     const [out] = runtimeOf([main], { entries: ["main"], facts: new Map([[step, fact]]) });
     assert.deepEqual(out.params, ["x"]);
     assert.deepEqual(out.body.steps[0], { ...step, bind: null });
@@ -570,7 +565,7 @@ test("projected callback contracts preserve strict producers without passing the
   const step = { op: "primitive", bind: "n", args: ["x"], operation: "compute" };
   const invoke = { op: "apply", bind: "r", args: ["f", "n"] };
   const main = fn("main", ["obj", "x"], [get, step, invoke], "r");
-  for (const fact of [undefined, { ...pure, noFailure: false }, { ...pure, total: false }, pure]) {
+  for (const fact of [undefined, { ...pure, pure: false }, { ...pure, total: false }, pure]) {
     const facts = new Map([
       [get, { callback: [0] }],
       [step, fact],

@@ -85,7 +85,7 @@ function checkRead(slot, name) {
 
 function checkedSafe(facts, step) {
   const fact = facts.get(step);
-  return fact?.pure === true && fact.total === true && fact.noFailure === true;
+  return fact?.pure === true && fact.total === true;
 }
 
 const quantity = (slot) => (slot.live ? "ω" : 0);

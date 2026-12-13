@@ -2,6 +2,10 @@
 
 [builtin.sp](builtin.sp) 定义预加载的公开名字。类型 T 的依赖归纳器统一写作 `T.inductor`，例如 `List.inductor`。每个归纳器的定义与公开说明都在所属类型的正文中。`Type`、函数和元组的绑定与投影由语言提供，零元组类型记号 `(:)` 与值记号 `()` 分别指向库中声明的普通空记录类型 `Unit` 和它的唯一值。[模块作用域](../semantics.md#s-container-scope)
 
+## 整数除法与取余
+
+`Int.is_nonzero(x)` 对零返回 `false`，对其他整数返回 `true`。`Int.NonZero` 持有整数及其非零证据。`Int.divide(x, y)` 和 `Int.remainder(x, y)` 都要求第二个参数满足此约束。商和非负余数按[欧几里得除法](../semantics.md#d-lit)计算。[分支检查和调用示例](../conformance/cases/dynamic/ok/integer-division.sp)
+
 ## MLTT 基础
 
 | 类型及其形成 | 构造 | 消去与计算 |

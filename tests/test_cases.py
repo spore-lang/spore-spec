@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from spore_spec.catalog import inspect_cases, load_cases, load_rules
+from spore_spec.catalog import claims_for, inspect_cases, load_cases, load_rules
 from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.paths import ROOT, example_files
 from spore_spec.syntax import (
@@ -150,3 +150,49 @@ def test_unused_effects_need_unique_names(tmp_path: Path, bad: str) -> None:
     )
     _, problems = inspect_cases(tmp_path)
     assert any("unused_effects" in detail for _, detail in problems)
+
+
+def test_integer_division_requires_static_rejection_before_evaluation() -> None:
+    rules = load_rules()
+    assert "C-div-zero" not in rules
+    cases = {case.id: case for case in load_cases()}
+    for name in (
+        "div-zero",
+        "erased-input-division",
+        "erasure-div-zero",
+        "divisor-unproven",
+        "divisor-type-level",
+        "remainder-zero",
+    ):
+        case = cases[name]
+        assert case.requirement == "must"
+        assert "S-integer-division" in case.rules
+        assert claims_for(case) == [
+            {"layer": "syntax", "kind": "accept", "expect": "accept"},
+            {"layer": "static", "kind": "accept", "expect": "reject"},
+        ]
+
+
+def test_retired_failure_directory_cannot_be_silently_skipped(tmp_path: Path) -> None:
+    directory = tmp_path / "dynamic/fail"
+    directory.mkdir(parents=True)
+    (directory / "bad.sp").write_text("static n = 1 / 0;", encoding="utf-8")
+    with pytest.raises(CaseLoadError, match="not a case directory"):
+        load_cases(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ('failure = "division by zero"', "unknown fields failure"),
+        ('choice = "C-div-zero"', "registered contract rule"),
+        ('choice = "S-app"', "registered contract rule"),
+    ],
+)
+def test_rejects_invalid_outcomes(tmp_path: Path, field: str, message: str) -> None:
+    directory = tmp_path / "static/reject"
+    directory.mkdir(parents=True)
+    (directory / "bad.sp").write_text("static n = 1 / 0;", encoding="utf-8")
+    (directory / "bad.toml").write_text(f'rules = ["S-app"]\n{field}\n', encoding="utf-8")
+    with pytest.raises(CaseLoadError, match=message):
+        load_cases(tmp_path)

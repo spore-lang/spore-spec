@@ -196,6 +196,22 @@ static total: Int = sum_pair(pair);
 
 `add(20, 22)` 与 `sum_pair((20, 22))` 使用不同的参数组。语言不自动拆包或柯里化；`ready()`、`f(())`、`f((x, y))` 也不同。写 `type EmptyRecord;` 会得到独立名义记录，`EmptyRecord {}` 不自动等于内置 `()`。教程不依赖未定义的 Tuple 类型别名。
 
+### 除数可能是零时怎样写
+
+整数除法和取余都需要非零除数。已知非零的整数可以直接传入。若输入是任意整数，先检查，再在零分支给出结果。
+
+```spore
+fn quotient(x: Int, y: Int.NonZero) -> Int { x / y }
+
+fn divide_or(x: Int, y: Int, fallback: Int) -> Int {
+    if Int.is_nonzero(y) { quotient(x, y) } else { fallback }
+}
+
+static result = divide_or(7, 0, 42);
+```
+
+成功分支提供 y 非零的证据。这里的调用走另一分支，得到 42。直接写 `1 / 0` 或在检查前写 `x / y` 都会被[静态拒绝](semantics.md#s-integer-division)。
+
 ### 调用时推断的值是否需要传递
 
 ```spore
