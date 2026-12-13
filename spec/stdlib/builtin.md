@@ -2,6 +2,20 @@
 
 [builtin.sp](builtin.sp) 定义预加载的公开名字。类型 T 的依赖归纳器统一写作 `T.inductor`，例如 `List.inductor`。每个归纳器的定义与公开说明都在所属类型的正文中。`Type`、函数和元组的绑定与投影由语言提供，零元组类型记号 `(:)` 与值记号 `()` 分别指向库中声明的普通空记录类型 `Unit` 和它的唯一值。[模块作用域](../semantics.md#s-container-scope)
 
+## 整数的分类、加法与比较
+
+`Int.of_nat(n)` 表示 n，`Int.neg_succ(n)` 表示 −(n+1)。`Int.inductor(C, p, q, x)` 按 x 的符号选取 p 或 q，传入的自然数分别为 x 和 −x−1。例如 [−7 的负数分支](../conformance/cases/dynamic/ok/integer-signs.sp)得到 6。更多计算例子见[整数的计算规则](../semantics.md#s-integer-model)。
+
+`Int.add`、`Int.le`、`Int.lt`、`Int.ge`、`Int.gt` 分别对应预设整数的 `+`、`<=`、`<`、`>=`、`>`。需要传递上界或下界时可以显式调用以下函数。
+
+| 调用 | h 的类型 | 结果类型 |
+| --- | --- | --- |
+| `Int.succ_nonneg(x, h)` | `when (x >= 0)` | `when (x + 1 >= 0)` |
+| `Int.succ_lt_succ(x, y, h)` | `when (x < y)` | `when (x + 1 < y + 1)` |
+| `Int.add_one_le_of_lt(x, y, h)` | `when (x < y)` | `when (x + 1 <= y)` |
+
+[字节与切片边界](../conformance/cases/dynamic/ok/byte-successor.sp)用前两个函数保持字节的两端约束，再用第三个函数将合法下标移到元素右边的切片终点。终点可以等于长度，此时[不能用作下标](../conformance/cases/static/reject/integer-index-endpoint.sp)。
+
 ## 整数除法与取余
 
 `Int.is_nonzero(x)` 对零返回 `false`，对其他整数返回 `true`。`Int.NonZero` 持有整数及其非零证据。`Int.divide(x, y)` 和 `Int.remainder(x, y)` 都要求第二个参数满足此约束。商和非负余数按[欧几里得除法](../semantics.md#d-lit)计算。[分支检查和调用示例](../conformance/cases/dynamic/ok/integer-division.sp)

@@ -114,6 +114,11 @@ layer = "static"
 status = "checked"
 
 [[rule]]
+id = "S-integer-model"
+layer = "static"
+status = "checked"
+
+[[rule]]
 id = "S-integer-division"
 layer = "static"
 status = "checked"
