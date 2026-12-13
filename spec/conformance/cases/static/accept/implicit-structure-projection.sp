@@ -7,3 +7,4 @@ type Monoid {
 fn combine[m: Monoid](x: m.carrier, y: m.carrier) -> m.carrier {
     m.op(x, y)
 }
+fn twice(m: Monoid, x: m.carrier) -> m.carrier { combine[m](x, x) }

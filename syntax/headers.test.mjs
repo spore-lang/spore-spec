@@ -436,28 +436,39 @@ test("unresolved results still reserve their position", () => {
   );
 });
 
-test("an implicit input needs a source in its signature, even when supplied", () => {
+function warns(source) {
+  const { status, diagnostics } = check(source);
+  assert.equal(status, "ok", source);
+  assert.deepEqual(
+    diagnostics.map(({ severity, code }) => [severity, code]),
+    [["warning", "W_IMPLICIT_UNINFERABLE"]],
+    source,
+  );
+  return diagnostics[0];
+}
+
+test("an implicit input without a source warns even when supplied", () => {
   const prefix = "fn 选择[";
-  const diagnostic = rejects(
+  const diagnostic = warns(
     prefix +
       "flag: Bool](x: Int, y: Int) -> Int { if flag { x } else { y } } static one = 选择[true](1, 2);",
-    "E_IMPLICIT_UNINFERABLE",
   );
   assert.equal(diagnostic.start, Buffer.byteLength(prefix));
   assert.equal(diagnostic.end, Buffer.byteLength(prefix + "flag: Bool"));
   assert.match(diagnostic.message, /flag.*explicit/);
-  rejects("fn select[A, chosen: A](fallback: A) -> A { chosen }", "E_IMPLICIT_UNINFERABLE");
+  warns("fn select[A, chosen: A](fallback: A) -> A { chosen }");
   accepts("fn choose(flag: Bool, x: Int, y: Int) -> Int { if flag { x } else { y } }");
   accepts("fn empty[A]() -> List[A] { [] }");
   accepts("fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }");
   accepts("type Tagged[b: Bool]; fn get[b: Bool](x: Tagged[b]) -> Bool { b }");
   accepts("fn f[A, a: A](x: Id[A, a, a]) -> A { a }");
   accepts("fn reverse[A, a: A, b: A](p: a ~= b) -> (b ~= a) { symm(p) }");
-  rejects("fn unused[E: Effects]() -[E]-> Int { 0 }", "E_IMPLICIT_UNINFERABLE");
+  warns("fn unused[E: Effects]() -[E]-> Int { 0 }");
   const blocked = check("fn disconnected[A, n: A](x: Int) -> Int { x }");
+  assert.equal(blocked.status, "ok");
   assert.deepEqual(
     blocked.diagnostics.map((d) => d.code),
-    ["E_IMPLICIT_UNINFERABLE", "E_IMPLICIT_UNINFERABLE"],
+    ["W_IMPLICIT_UNINFERABLE", "W_IMPLICIT_UNINFERABLE"],
   );
 });
 
@@ -473,13 +484,45 @@ test("method, implicit arrow, operation and parameter telescopes follow the same
     "fn shadow[A](f: (A: Type, x: A) -> A) -> Int { 0 }",
     "fn shadow[A](f[A]: A -> A) -> Int { 0 }",
   ])
-    rejects(item, "E_IMPLICIT_UNINFERABLE");
+    warns(item);
   accepts("fn pass(f[X]: X -> X) -> Int { f(0) }");
   accepts("fn pass[A: Type](f[x: A]: (x ~= x) -> Int) -> Int { 0 }");
-  accepts("static Family: [A: Type] -> Type = [A] => List[A];");
 });
 
-test("transparent constants lose their indices, blocked reductions stay unknown", () => {
+test("a universe result alone does not decide whether the index survives reduction", () => {
+  accepts("axiom static F: [X: Type] -> Type;");
+  accepts("static F: [X: Type] -> Type = [A] => List[A];");
+  accepts("static F: [X: Type] -> Type = [A] => Foreign[A];");
+  accepts("static F: [X: Type] -> Type = external;");
+  accepts("static F: [X: Type] -> Type = [X] => @{};");
+  accepts("static F: [X: Type] -> Type = [X] => List[_];");
+  accepts("fn F[X: Type]() -> Type { List[X] }");
+  warns("fn K[X: Type]() -> Type { Int }");
+  warns("static K: [X: Type] -> Type = [X] => Int; static t = K[Int];");
+  warns("type S { property k: [X: Type] -> Type = [Y] => Int; }");
+  const mixed = "static F: ([X: Type, Y: Type] -> Type@<0>) = [Y, X] => List[X];";
+  const { start, end } = warns(mixed);
+  assert.equal(mixed.slice(start, end), "X: Type");
+  // A nested arrow has no definition of its own.
+  accepts("static f: ([X: Type] -> Type) -> Int = g => 0;");
+});
+
+test("a warning cannot replace or downgrade a separate header diagnostic", () => {
+  const fn = "fn select[flag: Bool](x: Int) -> Int { x } ";
+  for (const [tail, status, code] of [
+    ["type C; type T: C;", "rejected", "E_TYPE_UNIVERSE"],
+    ["type T where T: External;", "unknown", "E_HEADER_UNKNOWN"],
+  ]) {
+    const result = check(fn + tail);
+    assert.equal(result.status, status);
+    assert.deepEqual(
+      result.diagnostics.map((d) => d.code),
+      [code, "W_IMPLICIT_UNINFERABLE"],
+    );
+  }
+});
+
+test("transparent constants lose their indices, blocked reductions stay silent", () => {
   for (const source of [
     "static K = [b: Bool] => Int; fn f[b: Bool](x: K[b]) -> Int { x }",
     "static K = b => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
@@ -487,7 +530,7 @@ test("transparent constants lose their indices, blocked reductions stay unknown"
     "fn K(b: Bool) { Int } fn f[b: Bool](x: K(b)) -> Int { x }",
     "static K: Bool -> Type = x => Int; fn f[b: Bool](x: K(b)) -> Int { x }",
   ])
-    rejects(source, "E_IMPLICIT_UNINFERABLE");
+    warns(source);
   for (const source of [
     "fn f[b: Bool](x: F(b)) -> Int { 0 }",
     "static K: Bool -> Type = external; fn f[b: Bool](x: K(b)) -> Int { 0 }",
@@ -497,7 +540,7 @@ test("transparent constants lose their indices, blocked reductions stay unknown"
     "import other.List; fn f[A](x: List[A]) -> Int { 0 }",
     "static List = [A] => A; fn f[A](x: List[A]) -> Int { 0 }",
   ])
-    assert.equal(check(source).status, "unknown", source);
+    accepts(source);
   accepts("type F[b: Bool]; fn f[b: Bool](x: m.obj(b), y: F[b]) -> Int { 0 }");
 });
 
@@ -522,7 +565,7 @@ test("a carrier projection cannot recover the structure, even with an explicit c
     "Id[m, m.unit, m.unit]",
   ]) {
     const signature = `fn choose[m: Monoid](x: ${type}) -> ${type} { x }`;
-    const diagnostic = rejects(monoid + signature, "E_IMPLICIT_UNINFERABLE");
+    const diagnostic = warns(monoid + signature);
     assert.match(diagnostic.message, /infer m /);
   }
   for (const signature of [
@@ -535,7 +578,7 @@ test("a carrier projection cannot recover the structure, even with an explicit c
     "effect E { fn read[m: Monoid]() -> m; }",
     "axiom fn read[m: Monoid]() -> m;",
   ])
-    rejects(monoid + signature, "E_IMPLICIT_UNINFERABLE");
+    warns(monoid + signature);
   accepts(monoid + "fn combine(m: Monoid, x: m, y: m) -> m { m(x,y) }");
 });
 
@@ -549,24 +592,25 @@ test("value indices and equality endpoints retain the whole interpreted value", 
   accepts(prefix + "fn same[m: Monoid](p: m ~~ m) -> Monoid { m }");
   accepts(prefix + "fn pass[m: Monoid, t: Element[m]](p: t ~= t) -> m { t.value }");
   accepts(prefix + "fn get[m: Type](x: m) -> m { x }");
-  rejects(
-    prefix + "fn f[m: Monoid](g: [m: Type] -> m -> m) -> m { m.unit }",
-    "E_IMPLICIT_UNINFERABLE",
-  );
+  warns(prefix + "fn f[m: Monoid](g: [m: Type] -> m -> m) -> m { m.unit }");
 });
 
 test("a fixed interpretation drops its receiver and a formal can still expose a type", () => {
-  rejects("type T { as type: Type = Int; } fn f[t: T](x: t) -> t { x }", "E_IMPLICIT_UNINFERABLE");
+  warns("type T { as type: Type = Int; } fn f[t: T](x: t) -> t { x }");
   const prefix = "type On[A: Type] { as type = A; } ";
-  const diagnostic = rejects(
-    prefix + "fn f[A: Type, m: On[A]](x: m) -> m { x }",
-    "E_IMPLICIT_UNINFERABLE",
-  );
+  const diagnostic = warns(prefix + "fn f[A: Type, m: On[A]](x: m) -> m { x }");
   assert.match(diagnostic.message, /infer m /);
   accepts(prefix + "fn f[A: Type](m: On[A], x: m) -> m { x }");
   const opaque = "type T { property carrier: Type = compute(); as type = carrier; }";
-  for (const type of ["m", "m.carrier"])
-    assert.equal(check(opaque + `fn f[m: T](x: ${type}) -> Int { 0 }`).status, "unknown");
+  for (const type of ["m", "m.carrier"]) accepts(opaque + `fn f[m: T](x: ${type}) -> Int { 0 }`);
+});
+
+test("a transparent function interpretation can discard its receiver", () => {
+  const prefix = "type Ops { pub field op: Type -> Type; as fn: Type -> Type = ";
+  const use = " } fn get[m: Ops](xs: m(Int)) -> Int { 0 }";
+  warns(prefix + "X => List[X];" + use);
+  accepts(prefix + "X => op(X);" + use);
+  accepts(prefix + "X => List[X]; } type E[m: Ops]; fn get[m: Ops](xs: m(E[m])) -> Int { 0 }");
 });
 
 test("local, forward and applied nominal indices use the exact declared value type", () => {
@@ -580,17 +624,21 @@ test("local, forward and applied nominal indices use the exact declared value ty
   const on = "type On[A: Type] { as type = A; } type E[m: On[Int]]; ";
   accepts(on + "fn f[m: On[Int]](x: E[m]) -> m { 0 }");
   rejects(on + "fn f[m: On[Str]](x: E[m]) -> m { 0 }", "E_HEADER_BOUND");
-  rejects("fn f[m: Monoid](x: m) -> m { x }" + monoid, "E_IMPLICIT_UNINFERABLE");
-  rejects("type T { as type = Int -> Int; } fn f[m: T](x: m) -> m { x }", "E_IMPLICIT_UNINFERABLE");
-  assert.equal(check("fn f[m: External](x: m) -> m { x }").status, "unknown");
+  warns("fn f[m: Monoid](x: m) -> m { x }" + monoid);
+  warns("type T { as type = Int -> Int; } fn f[m: T](x: m) -> m { x }");
+  accepts("fn f[m: External](x: m) -> m { x }");
 });
 
 test("a nominal type slot demands the carrier, even when nested", () => {
   const box = "type Box[T: Type]; ";
   const source = monoid + box + "fn f[m: Monoid](x: Box[m]) -> Int { 0 }";
   const result = check(source);
-  assert.equal(result.status, "rejected");
-  assert.equal(result.diagnostics[0].code, "E_IMPLICIT_UNINFERABLE");
+  // Checking the universe bound on Box[m] separately needs elaboration.
+  assert.equal(result.status, "unknown");
+  assert.deepEqual(
+    result.diagnostics.map((d) => d.code),
+    ["E_HEADER_UNKNOWN", "W_IMPLICIT_UNINFERABLE"],
+  );
   accepts(monoid + box + "type E[m: Monoid]; fn f[m: Monoid](x: Box[E[m]]) -> Int { 0 }");
 });
 

@@ -335,20 +335,34 @@ static Callback: Type@<1> = () -[SendType]-> Unit;
 | 作用集合 | `[E: Effects@<e>]` | `-[E]->` | 静态调用上界 |
 | 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
-`[]` 绑定隐式参数，`()` 绑定显式参数。两组都能传类型和值。隐式输入必须能从实参的类型、接收者或期望结果类型推断。以 `choose` 为例，两个整数及结果类型都不能告诉我们该选哪一个，所以 flag 必须显式传入。下面的 `empty` 则可以从期望结果推断元素类型。
+`[]` 绑定隐式参数，允许省略实参并请求推断。`()` 绑定显式参数，调用者须提供实参。两组都能传类型和值。
 
 ```spore
-fn choose(flag: Bool, x: Int, y: Int) -> Int {
+fn choose[flag: Bool](x: Int, y: Int) -> Int {
     if flag { x } else { y }
 }
 fn empty[A: Type]() -> List[A] { [] }
 
-static one = choose(true, 1, 2);
+static one = choose[true](1, 2);
 static xs: List[Int] = empty();
 static ys = empty[Int]();
 ```
 
-没有类型注解时，`static ys = empty();` 的这次调用缺少约束。按位置补传可以解决这种问题。对于从来没有推断来源的输入，补传不能使声明合法。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
+两个整数和结果类型都不能告诉我们该选哪一个。`choose` 的声明会在 `flag` 处收到警告，`choose[true](1, 2)` 合法，`choose(1, 2)` 会报错。如果希望每次调用都显式选择，可以把 `flag: Bool` 放到 `()` 中。`empty` 则能从期望的 `List[Int]` 推断元素类型。去掉期望类型后，`static ys = empty();` 仍须补传 `Int`。
+
+再看两个签名相同的类型族。
+
+```spore
+static F: [X: Type] -> Type = [X] => List[X];
+static K: [X: Type] -> Type = [X] => Int;
+fn keep(xs: List[Int]) -> List[Int] {
+    let ys: F[_] = xs;
+    ys
+}
+static one: K[Bool] = 1;
+```
+
+`F[_]` 展开后是 `List[_]`，从 `xs` 的类型可以读出 `X = Int`。`K[_]` 展开后只剩 `Int`，因此 `K` 的声明会收到警告，使用时写 `K[Bool]` 就能确定 X。只有 `[X: Type] -> Type` 这个签名时，检查器还不能判断 X 是否会保留，暂不警告。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
 类型宇宙 `Type@<u>` 和作用宇宙 `Effects@<e>` 共用层级，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 
@@ -409,7 +423,7 @@ static indexed_sum: Int = combine_elements(six, seven);
 
 `-> m` 是返回类型，后面的 `{ m(x, y) }` 是函数体。按 `as type` 展开，`x`、`y` 和返回值的类型都是 `m.carrier`。函数体最后一个表达式 `m(x, y)` 按 `as fn` 展开为 `m.op(x, y)`，它的值就是返回值。
 
-两次调用 `combine` 时，`x`、`y` 和结果的类型都是 `Int`。给定 6 和 7，加法得到 13，乘法得到 42。仅凭 `Int` 无法决定用哪份运算，所以 `m` 要显式传入。写成 `combine[m: Monoid](x: m, y: m) -> m` 会在声明处被拒绝，即使每次调用都写 `combine[Arithmetic.additive](6, 7)`。
+两次调用 `combine` 时，`x`、`y` 和结果的类型都是 `Int`。给定 6 和 7，加法得到 13，乘法得到 42。仅凭 `Int` 无法决定用哪份运算，所以 `m` 要显式传入。如果把签名改成 `combine[m: Monoid](x: m, y: m) -> m`，声明处会警告。此时 `combine[Arithmetic.additive](6, 7)` 合法，`combine(6, 7)` 会在调用处报错。
 
 `combine_elements` 则能从 `Element[Arithmetic.additive]` 的索引确定 `m`。这里 `indexed_sum` 为 13。两个实参的索引必须一致，不能[混用两份结构](conformance/cases/static/reject/inconsistent-structure-indices.sp)。自定义自然数的完整例子见 [Nat 上的加法和乘法](conformance/cases/dynamic/ok/named-monoids.sp)。
 
