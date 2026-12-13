@@ -40,8 +40,7 @@ export function familyHeads(items, outer, local) {
       if (value?.kind === "ident" && !mentions(child(item, "TypedParams"), value.text))
         heads.set(name, "constant");
     }
-    // A function name on the right of "=" is an alias, not a constant result.
-    const init = ungroup(child(tail, "Initializer")?.children[1]);
+    const init = ungroup(child(binding?.children[1], "Initializer")?.children[1]);
     if (init?.kind === "Lambda") {
       const body = ungroup(init.children.at(-1));
       if (body.kind === "ident" && !mentions(init.children[0], body.text))

@@ -20,7 +20,7 @@
 | `static x: T = value;` | 容器侧绑定，类型可推断 |
 | `A -> B` | 普通数学函数保证纯且终止。可能发散须标注 `Diverge` |
 | `fn f(x: A) -> B { body }` | 块体绑定 x，末尾表达式给出调用结果 |
-| `fn f(x: A) -> B = g;` | 等价于 `static f: (x: A) -> B = g;`，g 提供完整函数值 |
+| `static f: (x: A) -> B = g;` | 直接绑定函数值 g |
 | `type T { pub fn f(x: T) -> R { body } }` | 在类型声明体内定义关联函数，通过 `T.f(x)` 调用 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
@@ -62,13 +62,13 @@ field、property 和 method 只能直接出现在类型或分支中。初值／�
 | `field f: A -> B;` | 普通函数字段，调用不额外注入 self |
 | `property x: T = e;` | 可直接引用实例成员的固定派生值，不能作为构造实参 |
 | `property map: [B] -> (A -> B) -> Option[B] = e;` | 函数值的隐式参数写在冒号右侧 |
-| `method map[B](f: A -> B) -> Option[B] = e;` | 隐式参数写在方法名后，`obj.map` 绑定接收者，`obj.map(f)` 执行 |
+| `method map[B](f: A -> B) -> Option[B] { body }` | 隐式参数写在方法名后，`obj.map` 绑定接收者，`obj.map(f)` 执行 |
 | `field p: P;` / `field p: () -> P;` | 证明值／零参证明函数要求 |
 | `method p() -> P { proof }` | 类型封闭后检查的证明方法，不参与对象相等 |
 
 只有方法在签名和定义体中为当前实例绑定 `self`。裸名先查局部绑定，再查实例成员和外层作用域。类型侧值写成 `Mapper.op`，不能遮蔽当前类型名。见[实例作用域](semantics.md#s-receiver-scope)。
 
-field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。完成名字解析后，`method f() -> T = e;` 展开为 `property f: () -> T = e;`。写成 `method f() -> T { b }` 时，函数值为 `() => { b }`。[声明语法](syntax.md#g-scope-declarations)和[成员选择](semantics.md#s-member-lookup)
+field 可以承载数据、函数、类型和证明，不规定物理存储。默认初值不能访问或捕获正在构造的 self 及其成员。property 必须有类型和定义体，取值须纯且可证终止。完成名字解析后，`method f() -> T { b }` 展开为 `property f: () -> T = () => { b };`。[声明语法](syntax.md#g-scope-declarations)和[成员选择](semantics.md#s-member-lookup)
 
 只有继承来的独立 field 可改写默认值或[特化](semantics.md#s-member-specialization)。例如父类型的 `field read: () -> Int;` 可由子类型的 `method read() -> Int { self.stored }` 满足。特化后不再要求构造者提供 read，后代也不能再用任何实例声明改写它。允许独立选择的行为保留为函数 field。
 

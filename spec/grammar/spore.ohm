@@ -273,11 +273,9 @@ Spore {
   // 11. Callable bindings, independent fields and derived members.
   FnDecl = fnKw NameBinder TypedParams FnTail
   FnTail = ResultAnnotation<Expr> ";" --declaration
-         | ResultAnnotation<Expr>? Decreases? Initializer ";" --expression
          | ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
   MethodDecl = methodKw NameBinder TypedParams MethodTail
-  MethodTail = ResultAnnotation<Expr>? Decreases? Initializer ";" --expression
-             | ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
+  MethodTail = ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
   ResultAnnotation<result> = (arrow | EffectArrow) result
   InstanceField = fieldKw ValueBinder colon Expr Initializer? ";"
   PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
