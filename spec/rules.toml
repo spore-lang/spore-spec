@@ -529,6 +529,11 @@ layer = "dynamic"
 status = "documented"
 
 [[rule]]
+id = "S-erased-parameter"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-erasure"
 layer = "static"
 status = "documented"

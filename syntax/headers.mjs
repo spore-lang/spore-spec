@@ -1,7 +1,7 @@
 import { defaultMatch } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
-import { ungroup } from "./source-tree.mjs";
+import { parameterQuantity, ungroup } from "./source-tree.mjs";
 
 // Local declaration checks on the source tree. Keep binder identity and byte ranges,
 // including when two scopes use the same spelling.
@@ -271,6 +271,12 @@ function collect(root, reject) {
       for (const param of children(child(binder ?? node, "GenericParams"), "GenericParam")) {
         const name = child(param, "ident").text;
         const annotation = child(param, "ParamConstraint_membership")?.children[1];
+        if (
+          parameterQuantity(param) === 0 &&
+          (node.kind === "EffectDecl" ||
+            (annotation && !env.has("Effects") && nameOf(annotation) === "Effects"))
+        )
+          reject(param, "E_ERASED_PARAMETER", "only callable term inputs can be marked erased");
         // Keep B distinct from an outer declaration in Box[B]. A value
         // parameter needs elaboration before it can stand for a type.
         if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
@@ -609,6 +615,10 @@ function callable(expr) {
   return { params: domain.kind === "ArrowParams" ? argumentsOf(domain) : [domain], result };
 }
 
+function erasures(group) {
+  return group.map(parameterQuantity).join("");
+}
+
 function memberSignature(member) {
   // Method parameters precede the signature. A property binds the same
   // parameters in the leading implicit arrows of its value type.
@@ -622,7 +632,7 @@ function memberSignature(member) {
   }
   const env = new Map(member.env);
   for (const param of groups.flat()) env.delete(child(param, "ident").text);
-  const implicit = groups.map((group) => group.length);
+  const implicit = groups.map(erasures);
   const fn = callable(type);
   if (!fn) {
     const value = resolve(type, env);
@@ -637,7 +647,12 @@ function memberSignature(member) {
     env.delete(child(binder ?? param, "ident")?.text);
     return input;
   });
-  return { implicit, inputs, output: fn.result && resolve(fn.result, env) };
+  return {
+    implicit,
+    inputs,
+    erased: erasures(fn.params),
+    output: fn.result && resolve(fn.result, env),
+  };
 }
 
 function incompatibleMember(actual, expected) {
@@ -647,13 +662,13 @@ function incompatibleMember(actual, expected) {
   if (!a || !b) return false;
   if (
     a.implicit.length !== b.implicit.length ||
-    a.implicit.some((arity, i) => arity !== b.implicit[i])
+    a.implicit.some((group, i) => group !== b.implicit[i])
   ) {
     return true;
   }
   if (a.value && b.value) return !subtype(a.value, b.value);
   if (a.value || b.value) return !(a.value ?? b.value).parameter;
-  if (a.inputs.length !== b.inputs.length) return true;
+  if (a.erased !== b.erased) return true;
   if (a.output && b.output && !subtype(a.output, b.output)) return true;
   return b.inputs.some((input, i) => input && a.inputs[i] && !subtype(input, a.inputs[i]));
 }
@@ -700,6 +715,10 @@ function checkRelation({ owner, dest, op, clause }, report) {
 // An assertion can check an existing type or a named structure. It never
 // turns a type into a value of a record just because member names line up.
 function checkAssertion({ declaration, env }, report) {
+  for (const param of children(child(declaration, "GenericParams"), "GenericParam")) {
+    if (parameterQuantity(param) === 0)
+      return report(param, "E_ERASED_PARAMETER", "a judgment has no runtime inputs");
+  }
   const clause = child(declaration, "MembershipHead");
   const [subject, , target] = clause.children;
   const unknown = () =>

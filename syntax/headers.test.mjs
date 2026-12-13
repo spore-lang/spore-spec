@@ -579,3 +579,27 @@ test("a nominal type slot demands the carrier, even when nested", () => {
   assert.equal(result.diagnostics[0].code, "E_IMPLICIT_UNINFERABLE");
   accepts(monoid + box + "type E[m: Monoid]; fn f[m: Monoid](x: Box[E[m]]) -> Int { 0 }");
 });
+
+test("erased only marks term inputs of callable signatures", () => {
+  rejects("effect Test[erased A: Type] { fn get() -> A; }", "E_ERASED_PARAMETER");
+  rejects("[erased T: Type] t: T;", "E_ERASED_PARAMETER");
+  rejects("fn f[erased E: Effects](g: () -[E]-> Int) -[E]-> Int { g() }", "E_ERASED_PARAMETER");
+  accepts("effect Test { fn notify(erased x: Int) -> Unit; }");
+  accepts("fn f[erased A: Type](x: A) -> A { x }");
+});
+
+test("member signatures compare erasure per slot, including the implicit group", () => {
+  const field = "type Consumer { pub field read: [erased A: Type] -> A -> A; } ";
+  const impl = (param) =>
+    field +
+    "type Reader where Reader <: Consumer { pub method read[" +
+    param +
+    "](x: A) -> A { x } }";
+  accepts(impl("erased A: Type"));
+  rejects(impl("A: Type"), "E_RELATION_INCOMPLETE");
+  rejects(
+    "type C { pub field f: (erased x: Int, y: Int) -> Int; } " +
+      "type D where D <: C { pub method f(x: Int, erased y: Int) -> Int { x } }",
+    "E_RELATION_INCOMPLETE",
+  );
+});

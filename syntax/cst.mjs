@@ -105,6 +105,7 @@ const KEEP = new Set([
   "PolymorphicParam",
   "Parameters",
   "DeclaredParam",
+  "Erased",
   "TypedParams",
   "Tuple",
   "ListLiteral",

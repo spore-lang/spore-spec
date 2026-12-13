@@ -42,6 +42,7 @@ const SOURCE_NODES = new Set([
   "GenericParam",
   "TypedParams",
   "DeclaredParam",
+  "Erased",
   "ArrowParams",
   "Lambda",
   "LambdaParam",
@@ -66,6 +67,11 @@ const SOURCE_NODES = new Set([
   "Condition_match",
   "Condition_default",
 ]);
+
+// Only a marker on this binder counts, never one inside a callback type.
+export function parameterQuantity(param) {
+  return param.children?.some((part) => part.kind === "Erased") ? 0 : "ω";
+}
 
 export function fail(node, code, message) {
   throw Object.assign(new Error(message), { code, start: node.start, end: node.end });

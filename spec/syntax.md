@@ -171,6 +171,8 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
+在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。`erased` 是上下文关键字，`(erased: Int)` 仍声明名为 erased 的普通参数。调用处照常提供实参，不写标记。字段本身和名义类型参数不接受该前缀。共用参数组语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
+
 隐式参数、普通参数、箭头参数和 lambda 参数都可带约束。`x: A` 是项参数，`B <: A` 是有上界的类型参数，`B :> A` 是有下界的类型参数。普通函数参数必须有约束，隐式参数和 lambda 参数可省略约束。
 
 `fn f[B <: A](C :> B, _: (B <: A), x: B) -> B { x }` 中，`B`、`C` 是新绑定，匿名参数则提供已有关系命题的证据。参数约束不登记全局实现关系。

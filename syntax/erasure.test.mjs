@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { erase } from "./erasure.mjs";
+import { readFileSync } from "node:fs";
+import { createParser } from "./cst.mjs";
+import { erase, parameterContract } from "./erasure.mjs";
 
 const runtimeOf = (program, options) => erase(program, options).runtime;
 
@@ -377,4 +379,207 @@ test("malformed Core cannot hide behind unreachable functions", () => {
     fn("bad", ["x"], [literal("x", 1)], "x"),
   ])
     assert.throws(() => runtimeOf([index, fnDecl], { entries: ["index"] }), /Core/);
+});
+
+const parser = createParser(
+  readFileSync(new URL("../spec/grammar/spore.ohm", import.meta.url), "utf8"),
+);
+
+function groups(source, kind) {
+  const parsed = parser.match(source);
+  assert.ok(parsed.accepted, parsed.diagnostic?.message);
+  const result = [];
+  function collect(node) {
+    if (node.kind === kind) result.push(parameterContract(node));
+    for (const child of node.children ?? []) collect(child);
+  }
+  collect(parsed.sourceTree());
+  return result;
+}
+
+test("the marker belongs to a parameter, including implicit, callback and lambda positions", () => {
+  assert.deepEqual(
+    groups("fn f(erased: Int, erasedX: Int, erased _: Int) { erased }", "TypedParams"),
+    [["ω", "ω", 0]],
+  );
+  assert.deepEqual(groups("fn pick[erased A: Type, B: Type](v: A) { v }", "GenericParams"), [
+    [0, "ω"],
+  ]);
+  assert.deepEqual(groups("static keep = (x: Int, erased n: Int) => x;", "LambdaBind_params"), [
+    ["ω", 0],
+  ]);
+  assert.deepEqual(groups("static F = (Int, erased n: Int) -> Int;", "ArrowParams"), [["ω", 0]]);
+  assert.deepEqual(groups("static F = [erased A: Type] -> A -> Int;", "GenericParams"), [[0]]);
+  assert.deepEqual(groups("static F = [A: Type] -> (erased h: A) -> Int;", "ArrowParams"), [[0]]);
+  assert.throws(() => parameterContract({ kind: "ValueBinder" }), /parameter group/);
+});
+
+test("the declared callback contract erases an axiom through a separately callable interface", () => {
+  const source = readFileSync(
+    new URL("../spec/conformance/cases/dynamic/ok/erased-callback-axiom.sp", import.meta.url),
+    "utf8",
+  );
+  const [contract] = groups(source, "TypedParams");
+  const [callback] = groups(source, "ArrowParams");
+  assert.deepEqual(contract, ["ω", 0]);
+  assert.deepEqual(callback, contract);
+  const known = { ...fn("known", ["x", "h"], [], "x"), contract, exported: true };
+  const via = {
+    ...fn(
+      "via",
+      ["f"],
+      [
+        literal("n", 42),
+        { op: "axiom", bind: "h" },
+        { op: "apply", bind: "r", args: ["f", "n", "h"] },
+      ],
+      "r",
+    ),
+    callbacks: { f: callback },
+    exported: true,
+  };
+  const main = fn(
+    "main",
+    [],
+    [{ op: "closure", bind: "f", target: "known" }, call("out", "via", "f")],
+    "out",
+  );
+  const options = { entries: ["main"] };
+  const lowered = runtimeOf([known, via, main], options);
+  assert.deepEqual(lookup(lowered, "known").params, ["x"]);
+  assert.deepEqual(lookup(lowered, "via").body.steps.at(-1).args, ["f", "n"]);
+  assert.equal(execute(lowered, "main", []), 42);
+  assert.equal(
+    execute(lowered, "via", [
+      (...args) => {
+        assert.deepEqual(args, [42]);
+        return args[0];
+      },
+    ]),
+    42,
+  );
+  const ordinary = { ...known, contract: undefined };
+  const open = { ...via, callbacks: {} };
+  assert.throws(() => erase([ordinary, via, main], options), /incompatible Core callback/);
+  assert.throws(() => erase([known, open, main], options), /incompatible Core callback/);
+  assert.throws(() => erase([ordinary, open, main], options), /runtime dependency on axiom/);
+});
+
+test("erased inputs cannot be observed even by an unreachable definition", () => {
+  const hidden = { ...fn("hidden", ["h"], [], "h"), contract: [0] };
+  const capture = { ...fn("capture", [], [], "x"), captures: ["x"] };
+  const ordinary = fn("ordinary", ["x"], [literal("n", 0)], "n");
+  const options = { entries: [], closedFields: ["Box.x"] };
+  assert.throws(() => erase([hidden], options), /runtime use of erased parameter: h/);
+  for (const step of [
+    { op: "branch", bind: "r", args: ["h"], arms: [{ steps: [], result: "n" }] },
+    { op: "closure", bind: "r", args: ["h"], target: "capture" },
+    { op: "record", bind: "r", args: ["h"], fields: ["Box.x"] },
+    { op: "perform", bind: "r", args: ["h"], operation: "put" },
+    { op: "apply", bind: "r", args: ["f", "h"] },
+    call("r", "ordinary", "h"),
+  ]) {
+    const bad = { ...fn("bad", ["f", "h"], [literal("n", 0), step], "n"), contract: ["ω", 0] };
+    assert.throws(
+      () => erase([bad, capture, ordinary], { ...options, facts: new Map([[step, pure]]) }),
+      /runtime use of erased parameter: h/,
+    );
+  }
+});
+
+test("only declared erased slots can receive a forwarded erased operand", () => {
+  const drop = { ...fn("drop", ["h"], [literal("n", 42)], "n"), contract: [0] };
+  const forward = { ...fn("forward", ["h"], [call("r", "drop", "h")], "r"), contract: [0] };
+  const main = fn("main", [], [{ op: "axiom", bind: "proof" }, call("r", "forward", "proof")], "r");
+  const out = runtimeOf([drop, forward, main], { entries: ["main"] });
+  assert.equal(execute(out, "main", []), 42);
+  assert.deepEqual(lookup(out, "main").body.steps, [call("r", "forward")]);
+  const via = {
+    ...fn("via", ["f", "h"], [{ op: "apply", bind: "r", args: ["f", "h"] }], "r"),
+    contract: ["ω", 0],
+    callbacks: { f: [0] },
+  };
+  const lowered = runtimeOf([via], { entries: ["via"] });
+  assert.deepEqual(lowered[0].params, ["f"]);
+  assert.deepEqual(lowered[0].body.steps[0].args, ["f"]);
+});
+
+test("erased callback inputs still execute once in order, including aborts", () => {
+  const ask = read("n", "get");
+  const via = {
+    ...fn("via", ["f"], [ask, { op: "apply", bind: "r", args: ["f", "n"] }], "r"),
+    callbacks: { f: [0] },
+  };
+  const { runtime, steps } = erase([via], { entries: ["via"] });
+  assert.deepEqual(steps.get(ask), { execute: true, quantity: 0 });
+  const log = [];
+  const cb = (...args) => {
+    assert.deepEqual(args, []);
+    log.push("call");
+    return 42;
+  };
+  assert.equal(
+    execute(runtime, "via", [cb], (op) => {
+      log.push(op);
+      return 7;
+    }),
+    42,
+  );
+  assert.deepEqual(log, ["get", "call"]);
+  assert.throws(
+    () =>
+      execute(runtime, "via", [cb], () => {
+        throw new Error("abort");
+      }),
+    /abort/,
+  );
+  assert.deepEqual(log, ["get", "call"]);
+});
+
+test("external request contracts drop only the declared payload", () => {
+  const send = { op: "perform", operation: "notify", bind: "r", args: ["h"] };
+  const relay = { ...fn("relay", ["h"], [send], "r"), contract: [0] };
+  const [out] = runtimeOf([relay], {
+    entries: ["relay"],
+    facts: new Map([[send, { contract: [0] }]]),
+  });
+  assert.deepEqual(out.params, []);
+  assert.deepEqual(out.body.steps, [{ ...send, args: [] }]);
+  assert.equal(
+    execute([out], "relay", [], () => 42),
+    42,
+  );
+});
+
+test("ill-formed contracts fail before optimization", () => {
+  const base = fn("test", ["f"], [literal("n", 0)], "n");
+  for (const contract of [null, [], [0, 0], [1], ["0"], "ω", Array(1)])
+    assert.throws(
+      () => erase([{ ...base, contract }], { entries: [] }),
+      /invalid Core parameter contract/,
+    );
+  const bad = {
+    ...fn("bad", ["f"], [{ op: "apply", args: ["f"], bind: "r" }], "r"),
+    callbacks: { f: [0] },
+  };
+  assert.throws(() => erase([bad], { entries: [] }), /invalid Core parameter contract/);
+});
+
+test("projected callback contracts preserve strict producers without passing their values", () => {
+  const get = { op: "get", field: "Reader.read", bind: "f", args: ["obj"] };
+  const step = { op: "primitive", bind: "n", args: ["x"], operation: "compute" };
+  const invoke = { op: "apply", bind: "r", args: ["f", "n"] };
+  const main = fn("main", ["obj", "x"], [get, step, invoke], "r");
+  for (const fact of [undefined, { ...pure, noFailure: false }, { ...pure, total: false }, pure]) {
+    const facts = new Map([
+      [get, { callback: [0] }],
+      [step, fact],
+    ]);
+    const [out] = runtimeOf([main], { entries: ["main"], facts });
+    assert.deepEqual(out.body.steps.at(-1).args, ["f"]);
+    assert.deepEqual(out.params, fact === pure ? ["obj"] : ["obj", "x"]);
+    if (fact !== pure) assert.deepEqual(out.body.steps[1], { ...step, bind: null });
+  }
+  const [ordinary] = runtimeOf([main], { entries: ["main"] });
+  assert.deepEqual(ordinary.body.steps.at(-1).args, ["f", "n"]);
 });
