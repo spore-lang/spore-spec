@@ -451,9 +451,23 @@ test("where keeps each subject and judgment separate from the shorthand and body
     "Box[T]: Named",
     "Box[T] <: View[T]",
   ]);
-  assert.notDeepEqual(shape("type A <: B;"), shape("type A :> B;"));
-  assert.notDeepEqual(shape("type A where A <: B;"), shape("type A where A :> B;"));
   assert.notDeepEqual(shape("type A[T] where T: B;"), shape("type A[T] where A[T]: B;"));
+});
+
+test("the reverse relation is reserved in every position", () => {
+  for (const source of [
+    "type A :> B;",
+    "type A where A :> B;",
+    "type T { cases { case C :> B; } }",
+    "type T[A :> B];",
+    "fn f(A :> B) { A }",
+    "static f = (A :> B) => A;",
+    "static T = (A :> B) -> A;",
+    "static relation = B :> A;",
+    'infixl:40 ":>" => custom;',
+  ])
+    assert.equal(recognize(source).accepted, false, source);
+  assert.ok(recognize("static extended = x :>> y <:> z;").accepted);
 });
 
 test("where is contextual and every entry requires one complete judgment", () => {
@@ -466,7 +480,7 @@ test("where is contextual and every entry requires one complete judgment", () =>
     "type F[T, U] where T: Type, U: Type, F[T, U]: Named, F[T, U] <: C[T];",
     "type@<u> F[T] where F@<u>[T]: (A <: B);",
     "type A: B when p where A <: C;",
-    "type Family { cases { case C[n: Nat] where C[n] <: Family, C[n] :> Other; } }",
+    "type Family { cases { case C[n: Nat] where C[n] <: Family, C[n] <: Other; } }",
   ])
     assert.ok(recognize(source).accepted, source);
   for (const source of [
@@ -989,7 +1003,6 @@ test("type and case replace the inductive modifier without reserving its old spe
     "static inductive = 1; static law = 2; static inductiveness = 3;",
     'static text = inductive"text";',
     "type Child <: Parent;",
-    "type Parent :> Child;",
   ]) {
     assert.ok(recognize(source).accepted, source);
   }
@@ -1051,9 +1064,9 @@ test("cases preserve explicit emptiness and nested case declarations", () => {
   }
 });
 
-test("branch headers preserve membership, relation direction and family indices", () => {
+test("branch headers preserve membership, parent declarations and family indices", () => {
   const source =
-    "type Vec[A: Type, n: Nat] { cases { case Nil <: Vec[A, Zero {}]; case Reused :> Existing; case Classified: Kind.Left; } } static next = 1;";
+    "type Vec[A: Type, n: Nat] { cases { case Nil <: Vec[A, Zero {}]; case Reused <: Existing; case Classified: Kind.Left; } } static next = 1;";
   const tree = shape(source);
   const branches = nodes(tree).find((node) => node.n === "CasesBlock");
   assert.equal(nodes(branches).filter((node) => node.n === "CaseDecl").length, 3);
@@ -1061,7 +1074,7 @@ test("branch headers preserve membership, relation direction and family indices"
   assert.equal(nodes(tree).filter((node) => node.n === "StaticDecl").length, 1);
   assert.notDeepEqual(
     shape("type T { cases { case C <: Base; } }"),
-    shape("type T { cases { case C :> Base; } }"),
+    shape("type T { cases { case C: Base; } }"),
   );
   for (const declaration of [
     "let C = Base;",
@@ -1220,7 +1233,7 @@ test("local fixities shadow outer declarations", () => {
 });
 
 test("fixed relations and duplicate registrations cannot be redefined", () => {
-  for (const op of ["~=", "~~", "<:", ":>"]) {
+  for (const op of ["~=", "~~", "<:"]) {
     const source = `infixl:90 "${op}" => custom;`;
     assert.ok(recognize(source).accepted);
     assert.throws(() => shape(source), /reserved operator/);
@@ -1238,7 +1251,7 @@ test("same-precedence conflicts require parentheses even through weak prefixes",
     "a ~~ b ~~ c",
     "a ~= b ~~ c",
     "a ~~ b ~= c",
-    "a <: b :> c",
+    "a <: b <: c",
     "a ~= - b ~= c",
   ]) {
     const source = `prefix:10 "-" => negate; static x = ${expr};`;

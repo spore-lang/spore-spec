@@ -4,13 +4,6 @@ type Narrow <: Parent {
         case B <: Parent.B { field extra: Int; }
     }
 }
-type Wider :> Parent {
-    cases {
-        case A :> Parent.A;
-        case B :> Parent.B;
-        case Extra;
-    }
-}
 type Items {
     cases {
         case A: Type { pub static kind: Kind.Left = Kind.Left {}; }

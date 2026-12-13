@@ -153,8 +153,6 @@ function symbol(name) {
   return {
     name,
     parents: new Set(),
-    views: new Set(),
-    lowers: new Set(),
     members: new Map(),
     values: new Map(),
     nested: new Map(),
@@ -450,9 +448,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
   return type;
 }
 
-// Only forward subtype edges contribute storage. A reverse relation must
-// already be satisfied by the child's layout before it can be used as a view.
-function ancestors(type, layoutOnly = false) {
+function ancestors(type) {
   const seen = new Set();
   const active = new Set();
   function visit(current) {
@@ -461,7 +457,6 @@ function ancestors(type, layoutOnly = false) {
     seen.add(current);
     active.add(decl);
     for (const parent of current.parents) visit(substitute(current, parent));
-    if (!layoutOnly) for (const parent of current.views) visit(substitute(current, parent));
     active.delete(decl);
   }
   visit(type);
@@ -472,7 +467,7 @@ function ancestors(type, layoutOnly = false) {
 // It is still available when building a parent view, but no longer an input.
 function instanceMembers(type) {
   const result = new Map();
-  for (const ancestor of ancestors(type, true)) {
+  for (const ancestor of ancestors(type)) {
     for (const [name, member] of ancestor.members) {
       if (!result.has(name) || (member.fixed && !result.get(name).fixed)) {
         result.set(name, { ...member, env: ancestor.env });
@@ -484,7 +479,6 @@ function instanceMembers(type) {
 
 function checkFixedMembers(owner, report) {
   const inherited = new Set();
-  // Reverse views add no inputs, but preserve fixed definitions on their paths too.
   for (const ancestor of ancestors(owner)) {
     if (ancestor === owner) continue;
     for (const [name, member] of ancestor.members) {
@@ -529,12 +523,11 @@ function subtype(actual, target) {
     else active.delete(owner);
   }
   for (const type of ancestors(actual)) follow(type);
-  return supers.has(target) || [...target.lowers].some((lower) => supers.has(lower));
+  return supers.has(target);
 }
 
 function satisfies(actual, op, target) {
   if (op === "<:") return subtype(actual, target);
-  if (op === ":>") return subtype(target, actual);
   return !!actual.valueType && subtype(actual.valueType, target);
 }
 
@@ -574,15 +567,11 @@ function checkFieldLevels(owner, report) {
   }
 }
 
-function canLinkView(owner, dest) {
-  return !dest.parameter && !dest.substitution && !owner.formals.length;
-}
-
 function link(types, report) {
   const obligations = [];
   for (const owner of types) {
     if (owner.container) {
-      obligations.push({ owner, dest: owner.container, op: "<:", clause: owner.node });
+      obligations.push({ owner, dest: owner.container, clause: owner.node });
     }
     for (const judgment of owner.judgments) {
       const { subject, op, target, clause } = judgment;
@@ -615,10 +604,8 @@ function link(types, report) {
       }
       if (parameter) owner.bounds.push({ ...judgment, dest });
       if (op === ":") continue;
-      if (op === "<:") source.parents.add(dest);
-      else if (parameter) source.lowers.add(dest);
-      else if (canLinkView(owner, dest)) dest.views.add(owner);
-      if (!parameter) obligations.push({ owner, dest, op, clause });
+      source.parents.add(dest);
+      if (!parameter) obligations.push({ owner, dest, clause });
     }
   }
   for (const owner of types)
@@ -736,9 +723,8 @@ function incompatibleMember(actual, expected) {
   return b.inputs.some((input, i) => input && a.inputs[i] && !subtype(input, a.inputs[i]));
 }
 
-function checkRelation({ owner, dest, op, clause }, report) {
-  const [derived, base] = op === "<:" ? [owner, dest] : [dest, owner];
-  if (dest.parameter || (op === ":>" && !canLinkView(owner, dest))) {
+function checkRelation({ owner: derived, dest: base, clause }, report) {
+  if (base.parameter) {
     report(
       clause,
       "E_HEADER_UNKNOWN",
@@ -861,8 +847,7 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     } else {
       const target = substitute(instance, dest);
       if (!satisfies(actual, op, target)) {
-        const evidence = op === ":>" ? target : actual;
-        if ([...ancestors(evidence)].some((type) => (type.origin ?? type).incomplete)) {
+        if ([...ancestors(actual)].some((type) => (type.origin ?? type).incomplete)) {
           // An unresolved declaration has already emitted a diagnostic. Missing
           // evidence on that path does not establish a contradictory bound.
           continue;
@@ -893,7 +878,7 @@ function checkRecord(owner, report) {
   owner.record = rules;
   if (!rules.projection) return;
   const field = fields.get(rules.projection);
-  const defining = [...ancestors(owner, true)].find(
+  const defining = [...ancestors(owner)].find(
     (ancestor) => ancestor.members.get(rules.projection)?.declaration === field.declaration,
   );
   const references = (defining.origin ?? defining).references;

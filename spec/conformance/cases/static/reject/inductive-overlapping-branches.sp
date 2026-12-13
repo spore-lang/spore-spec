@@ -1,2 +1,2 @@
-type Existing;
-type Wrong { cases { case A :> Existing; case B :> Existing; } }
+type Root { cases { case A; case B; } }
+type Wrong where Wrong <: Root.A, Wrong <: Root.B;

@@ -148,7 +148,7 @@ const KEEP = new Set([
 ]);
 const PUNCT = /^[()[\]{},:;]+$/;
 const SCOPES = new Set(["Module", "ScopeBody", "BlockExpr"]);
-const FIXED = new Set(["~=", "~~", "<:", ":>"]);
+const FIXED = new Set(["~=", "~~", "<:"]);
 const PRELUDE = new Map([
   ["prefix:-", { precedence: 70n, fixity: "prefix" }],
   ...["*", "/", "%"].map((op) => [`infix:${op}`, { precedence: 70n, fixity: "infixl" }]),
@@ -157,14 +157,14 @@ const PRELUDE = new Map([
     `infix:${op}`,
     { precedence: 50n, fixity: "infixl" },
   ]),
-  ...["<:", ":>"].map((op) => [`infix:${op}`, { precedence: 40n, fixity: "infix" }]),
+  ["infix:<:", { precedence: 40n, fixity: "infix" }],
   ...["~=", "~~"].map((op) => [`infix:${op}`, { precedence: 30n, fixity: "infix" }]),
 ]);
 
 function keepName(name) {
   return (
     KEEP.has(name) ||
-    /_(call|generic|levels|dim|boundary|member|record|fields|named|rest|subtyping|membership|relation|upperBound|lowerBound)$/.test(
+    /_(call|generic|levels|dim|boundary|member|record|fields|named|rest|subtyping|membership|relation|upperBound)$/.test(
       name,
     )
   );

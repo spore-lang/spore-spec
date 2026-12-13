@@ -132,7 +132,7 @@ static example = """"
 
 `type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
-`type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: Type@<u>` 约束宇宙，`type A <: C` 表示子类型，`type A :> D` 表示超类型。多条判断写作 `type A where A: Type, A <: C, A :> D { ... }`。分支也可以写 `case K where K: Type, K <: Base;`。详见 [G-relations](#g-relations)。
+`type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: Type@<u>` 约束宇宙，`type A <: C` 表示子类型。多条判断写作 `type A where A: Type, A <: C, A <: D { ... }`。分支也可以写 `case K where K: Type, K <: Base;`。详见 [G-relations](#g-relations)。
 
 每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。普通类型没有 cases 时是记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
 
@@ -176,15 +176,15 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。`erased` 是上下文关键字，`(erased: Int)` 仍声明名为 erased 的普通参数。调用处照常提供实参，不写标记。字段本身和名义类型参数不接受该前缀。共用参数组语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
 
-隐式参数、普通参数、箭头参数和 lambda 参数都可带约束。`x: A` 是项参数，`B <: A` 是有上界的类型参数，`B :> A` 是有下界的类型参数。普通函数参数必须有约束，隐式参数和 lambda 参数可省略约束。
+隐式参数、普通参数、箭头参数和 lambda 参数都可带约束。`x: A` 是项参数，`B <: A` 是有上界的类型参数。普通函数参数必须有约束，隐式参数和 lambda 参数可省略约束。
 
-`fn f[B <: A](C :> B, _: (B <: A), x: B) -> B { x }` 中，`B`、`C` 是新绑定，匿名参数则提供已有关系命题的证据。参数约束不登记全局实现关系。
+`fn f[B <: A](C <: B, _: (B <: A), x: B) -> B { x }` 中，`B`、`C` 是新绑定，匿名参数则提供已有关系命题的证据。参数约束不登记全局实现关系。
 
 参数也可以拥有自己的隐式参数组，例如 `f[X]: (x: X) -> X`，写全约束为 `f[X: Type]: (x: X) -> X`。X 绑定在 f 自己的 telescope 与类型中，同级参数及外层函数体看不到 X。调用 `f[Int](n)` 按位置补传 X，调用 `f(n)` 则由 [S-generic-inference](semantics.md#s-generic-inference) 检查能否推断。
 
 ## G-relations
 
-`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:`／`<:`／`:>` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
+`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:` 或 `<:` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
 
 主语是名字引用，可带层级实参与一组隐式实参。`where` 引用已有绑定，主语的归属和作用域见 [S-where](semantics.md#s-where)。下例中 `T` 是参数，`Box[T]` 是当前定义的类型项。
 
@@ -200,9 +200,9 @@ where
 }
 ```
 
-简写和列表条目的目标都使用 `HeaderTargetExpr`。顶层的 `<:` 和 `:>` 只能引入一次判断，关系命题作为目标时需加括号，如 `type F[p] where p: (B <: C);`。文法能识别 `type A: B;`，当 B 是普通结构类型时，[宇宙约束](semantics.md#s-type-item-membership)会静态拒绝。文法拒绝 `type A: B <: C;`、`type A: B, C;` 和 `type A where A: B, <: C;`。结果块 `{ A <: B }` 中仍可直接写关系表达式。原始 CST 保留每条判断的主语和书写方向。
+简写和列表条目的目标都使用 `HeaderTargetExpr`。顶层的 `<:` 只能引入一次判断，关系命题作为目标时需加括号，如 `type F[p] where p: (B <: C);`。文法能识别 `type A: B;`，当 B 是普通结构类型时，[宇宙约束](semantics.md#s-type-item-membership)会静态拒绝。文法拒绝 `type A: B <: C;`、`type A: B, C;` 和 `type A where A: B, <: C;`。结果块 `{ A <: B }` 中仍可直接写关系表达式。原始 CST 保留每条判断的主语和目标。
 
-`impl` 是普通名字。`impl A <: B;` 不再是声明。`<:`／`:>` 在参数约束和关系命题中保持原义。定义头关系受 [S-relation-completeness](semantics.md#s-relation-completeness)、[S-path-coherence](semantics.md#s-path-coherence) 与 [S-variance](semantics.md#s-variance) 约束。
+`impl` 是普通名字。`impl A <: B;` 不再是声明。`<:` 在参数约束和关系命题中只要求已有关系。`:>` 是保留符号，文法在所有位置拒绝它，包括运算符登记。定义头关系受 [S-relation-completeness](semantics.md#s-relation-completeness)、[S-path-coherence](semantics.md#s-path-coherence) 与 [S-variance](semantics.md#s-variance) 约束。
 
 ```spore
 type Display {
@@ -297,7 +297,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 登记形式为 `prefix/infix/infixl/infixr: 自然数 "符号" => expression;`。同一作用域内以“拼写、角色”为键，重复登记冲突；内层作用域继承外层登记并可局部遮蔽，不能泄漏到兄弟或外层作用域。登记对整个当前作用域生效，不由操作数类型反向决定优先级。
 
-结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 默认指向 `builtin.Id`，显式 `import cubical;` 后在当前模块指向 `cubical.Id`，见[模块作用域](semantics.md#s-container-scope)。`~~` 指向 `cubical.Path`。两者与 `<:`／`:>` 均不可重定义。`==` 和前缀 `-` 都可在局部作用域重定义。
+结构比较器保留以下 prelude 表；其他符号必须显式登记，不能静默套用加法优先级。`~=` 默认指向 `builtin.Id`，显式 `import cubical;` 后在当前模块指向 `cubical.Id`，见[模块作用域](semantics.md#s-container-scope)。`~~` 指向 `cubical.Path`。两者与 `<:` 均不可重定义。`==` 和前缀 `-` 都可在局部作用域重定义。
 
 | 运算符 | 优先级 | 结合性 |
 | --- | ---: | --- |
@@ -305,7 +305,7 @@ static value = -a ** b; # 即 -(a ** b)
 | `* / %` | 70 | 左结合 |
 | `+ -` | 60 | 左结合 |
 | `== != < > <= >=` | 50 | 左结合 |
-| `<: :>` | 40 | 非结合，固定 |
+| `<:` | 40 | 非结合，固定 |
 | `~=`、`~~` | 30 | 非结合，固定 |
 
 同级非结合链与左右结合冲突需要显式括号；弱前缀不能绕过这个要求。优先级只作用于单个运算符链，不跨越括号、箭头或结构尾随边界。未知符号、登记冲突和结合冲突可以通过 Ohm 识别，但结构消解须失败。
