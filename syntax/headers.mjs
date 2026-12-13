@@ -253,7 +253,11 @@ function collect(root, reject) {
               part.kind.startsWith("ParamConstraint"),
             );
             if (constraint) owner.paramScopes.set(constraint, new Map(owner.env));
-            owner.env.set(name, { ...symbol(name), parameter: true });
+            const effectSet =
+              constraint?.kind === "ParamConstraint_membership" &&
+              !owner.env.has("Effects") &&
+              nameOf(constraint.children[1]) === "Effects";
+            owner.env.set(name, { ...symbol(name), parameter: true, effectSet });
           }
           const nested = shadow(heads, owner.formals);
           for (const part of item.children) visit(part, owner.env, owner, nested);
@@ -396,7 +400,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
   const path = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind);
   const [head, ...trailers] = path ? node.children : [node];
   let type = env.get(nameOf(head));
-  if (type?.effect || type?.fn) return;
+  if (type?.effect || type?.effectSet || type?.fn) return;
   if (type?.value) {
     if (allowValue && !path) return declaredValue(type.value, type.scope);
     return;
@@ -550,6 +554,7 @@ function link(types, report) {
       const parameter = subject !== owner.name;
       const source = parameter ? owner.env.get(subject) : owner;
       const scope = owner.paramScopes.get(clause) ?? owner.env;
+      if (source.effectSet && owner.paramScopes.has(clause)) continue;
       if (op === ":" && isUniverse(target, scope)) {
         checkUniverse(owner, source, judgment, report);
         if (parameter) owner.bounds.push({ ...judgment, universe: true });
@@ -747,6 +752,10 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
   if (args.length !== owner.formals.length) {
     report(node, "E_HEADER_ARITY", `expected ${owner.formals.length} arguments for ${owner.name}`);
     return;
+  }
+  for (const [i, formal] of owner.formals.entries()) {
+    if (owner.env.get(formal)?.effectSet && actuals[i])
+      report(args[i], "E_EFFECT_SORT", "an ordinary type or term cannot instantiate an effect set");
   }
   if (!owner.bounds.length) return;
   for (const { subject, op, dest, universe } of owner.bounds) {

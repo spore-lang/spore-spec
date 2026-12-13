@@ -143,3 +143,37 @@ test("static set arguments remain available to interface instances and requests"
   assert.equal(check(prefix + "{ perform Outer[E].get() }").status, "ok");
   assert.equal(check(ask + "static bad = Ask[Int];").diagnostics[0].code, "E_EFFECT_SORT");
 });
+
+test("generalized formation levels accept explicit instantiation after named levels", () => {
+  const inferred = "effect Read[A: Type] { fn get() -> A; } ";
+  const read = "fn f() -[Read@<0>[Int]]-> Int { perform Read@<0>[Int].get() }";
+  assert.equal(check(inferred + read).status, "ok");
+  assert.equal(
+    check(inferred + read.replaceAll("@<0>", "@<1>")).diagnostics[0].code,
+    "E_EFFECT_LEVEL",
+  );
+  const mixed = "effect@<u> Mix[A: Type@<u>, B: Type] { fn get(x: A) -> B; } ";
+  assert.equal(
+    check(mixed + "static K: Type@<1> = () -[Mix@<0,1>[Int, Type@<0>]]-> Unit;").status,
+    "ok",
+  );
+  const generic = "fn via[E: Effects](f: () -[E]-> Unit) -[E]-> Unit { f() } ";
+  const caller = "fn high() -[Send]-> Unit { perform Send.send(Int) } ";
+  const use = "fn bad() -[Send]-> Unit { via@<0>(high) }";
+  assert.equal(check(send + generic + caller + use).diagnostics[0].code, "E_EFFECT_LEVEL");
+  assert.equal(check(send + generic + caller + use.replace("@<0>", "@<1>")).status, "ok");
+  assert.equal(
+    check("effect Echo { fn echo[A: Type](x: A) -> A; }").diagnostics[0].code,
+    "E_EFFECT_UNBOUNDED",
+  );
+});
+
+test("a record can store a callback indexed by a set but cannot store the set", () => {
+  const box = "type Box[E: Effects] { field run: () -[E]-> Unit; } ";
+  assert.equal(check(send + box + "static X = Box[Send];").status, "ok");
+  assert.equal(check(box + "static X = Box[Int];").diagnostics[0].code, "E_EFFECT_SORT");
+  assert.equal(
+    check("type Bad[E: Effects] { field row: E; }").diagnostics[0].code,
+    "E_EFFECT_SORT",
+  );
+});

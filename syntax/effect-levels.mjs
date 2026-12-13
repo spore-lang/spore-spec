@@ -62,15 +62,31 @@ function typeLevel(expr, env, assignment, active) {
   return join(sizes);
 }
 
+// A bare Type or Effects on a formation parameter can contribute a freshly
+// generalized level after the named ones. Preserve declaration order.
+function omittedLevels(binder) {
+  return parts(first(binder, "GenericParams"), "GenericParam")
+    .map((param) => ungroup(annotation(param)))
+    .filter((type) => type?.kind === "ident" && ["Type", "Effects"].includes(type.text));
+}
+
 // Each reference gets a fresh substitution. Only a bare level parameter can
 // be solved by a single equality. Never invert joins or symbolic offsets.
 function levelInstance(binder, ref, assignment) {
   const values = actuals(ref);
   const subst = new Map();
-  levels(binder).forEach((p, i) => subst.set(p.text, level(values[i], assignment)));
+  const explicit = levels(binder);
+  const omitted = omittedLevels(binder);
+  explicit.forEach((p, i) => subst.set(p.text, level(values[i], assignment)));
   function accepts(type, size) {
     if (size === undefined) return true;
     const variable = actuals(type)[0];
+    if (!variable && values.length === explicit.length + omitted.length) {
+      const index = omitted.indexOf(type);
+      if (index < 0) return true;
+      const inferred = level(values[explicit.length + index], assignment);
+      return inferred === undefined || inferred === size;
+    }
     const expected = level(variable, subst);
     if (expected !== undefined) return size === expected;
     if (!values.length && variable?.kind === "ident" && subst.has(variable.text))
@@ -137,8 +153,10 @@ function effectLevel(ref, env, assignment, active) {
 }
 
 function checkArity(node, binder, report) {
-  const supplied = actuals(node);
-  if (supplied.length && supplied.length !== levels(binder).length)
+  const supplied = actuals(node).length;
+  const required = levels(binder).length;
+  // Other constraints may already have solved some of the omitted levels.
+  if (supplied && (supplied < required || supplied > required + omittedLevels(binder).length))
     report(first(node, "LevelArgs"), "E_EFFECT_LEVEL", "wrong number of level arguments");
 }
 
@@ -172,16 +190,22 @@ export function checkEffectHeader(node, env, report) {
       if (op) checkArity({ children: items.slice(dot + 1) }, first(op, "NameBinder"), report);
     }
   }
-  if (node.kind === "EffectOperation" && !env.has("Type")) {
-    const own = new Set(levels(first(node, "NameBinder")).map((p) => p.text));
-    if (!own.size) return;
+  if (node.kind === "EffectOperation") {
+    const binder = first(node, "NameBinder");
+    const own = new Set(levels(binder).map((p) => p.text));
     const mentions = (p) => (p.kind === "ident" ? own.has(p.text) : p.children?.some(mentions));
-    for (const type of [
-      ...parts(first(first(node, "NameBinder"), "GenericParams"), "GenericParam").map(annotation),
+    const inputs = [
+      ...parts(first(binder, "GenericParams"), "GenericParam").map(annotation),
       ...parts(first(node, "TypedParams"), "DeclaredParam").map(annotation),
-      node.children.at(-2),
-    ]) {
-      if (name(type) === "Type" && actuals(ungroup(type)).some(mentions))
+    ];
+    const types = [...inputs, node.children.at(-2)];
+    // A compound type may constrain a missing level through application.
+    const simple = types.every((t) => ["ident", "NameReference"].includes(ungroup(t)?.kind));
+    for (const type of types) {
+      const id = name(type);
+      if (!["Type", "Effects"].includes(id) || env.has(id)) continue;
+      const supplied = actuals(ungroup(type));
+      if (supplied.some(mentions) || (simple && !supplied.length && inputs.includes(type)))
         report(type, "E_EFFECT_UNBOUNDED", "move this unbounded level to the effect interface");
     }
   }
@@ -217,7 +241,10 @@ function asReference(expr) {
 }
 
 function isSet(binding) {
-  return name(binding?.value?.type) === "Effects" && !binding.scope.has("Effects");
+  return (
+    binding?.effectSet ||
+    (name(binding?.value?.type) === "Effects" && !binding.scope.has("Effects"))
+  );
 }
 
 function checkPosition(expr, parent, env, report) {
