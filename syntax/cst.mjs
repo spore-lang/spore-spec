@@ -460,11 +460,52 @@ export function parserRevision() {
   return hash.digest("hex");
 }
 
+// On an arrow failure only, recover the former list-domain parse to locate
+// the bad binder. Keep the normal grammar authoritative for every success.
+function bracketRecovery(grammar) {
+  const recovery = ohm.grammar(
+    `Recovery <: Base {
+      FunctionType_domainExpr<chain> += ListLiteral (arrow | EffectArrow) Expression<chain>
+    }`,
+    { Base: grammar },
+  );
+  const wrap = recovery.createSemantics();
+  return (input, startRule, offset) => {
+    const result = recovery.match(input, startRule);
+    if (result.failed()) return;
+    const pending = [wrap(result)];
+    while (pending.length) {
+      const node = pending.pop();
+      if (node.ctorName === "FunctionType_domainExpr") {
+        const [domain, arrow] = node.children;
+        if (domain.ctorName === "ListLiteral" && arrow.source.startIdx === offset) {
+          const params = grammar.match(domain.sourceString, "GenericParams");
+          if (params.succeeded()) return;
+          const position = params.getRightmostFailurePosition();
+          const point = domain.source.subInterval(position, 0);
+          const start = Buffer.byteLength(input.slice(0, point.startIdx), "utf8");
+          const end =
+            start + Buffer.byteLength(String.fromCodePoint(input.codePointAt(point.startIdx)));
+          return {
+            start,
+            end,
+            message:
+              point.getLineAndColumnMessage() +
+              "Expected a nonempty implicit parameter list before the arrow",
+          };
+        }
+      }
+      pending.push(...node.children);
+    }
+  };
+}
+
 // A single compiled grammar serves any number of independent source documents.
 export function createParser(grammarSource, grammarName = "Spore") {
   const grammar = ohm.grammars(grammarSource)[grammarName];
   if (!grammar) throw new Error(`grammar ${grammarName} not found`);
   const semantics = buildSemantics(grammar);
+  let recover;
   return {
     engine: `ohm-js@${ohm.version}`,
     grammarSha256: createHash("sha256").update(grammarSource).digest("hex"),
@@ -473,10 +514,16 @@ export function createParser(grammarSource, grammarName = "Spore") {
       if (diagnostic) return { accepted: false, diagnostic };
       const result = grammar.match(input, startRule);
       if (result.failed()) {
-        const end = Buffer.byteLength(
-          source.slice(0, result.getRightmostFailurePosition()),
-          "utf8",
-        );
+        const offset = result.getRightmostFailurePosition();
+        if (
+          grammar.rules.FunctionType_domainExpr &&
+          (input.startsWith("->", offset) || input.startsWith("-[", offset))
+        ) {
+          recover ??= bracketRecovery(grammar);
+          const problem = recover(input, startRule, offset);
+          if (problem) return { accepted: false, diagnostic: problem };
+        }
+        const end = Buffer.byteLength(source.slice(0, offset), "utf8");
         return { accepted: false, diagnostic: { message: result.message, start: end, end } };
       }
       const root = semantics(result);
