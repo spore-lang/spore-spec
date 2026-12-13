@@ -28,7 +28,7 @@ fn@<u, v> transport_at_constant[A: Type@<u>, a: A](F: A -> Type@<v>, x: F(a)) ->
 ) { cubical.path_transport_refl[A, a](F, x) }
 
 fn@<u, v> induction_at_constant[A: Type@<u>, a: A](
-    C: (x: A, q: a ~~ x) -> Type@<v>, d: C(a, cubical.Path.refl(a))
+    C[x: A]: (q: a ~~ x) -> Type@<v>, d: C(cubical.Path.refl(a))
 ) -> (cubical.Path.inductor[A, a, a](C, d, cubical.Path.refl(a)) ~~ d) {
     cubical.Path.inductor_refl[A, a](C, d)
 }

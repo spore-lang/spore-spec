@@ -12,14 +12,14 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a] { @_ => a }
 
     @doc("""
-    Performs dependent induction on a path and returns `motive(b, path)`.
+    Performs dependent induction on a path and returns `motive(path)`.
     See `Path.inductor_refl` for computation at reflexivity.
     """)
     @doc.example("identity-path-bridges")
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
-        motive: (x: A, witness: Path[A, a, x]) -> Type@<v>,
-        base: motive(a, Path.refl(a)), path: Path[A, a, b]
-    ) -> motive(b, path);
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>,
+        base: motive(Path.refl(a)), path: Path[A, a, b]
+    ) -> motive(path);
 
     @doc("""
     Witnesses `Path.inductor(motive, base, Path.refl(a)) ~~ base` for any motive.
@@ -32,19 +32,19 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     @doc.example("path-isset")
     @doc.example("path-induction-refl-not-defeq")
     pub primitive fn@<u, v> inductor_refl[A: Type@<u>, a: A](
-        motive: (x: A, witness: Path[A, a, x]) -> Type@<v>, base: motive(a, Path.refl(a))
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>, base: motive(Path.refl(a))
     ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
 }
 
 ## Requires a path between any two paths with the same endpoints in A.
 pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
+    [A] => [a: A, b: A] -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
 
 ## Uses evidence of `UniquePath[A]` to construct a path from p to q.
 pub fn@<u> path_squash[A: Type@<u>, a: A, b: A](
     unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
 ) -> Path[Path[A, a, b], p, q] {
-    unique(a, b)(p, q)
+    unique(p, q)
 }
 
 ## Reverses a path to go from b to a.
@@ -95,9 +95,9 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     """)
     @doc.example("identity-path-bridges")
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
-        motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
-        base: motive(a, Id.refl(a)), proof: Id[A, a, b]
-    ) -> motive(b, proof);
+        motive[x: A]: (witness: Id[A, a, x]) -> Type@<v>,
+        base: motive(Id.refl(a)), proof: Id[A, a, b]
+    ) -> motive(proof);
 }
 
 @doc("""
@@ -113,7 +113,7 @@ Transport along `Id.refl(a)` returns the original value by definition.
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
-    Id.inductor[A, a, b]((x, _) => F(x), value, p)
+    Id.inductor[A, a, b]([x] => _ => F(x), value, p)
 }
 
 ## Swaps the endpoints of a cubical identity proof.
@@ -141,13 +141,13 @@ pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
 
 ## Requires any two cubical identity proofs with the same endpoints to be identical.
 pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Subsingleton[Id[A, a, b]];
+    [A] => [a: A, b: A] -> (p: Id[A, a, b], q: Id[A, a, b]) -> Id[Id[A, a, b], p, q];
 
 ## Given `UniqueId[A]`, proves that two cubical identity proofs with the same endpoints are identical.
 pub fn@<u> squash[A: Type@<u>, a: A, b: A](
     unique: UniqueId[A], p: Id[A, a, b], q: Id[A, a, b]
 ) -> Id[Id[A, a, b], p, q] {
-    unique(a, b)(p, q)
+    unique(p, q)
 }
 
 ## Converts a `cubical.Id` proof into a cubical path with the same endpoints.

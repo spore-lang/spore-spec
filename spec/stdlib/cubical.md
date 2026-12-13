@@ -6,7 +6,7 @@
 
 `Path` 在 `cubical.sp` 中声明为原语类型族。`a ~~ b` 固定形成 `cubical.Path[A, a, b]`，展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`Path.refl[A: Type](a: A)` 用普通函数体给出常值路径 `@_ => a`，`path_congr_arg` 把函数作用在路径的每个点上，`function_path_from_pointwise` 将逐点路径提升为函数路径。`path_symm` 和 `path_compose` 由 `path_transport` 定义。给定 `UniquePath[A]`，`path_squash(unique, p, q)` 构造 `p ~~ q`。[立方路径](../semantics.md#s-path)
 
-`path_transport`、`path_transport_refl`、`Path.inductor` 与 `Path.inductor_refl` 是 `coe`、`hcom` 和宇宙 `fhcom` 的原语契约。在一般动机 C 和基例 d 上，`Path.inductor_refl(C, d)` 给出路径 `Path.inductor(C, d, Path.refl(a)) ~~ d`。当左端按定义归约到 d 时，`Path.refl(d)` 也能见证这两个端点相等。`path_transport_refl` 给出反身运输的对应路径。[完整立方计算](../open-questions.md#完整立方计算)
+`path_transport`、`path_transport_refl`、`Path.inductor` 与 `Path.inductor_refl` 是 `coe`、`hcom` 和宇宙 `fhcom` 的原语契约。动机 `C[x: A]: (q: Path[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。在一般动机 C 和基例 d 上，`Path.inductor_refl(C, d)` 给出路径 `Path.inductor(C, d, Path.refl(a)) ~~ d`。当左端按定义归约到 d 时，`Path.refl(d)` 也能见证这两个端点相等。`path_transport_refl` 给出反身运输的对应路径。[完整立方计算](../open-questions.md#完整立方计算)
 
 ## 独立立方 Id 与向 builtin 的迁移
 

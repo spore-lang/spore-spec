@@ -29,7 +29,7 @@ text = "零元组的类型，唯一的值写作 `()`。"
 [[entry]]
 kind = "fn"
 name = "builtin.Unit.inductor"
-based_on = "v1:sha256:0d34a30dd90d0185094ffcacb79d04433a090da846a07d99b846e1521654bee6"
+based_on = "v1:sha256:d26a3a83a543b56920dfcfcb4f8bcd4bb11bebdee5ce44b61fff6fda952ae329"
 text = "对单元值作依赖归纳，返回为 `()` 给定的基例。"
 
 [[entry]]
@@ -41,7 +41,7 @@ text = "没有构造子的类型。对其证据作空匹配可以得到任意目
 [[entry]]
 kind = "fn"
 name = "builtin.Empty.inductor"
-based_on = "v1:sha256:314700f6861cc64a314cb0775db22ee3f847abcdea645b30a8cf8a6f5318aab0"
+based_on = "v1:sha256:2da0c77d168f9a1f8b191045f357ce6f10de4db63b2e0a0916835b48e5e12142"
 text = "从 `x: Empty` 消去到 `C(x)`，无需提供任何构造分支。"
 
 [[entry]]
@@ -95,7 +95,7 @@ text = "取出右分支携带的 B 值。"
 [[entry]]
 kind = "fn"
 name = "builtin.Either.inductor"
-based_on = "v1:sha256:b4773694db8085fcbca856ca73cab57b75e7e2988d52432ef2eb1fbf30fddb76"
+based_on = "v1:sha256:6a831c2ee655ee2e959131c0d38e2f4d7c818859137b9b217668d11898d73c87"
 text = "根据和类型的分支调用 `at_left` 或 `at_right`，将该分支携带的值传给它。"
 
 [[entry]]
@@ -119,7 +119,7 @@ text = "构造真的布尔值，布尔条件在这一分支成功。"
 [[entry]]
 kind = "fn"
 name = "builtin.Bool.inductor"
-based_on = "v1:sha256:257f7ba21051acbf766df8a20f1e228107ad55010f8499e5e0e90370ed000fca"
+based_on = "v1:sha256:9d33d1e5034acc01768b5bf8237a719d8aa00a1c6d149070b6a9adcc251736fa"
 text = "对 `false` 返回 `at_false`，对 `true` 返回 `at_true`。结果类型可依赖输入的布尔值。"
 
 [[entry]]
@@ -161,7 +161,7 @@ text = "该后继的前驱，归纳步骤的假设建立在这个数上。"
 [[entry]]
 kind = "fn"
 name = "builtin.Nat.inductor"
-based_on = "v1:sha256:d1f89bb9f45c4d745d77926dfada918d832c21d25cf6105ceb9422911c62e27c"
+based_on = "v1:sha256:6600b0cd1f6bbf1d9df39b32b969ba8b8ffdd19ccf7c4ceb556b5a1c2b67bce3"
 text = '''
 在零处返回 `zero`，在后继处把前驱及其归纳结果传给 `step`。
 
@@ -201,7 +201,7 @@ text = "去掉首元素后的尾部列表。"
 [[entry]]
 kind = "fn"
 name = "builtin.List.inductor"
-based_on = "v1:sha256:34a197723fa69c54028c281fe3c79982f6def3c2269229e8eab220ea7b231b05"
+based_on = "v1:sha256:941bbafc62cab6b7a66101f237162d4a971d82cf7cf82db2e6d508856aab33bf"
 text = '''
 对空表返回 `empty`，对非空表将首元素、原尾部和尾部的归纳结果传给 `item`。
 
@@ -237,7 +237,7 @@ text = "按索引取得该节点的一棵直接子树。"
 [[entry]]
 kind = "fn"
 name = "builtin.W.inductor"
-based_on = "v1:sha256:ac841571bf1bf1a6c0ae0e5811099a629b86354adcee6dddbb6586cdc1b82c38"
+based_on = "v1:sha256:3b2159a54d09d5f470ddf0194416c18072f5b0362b54c3abee9eeb49f6df65f4"
 text = "用 `step` 处理节点。除标签和子树函数外，步骤还能按索引取得对应子树的归纳结果。"
 
 [[entry]]
@@ -258,7 +258,7 @@ text = '''
 [[entry]]
 kind = "fn"
 name = "builtin.Id.inductor"
-based_on = "v1:sha256:ddef4fd60dec30cc718cfc7aed9f9527fe4ffb0df8441efbd5eb2871b6e65b26"
+based_on = "v1:sha256:6a7fdca881c6bd821c595f57ba227f64685b11ca96292f3537feba1cb01c0c51"
 text = '''
 沿同一证明进行依赖归纳。证明为 `Id.refl(a)` 时按定义归约为 `base`。
 
@@ -274,7 +274,7 @@ text = "以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明�
 [[entry]]
 kind = "fn"
 name = "builtin.transport"
-based_on = "v1:sha256:7de2d87dec571f21694a51397a311f90e73dc6f69ba9bbad6bdb0c5fc2bb2098"
+based_on = "v1:sha256:e76e55b1b2282b69b06b2add693c1a77ceaa231a22bcc11f0cc44ccd9611cd19"
 text = "沿同一证明把 `F(a)` 的值运到 `F(b)`。沿 `Id.refl(a)` 运输按定义得到原值。"
 
 [[entry]]

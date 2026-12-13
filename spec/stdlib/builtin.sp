@@ -225,9 +225,9 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     @doc.example("builtin-mltt-computation#from_id")
     @doc.example("id-fixed-endpoint-motive")
     pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
-        motive: (x: A, witness: Id[A, a, x]) -> Type@<v>,
-        base: motive(a, Id.refl(a)), proof: Id[A, a, b]
-    ) -> motive(b, proof);
+        motive[x: A]: (witness: Id[A, a, x]) -> Type@<v>,
+        base: motive(Id.refl(a)), proof: Id[A, a, b]
+    ) -> motive(proof);
 }
 
 @doc("""
@@ -245,7 +245,7 @@ Transport along `Id.refl(a)` returns the original value by definition.
 pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
 ) -> F(b) {
-    Id.inductor[A, a, b]((x, _) => F(x), value, p)
+    Id.inductor[A, a, b]([x] => _ => F(x), value, p)
 }
 
 ## Reverses an identity proof, deriving `b ~= a` from `a ~= b`.
@@ -271,13 +271,13 @@ pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
 
 ## Requires any two identity proofs with the same endpoints in A to be identical.
 pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> Subsingleton[a ~= b];
+    [A] => [a: A, b: A] -> (p: a ~= b, q: a ~= b) -> (p ~= q);
 
 ## Uses evidence of `UniqueId[A]` to prove that p and q with the same endpoints are identical.
 pub fn@<u> squash[A: Type@<u>, a: A, b: A](
     unique: UniqueId[A], p: a ~= b, q: a ~= b
 ) -> (p ~= q) {
-    unique(a, b)(p, q)
+    unique(p, q)
 }
 
 @doc("""

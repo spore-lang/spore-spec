@@ -1,5 +1,5 @@
 import { defaultMatch } from "./conditions.mjs";
-import { checkParameterSources, familyHeads, shadow } from "./inferability.mjs";
+import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { ungroup } from "./source-tree.mjs";
 
@@ -157,25 +157,29 @@ function symbol(name) {
   };
 }
 
-// Retain the declared type of a local primitive index without treating the
-// term itself as a type, e.g. b in Tagged[b] for b: Bool.
+// Keep the term distinct from its declared type. Resolve a nominal index
+// lazily, like a named static, so forward and applied types are available.
 function bindValue(env, param) {
-  const name = child(param, "ident")?.text;
+  const poly = child(param, "PolymorphicParam");
+  const name = child(poly ?? param, "ident")?.text;
+  if (!name) return;
   const annotation = child(param, "ParamConstraint_membership")?.children[1];
-  const type = annotation && env.get(nameOf(annotation));
-  if (type?.primitive) env.set(name, { ...symbol(name), valueType: type });
-  else env.delete(name);
+  if (annotation && !poly) {
+    const value = { name, type: annotation, instances: new WeakMap() };
+    env.set(name, { value, scope: new Map(env) });
+  } else env.delete(name);
+  return name;
 }
 
 function collect(root, reject) {
   const types = [];
   const uses = [];
   const assertions = [];
+  const signatures = [];
   function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
       const items = members(node);
-      heads = familyHeads(items, heads);
       const local = new Map();
       for (const item of items) {
         // An ordinary binding may hide the universe or another outer type.
@@ -227,6 +231,7 @@ function collect(root, reject) {
         scope.set(header.name, owner);
         types.push(owner);
       }
+      heads = familyHeads(items, heads, local);
       for (const item of items) {
         if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
           const owner = local.get(signature(item).name);
@@ -259,8 +264,8 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "WhereSubject") return;
-    heads = checkParameterSources(node, heads, reject);
-    const binder = child(node, "NameBinder");
+    heads = collectSignature(node, heads, signatures);
+    const binder = child(node, "NameBinder") ?? child(node, "PolymorphicParam");
     if (binder || node.kind === "FunctionType_implicitList" || node.kind === "Lambda") {
       env = new Map(env);
       for (const param of children(child(binder ?? node, "GenericParams"), "GenericParam")) {
@@ -272,8 +277,8 @@ function collect(root, reject) {
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
       for (const param of children(child(node, "TypedParams"), "DeclaredParam")) {
-        bindValue(env, param);
-        heads = shadow(heads, [child(param, "ident")?.text]);
+        const name = bindValue(env, param);
+        heads = shadow(heads, [name]);
       }
     }
     if (child(node, "StructuralTrailer_generic")) {
@@ -295,7 +300,7 @@ function collect(root, reject) {
     builtins.delete(child(binder, "ident")?.text);
   }
   visit(root, builtins);
-  return { types, uses, assertions };
+  return { types, uses, assertions, signatures };
 }
 
 function nameOf(expr) {
@@ -832,7 +837,7 @@ function checkInterpretations(owner, report) {
     } else if (decl && (!decl.formals?.length || decl.origin)) return "Universe";
   }
 
-  indexInterpretations(
+  const rules = indexInterpretations(
     owner.node,
     (target, expression) => {
       const inferred = infer(expression);
@@ -850,6 +855,7 @@ function checkInterpretations(owner, report) {
     },
     report,
   );
+  owner.typeInterpretation = child(rules.get("Universe"), "Initializer")?.children.at(-1);
 }
 
 function checkDefaultMatches(types, report) {
@@ -883,13 +889,14 @@ export function checkHeaders(root) {
   function report({ start, end }, code, message) {
     diagnostics.push({ start, end, code, message });
   }
-  const { types, uses, assertions } = collect(root, report);
+  const { types, uses, assertions, signatures } = collect(root, report);
   const obligations = link(types, report);
   for (const owner of types) {
     checkFixedMembers(owner, report);
     checkFieldLevels(owner, report);
     checkInterpretations(owner, report);
   }
+  for (const entry of signatures) checkParameterSources(entry, report);
   checkDefaultMatches(types, report);
   for (const obligation of obligations) checkRelation(obligation, report);
   for (const assertion of assertions) checkAssertion(assertion, report);
