@@ -469,31 +469,6 @@
                                                                               "c": [
                                                                                 {
                                                                                   "n": "ident",
-                                                                                  "t": "self"
-                                                                                }
-                                                                              ]
-                                                                            }
-                                                                          ]
-                                                                        }
-                                                                      ]
-                                                                    }
-                                                                  ]
-                                                                },
-                                                                {
-                                                                  "n": "StructuralTrailer",
-                                                                  "c": [
-                                                                    {
-                                                                      "n": "StructuralTrailer_member",
-                                                                      "c": [
-                                                                        ".",
-                                                                        {
-                                                                          "n": "MemberSelector",
-                                                                          "c": [
-                                                                            {
-                                                                              "n": "MemberSelector_named",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "ident",
                                                                                   "t": "code"
                                                                                 }
                                                                               ]
@@ -738,31 +713,6 @@
                                                                           "c": [
                                                                             {
                                                                               "n": "NameReference",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "ident",
-                                                                                  "t": "self"
-                                                                                }
-                                                                              ]
-                                                                            }
-                                                                          ]
-                                                                        }
-                                                                      ]
-                                                                    }
-                                                                  ]
-                                                                },
-                                                                {
-                                                                  "n": "StructuralTrailer",
-                                                                  "c": [
-                                                                    {
-                                                                      "n": "StructuralTrailer_member",
-                                                                      "c": [
-                                                                        ".",
-                                                                        {
-                                                                          "n": "MemberSelector",
-                                                                          "c": [
-                                                                            {
-                                                                              "n": "MemberSelector_named",
                                                                               "c": [
                                                                                 {
                                                                                   "n": "ident",

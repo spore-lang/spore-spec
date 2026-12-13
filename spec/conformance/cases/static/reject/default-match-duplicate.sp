@@ -1,5 +1,5 @@
 type Status {
     pub field code: Int;
-    match 0 = self.code;
-    match = self.code > 0;
+    match 0 = code;
+    match = code > 0;
 }

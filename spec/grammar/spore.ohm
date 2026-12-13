@@ -179,7 +179,7 @@ Spore {
 
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
-  TypeItem = DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
+  TypeItem = FromFieldDecl | DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
   BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt
   ExprStmt = Expr ";"
   VisibleDecl<decl> = Attribute* Visibility? decl
@@ -228,7 +228,11 @@ Spore {
                    | defineSign Expr --delegate
 
   // The position is explicit even when the result type is inferred.
-  AsDecl = asKw (typeKw | fnKw) ValueSignature? Initializer ";"
+  AsDecl = asKw (typeKw | fnKw | superKw) ValueSignature? Initializer ";"
+  // Both words remain usable as identifiers outside these declarations.
+  superKw = "super" keywordBoundary
+  fromKw = "from" keywordBoundary
+  FromFieldDecl = fromKw ident ";"
 
   // A standalone judgment checks an existing item without introducing members.
   MembershipDecl = LevelParams? GenericParams? MembershipHead ";"

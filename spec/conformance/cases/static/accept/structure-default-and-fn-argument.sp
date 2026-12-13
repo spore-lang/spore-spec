@@ -4,6 +4,6 @@ type Operations {
 }
 type Item {
     pub fn keep(x: Int) -> Int { x }
-    pub static operations: Operations = Operations { keep: keep };
+    pub static operations: Operations = Operations { keep: Item.keep };
 }
 static operations: Operations = Item.operations;

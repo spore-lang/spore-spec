@@ -47,6 +47,8 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
         if spec.layer == "static"
         and {
             "S-where",
+            "S-record-projection",
+            "S-receiver-scope",
             "S-type-item-membership",
             "S-implicit-parameter",
             "S-effect-universe",

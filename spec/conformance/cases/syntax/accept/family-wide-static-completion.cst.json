@@ -4281,6 +4281,31 @@
                                                                                                                                           "c": [
                                                                                                                                             {
                                                                                                                                               "n": "ident",
+                                                                                                                                              "t": "Box"
+                                                                                                                                            }
+                                                                                                                                          ]
+                                                                                                                                        }
+                                                                                                                                      ]
+                                                                                                                                    }
+                                                                                                                                  ]
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            },
+                                                                                                                            {
+                                                                                                                              "n": "StructuralTrailer",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "StructuralTrailer_member",
+                                                                                                                                  "c": [
+                                                                                                                                    ".",
+                                                                                                                                    {
+                                                                                                                                      "n": "MemberSelector",
+                                                                                                                                      "c": [
+                                                                                                                                        {
+                                                                                                                                          "n": "MemberSelector_named",
+                                                                                                                                          "c": [
+                                                                                                                                            {
+                                                                                                                                              "n": "ident",
                                                                                                                                               "t": "obj"
                                                                                                                                             }
                                                                                                                                           ]
@@ -4353,6 +4378,31 @@
                                                                                                                                           "c": [
                                                                                                                                             {
                                                                                                                                               "n": "ident",
+                                                                                                                                              "t": "Box"
+                                                                                                                                            }
+                                                                                                                                          ]
+                                                                                                                                        }
+                                                                                                                                      ]
+                                                                                                                                    }
+                                                                                                                                  ]
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            },
+                                                                                                                            {
+                                                                                                                              "n": "StructuralTrailer",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "StructuralTrailer_member",
+                                                                                                                                  "c": [
+                                                                                                                                    ".",
+                                                                                                                                    {
+                                                                                                                                      "n": "MemberSelector",
+                                                                                                                                      "c": [
+                                                                                                                                        {
+                                                                                                                                          "n": "MemberSelector_named",
+                                                                                                                                          "c": [
+                                                                                                                                            {
+                                                                                                                                              "n": "ident",
                                                                                                                                               "t": "map"
                                                                                                                                             }
                                                                                                                                           ]
@@ -4422,6 +4472,31 @@
                                                                                                                                           "c": [
                                                                                                                                             {
                                                                                                                                               "n": "ident",
+                                                                                                                                              "t": "Box"
+                                                                                                                                            }
+                                                                                                                                          ]
+                                                                                                                                        }
+                                                                                                                                      ]
+                                                                                                                                    }
+                                                                                                                                  ]
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            },
+                                                                                                                            {
+                                                                                                                              "n": "StructuralTrailer",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "StructuralTrailer_member",
+                                                                                                                                  "c": [
+                                                                                                                                    ".",
+                                                                                                                                    {
+                                                                                                                                      "n": "MemberSelector",
+                                                                                                                                      "c": [
+                                                                                                                                        {
+                                                                                                                                          "n": "MemberSelector_named",
+                                                                                                                                          "c": [
+                                                                                                                                            {
+                                                                                                                                              "n": "ident",
                                                                                                                                               "t": "identity"
                                                                                                                                             }
                                                                                                                                           ]
@@ -4488,6 +4563,31 @@
                                                                                                                                       "c": [
                                                                                                                                         {
                                                                                                                                           "n": "NameReference",
+                                                                                                                                          "c": [
+                                                                                                                                            {
+                                                                                                                                              "n": "ident",
+                                                                                                                                              "t": "Box"
+                                                                                                                                            }
+                                                                                                                                          ]
+                                                                                                                                        }
+                                                                                                                                      ]
+                                                                                                                                    }
+                                                                                                                                  ]
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            },
+                                                                                                                            {
+                                                                                                                              "n": "StructuralTrailer",
+                                                                                                                              "c": [
+                                                                                                                                {
+                                                                                                                                  "n": "StructuralTrailer_member",
+                                                                                                                                  "c": [
+                                                                                                                                    ".",
+                                                                                                                                    {
+                                                                                                                                      "n": "MemberSelector",
+                                                                                                                                      "c": [
+                                                                                                                                        {
+                                                                                                                                          "n": "MemberSelector_named",
                                                                                                                                           "c": [
                                                                                                                                             {
                                                                                                                                               "n": "ident",

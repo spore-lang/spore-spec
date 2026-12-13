@@ -1,6 +1,6 @@
 type Existing {
     pub field stored: Int;
-    pub property size: Int = self.stored;
+    pub property size: Int = stored;
     pub method read() -> Int { self.stored }
 }
 type Reader where Reader :> Existing {

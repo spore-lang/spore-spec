@@ -6,7 +6,7 @@ type Box[A: Type] {
 
 type View[A: Type] {
     pub field box: Box[A];
-    pub property map: [B] -> (A -> B) -> Box[B] = self.box.map;
+    pub property map: [B] -> (A -> B) -> Box[B] = box.map;
 }
 
 static sample = Box[Int] { value: 41 };

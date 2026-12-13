@@ -2,7 +2,7 @@ type HasSum { pub field sum: Int; }
 type Point <: HasSum {
     pub field x: Int;
     pub field y: Int;
-    pub property sum: Int = self.x + self.y;
+    pub property sum: Int = x + y;
 }
 
 fn is_answer(p: Point) -> Bool {

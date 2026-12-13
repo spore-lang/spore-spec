@@ -82,7 +82,7 @@ fn@<u> same[A: Type@<u>](x: A) -> builtin.Id@<u>[A, x, x] {
 type Point {
     pub field x: Int;
     pub field y: Int;
-    pub property sum: Int = self.x + self.y;
+    pub property sum: Int = x + y;
     pub method shift(dx: Int) -> Point { Point { x: self.x + dx, y: self.y } }
     pub fn origin() -> Point { Point { x: 0, y: 0 } }
 }
@@ -95,7 +95,7 @@ static origin: Point = Point.origin();
 ```
 
 - `field` 是实例应提供的成员；构造时用 `x: 20` 填值，可以有经过检查的默认值。
-- `property` 的定义在完整的 self 上计算。`p.sum` 得到 42，构造 Point 时不能另填 sum。
+- `property` 可用裸名读取实例成员，只有方法能用 `self` 引用当前实例。`p.sum` 得到 42，构造 Point 时不能另填 sum。
 - `method` 是定义函数值 property 的简写。`p.shift` 绑定了 p，`move(1)` 与 `p.shift(1)` 得到同一个点。若改用等号，写成 `method shift(dx: Int) -> Point = d => Point { x: self.x + d, y: self.y };`。两种写法都能用 self。
 - `fn origin` 属于类型项 Point，调用写 `Point.origin()`。`p.origin()` 不会自动改查 Point。
 - `Point` 是类型项，`Point { ... }` 是 Point 的实例。相同拼写中的花括号承担构造，不是函数调用。
@@ -108,13 +108,13 @@ type HasArea { pub field area: Int; }
 type Rectangle <: HasArea {
     pub field width: Int;
     pub field height: Int;
-    pub property area: Int = self.width * self.height;
+    pub property area: Int = width * height;
 }
 
 type Square <: Rectangle {
     pub field side: Int;
-    pub property width: Int = self.side;
-    pub property height: Int = self.side;
+    pub property width: Int = side;
+    pub property height: Int = side;
 }
 
 static square = Square { side: 3 };
@@ -156,12 +156,12 @@ cases 不增加一层名字，因此写 `Option[Int].Some`。构造时必须选�
 ```spore
 type UserType {
     pub field score: Int;
-    match = self.score > 0;
+    match = score > 0;
 }
 
 type Session {
     pub field user: UserType;
-    match = self.user;
+    match = user;
 }
 
 fn access(s: Session) -> Int {
@@ -169,7 +169,7 @@ fn access(s: Session) -> Int {
 }
 ```
 
-这里先取 `s.user`，再计算 `s.user.score > 0`。结果类型 Bool 在标准库声明了 `match Bool.True {};`，因此最后匹配 `Bool.True {}`。类型里写的计算必须纯且可证明终止。若要判断退出码是否为零，可在包含 `code: Int` 字段的类型中直接写 `match 0 = self.code;`，无需给整数规定默认含义。
+这里先取 `s.user`，再计算 `s.user.score > 0`。结果类型 Bool 在标准库声明了 `match Bool.True {};`，因此最后匹配 `Bool.True {}`。类型里写的计算必须纯且可证明终止。若要判断退出码是否为零，可在包含 `code: Int` 字段的类型中直接写 `match 0 = code;`，无需给整数规定默认含义。
 
 ## 4. 元组与函数参数组
 
@@ -319,8 +319,8 @@ type Monoid {
     pub field carrier: Type@<0>;
     pub field unit: carrier;
     pub field op: (carrier, carrier) -> carrier;
-    as type = self.carrier;
-    as fn = self.op;
+    as type = carrier;
+    as fn = op;
 }
 
 type Arithmetic {
@@ -382,7 +382,24 @@ static result: Int = twice(Increment {}, 40);
 
 `field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。`builtin.refl(a)` 给出反身 `Id`，`builtin.funext` 在第一阶段以公设提供函数外延性。第二阶段在 `import cubical;` 后可用 `@_ => a` 构造常值路径，用 `cubical.function_path_from_pointwise` 从逐点路径得到函数路径，并用 `cubical.funext` 无公设地证明函数 `Id`。
 
-精化类型把基础值和证据放在一起。`when` 与 `if` 共用模式和短路条件列表。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
+精化类型把基础值和证据放在一起。普通记录也能单独选择怎样使用这些字段。
+
+```spore
+type Octet {
+    pub field raw: Int;
+    pub field in_range: when (raw >= 0, raw < 256);
+    as super = raw;
+    from raw;
+}
+
+fn read(b: Octet) -> Int { b }
+fn classify(b: Octet) -> Bool { match b { 47 => true, _ => false } }
+static slash: Octet = 47;
+```
+
+`as super` 让 `read` 返回 `b.raw`，也让 `classify` 直接匹配整数。删掉 `from`，这两个函数仍然成立，构造 `slash` 则要写出 `Octet { raw: 47, in_range: () }`。单独保留 `from` 可以从整数构造，但取值和匹配要写出字段。其他独立字段先取默认值，其余每项留下一个待求解的 `_`。两份不同的同级证据都能填同一个洞时，须显式指定要存入的证据。见[构造与证据](semantics.md#s-refinement-intro)。
+
+标准库用同样的两条声明选取 `Refined` 的 `value` 字段。`when` 与 `if` 共用模式和短路条件列表。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
 ```spore
 fn byte_range(x: Int) -> Bool {

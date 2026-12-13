@@ -1,10 +1,10 @@
 type Category {
     pub field Obj: Type@<0>;
-    as type = self.Obj;
+    as type = Obj;
 }
 type Functor[C: Category, D: Category] {
     pub field obj: C -> D;
-    as fn = self.obj;
+    as fn = obj;
 }
 
 fn on_object[C: Category, D: Category](f: Functor[C, D], x: C) -> D {

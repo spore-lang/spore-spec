@@ -116,6 +116,7 @@ const KEEP = new Set([
   "LevelAtom_hole",
   "IfExpr",
   "AsDecl",
+  "FromFieldDecl",
   "NamedCondition",
   "GroupedConditions",
   "ConditionType",

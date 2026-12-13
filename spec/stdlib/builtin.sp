@@ -35,6 +35,9 @@ pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
     pub field value: A;
     ## Evidence for the stored value, of type `P(value)`.
     pub field valid: P(value);
+
+    as super = value;
+    from value;
 }
 
 ## Holds a value from one of two types. The branch determines the type of the payload.

@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createParser } from "./cst.mjs";
+import { recordRules } from "./records.mjs";
 import { lowerInterpretation } from "./interpretations.mjs";
 import {
   defaultMatch,
   lowerConditional,
   lowerConditionType,
   lowerPattern,
-  lowerRefinement,
-  lowerRefinementGap,
+  lowerRefinement as lowerWhen,
+  lowerRecordGap,
 } from "./conditions.mjs";
 
 const read = (file) => readFileSync(new URL("../spec/" + file, import.meta.url), "utf8");
@@ -39,6 +40,25 @@ const builtinType = (name) =>
   );
 const bool = builtinType("Bool");
 
+function refinedType(base, family = {}) {
+  const fields = new Map([
+    ["value", { isPublic: true, type: base }],
+    ["valid", { isPublic: true, type: family.body }],
+  ]);
+  return {
+    ...recordRules(builtinType("Refined"), fields),
+    args: [base, family],
+    base,
+    binder: family.binder,
+    predicate: family.body,
+  };
+}
+
+function lowerRefinement(expr, facts) {
+  facts.set(expr.children[1], { instantiate: refinedType });
+  return lowerWhen(expr, facts);
+}
+
 test("the Bool evidence family uses the default match on its argument", () => {
   const source = example("static/accept/condition-type-family");
   const family = parse(source)
@@ -54,6 +74,31 @@ test("the Bool evidence family uses the default match on its argument", () => {
   assert.equal(textOf(builtin, yes.pattern), "Bool.True {}");
   assert.deepEqual(yes.body, { kind: "Builtin", name: "Unit" });
   assert.deepEqual(no.body, { kind: "Builtin", name: "Empty" });
+});
+
+test("a projected record keeps only its own default match", () => {
+  for (const body of ["match = flag;", ""]) {
+    const source =
+      "type R { pub field flag: Bool; as super = flag; " +
+      body +
+      " } static y = if r { 1 } else { 0 };";
+    const tree = parse(source).sourceTree();
+    const declaration = find(tree, "TypeDecl");
+    const type = recordRules(declaration, new Map([["flag", { isPublic: true, type: bool }]]));
+    const node = find(tree, "IfExpr");
+    const [subject] = find(node, "Condition_default").children;
+    const facts = new Map([[subject, { type }]]);
+    if (body) {
+      const { expression } = defaultMatch(declaration);
+      facts.set(expression, { pure: true, total: true, type: bool });
+      const lowered = lowerConditional(node, facts);
+      assert.equal(lowered.subject.value, subject);
+      assert.equal(lowered.subject.body, expression);
+      assert.equal(lowered.arms[0].owner, bool);
+    } else {
+      assert.throws(() => lowerConditional(node, facts), { code: "E_MATCH_MISSING" });
+    }
+  }
 });
 
 test("conditions on both Boolean branches delegate to the preloaded Bool values", () => {
@@ -302,8 +347,8 @@ test("a residual case can be closed only by eliminating its own Empty witness", 
     "Pattern_record",
   );
   // After splitting on End the Item pattern fails, so P(End) reduces to Empty.
-  facts.set(end, { expected: nonEmpty, validType: no.body });
-  const arm = lowerRefinementGap(end, facts);
+  facts.set(end, { expected: nonEmpty, fieldTypes: new Map([["valid", no.body]]) });
+  const arm = lowerRecordGap(end, facts);
   assert.equal(arm.pattern.fields.value, end);
   assert.equal(arm.body.subject.binder, arm.pattern.fields.valid);
   assert.equal(arm.body.kind, "Match");
@@ -314,11 +359,11 @@ test("a residual case can be closed only by eliminating its own Empty witness", 
     { kind: "TypeDecl", name: "Empty" },
     undefined,
   ]) {
-    facts.set(item, { expected: nonEmpty, validType });
-    assert.throws(() => lowerRefinementGap(item, facts), { code: "E_MATCH_COVERAGE" });
+    facts.set(item, { expected: nonEmpty, fieldTypes: new Map([["valid", validType]]) });
+    assert.throws(() => lowerRecordGap(item, facts), { code: "E_MATCH_COVERAGE" });
   }
-  facts.set(end, { expected: nonEmpty.base, validType: no.body });
-  assert.throws(() => lowerRefinementGap(end, facts), { code: "E_MATCH_COVERAGE" });
+  facts.set(end, { expected: nonEmpty.base, fieldTypes: new Map([["valid", no.body]]) });
+  assert.throws(() => lowerRecordGap(end, facts), { code: "E_MATCH_COVERAGE" });
 });
 
 test("os.Byte uses the library Bool rule and lifts only the Item.value pattern", () => {
@@ -351,7 +396,7 @@ test("os.Byte uses the library Bool rule and lifts only the Item.value pattern",
 });
 
 test("when and if share projections but only type formation requires a total original subject", () => {
-  const source = `type Status { pub field code: Int; match 0 = self.code; }
+  const source = `type Status { pub field code: Int; match 0 = code; }
     static Ok = Status when self;
     fn check(s: Status) -> Int { if s { 1 } else { 0 } }`;
   const [status, alias, fn] = parse(source).sourceTree().children;
@@ -379,7 +424,7 @@ test("when and if share projections but only type formation requires a total ori
 test("explicit when bypasses defaults and requires purity and termination even with a pattern", () => {
   const expr = find(parse("static Slash = Byte when (47 = self);").sourceTree(), "Expr");
   const [pattern, , subject] = find(expr, "Condition_match").children;
-  const byte = { kind: "Refined", base: { kind: "Int" } };
+  const byte = refinedType({ kind: "Int" });
   const facts = new Map([
     [pattern, { expected: byte }],
     [expr.children[0], { denotes: byte }],
@@ -430,8 +475,8 @@ test("computed constructor heads need their own purity and termination judgments
 
 test("nested refinement patterns preserve bindings, wildcards and explicit record heads", () => {
   const tree = parse(example("static/accept/refinement-nested")).sourceTree();
-  const byte = { kind: "Refined", base: { kind: "Int" } };
-  const slash = { kind: "Refined", base: byte };
+  const byte = refinedType({ kind: "Int" });
+  const slash = refinedType(byte);
   const inspect = tree.children.find(
     (node) => find(node, "NameBinder")?.children[0].text === "inspect",
   );
@@ -458,7 +503,7 @@ test("nested refinement patterns preserve bindings, wildcards and explicit recor
 });
 
 test("grouping a pattern preserves the expected refinement at each observation", () => {
-  const byte = { kind: "Refined", base: { kind: "Int" } };
+  const byte = refinedType({ kind: "Int" });
   const field = (pattern) =>
     find(
       parse(`fn f(box: Box) { match box { Box { value: ${pattern} } => 1, _ => 0 } }`).sourceTree(),
@@ -514,7 +559,7 @@ test("a refined or builtin condition without a rule reports the offending use", 
       end: input.end,
     });
   }
-  const wrapper = parse("type Wrap { field flag: Affirmative; match = self.flag; }").sourceTree()
+  const wrapper = parse("type Wrap { field flag: Affirmative; match = flag; }").sourceTree()
     .children[0];
   const projection = defaultMatch(wrapper).expression;
   facts.set(input, { type: wrapper });
@@ -539,19 +584,19 @@ test("only type and case bodies introduce a rule, without a visibility modifier"
     assert.equal(parser.match(source).accepted, false, source);
   }
   const source =
-    "type T { cases { case C { pub field flag: Bool; match = self.flag; } } match T.C { ... }; }";
+    "type T { cases { case C { pub field flag: Bool; match = flag; } } match T.C { ... }; }";
   const tree = parse(source).sourceTree();
   const outer = defaultMatch(find(tree, "TypeDecl"));
   const inner = defaultMatch(find(tree, "CaseDecl"));
   assert.equal(textOf(source, outer.pattern), "T.C { ... }");
-  assert.equal(textOf(source, inner.expression), "self.flag");
+  assert.equal(textOf(source, inner.expression), "flag");
 });
 
 test("local declaration checks reject duplicate, binding and cyclic rules before use", () => {
   for (const [name, code] of [
     ["duplicate", "E_MATCH_DUPLICATE"],
     ["binds", "E_MATCH_BINDING"],
-    ["self", "E_MATCH_CYCLE"],
+    ["self", "E_RECEIVER_SCOPE"],
     ["cycle", "E_MATCH_CYCLE"],
   ]) {
     const match = parse(example("static/reject/default-match-" + name));
@@ -560,23 +605,22 @@ test("local declaration checks reject duplicate, binding and cyclic rules before
       [code],
     );
   }
-  const source =
-    "type Box { pub field value: Bool; match = (match self { Box { value: let v } => v }); }";
+  const source = "type Box { pub field value: Bool; match = (match value { let v => v }); }";
   assert.equal(parse(source).headers().status, "ok");
-  const wrap = "type Wrapper { pub field item: T; match = self.item; }";
+  const wrap = "type Wrapper { pub field item: T; match = item; }";
   assert.equal(parse(wrap + "type T;").headers().diagnostics[0].code, "E_MATCH_MISSING");
   assert.equal(parse(wrap + "type T { match T {}; }").headers().status, "ok");
   assert.equal(
-    parse(wrap + "type T { match = Wrapper { item: self }; }").headers().diagnostics[0].code,
+    parse(wrap + "type T { match = Wrapper { item: T {} }; }").headers().diagnostics[0].code,
     "E_MATCH_CYCLE",
   );
 });
 
 test("parentheses on the receiver or constructor cannot hide a local delegation error", () => {
-  const source = "type A { field b: B; match = ((self)).b; }";
+  const source = "type A { field b: B; match = ((b)); }";
   for (const [declaration, code] of [
     ["type B;", "E_MATCH_MISSING"],
-    ["type B { match = (A) { b: self }; }", "E_MATCH_CYCLE"],
+    ["type B { match = (A) { b: B {} }; }", "E_MATCH_CYCLE"],
   ]) {
     assert.deepEqual(
       parse(source + declaration)
@@ -612,8 +656,8 @@ test("Session delegates through a pure comparison to the actual library Bool pat
     body: compare,
     value: { kind: "Let", binder: session, body: select, value: input },
   });
-  assert.equal(textOf(source, compare), "self.score > 0");
-  assert.equal(textOf(source, select), "self.user");
+  assert.equal(textOf(source, compare), "score > 0");
+  assert.equal(textOf(source, select), "user");
   for (const bad of [
     undefined,
     { pure: true },
@@ -639,7 +683,7 @@ test("an explicit pattern stops lookup, even when the result type has no default
       [field, { pure: true, total: true }],
     ]),
   );
-  assert.equal(textOf(source, result.subject.body), "self.code");
+  assert.equal(textOf(source, result.subject.body), "code");
   assert.equal(textOf(source, result.arms[0].pattern), "0");
   const direct = lowerConditional(find(explicit, "IfExpr"), new Map());
   assert.equal(textOf(source, direct.subject), "s");
@@ -686,7 +730,7 @@ test("unresolved types, missing rules and indirect delegation cycles cannot choo
 test("a computed rule binds its receiver once and else-if starts a fresh match", () => {
   const source = `type T {
     pub field n: Int;
-    match = self.n > self.n;
+    match = n > n;
   }
   fn read() -> T { T { n: 1 } }
   fn f(n: Int) -> Int { if read() { 1 } else if 0 = n { 2 } else { 3 } }`;
@@ -704,7 +748,7 @@ test("a computed rule binds its receiver once and else-if starts a fresh match",
   );
   assert.equal(result.subject.kind, "Let");
   assert.equal(textOf(source, result.subject.value), "read()");
-  assert.equal(textOf(source, result.subject.body), "self.n > self.n");
+  assert.equal(textOf(source, result.subject.body), "n > n");
   const tail = result.arms[1].body;
   assert.equal(tail.kind, "Match");
   assert.equal(textOf(source, tail.subject), "n");

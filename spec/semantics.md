@@ -72,7 +72,7 @@ fn no_arguments() -> List[Str] { [] }
 
 检查同一项的其他判断时，可以使用定义相等。若需已核验的子类型转换或[默认解释](#s-interpretation)，展开结果显式包含对应的转换或函数应用，原项保留自己的主类型。独立断言、成员同名、字段形状和声明顺序都不能给它增加一份无关的主类型。
 
-例如 `Nat` 由类型形成规则确定宇宙，`Nat.additive` 和 `Nat.multiplicative` 是分别定义的结构值。给定 `m: Monoid` 和 `as type = self.carrier;`，注解 `x: m` 中的类型是 `m.carrier`。单独绑定 `let n = m;` 得到的 n 仍具有类型 Monoid。详见[两种运算](conformance/cases/dynamic/ok/named-monoids.sp)。
+例如 `Nat` 由类型形成规则确定宇宙，`Nat.additive` 和 `Nat.multiplicative` 是分别定义的结构值。给定 `m: Monoid` 和 `as type = carrier;`，注解 `x: m` 中的类型是 `m.carrier`。单独绑定 `let n = m;` 得到的 n 仍具有类型 Monoid。详见[两种运算](conformance/cases/dynamic/ok/named-monoids.sp)。
 
 #### S-bind
 
@@ -147,20 +147,20 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-interpretation
 
-在类型或分支 S 的直接正文中，[`as type` 或 `as fn`](syntax.md#g-interpretation) 定义一个普通依赖函数 `(self: S) -> T(self)`，其函数体为 e。这里的 `self` 是实例。字段与分支收集完毕后，按声明处的词法作用域、层级、参数和索引核验 T 与 e。两者都可引用 `self`。
+在类型或分支 S 的直接正文中，[`as type` 或 `as fn`](syntax.md#g-interpretation) 定义普通依赖函数 `(r: S) -> T(r)`。r 是内部的新鲜绑定。字段与分支收集完毕后，在声明处的词法作用域、层级、参数和索引下检查注解与定义体，两处都可直接引用[实例成员](#s-receiver-scope)。
 
 关键字指定使用位置。每个类型或分支在自己的正文中每类至多声明一条。即使省略注解、注解仍待归约，或两条规则的层级、参数组和签名不同，同类声明也在重复声明处报歧义。
 
 | 声明 | T 按定义归约后的外层构造 | 启用位置 | 展开例子 |
 | --- | --- | --- | --- |
-| `as type = self.Obj;` | 宇宙 `Type@<u>` | 要求一个类型的位置，包括注解和已知要求宇宙的实参 | `x: c`、`List[c]` 分别按 `x: c.Obj`、`List[c.Obj]` 检查 |
-| `as fn = self.apply;` | 函数类型，含依赖函数和显式或隐式参数组 | 应用中直接被调用的项 | `f(x)` 按 `f.apply(x)` 检查 |
+| `as type = Obj;` | 宇宙 `Type@<u>` | 要求一个类型的位置，包括注解和已知要求宇宙的实参 | `x: c`、`List[c]` 分别按 `x: c.Obj`、`List[c.Obj]` 检查 |
+| `as fn = apply;` | 函数类型，含依赖函数和显式或隐式参数组 | 应用中直接被调用的项 | `f(x)` 按 `f.apply(x)` 检查 |
 
-有注解时检查 T 良构，再按 T 检查 e。例如 `as type: Type@<u> = self.Obj;` 限定载体层级，`as fn: Int -> Int = x => x + 1;` 为 lambda 提供参数类型。省略注解时在声明处推断 e 的类型作为 T，不能靠使用处的调用或实参求解。`as fn = x => x;` 缺少确定参数类型的依据时须拒绝。省略的宇宙层级按 [S-universe](#s-universe) 推断。
+有注解时检查 T 良构，再按 T 检查 e。例如 `as type: Type@<u> = Obj;` 限定载体层级，`as fn: Int -> Int = x => x + 1;` 为 lambda 提供参数类型。省略注解时在声明处推断 e 的类型作为 T，不能靠使用处的调用或实参求解。`as fn = x => x;` 缺少确定参数类型的依据时须拒绝。省略的宇宙层级按 [S-universe](#s-universe) 推断。
 
-两种写法都须核验 T 与指定位置相符。透明别名可以按定义展开。`as type = Int -> Int;` 的结果是一个类型，`as fn: Int -> Int = x => x;` 的结果是函数。`as type: Int = 42;`、`as fn: Type = Int;` 以及对任意 `A: Type` 声明的 `as type: A = self.value;` 都须拒绝，不能等实例化后才确定类别。声明不串联解释来满足目标。
+两种写法都须核验 T 与指定位置相符。透明别名可以按定义展开。`as type = Int -> Int;` 的结果是一个类型，`as fn: Int -> Int = x => x;` 的结果是函数。`as type: Int = 42;`、`as fn: Type = Int;` 以及对任意 `A: Type` 声明的 `as type: A = value;` 都须拒绝，不能等实例化后才确定类别。声明不串联解释来满足目标。
 
-每条规则都须独立核验类型、纯性和全定义性，含传递调用。即使从未使用，也拒绝循环论证、未解目标和可能失败的计算。例如 `type Loop { as fn: Int -> Int = x => self(x); }` 循环使用正在检查的规则。
+每条规则都须独立核验类型、纯性和全定义性，含传递调用。即使从未使用，也拒绝循环论证、未解目标和可能失败的计算。例如[通过方法调用自身](conformance/cases/static/reject/interpretation-recursive.sp)会循环使用正在检查的规则。
 
 规则随 S 可见，不引入名字、构造参数、独立的相等分量或 `<:` 关系。公开解释须保持[当前视图的相等](#s-equality)，依赖目标在第一阶段沿同一性证据运输，第二阶段也可沿相应的路径运输后比较。类型中的计算仍须满足纯性和终止要求。
 
@@ -179,6 +179,14 @@ fn no_arguments() -> List[Str] { [] }
 同一类型的 `field`、`property` 和 `method` 共用实例名字域。同一正文不能用多个声明定义同一实例名字，即使一个是 field、另一个恰好能实现它。只有继承来的独立 field 可以按 [S-member-specialization](#s-member-specialization) 特化。
 
 容器侧绑定与实例 field 分别查找。派生成员展开为带接收者的关联函数，在定义它的类型上保留该关联名字，不能再声明同名 `static` 或 `fn`。这个展开不自动提供可从源码选择的 `T.member`。`type`、`module`、`static` 和 `fn` 都不计作实例 field。
+
+#### S-receiver-scope
+
+类型或分支在自己的声明中保留其名字。实例成员（含继承成员）、参数和局部绑定均不得遮蔽该名。当前容器侧的值和函数必须用类型项限定，如 `Mapper.op`。同名的 `field op` 和 `static op` 分属两个名字域，分别用 `op` 和 `Mapper.op` 读取。
+
+在字段类型、派生成员、`as type`、`as fn` 和默认匹配规则中，裸名先查声明内部的词法绑定，再查当前实例视图，最后查外层的参数和词法绑定。类型侧成员不参与这个查找。所有表达式和注解都按绑定身份解析，局部 lambda、模式及 `let` 保持词法作用域。不根据期望类型或后续选择器重新选取名字。字段类型仍受依赖规则限制，字段默认值、类型侧 `static` 和 `fn` 不能隐式访问实例。
+
+只有 `method` 在签名和定义体中为当前实例引入 `self`，嵌套闭包可以捕获它。[例子](conformance/cases/static/accept/receiver-bindings.sp)中的 `self.op(op(x))` 先调用形参，再调用字段。其他声明中若局部名字遮蔽了要访问的成员，须给局部绑定换名。`Self` 仍按 [S-open-self](#s-open-self) 检查。显式的词法绑定和[后缀 `when`](#s-refinement) 引入的 `self` 各有自己的作用域。
 
 #### S-case-ctor
 
@@ -210,15 +218,15 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 对原语整数字面量匹配，若整个匹配在动机 `C(s)` 下检查，字面量分支 `k` 按 `C(k)` 检查。残余 `_` 分支由内核原语字面量消去保证主语不等于已列字面量，对每个已列的 k，证据类型 `when (k = s)` 在该分支归约为 `builtin.Empty`。
 
-在检查每个子模式时使用该位置的期望类型。遇到 `builtin.Refined` 时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和每条先前模式失败的反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
+在检查每个子模式时使用该位置的期望类型。遇到直接声明 `as super` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和每条先前模式失败的反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
 
 #### S-default-match
 
-每个 `type` 或 `case` 的直接正文至多声明一条默认匹配规则。它随所属类型可见，不引入成员名字，不接受单独的可见性标记、外部登记或局部覆盖。收集完字段和分支后，在声明处的词法作用域、参数与索引下检查规则。此处 `self` 绑定该类型当前实例。实例化规则时保持名字的声明身份，遵守 [S-view-elimination](#s-view-elimination) 与 [S-match](#s-match)，不能借公开规则观察静态视图隐藏的字段或分支。
+每个 `type` 或 `case` 的直接正文至多声明一条默认匹配规则。它随所属类型可见，不引入成员名字，不接受单独的可见性标记、外部登记或局部覆盖。收集完字段和分支后，在声明处的词法作用域、参数与索引下检查规则。表达式按 [S-receiver-scope](#s-receiver-scope) 读取实例成员。实例化规则时保持名字的声明身份，遵守 [S-view-elimination](#s-view-elimination) 与 [S-match](#s-match)，不能借公开规则观察静态视图隐藏的字段或分支。
 
 | 类型正文 | 对当前实例的操作 |
 | --- | --- |
-| `match P;` | 等价于 `match P = self;`，直接匹配实例 |
+| `match P;` | 直接匹配实例，主语由规则隐式给出 |
 | `match P = e;` | 按 e 的静态类型检查 P，显式匹配 e，到此停止 |
 | `match = e;` | 继续使用 e 的静态类型的默认匹配规则 |
 
@@ -232,7 +240,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 `if C { a } else { b }` 展开为普通匹配。显式条件 `P = e` 直接产生 `match e { P => a, _ => b }`，不查询 e 的默认规则。带臂的完整 `match` 也始终观察原主语。仅当条件省略模式时使用 [S-default-match](#s-default-match)。
 
-展开裸条件 `s` 时，用新鲜局部变量保存 s 的值，作为规则的 `self`。若规则有显式模式，按上式匹配；若规则委托给 e，则将 e 作为下一个裸条件。所有代入均避免捕获。例如 `UserType` 声明 `match = self.enabled;` 且 `enabled: Bool` 时，`if get_user() { a } else { b }` 展开为以下形式。
+展开裸条件 `s` 时，用新鲜局部变量保存 s 的值，作为规则的内部接收者。若规则有显式模式，按上式匹配；若规则委托给 e，则将 e 作为下一个裸条件。所有代入均避免捕获。例如 `UserType` 声明 `match = enabled;` 且 `enabled: Bool` 时，`if get_user() { a } else { b }` 展开为以下形式。
 
 ```text
 {
@@ -277,18 +285,18 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 | 声明 | 选择 `e.member` 的结果 | 独立构造与重建 |
 | --- | --- | --- |
 | `field x: T;` 或 `field x: T = d;` | 投影当前实例的 x，函数值不额外绑定 self | 是，默认值只允许省略实参 |
-| `property x: T = b;` | 将完整接收者绑定到 self 后求 b | 否 |
+| `property x: T = b;` | 在接收者上求 b，直接使用成员名 | 否 |
 | `method f(x: A) -> B { b }` | 以接收者为 self，得到函数 `(x: A) => { b }` | 否 |
 | `method f(x: A) -> B = e;` | 以接收者为 self，求 e 得到完整函数值 | 否 |
 
-`property` 和 `method` 统称派生成员。`method` 按[函数绑定规则](#s-container-scope)展开为函数值 property。两种写法都保留隐式接收者。例如 `method read() -> Int = self.source;` 要求 `self.source` 提供 `() -> Int`。若 `self.stored` 是整数，读取它写成 `method read() -> Int { self.stored }`。`e.read` 取得绑定函数，`e.read()` 才调用它。零参方法不能代替要求整数的 field。
+`property` 和 `method` 统称派生成员。`method` 完成名字解析后按[函数绑定规则](#s-container-scope)展开为函数值 property。两者在内部都保留接收者。例如 `method read() -> Int = self.source;` 要求 `self.source` 提供 `() -> Int`。若 `self.stored` 是整数，读取它写成 `method read() -> Int { self.stored }`。`e.read` 取得绑定函数，`e.read()` 才调用它。零参方法不能代替要求整数的 field。
 
-方法名后的隐式参数组进入函数类型。以下三种声明各自给出同一个绑定函数。
+方法名后的隐式参数组进入函数类型。假设 `box: Option[A]` 是实例字段，以下三种声明各自给出同一个绑定函数。
 
 ```text
-method map[B](f: A -> B) -> Option[B] { Option.monad.map(f)(self) }
-method map[B](f: A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(self);
-property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(self);
+method map[B](f: A -> B) -> Option[B] { box.map(f) }
+method map[B](f: A -> B) -> Option[B] = [B] => f => box.map(f);
+property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 ```
 
 三种声明都允许取出 `sample.map`、用 `sample.map(f)` 推断 B 或用 `sample.map[Int](f)` 补传 B。检查等号右侧时，期望的隐式函数类型允许省略外层 `[B] =>`。[隐式参数与推断](#s-generic-inference)
@@ -325,7 +333,7 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => Option.monad.map(f)(sel
 
 #### S-open-self
 
-派生成员隐式绑定的 `Self` 是当前完整接收者类型，只提供类型身份，不提供本体构造器或容器侧成员。可以把它用于注解、类型实参和返回类型，并返回已有的 `self`；不能写 `Self { ... }`、`Self(...)`、`Self.step` 或 `Self.make(...)`。这不是“字段补齐即可构造”的限制：即使类型没有数据字段，也不能通过隐式 Self 构造。分组、局部别名或传递 Self 不增加这些能力。
+派生成员隐式绑定的 `Self` 是当前完整接收者类型，只提供类型身份，不提供本体构造器或容器侧成员。可以把它用于注解、类型实参和返回类型，方法还可以返回已有的 `self`；不能写 `Self { ... }`、`Self(...)`、`Self.step` 或 `Self.make(...)`。这不是“字段补齐即可构造”的限制：即使类型没有数据字段，也不能通过隐式 Self 构造。分组、局部别名或传递 Self 不增加这些能力。
 
 需要构造或访问静态成员时，使用明确的类型项，如 `Counter { value: 1 }`、`Counter.make(1)`、`Counter.step`；构造结果具有该具体类型，不自动缩小为 Self。Self 已是完整接收者类型，不能再次写 `Self[B]`。继承来的派生成员仍在定义它的类型上展开。以父类型注解的接收者选择它，不恢复原始子类型。签名中的 `Self` 是有上界的接收者参数，返回已有的 self 时保留调用处的具体类型，但不能覆盖派生定义。
 
@@ -386,7 +394,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-structure-not-data-eq
 
-两个类型提供的具名结构值相等，不推出提供它们的名义类型相等。若结构 S 公开 `as type = self.carrier;`，则 `p: Id[S, a, b]` 经 `congr_arg` 得到 `a.carrier ~= b.carrier`。第二阶段从 `p: cubical.Path[S, a, b]` 通过 `cubical.path_congr_arg` 得到 `a.carrier ~~ b.carrier`。两种证据都联系解释结果，不能代替定义相等。仅有载体相等也不足以恢复结构的其他字段相等。
+两个类型提供的具名结构值相等，不推出提供它们的名义类型相等。若结构 S 公开 `as type = carrier;`，则 `p: Id[S, a, b]` 经 `congr_arg` 得到 `a.carrier ~= b.carrier`。第二阶段从 `p: cubical.Path[S, a, b]` 通过 `cubical.path_congr_arg` 得到 `a.carrier ~~ b.carrier`。两种证据都联系解释结果，不能代替定义相等。仅有载体相等也不足以恢复结构的其他字段相等。
 
 ### 作用域、默认值与可见性
 
@@ -424,9 +432,9 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 例如给定 `other_two: () -> Int`，`fn two() -> Int = other_two;` 直接绑定该函数。`fn two() -> Int { 2 }` 等价于 `fn two() -> Int = () => 2;`。写成 `= 2;` 或 `= other_two();` 都只能得到 `Int`，须静态拒绝。若 `factory: () -> (() -> Int)`，则 `fn two() -> Int = factory();` 合法。参见[完整函数值的调用案例](conformance/cases/dynamic/ok/function-value-bindings.sp)。
 
-`property` 必须有类型和定义体，`method` 必须有定义。先确定独立 field 与分支，再在声明处的词法作用域中检查派生定义。此处 `self` 指向完整实例。对影响其他字段类型的定义，须先按 [S-member-specialization](#s-member-specialization) 检查依赖，不能假设正在形成的实例已经可用。普通函数 field 不注入 self。
+`property` 必须有类型和定义体，`method` 必须有定义。先确定独立 field 与分支，再在声明处的词法作用域中检查派生定义。先按 [S-receiver-scope](#s-receiver-scope) 解析引用，再把方法展开为函数值属性。表中展开保留已解析的绑定。对影响其他字段类型的定义，须先按 [S-member-specialization](#s-member-specialization) 检查依赖，不能假设正在形成的实例已经可用。普通函数 field 不注入 self。
 
-实例证明要求使用普通 field。`field p: P;` 是证据值，`field p: () -> P;` 是零参证据函数。相应的固定证明可写为 `property p: P = proof;` 和 `method p() -> P { proof }`。派生证明可在布局封闭后引用 self，不独立参与对象相等。缺少证据时仍须补齐，不能当作公设。独立证明使用 `fn`／`static`，局部证明使用 `let`。
+实例证明要求使用普通 field。`field p: P;` 是证据值，`field p: () -> P;` 是零参证据函数。相应的固定证明可写为 `property p: P = proof;` 和 `method p() -> P { proof }`。派生证明可在布局封闭后引用实例成员，不独立参与对象相等。缺少证据时仍须补齐，不能当作公设。独立证明使用 `fn`／`static`，局部证明使用 `let`。
 
 #### S-axiom
 
@@ -495,7 +503,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-relation-completeness
 
-用户在 `type` 或 `case` 的定义头声明子类型关系。标准精化记录另有 [S-refinement](#s-refinement) 规定的投影关系。简写 `type Child <: Parent` 与 `type Child where Child <: Parent` 建立相同的检查义务。`Child <: Parent` 与 `Parent :> Child` 都表示 Child 可按 Parent 使用。关系必须由继承或已有的 field、合法默认值、派生成员和所需证据满足，否则报 `E_RELATION_INCOMPLETE`。不能用丢弃源观察的任意函数充当子类型。
+用户在 `type` 或 `case` 的定义头声明子类型关系。记录还可用 [S-record-projection](#s-record-projection) 声明投影关系。简写 `type Child <: Parent` 与 `type Child where Child <: Parent` 建立相同的检查义务。`Child <: Parent` 与 `Parent :> Child` 都表示 Child 可按 Parent 使用。关系必须由继承或已有的 field、合法默认值、派生成员和所需证据满足，否则报 `E_RELATION_INCOMPLETE`。不能用丢弃源观察的任意函数充当子类型。
 
 `Child <: Parent` 在定义 Child 时继承 Parent 的实例契约。先检查 [成员特化](#s-member-specialization)，只有仍然独立的 field 进入 Child 的构造要求。`Parent :> Existing` 不能给已定义的 Existing 增加必填字段或改写既有定义。可用 Existing 已有的兼容 field、property 或 method 满足 Parent 的 field，只有缺项时才可用 Parent 的合法默认值。两种写法均须保留已固定的定义。沿 `:>` 建立的父视图也不能在后代中重开固定成员。
 
@@ -565,7 +573,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. 一个隐式输入可以确定后，它的类型也能为更早的参数提供约束。例如从 `p: a ~= b` 确定两个端点，也可确定端点的类型。按绑定身份追踪，嵌套作用域的同名参数不能提供外层约束。仅有隐式参数间的依赖而没有起点时不能推断。
 3. 必须能给出一种合法的局部求解途径。例如 `(x: A) -> B(x)` 可将对不同绑定变量的模式应用与期望函数类型对齐，抽象出族 B。若传入的显式族 F 可实例化为 `x => Tagged[x]`，则 `F(b)` 可展开到能确定 b 的索引。若 F 已固定为常值族，展开后 b 消失，该位置不提供约束。不得假设任意函数或投影可逆，也不得使用函数体中的分支、参数名、默认猜测或运行时需求作为来源。
 
-按 [S-interpretation](#s-interpretation) 先区分类型位置和值位置。若 `m: Monoid` 的 `as type = self.carrier;` 选择载体，则 [`x: m`](conformance/cases/static/reject/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/reject/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
+按 [S-interpretation](#s-interpretation) 先区分类型位置和值位置。若 `m: Monoid` 的 `as type = carrier;` 选择载体，则 [`x: m`](conformance/cases/static/reject/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/reject/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
 
 没有来源时在对应绑定处拒绝声明（`E_IMPLICIT_UNINFERABLE`），应将始终需要调用者选择的值移入普通参数组。例如 [choose 的 flag](conformance/cases/static/reject/implicit-selection-input.sp) 无法从两个 Int 输入或 Int 结果推断，须写成 [choose(flag, left, right)](conformance/cases/static/accept/explicit-selection-input.sp)。即使函数体不读取它也适用。
 
@@ -589,7 +597,7 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 #### S-universe
 
-本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as type = self.carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
+本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as type = carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
 
 普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。形参约束的层级泛化与分层作用宇宙见 [S-effect-universe](#s-effect-universe)。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
 
@@ -660,13 +668,24 @@ u \/ (u + 1)                 = u + 1
 
 该相等必须满足自反、对称、传递与合同性：接受 T 的合法观察／函数必须把 T 下相等的输入映射到结果类型下相等的输出。不能经隐藏子类型测试、向下恢复、类型反射或不一致的 coercion 重新观察父相等忽略的信息。派生成员的合同性由其定义对当前视图相等的保持给出。例如 `Flag` 只有一个私有字段 `bit: Bool`，公开属性 `enabled` 返回它。字段不同的两个 Flag 在模块内外都不能用 `refl` 判等。隐藏字段名不会使它们变成同一个值。[重建](conformance/cases/static/accept/private-field-reconstruction.sp)与[反例](conformance/cases/static/reject/private-field-equality.sp)分别检验这两点。依赖替换必须保留比较类型，不能把父相等当成更精细类型中的替换证据。
 
+#### S-record-projection
+
+[两条记录声明](syntax.md#g-record-rules)分别控制投影和构造。只有提供记录构造形式的普通类型或叶分支可以在原始正文中各声明一次。在收集、实例化和特化后，只在当前视图的公开独立字段中选取一个不带自身层级参数的字段 f。两条并用须指向同一字段。允许选取继承字段。透明别名保留声明身份。
+
+- `as super = f;` 登记 `R <: A` 并定义转换为 `(r: R) => r.f`。字段类型 A 必须只依赖声明参数和外部环境，不能依赖实例。可选注解须与 A 定义相等。只接受直接的字段名。此关系可满足泛型上界并参与传递和变型，不引入 A 的成员要求、默认匹配或解释。
+- `from f;` 在已经期望 R 时允许[自动构造](#s-refinement-intro)，不建立子类型关系。f 的类型可以依赖其他字段。子类型不会继承自动构造和基础模式。能投影到 A 也不保证能用 A 构造 R。
+
+普通关系进入 R 时，沿每条路径追踪 f。对应值必须来自源视图的独立字段，可对该值施加已核验的向上转换。归纳源逐个分支检查。不得在转换时以缺项默认值或[派生成员](conformance/cases/static/reject/record-field-forged.sp)替代基础字段。已存储字段可以有构造默认值。其他成员仍按通常规则特化。所有路径满足 [S-path-coherence](#s-path-coherence)，不按声明顺序或路径长度选择。与解释冲突时遵守 [S-interpretation](#s-interpretation)。
+
+投影、基础模式和自动构造均须终止。沿同一种展开再次遇到同一声明时，归一化后的新实例须为上次实例的严格子项，允许逐层处理嵌套精化。未解目标和开放参数不能用来猜测下一层。
+
 #### S-refinement
 
-对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `value: A` 及 `valid: P(value)`。用 `.value` 显式取得基础值，用 `.valid` 直接取证据。P 可以携带任意数据，只有选择了函数族才需要调用该字段，例如 `Refined[Int, x => (() -> Int)]`。源和目标已确定时，标准记录具有派生关系 `builtin.Refined[A, P] <: A`，其 coercion 定义为 `r => r.value`。透明别名、原语及归纳基础类型均适用。嵌套精化每层投影一次，可满足泛型上界并与其他关系复合。所有路径须满足 [S-path-coherence](#s-path-coherence)。在 `r` 自身视图中选择 `r.valid` 读取本层证据，按上界使用成员时先取得上界视图。默认匹配仍查主语自己的静态类型。该关系依据标准记录的声明身份。
+对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `value: A` 及 `valid: P(value)`。用 `.value` 显式取得基础值，用 `.valid` 直接取证据。P 可以携带任意数据，只有选择了函数族才需要调用该字段，例如 `Refined[Int, x => (() -> Int)]`。该记录显式声明 `as super = value;` 和 `from value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。选择 `r.valid` 时取得本层证据。只有后缀 `when` 的展开需要引用标准记录的身份。
 
 前缀 `when (C1, …, Cn)` 在当前环境中形成条件成功的证据类型。按 [S-if](#s-if) 展开同一条件列表，成功叶取标准库的 `Unit`，失败叶取标准库的 `Empty`。显式模式直接匹配主语，裸条件按静态类型展开默认匹配规则。所有进入类型的计算（含主语、构造头、默认委托及后续条件）须纯且可证明终止。使用处的同名绑定不会捕获展开所引用的标准定义。显式模式的 `let` 和索引精化只在该项的成功臂中可用，包括后续条件。持有整组证据不会将内部名字引入外层。
 
-后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在有接收者的成员里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
+后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在方法里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
 
 给定 `b: Bool`，`h: when (b)` 要求 b 匹配[标准库](stdlib/builtin.sp)的默认模式 `Bool.True {}`。`when (true)` 归约为 `Unit`，`when (false)` 归约为 `Empty`。`Refined[Bool, b => when (b)]` 与 `Bool when (self)` 定义相等。[默认匹配](#s-default-match)与[类型解释](#s-interpretation)相互独立。标准库的 `Bool` 没有声明类型解释，因此 `h: b` 和 `Refined[Bool, b => b]` 都会报错。
 
@@ -691,9 +710,11 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `match s { p₁ => …, p₂ => …, _ => … }` 按源码顺序为第 i 臂提供 `when (pᵢ = s)` 及每个 j < i 的 `when (pⱼ = s) -> Empty`。反证关闭于相应模式的局部绑定之上。兜底中可用 `_` 作为证据实参取得前面各模式的反证。所有证据须从该静态视图的合法匹配导出。
 
-在目标和稳定主语均已确定后，下列规则生成由内核按普通项检查的证据。优先级依次为 `Unit` 的规范值、直接证据、其余结构构造。
+目标和稳定主语确定后，按下列顺序搜索。仅为条件证据、相应反证和 `builtin.Empty` 搜索证明，透明展开后具有同一 `Unit` / `Empty` 决策树的类型适用相同规则。对未知 `P(x)` 或一般数据不进行这项搜索。内核按普通项检查每个结果。
 
-1. 目标定义归约到标准 `Unit` 时取 `()`。否则先取类型与目标定义相等的现成证据。候选来自可见的函数参数、局部绑定、当前分支事实及可见标准精化值的条件证据 `.valid`。类型和主语按 [S-eq-refl](#s-eq-refl) 比较，包括纯局部别名及透明定义。
+1. 目标定义归约到标准 `Unit` 时取 `()`。否则先查类型直接吻合的函数参数、局部绑定和当前分支事实。没有解时才查直接字段证据。两层分别按 [S-eq-refl](#s-eq-refl) 比较类型和主语。
+   - 只从目标判定中实际使用的项出发，含已插入的投影。展开透明定义和纯别名，消去无用绑定，保留稳定投影 `r.f` 的来源，连续投影逐层记录。不得反向搜索所有满足 `r.f ≡ x` 的记录。
+   - 对 r 的静态视图实例化参数，以新鲜变量表示独立字段。其他公开独立字段 h 的证据类型须自由出现 f，再以实际投影实例化并核验 `r.h`。不求值派生成员或递归搜索候选内部。只有本次请求取得的候选可参与后续组合。例如 `p.raw` 可引出 [`p.ok`](conformance/cases/static/accept/record-proof-source.sp)，[无关参数](conformance/cases/static/reject/record-unrelated-proof.sp)不能贡献证据。
 2. 缺少直接证据时，可将独立条件的正证据按列表顺序组合，或从成功列表中取出在目标作用域内独立良构的分量。对于依赖前一模式绑定的余项，只能在该绑定可用且指向同一主语的成功路径下构造或提取。一个组的反证不能拆为各项反证。
 3. 若透明定义展开为以条件列表选择标准 `true`、`false` 的 Bool 测试，可用同一决策树在该测试的正证据与列表正证据之间转换。例如 `byte_range(x)` 的两个比较分别成功时可补出 `when (byte_range(x))`。[普通布尔消去的组合与提取](conformance/cases/static/accept/refinement-evidence-combinators.sp)展示对应证明项。
 4. 目标为 `Empty` 时，可将已知反证应用于同条件的正证据。每一步只使用目标及局部证据中出现的有限条件结构。展开透明定义遵守纯性与终止性，拆分只访问已有组，组合只构造目标的子式，同一目标和候选组合不重复尝试。算术蕴含或新的领域定理通过显式引理提供。
@@ -703,23 +724,29 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 #### S-refinement-intro
 
-检查项 t 时，先保留已满足期望类型的项及其原证据，再尝试已核验的向上转换。若期望类型已确定为标准 `Refined[A, P]`，则将源项只求值一次，取得可按 A 使用的基础值 x。若 `P(x)` 归约到 `Unit` 或能按 [S-condition-evidence](#s-condition-evidence) 构造目标条件证据 h，则补出 `{ value: x, valid: h }`。期望未知时保留源类型。显式记录构造逐字段检查，也适用于携带普通数据的 P。
+先进行普通名字解析、位置解释和统一。期望未知时保留源类型。已经满足目标 R 的项保留全部字段和证据，其次使用已核验的向上转换。出现歧义或路径冲突时直接报错。仅在两者均不适用且 R 自己声明 `from f;` 时，将源项 t 按以下步骤展开为普通记录构造。显式构造仍按 [S-case-ctor](#s-case-ctor) 检查，不能借此补漏。
+
+1. 核验使用处的构造权限。把 t 填入 f，其他独立字段有默认值就选用默认值，余下每项各生成一个新鲜的 [`_`](#s-holes)。派生成员和容器侧成员不产生构造参数。默认值选定后不能为了通过检查而改选其他值。
+2. 对整条构造建立普通等式约束。输入的类型可以确定先前的洞，例如 [Packed](conformance/cases/static/accept/record-dependent-input.sp) 中的 `carrier`。只有已有输入的 f 可以在其期望确定后递归构造。不得为其他洞枚举记录、函数或同类型的局部数据。
+3. 按依赖关系代入已知项，剩余目标使用 [S-condition-evidence](#s-condition-evidence)。未解字段不能充当证据。每项须有唯一解。缺解、歧义或循环时指出字段和目标，调用方可显式构造指定证据。最后以完整字段复核类型、作用和求值要求。
+
+例如 [Digit](conformance/cases/dynamic/ok/record-projections.sp) 的 `from n;` 将 x 展开为 `Digit { n: x, lower: _, upper: _ }`，省略的进制取 10。对 `Refined[A, P]` 则得到 `Refined { value: t, valid: _ }`。
 
 例如将 `b: Int when (self >= 0, self < 256)` 返回为 `Int when self >= 0` 时，投影 `b.value`，从 `b.valid` 得到同一整数的第一项证据，再构造目标记录。该检查依赖具体的目标和证据，不向子类型关系登记两个谓词间的蕴含。显式嵌套投影到内层精化时直接返回该层，保留其原有证据。
 
 #### S-refinement-pattern
 
-若当前位置的期望类型展开别名后为 `R = builtin.Refined[A, P]`，按以下顺序处理模式。分组不改变选择。
+在每个模式位置展开透明别名。若当前静态类型 R 直接声明 `as super = f;`，按以下顺序处理模式。分组不改变选择。
 
-1. `_` 匹配整个 R，`let x` 绑定整个 R。显式指向当前 R 的记录模式（包括指向 R 的透明别名以及省略泛型实参、由期望类型推断为 R 的 `Refined { ... }`）照常检查，可以直接匹配 `value` 和 `valid`。
-2. 其余数字、元组和构造模式 p 按 `R { value: p, valid: _ }` 检查。在 A 上递归检查 p，包括嵌套精化和结构内的子模式。只沿标准库精化记录的公开 `value` 字段下降。基础视图不允许的模式仍然拒绝。
-3. 对展开后的模式按源码顺序做[覆盖检查](#s-refinement-coverage)。精化不继承 A 的默认匹配。观察基础值只检查 `value`，不重跑条件。
+1. `_` 和 `let x` 作用于整个 R。显式指向当前 R 的记录模式（包括别名和省略可推断参数的写法）优先按原记录检查。字段有误时直接报错。
+2. 其他数字、元组和构造模式 p 按 `R { f: p, ... }` 检查。在 f 的静态类型下递归检查 p。普通父关系和 `from` 均不授权这种展开。
+3. 按源码顺序做[覆盖检查](#s-refinement-coverage)。只观察字段 f，不重跑条件，不继承其默认匹配。
 
 因此 [os.Path.is_absolute](stdlib/os.sp) 的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
 
 #### S-refinement-coverage
 
-先按 [S-match](#s-match) 对展开后的模式做普通覆盖检查。对于每个未覆盖的情形，在该分支的上下文中用已知的构造子、字段和索引实例化 `value`。若此时 `valid` 的类型 `P(value)` 可定义归约为 `builtin.Empty`，则可将该情形补成 `R { value: p, valid: let h } => match h {}`。这里 p 表示未覆盖的基础模式，h 是新鲜绑定。已有臂的优先顺序保持不变。
+先按 [S-match](#s-match) 检查展开后的模式。对每个缺口，代入分支已知的构造子、字段、索引及字面量残余事实。若当前模式绑定或已拆开的记录上可合法取得的直接独立字段 h 的类型定义归约为 `builtin.Empty`，则可补入 `match h {}`。此规则适用于[普通记录](conformance/cases/static/accept/record-dependent-input.sp)，无需声明投影或构造。不得取用无关记录的字段。已有臂优先顺序不变。
 
 例如 [非空列表](conformance/cases/static/accept/refinement-coverage.sp) 的 `Item` 臂已经覆盖所有非空情形。剩下的 `End` 使条件匹配确定失败，故可用存储的空类型证据消去该分支。所有缺口都必须分别排除。若证据类型仍然中性、归约为 `Unit` 或只是可以证明与 `Empty` 等价，此规则均不能排除该情形。不得凭条件文字推断整数范围，也不得靠运行时断言补齐覆盖。
 
@@ -813,11 +840,13 @@ lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-contain
 
 ### D-interpretation
 
-每处隐式解释执行 [S-interpretation](#s-interpretation) 已选定的函数应用。运行时先按原顺序对接收者求值一次，将结果绑定给声明处的 `self` 后求定义体，即使定义体多次引用或完全不引用 `self`。取得函数值与随后调用该函数遵守 [D-app](#d-app)。类型中的解释沿用纯项的归约规则。运行时不重新选择解释。
+每处隐式解释执行 [S-interpretation](#s-interpretation) 已选定的函数应用。运行时先按原顺序对接收者求值一次，将结果绑定给内部接收者 后求定义体，即使定义体多次引用或完全不引用实例成员。取得函数值与随后调用该函数遵守 [D-app](#d-app)。类型中的解释沿用纯项的归约规则。运行时不重新选择解释。
 
 ### D-record
 
 记录构造只对独立 field 的实参或选定的默认值求值，不预先执行派生定义。普通类型得到带类型名的记录值；cases 内普通分支类型的构造保留其已核验的分支归属，归纳类型本体不可直接构造。字段选择读取已求值字段。
+
+`as super` 只投影已保存的基础字段。`from` 按显式构造的顺序执行，源表达式和每个选定的默认实参各求值一次。依赖索引和合成的证据只引用稳定结果，不得重跑有作用的调用或插入运行时断言。
 
 选择派生成员时，先将接收者表达式求值一次。按 [S-member-lookup](#s-member-lookup) 绑定该值，在定义处的词法环境中求 property 的定义体。选择 method 按其 property 展开取得函数值，调用才按 D-app 执行。向上转换也只求源表达式一次，按 [S-relation-completeness](#s-relation-completeness) 取得各目标字段。允许共享纯计算，不承诺缓存、对象身份或额外的物理槽位。
 
@@ -827,7 +856,7 @@ lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-contain
 
 ### D-if
 
-只执行 [S-if](#s-if) 展开得到的普通绑定和匹配。到达的每个条件主语和每步委托结果各求值一次，即使规则多次引用或没有引用 `self`。按顺序在首次匹配失败时转入原环境的失败分支，跳过后续条件和成功正文。具名条件在选中分支绑定其证据。额外的证明计算按 [S-condition-evidence](#s-condition-evidence) 使用纯全条件或稳定结果。只执行选中分支。归约中主语尚不足以决定所需模式时保留中性匹配，不能据此跳到兜底臂。`if` 不增加内核计算规则或运行时类型分派。
+只执行 [S-if](#s-if) 展开得到的普通绑定和匹配。到达的每个条件主语和每步委托结果各求值一次，即使规则多次引用或没有引用实例成员。按顺序在首次匹配失败时转入原环境的失败分支，跳过后续条件和成功正文。具名条件在选中分支绑定其证据。额外的证明计算按 [S-condition-evidence](#s-condition-evidence) 使用纯全条件或稳定结果。只执行选中分支。归约中主语尚不足以决定所需模式时保留中性匹配，不能据此跳到兜底臂。`if` 不增加内核计算规则或运行时类型分派。
 
 ## 跨层性质
 

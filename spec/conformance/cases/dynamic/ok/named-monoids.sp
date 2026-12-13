@@ -2,8 +2,8 @@ type Monoid {
     pub field carrier: Type@<0>;
     pub field unit: carrier;
     pub field op: (carrier, carrier) -> carrier;
-    as type = self.carrier;
-    as fn = self.op;
+    as type = carrier;
+    as fn = op;
 }
 
 type Nat {
@@ -11,18 +11,18 @@ type Nat {
     pub fn add(x: Nat, y: Nat) -> Nat {
         match x {
             Nat.Zero {} => y,
-            Nat.Succ { previous: let k } => Nat.Succ { previous: add(k, y) }
+            Nat.Succ { previous: let k } => Nat.Succ { previous: Nat.add(k, y) }
         }
     }
     pub fn multiply(x: Nat, y: Nat) -> Nat {
         match x {
             Nat.Zero {} => Nat.Zero {},
-            Nat.Succ { previous: let k } => add(y, multiply(k, y))
+            Nat.Succ { previous: let k } => Nat.add(y, Nat.multiply(k, y))
         }
     }
-    pub static additive: Monoid = Monoid { carrier: Nat, unit: Nat.Zero {}, op: add };
+    pub static additive: Monoid = Monoid { carrier: Nat, unit: Nat.Zero {}, op: Nat.add };
     pub static multiplicative: Monoid = Monoid {
-        carrier: Nat, unit: Nat.Succ { previous: Nat.Zero {} }, op: multiply
+        carrier: Nat, unit: Nat.Succ { previous: Nat.Zero {} }, op: Nat.multiply
     };
 }
 

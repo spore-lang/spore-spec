@@ -112,7 +112,7 @@ static example = """"
 | `fn f(x: A) -> B { b }` 或 `fn f(x: A) -> B = e;` | 用块体定义函数或直接绑定函数值 |
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
-| `property x: T = e;` | 使用完整 self 的固定派生定义 |
+| `property x: T = e;` | 直接引用实例成员的固定派生定义 |
 | `method f(x: A) -> B { b }` 或 `method f(x: A) -> B = e;` | 函数值 property 的简写，必须有定义 |
 | `field p: [X] -> P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
@@ -122,9 +122,9 @@ static example = """"
 
 两种定义都可省略结果注解。直接跟块体时，结果注解用 `HeaderExpr`，避免把 `{` 读成构造体。`fn f(x: A) -> B;` 是待补定义的声明，`method` 不接受这种声明。结果块允许以分号结尾的表达式语句 `expr;`，末尾可为结果表达式或至少一条语句，空块 `{}` 仍拒绝。
 
-`property` 是硬关键字。`property ValueBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。隐式参数写在冒号右侧的函数类型中，如 `property map: [B] -> (A -> B) -> Option[B] = f => Option.monad.map(f)(self);`。文法拒绝 `property map[B]: ...`。层级参数仍紧跟关键字，如 `property@<u> id: [A: Type@<u>] -> A -> A = a => a;`。
+`property` 是硬关键字。`property ValueBinder: Expr = Expr;` 中类型、等号、定义体和末尾分号都必需。隐式参数写在冒号右侧的函数类型中，如 `property map: [B] -> (A -> B) -> Option[B] = f => box.map(f);`。文法拒绝 `property map[B]: ...`。层级参数仍紧跟关键字，如 `property@<u> id: [A: Type@<u>] -> A -> A = a => a;`。
 
-定义体可用结果块，如 `property area: Int = { let w = self.width; w * self.height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
+定义体可用结果块，如 `property area: Int = { let w = width; w * height };`。`:=` 仍是自定义运算符。`field x: T = e;` 提供构造默认值，`property x: T = e;` 给出固定定义。两者在 CST 和结构解释中保留不同的声明种类。[成员特化](semantics.md#s-member-specialization)
 
 `method` 的隐式参数组写在名字后。例如 `method map[B](f: A -> B) -> Option[B] { Option.monad.map(f)(self) }`。也可绑定已有函数，如 `method run(x: A) -> B = self.transform;`。两种写法都有隐式接收者。[成员选择](semantics.md#s-member-lookup)
 
@@ -334,14 +334,14 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。`as` 后必须出现小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
+在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
 
 ```spore
 type Step {
     pub field carrier: Type@<0>;
     pub field next: carrier -> carrier;
-    as type = self.carrier;
-    as fn = self.next;
+    as type = carrier;
+    as fn = next;
 }
 type Increment {
     as type: Type@<0> = Int;
@@ -349,9 +349,15 @@ type Increment {
 }
 ```
 
-T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = self.f;` 与 `as fn: A -> B = self.f;` 的结构相同。CST 的 `AsDecl` 保留位置关键字、可选的 `ValueSignature` 和 `Initializer`。`as Type@<0> = self.carrier;` 与 `as (A -> B) = self.f;` 在语法阶段拒绝。
+T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = f;` 的结构相同。CST 的 `AsDecl` 保留位置关键字、可选的 `ValueSignature` 和 `Initializer`。`as Type@<0> = self.carrier;` 与 `as (A -> B) = self.f;` 在语法阶段拒绝。
 
 表达式没有 `e as T` 或 `e as _` 形式。类型注解 `x: s` 和调用 `s(x)` 保留普通的源码结构。位置唯一性、结果类型和使用处的展开由 [S-interpretation](semantics.md#s-interpretation) 检查。例如 `as type: Int = 42;` 能通过文法识别，静态检查会拒绝该注解。
+
+### G-record-rules
+
+记录类型或叶分支的直接正文中可以声明 `as super = raw;`、`as super: Int = raw;` 和 `from raw;`。文法中 `super` 和 `from` 是上下文关键字，其他位置仍可以作为名字。两条规则都不引入名字，不接受可见性修饰符、独立参数组和外部登记。
+
+`AsDecl` 保留 `superKw`、可选的类型注解和初值，初值按一般表达式识别，再由 [S-record-projection](semantics.md#s-record-projection) 限制为单个字段名。`FromFieldDecl` 在 `from` 后只接受一个标识符和分号。两者的[结构不同](conformance/cases/syntax/structure/record-field-rules.toml)。
 
 ### G-default-match
 
@@ -360,8 +366,8 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = self.f;` 与 `as fn: A ->
 | 声明 | 例子 | 含义 |
 | --- | --- | --- |
 | `match P;` | `match Bool.True {};` | 匹配当前实例 |
-| `match P = e;` | `match 0 = self.code;` | 对计算结果显式匹配 |
-| `match = e;` | `match = self.enabled;` | 委托给结果类型 |
+| `match P = e;` | `match 0 = code;` | 对计算结果显式匹配 |
+| `match = e;` | `match = enabled;` | 委托给结果类型 |
 
 P 沿用 [Pattern](#g-patterns)，e 使用完整 Expr。单独的 `match 0;` 中 0 是模式，`match = 0;` 中 0 是表达式。两侧不得同时省略。规则唯一性、禁止模式绑定、纯性及终止性由 [S-default-match](semantics.md#s-default-match) 约束。
 

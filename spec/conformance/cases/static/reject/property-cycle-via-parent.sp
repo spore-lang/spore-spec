@@ -3,5 +3,5 @@ type Parent {
     pub method read() -> Int { self.n }
 }
 type Child <: Parent {
-    pub property n: Int = self.read();
+    pub property n: Int = read();
 }

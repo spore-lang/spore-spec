@@ -108,7 +108,8 @@ function identifierSource(binding, target, position) {
   }
   const body = ungroup(owner.typeInterpretation);
   if (!body || position === "unknown") return direct === RECOVERABLE ? UNKNOWN : ABSENT;
-  if (storedProjection(body, "self", owner)) return ABSENT;
+  const member = owner.references.get(body);
+  if (member) return member.fixed ? UNKNOWN : ABSENT;
   if (body.kind === "ident") {
     const index = owner.formals.indexOf(body.text);
     if (index >= 0) return sourceIn(args[index], target, scope);

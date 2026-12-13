@@ -44,6 +44,11 @@ layer = "syntax"
 status = "checked"
 
 [[rule]]
+id = "G-record-rules"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
 id = "G-interpretation"
 layer = "syntax"
 status = "checked"
@@ -110,6 +115,11 @@ status = "checked"
 
 [[rule]]
 id = "S-static-unique"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-receiver-scope"
 layer = "static"
 status = "documented"
 
@@ -370,6 +380,11 @@ status = "documented"
 
 [[rule]]
 id = "S-view-elimination"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "S-record-projection"
 layer = "static"
 status = "documented"
 

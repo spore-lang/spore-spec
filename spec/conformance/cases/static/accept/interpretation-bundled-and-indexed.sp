@@ -2,7 +2,7 @@ type MonoidOn[A: Type] {
     pub field unit: A;
     pub field op: (A, A) -> A;
     as type = A;
-    as fn = self.op;
+    as fn = op;
 }
 type Nat {
     cases { case Zero; }

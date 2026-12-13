@@ -52,6 +52,7 @@ const SOURCE_NODES = new Set([
   "MatchArm",
   "IfExpr",
   "AsDecl",
+  "FromFieldDecl",
   "DefaultMatchDecl",
   "DefaultMatchRule_direct",
   "DefaultMatchRule_project",
@@ -73,8 +74,8 @@ export function parameterQuantity(param) {
   return param.children?.some((part) => part.kind === "Erased") ? 0 : "ω";
 }
 
-export function fail(node, code, message) {
-  throw Object.assign(new Error(message), { code, start: node.start, end: node.end });
+export function fail(node, code, message, details) {
+  throw Object.assign(new Error(message), details, { code, start: node.start, end: node.end });
 }
 
 export function requireTotal(expression, facts, code) {

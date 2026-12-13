@@ -15,7 +15,7 @@ export function indexInterpretations(owner, classify, report = fail) {
   if (owner.kind !== "TypeDecl" && owner.kind !== "CaseDecl") return rules;
   const body = owner.children.find((node) => node.kind === "ScopeBody");
   for (const rule of body?.children ?? []) {
-    if (rule.kind !== "AsDecl") continue;
+    if (rule.kind !== "AsDecl" || rule.children[1].kind === "superKw") continue;
     const kind = rule.children[1].kind === "typeKw" ? "Universe" : "FunctionType";
     if (rules.has(kind)) {
       report(rule, "E_AS_AMBIGUOUS", "duplicate interpretation for this position");
@@ -74,6 +74,6 @@ export function lowerInterpretation(subject, demand, facts) {
   if (coercion?.type === target)
     fail(subject, "E_AS_CONFLICT", "a subtype conversion also applies");
 
-  // Keep the declaration as binder so that self denotes one evaluation.
+  // The invisible receiver binds a single evaluation for all member references.
   return { kind: "Let", binder: rule, value: subject, body: definition(rule), type: target };
 }

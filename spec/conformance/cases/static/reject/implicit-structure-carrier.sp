@@ -1,8 +1,8 @@
 type Monoid {
     pub field carrier: Type@<0>;
     pub field op: (carrier, carrier) -> carrier;
-    as type = self.carrier;
-    as fn = self.op;
+    as type = carrier;
+    as fn = op;
 }
 fn combine[m: Monoid](x: m, y: m) -> m { m(x, y) }
 static addition: Monoid = Monoid { carrier: Int, op: (x, y) => x + y };

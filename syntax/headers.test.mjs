@@ -99,7 +99,7 @@ test("only a universe may constrain a type, branch or applied family", () => {
   accepts(prefix + "type A: Type@<0> where A <: C { pub static named: C = C { x: 1 }; }");
   accepts("type F[A: Type]: Type { cases { case K: Type; } }");
   accepts(
-    "type Ops { pub field f: Int -> Int; } type A { pub fn f(x: Int) { x } pub static ops: Ops = Ops { f: f }; }",
+    "type Ops { pub field f: Int -> Int; } type A { pub fn f(x: Int) { x } pub static ops: Ops = Ops { f: A.f }; }",
   );
 });
 
@@ -319,7 +319,7 @@ test("independent named values can share implementations but cannot redefine a n
   const prefix = "type C { pub field x: Int; } type D { pub field x: Int; } ";
   accepts(
     prefix +
-      "type A { pub static a: C = C { x: 1 }; pub static b: D = D { x: a.x }; } A.a: C; A.b: D;",
+      "type A { pub static a: C = C { x: 1 }; pub static b: D = D { x: A.a.x }; } A.a: C; A.b: D;",
   );
   rejects(prefix + "type A { static x = 1; static x = 1; }", "E_HEADER_DUPLICATE");
   rejects("type P; type P;", "E_HEADER_DUPLICATE");
@@ -380,11 +380,11 @@ test("interpretations infer direct projections and check explicit signatures by 
     cases { case Left { as type: Type@<0> = Int; } }
     pub field carrier: Type@<0>;
     pub field op: (carrier, carrier) -> carrier;
-    as type = self.carrier;
-    as fn = self.op;
+    as type = carrier;
+    as fn = op;
   }`);
   accepts("type T[A: Type] { as type = A; as fn: A -> A = a => a; }");
-  accepts("type T { as type = Int; method id(x: Int) -> Int = y => y; as fn = self.id; }");
+  accepts("type T { as type = Int; method id(x: Int) -> Int = y => y; as fn = id; }");
   accepts("type T { as type = Int -> Int; }");
   accepts("type T[Type: Type@<0>] { as type = Type; }");
   rejects("type T[Type: Type@<0>]: Type;", "E_TYPE_UNIVERSE");
@@ -394,18 +394,18 @@ test("interpretations infer direct projections and check explicit signatures by 
     "type T { as type = 42; }",
     "type T { as fn: Type = Int; }",
     "type T { as type: Int -> Int = x => x; }",
-    "type T { field x: Int; as type = self.x; }",
-    "type T { field x: Type; as fn = self.x; }",
-    "type T { field x: Int -> Int; as type = self.x; }",
+    "type T { field x: Int; as type = x; }",
+    "type T { field x: Type; as fn = x; }",
+    "type T { field x: Int -> Int; as type = x; }",
     "type Number; type T { as type: Number = Number {}; }",
-    "type T[A: Type] { field value: A; as type: A = self.value; }",
-    "type T[Type: Type@<0>] { field x: Type; as type: Type = self.x; }",
+    "type T[A: Type] { field value: A; as type: A = value; }",
+    "type T[Type: Type@<0>] { field x: Type; as type: Type = x; }",
   ])
     rejects(source, "E_AS_TARGET");
   for (const source of [
     "type Wrong { as type: Type@<0> = 42; }",
     "type Wrong { as fn: Int -> Int = Int; }",
-    "type Wrong { field op: Int -> Int; as type: Type = self.op; }",
+    "type Wrong { field op: Int -> Int; as type: Type = op; }",
   ])
     rejects(source, "E_AS_BODY");
   for (const [first, second] of [
@@ -421,7 +421,7 @@ test("interpretations infer direct projections and check explicit signatures by 
 test("unresolved results still reserve their position", () => {
   for (const source of [
     "static Endo = Int -> Int; type T { as fn: Endo = n => n; }",
-    "type T { field Domain: Type; as type: self.Domain = 0; }",
+    "type T { field Domain: Type; as type: Domain = 0; }",
     "type T { as fn = x => x; }",
   ]) {
     const result = check(source);
@@ -509,8 +509,8 @@ const monoid = `
     pub field carrier: Type;
     pub field unit: carrier;
     pub field op: (carrier, carrier) -> carrier;
-    as type = self.carrier;
-    as fn = self.op;
+    as type = carrier;
+    as fn = op;
   }
 `;
 
@@ -567,7 +567,7 @@ test("a fixed interpretation drops its receiver and a formal can still expose a 
   );
   assert.match(diagnostic.message, /infer m /);
   accepts(prefix + "fn f[A: Type](m: On[A], x: m) -> m { x }");
-  const opaque = "type T { property carrier: Type = compute(self); as type = self.carrier; }";
+  const opaque = "type T { property carrier: Type = compute(); as type = carrier; }";
   for (const type of ["m", "m.carrier"])
     assert.equal(check(opaque + `fn f[m: T](x: ${type}) -> Int { 0 }`).status, "unknown");
 });

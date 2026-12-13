@@ -1,6 +1,6 @@
 type Offset {
     pub field amount: Int;
-    pub property add: (x: Int) -> Int = (x: Int) => self.amount + x;
+    pub property add: (x: Int) -> Int = (x: Int) => amount + x;
     pub method shift(x: Int) -> Int { self.amount + x }
     pub method forward(x: Int) -> Int = self.add;
 }
