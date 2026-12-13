@@ -1,0 +1,5 @@
+id = "syntax-bracket-domain"
+left = "bracket-domain-left.sp"
+right = "bracket-domain-right.sp"
+same = true
+rules = ["G-list-literals", "G-lambda-arrow", "G-precedence"]

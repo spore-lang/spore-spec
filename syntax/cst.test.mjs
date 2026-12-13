@@ -616,6 +616,44 @@ test("list literals retain empty, singleton, and nested element boundaries", () 
   assert.notDeepEqual(shape("static xs = [1];"), shape("static xs = 1;"));
 });
 
+test("an entire bracket group before either arrow is reserved for implicit binders", () => {
+  const parser = createParser(grammar);
+  for (const arrow of ["->", "-[]->", "-[IO]->"]) {
+    for (const entry of ["Expr", "HeaderExpr", "HeaderTargetExpr"]) {
+      for (const head of ["[A]", "[A, B]", "[A: Type]", "[T <: Base]", "[erased A: Type]"]) {
+        const match = parser.match(head + " " + arrow + " R", entry);
+        assert.ok(match.accepted, head);
+        assert.equal(match.shape().n, "ImplicitFunctionType");
+      }
+      for (const head of ["[] ~= xs", "[a] ~= xs", "[].T", "F[1]", "([1])", "[a] - [b]"]) {
+        const match = parser.match(head + " " + arrow + " R", entry);
+        assert.ok(match.accepted, head);
+        assert.equal(match.shape().n, "FunctionType");
+      }
+    }
+    for (const [domain, bad] of [
+      ["[]", "]"],
+      ["[1]", "1"],
+      ["[A, 1]", "1"],
+      ["[x+1]", "+"],
+      ["[f(a)]", "("],
+      ["[[a,b]]", "["],
+    ]) {
+      const source = "static 名 = [X] -> " + domain + " # comment\n " + arrow + " R;";
+      const result = parser.match(source);
+      assert.equal(result.accepted, false, source);
+      const { start, end, message } = result.diagnostic;
+      assert.equal(Buffer.from(source).subarray(start, end).toString(), bad, source);
+      assert.match(message, /implicit parameter/);
+    }
+  }
+  for (const input of ["[] => e", "[1] => e", "[1] ->", "[A: Type, 1] -> R"]) {
+    assert.equal(parser.match(input, "Expr").accepted, false, input);
+  }
+  assert.equal(value("static v = xs[0];").n, "StructuralTrailer_generic");
+  assert.equal(value("static v = f[[1,2]];").c[1].n, "ListLiteral");
+});
+
 test("list literals compose with calls, operators, and generic arguments", () => {
   const list = value("static xs = [f(1, 2), 3 + 4 * 5];");
   assert.equal(list.c.length, 2);
