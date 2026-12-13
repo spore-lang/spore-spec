@@ -1,0 +1,13 @@
+static positive = Int.of_nat(Nat.Succ { previous: Nat.Zero {} });
+static negative = Int.neg_succ(Nat.Zero {});
+static negative_branch = Int.inductor(_ => Int, Int.of_nat, Int.of_nat, -7);
+static cross_zero = Int.add(negative, 1);
+static negative_order = Int.le(-7, -3);
+static strict_order = Int.lt(-1, 0);
+static nonnegative = Int.ge(0, 0);
+static greater = Int.gt(-3, -3);
+static cancel = 10000000000000000000000000000000000000000 + (-10000000000000000000000000000000000000000);
+static surplus = -18446744073709551617 + 18446744073709551616;
+static two_negatives = -7 + (-4);
+static mixed = 4 + (-7);
+static large = 18446744073709551615 + 1;

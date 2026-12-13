@@ -34,6 +34,10 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 `lowerRecord(subject, target, facts, check)` 先检查原类型与已核验的转换，再尝试投影和目标自己的 `from`。调用方用规范化类型对象表示定义相等，提供有序字段及选定的默认值。普通构造检查器的 `unify` 可在整个记录上解洞，`validate` 复核结果。`evidence` 提供当前目标的局部证据、实际触及的投影和可选的有限组合器 `derive`。合成器按独立字段的依赖集合 `dependsOn` 筛选候选，调用 `instantiate` 取得实际类型，按规范项 `normal` 或调用方提供的 `normalize` 合并同级解。歧义诊断带有 `goal` 和 `candidates`，候选保留声明名和可用的源码区间。参见[可执行案例](records.test.mjs)。这些接口验证给定判断上的展开，不代替一般统一或内核检查。
 
+## 整数分类
+
+[整数消去](integers.mjs)实现 [S-integer-model](../spec/semantics.md#s-integer-model) 的两个引入和一次分类。调用方先核验原语身份和类型。`ofNat(n)` 与 `negSucc(n)` 对闭自然数返回紧凑的 BigInt，对开放项保留已知符号。`intInductor(C, p, q, x)` 只调用选中的分支，对中性 x 保留动机、分支与主语。[符号分类与大整数对照](integers.test.mjs)按符号方程独立核对闭项，普通加法和比较的定义以 [builtin.sp](../spec/stdlib/builtin.sp) 为准。
+
 ## 整数除法与取余
 
 [闭项归约](integer-division.mjs)给出 [D-lit](../spec/semantics.md#d-lit) 的可执行示例。`reduceIntegerDivision(x, y)` 接收已核验的两个闭整数的 BigInt 值，返回 `quotient` 和非负的 `remainder`。调用前按 [S-integer-division](../spec/semantics.md#s-integer-division) 通过普通记录构造核验 `Int.NonZero`。未确定的操作数保留在核心项中。直接提交零除数属于归约器输入错误，不能作为 Spore 的求值结果。

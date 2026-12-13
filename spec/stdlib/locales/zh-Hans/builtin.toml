@@ -16,6 +16,72 @@ text = "数学整数，包括负数。"
 
 [[entry]]
 kind = "fn"
+name = "builtin.Int.of_nat"
+based_on = "v1:sha256:94eada86dcbd246ddca0d474e174c9466f95b083789e9894067a06a0b2695be3"
+text = "将自然数嵌入为非负整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.neg_succ"
+based_on = "v1:sha256:98cae2f04ce09f33a6e8e54489a0092f54bcdab4f8c226ad26bf405781754667"
+text = "构造整数 `-(n + 1)`。输入零得到负一。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.inductor"
+based_on = "v1:sha256:55520dc8555a65ff7e57abc65b59168d00102b45f67d074cecdc4533845adb2f"
+text = "将整数消去到依赖类型族。每个分支接收一个自然数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.add"
+based_on = "v1:sha256:ae96adb96300d72c915bdfd83cbea1e3dc5bc12d5dc390e2394f2fe754d37415"
+text = "计算两个数学整数之和，不发生定宽溢出。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.le"
+based_on = "v1:sha256:6b050e88caf9c8255e40dfb563198f253735b1229da652f7ddfa6cb013b62323"
+text = "判断第一个整数是否小于或等于第二个整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.lt"
+based_on = "v1:sha256:b1b219177e5a9c40f93bd8a123b8ff3db40b636a53c636b844183318f1287f78"
+text = "判断第一个整数是否严格小于第二个整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.ge"
+based_on = "v1:sha256:6757e9a4aecc46f1ce0e39d5505ac04ef2caec0226dd2b0dabc2151ec0e366a6"
+text = "判断第一个整数是否大于或等于第二个整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.gt"
+based_on = "v1:sha256:687b442022fa9ce753509d132f2f5f31565aa63718df7070993e4b62e1bbe06c"
+text = "判断第一个整数是否严格大于第二个整数。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.succ_nonneg"
+based_on = "v1:sha256:de2f7b2afa31444e802ffa98315dabca7fa88e4e8f23931141263b2185223f91"
+text = "证明非负整数加一后仍然非负。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.succ_lt_succ"
+based_on = "v1:sha256:9650933e1f09b56d6540e1b4f2fb5ea8bbbfa8de160325567ba6fe979a4da298"
+text = "证明严格不等式两边同时加一仍然成立，包括跨过零的情形。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Int.add_one_le_of_lt"
+based_on = "v1:sha256:dca9c8fe031d7cfe5333f5d66e945b63dec6b6f5ed431d14b9e3472615372451"
+text = "把严格上界转换为后继的非严格上界。"
+
+[[entry]]
+kind = "fn"
 name = "builtin.Int.is_nonzero"
 based_on = "v1:sha256:a19394818903253363fb01fee9dcb7b865f16b919d6e235988404e259cff7967"
 text = "零返回 `false`，其他整数返回 `true`。"
