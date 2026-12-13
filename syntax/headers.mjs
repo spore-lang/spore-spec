@@ -1,3 +1,4 @@
+import { checkEffectHeader, checkEffectPosition } from "./effect-levels.mjs";
 import { defaultMatch } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
@@ -176,7 +177,9 @@ function collect(root, reject) {
   const uses = [];
   const assertions = [];
   const signatures = [];
-  function visit(node, env, enclosing, heads) {
+  function visit(node, env, enclosing, heads, parent) {
+    checkEffectHeader(node, env, reject);
+    checkEffectPosition(node, parent, env, reject);
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
       const scope = new Map(env);
       const items = members(node);
@@ -196,7 +199,8 @@ function collect(root, reject) {
             item.kind === "StaticDecl" && child(tail, "Initializer")
               ? { name, type: tail.children[1], instances: new WeakMap() }
               : undefined;
-          scope.set(name, value ? { value, scope } : undefined);
+          if (item.kind === "EffectDecl") scope.set(name, { effect: item, scope });
+          else scope.set(name, value ? { value, scope } : undefined);
         }
       }
       for (const item of items) {
@@ -280,11 +284,23 @@ function collect(root, reject) {
         const name = bindValue(env, param);
         heads = shadow(heads, [name]);
       }
+      if (node.kind === "Lambda") {
+        const inputs = node.children[0];
+        if (inputs.kind === "ident") env.set(inputs.text, undefined);
+        for (const param of children(inputs, "LambdaParam")) bindValue(env, param);
+      }
     }
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
-    for (const part of node.children ?? []) visit(part, env, enclosing, heads);
+    for (const part of node.children ?? [])
+      visit(
+        part,
+        env,
+        enclosing,
+        heads,
+        node.kind === "ParamConstraint_membership" ? parent : node,
+      );
   }
   const builtins = new Map(
     ["Int", "Str", "Bool"].map((name) => [name, { ...symbol(name), level: "0", primitive: true }]),
@@ -386,6 +402,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
   const path = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind);
   const [head, ...trailers] = path ? node.children : [node];
   let type = env.get(nameOf(head));
+  if (type?.effect) return;
   if (type?.value) {
     if (allowValue && !path) return declaredValue(type.value, type.scope);
     return;

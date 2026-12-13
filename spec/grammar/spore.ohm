@@ -260,7 +260,7 @@ Spore {
   EffectOperation = fnKw NameBinder TypedParams arrow Expr ";"
   effectClose = "]->" ~opChar
   EffectArrow = "-[" TrailingList<EffectRef> effectClose
-  EffectRef = ScopePath ("[" NonemptyTrailingList<Expr> "]")?
+  EffectRef = ScopePath LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
   Decreases = decreasesKw HeaderExpr
 
   // 11. Callable bindings, independent fields and derived members.
@@ -368,7 +368,11 @@ Spore {
   // Final else remains required. A nonempty statement-only block returns unit.
 
   // Effect requests keep the operation distinct from an ordinary call.
-  OperationRef = ident ("." ident &("." | "["))* ("[" NonemptyTrailingList<Expr> "]")? "." ident
+  // Leave the final selector for the operation, even when both names have arguments.
+  OperationRef = ident ("." ident ~OperationEnd)*
+                 LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
+                 "." ident LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
+  OperationEnd = LevelArgs? ("[" NonemptyTrailingList<Expr> "]")? ~"."
   PerformExpr = performKw OperationRef "(" TrailingList<Expr> ")"
   HandleExpr = handleKw BlockExpr withKw "{" NonemptyTrailingList<HandlerArm> "}"
   HandlerArm = returnKw "(" Pattern ")" lambdaArrow Expr --return

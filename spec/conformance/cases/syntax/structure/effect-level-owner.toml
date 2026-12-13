@@ -1,0 +1,5 @@
+id = "syntax-effect-level-owner"
+left = "effect-level-interface.sp"
+right = "effect-level-operation.sp"
+same = false
+rules = ["G-effects", "G-level"]

@@ -1,6 +1,6 @@
 # 结构维度、边界与多维应用
 
-本文规定 Spore 第二阶段的维度与边界。`a ~~ b` 对应带两个端点边界的 `cubical.Path[A, a, b]`（暂置于非预加载模块 `cubical`，未来迁回 `builtin`）。第一阶段的 `a ~= b` 由 [Id 的规则](semantics.md#s-id)给出，检查该阶段的程序无需引入维度上下文。语法由 `G-dimension` 覆盖；以下静态与计算规则处于 `documented`，符合性案例规定预期，不代表已有完整 CuTT 检查器。层级、维度、面条件、普通项是四个不同类别。`B-Paren` 不作为规范术语。
+本文规定 Spore 第二阶段的维度与边界。`a ~~ b` 对应带两个端点边界的 `cubical.Path[A, a, b]`（暂置于非预加载模块 `cubical`，未来迁回 `builtin`）。第一阶段的 `a ~= b` 由 [Id 的规则](semantics.md#s-id)给出，检查该阶段的程序无需引入维度上下文。语法由 `G-dimension` 覆盖；以下静态与计算规则处于 `documented`，符合性案例规定预期，不代表已有完整 CuTT 检查器。层级、维度、面条件、[作用集合](semantics.md#s-effect-universe)与普通项各有独立的判断。`B-Paren` 不作为规范术语。
 
 ## 表面形式与结构归属
 

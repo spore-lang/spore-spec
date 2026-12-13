@@ -14,7 +14,7 @@
 
 跨包引用仍需确定包名、清单如何声明依赖，以及怎样从入口找到特定版本的模块。实现装配时，列表字面量和库源码需要引用同一份标准 `List`，CLI 与应用也需要共享 `os.Path` 的身份。模块内查找和再导出见 [S-container-scope](semantics.md#s-container-scope)，现有模块见[标准库规约](stdlib/README.md)。
 
-## 单宇宙与 Path
+## 证明与 Path
 
 [隐式擦除](semantics.md#s-erasure)已按运行时用途确定。仍需决定 elaborator 如何传播 `UniqueId`／`UniquePath` 证据，哪些特定运输能在保持行为的证明下省去输入，以及是否让高阶函数按回调的需求特化调用约定。第二阶段完成后，非预加载模块 `cubical` 将整体迁回 `builtin` 并以立方 `Id` 与 `funext` 定理替换第一阶段的声明与公设。当前的宇宙形成、同一类型和路径规则见 [S-universe](semantics.md#s-universe)、[S-id](semantics.md#s-id) 和 [S-path](semantics.md#s-path)。
 

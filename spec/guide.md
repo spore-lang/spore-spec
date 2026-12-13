@@ -230,12 +230,26 @@ fn run() -> Int {
 
 如果把 `run` 的箭头写成 `-[Ask, Diverge]->`，检查器应报告两条 `unused_effect`。Ask 已被处理，整个定义也可证明终止。警告不会替调用者改写声明。回调类型中的 E 描述允许的调用，只有定义本身显式声明的作用才会受检查。见[静态规则](semantics.md#s-unused-effect)。
 
-## 5. 三种“参数”要分清
+### 作用签名也有层级
+
+```spore
+effect@<u> Ask[A: Type@<u>] { fn get() -> A; }
+effect SendType { fn send(T: Type@<0>) -> Unit; }
+
+fn read() -[Ask@<0>[Int]]-> Int { perform Ask@<0>[Int].get() }
+static answer = handle { read() } with { on Ask@<0>[Int].get() => 42 };
+static Callback: Type@<1> = () -[SendType]-> Unit;
+```
+
+`Ask[Int]` 的应答是整数，层级为 0。`SendType` 的输入本身是一个类型，层级为 1。处理器可以取出传来的类型，所以即使 Callback 只返回 Unit，形成它时也要计入这一层。前面的 apply 可接收不同层级的作用，因为 `[E: Effects]` 省去了一个可泛化的层级。见[作用宇宙](semantics.md#s-effect-universe)。
+
+## 5. 参数的类别与推断
 
 | 类别 | 声明或绑定 | 使用 | 放的内容 |
 | --- | --- | --- | --- |
 | 宇宙层级 | `fn@<u> f` | `f@<u>` | 层级大小，不是普通整数值 |
 | 普通类型／项参数 | `[A: Type@<u>, n: Nat]`、`(x: A)` | `f[A, n](x)` | 类型、值索引、普通输入 |
+| 作用集合 | `[E: Effects@<e>]` | `-[E]->` | 静态调用上界 |
 | 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
 `[]` 绑定隐式参数，`()` 绑定显式参数。两组都能传类型和值。隐式输入必须能从实参的类型、接收者或期望结果类型推断。以 `choose` 为例，两个整数及结果类型都不能告诉我们该选哪一个，所以 flag 必须显式传入。下面的 `empty` 则可以从期望结果推断元素类型。
@@ -253,7 +267,7 @@ static ys = empty[Int]();
 
 没有类型注解时，`static ys = empty();` 的这次调用缺少约束。按位置补传可以解决这种问题。对于从来没有推断来源的输入，补传不能使声明合法。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
-源语言统一使用单一分层宇宙 `Type@<u>`，省略层级时推断，不再维护独立的 `Prop` 宇宙。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
+类型宇宙 `Type@<u>` 和作用宇宙 `Effects@<e>` 共用层级，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 
 维度只属于结构环境，不能写成普通 `let i = ...` 的值，也不能传给 `f(i)` 或 `f[i]`。路径本身则是普通值，可以存入字段、返回或绑定。
 
