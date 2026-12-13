@@ -1,4 +1,0 @@
-id = "syntax-default-match-directions"
-sources = ["default-literal.sp", "delegate-literal.sp"]
-same = false
-rules = ["G-default-match"]

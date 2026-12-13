@@ -121,9 +121,6 @@ const KEEP = new Set([
   "GroupedConditions",
   "ConditionType",
   "DefaultMatchDecl",
-  "DefaultMatchRule_direct",
-  "DefaultMatchRule_project",
-  "DefaultMatchRule_delegate",
   "MatchExpr",
   "MatchArm",
   "CtorBody",
@@ -453,6 +450,9 @@ export function parserRevision() {
     "effect-levels.mjs",
     "inferability.mjs",
     "conditions.mjs",
+    "receivers.mjs",
+    "records.mjs",
+    "interpretations.mjs",
     "package-lock.json",
   ]) {
     hash.update(readFileSync(new URL(name, import.meta.url))).update("\0");

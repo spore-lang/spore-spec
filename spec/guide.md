@@ -154,22 +154,29 @@ cases 不增加一层名字，因此写 `Option[Int].Some`。构造时必须选�
 `if` 是两路条件。显式写 `if P = e` 时直接用 P 匹配 e。只写 `if e` 时，由 e 的静态类型补全匹配。带臂的 `match` 不使用这条默认匹配。
 
 ```spore
-type UserType {
-    pub field score: Int;
-    match = score > 0;
+type ExitStatus {
+    pub field code: Int;
+    match ExitStatus { code: 0 };
 }
 
-type Session {
-    pub field user: UserType;
-    match = user;
+fn succeeded(status: ExitStatus) -> Bool {
+    if status { true } else { false }
 }
+
+type UserType { pub field score: Int; }
+type Session { pub field user: UserType; }
+
+fn can_access(s: Session) -> Bool { s.user.score > 0 }
+fn authorize(s: Session, h: when (can_access(s))) -> Int { 1 }
 
 fn access(s: Session) -> Int {
-    if s { 1 } else { 0 }
+    if h: can_access(s) { authorize(s, h) } else { 0 }
 }
 ```
 
-这里先取 `s.user`，再计算 `s.user.score > 0`。结果类型 Bool 在标准库声明了 `match Bool.True {};`，因此最后匹配 `Bool.True {}`。类型里写的计算必须纯且可证明终止。若要判断退出码是否为零，可在包含 `code: Int` 字段的类型中直接写 `match 0 = code;`，无需给整数规定默认含义。
+`if status` 补成 `if ExitStatus { code: 0 } = status`，匹配的仍是 status。需要计算的判断直接写出名字，例如 `if can_access(s)`。这里用 `h` 记录本次检查的证据，`authorize` 的签名也写出了所需条件。若策略由调用者选择，可以传入 `allow: Session -> Bool`，然后测试 `allow(s)`。
+
+标准库在 `Bool` 上声明 `match Bool.True {};`。同一模式用于整个归纳家族，因此即使主语的类型已细化为 `Bool.False`，条件也会失败。分支不能另选模式。普通子类型和记录投影不继承这项约定。见[默认匹配](semantics.md#s-default-match)。
 
 ## 4. 元组与函数参数组
 

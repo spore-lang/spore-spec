@@ -37,7 +37,7 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 限定函数声明和独立归属判断的正文在语法阶段拒绝。声明头检查器可以检查同一作用域内的类型项宇宙，以及带已知名义类型注解的具名成员和父视图。需要求解层级、量化前缀或计算项时报告 `unknown`。
 
-对[默认匹配声明](../semantics.md#s-default-match)，声明头检查器能发现重复规则、默认模式中的 `let` 绑定、直接自委托，以及通过本地具名记录构造或直接字段投影可判定的循环和缺失规则。方法调用、运算结果、透明别名和泛型实例可能需要完整的类型检查。单独运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-cycle.sp` 可查看循环诊断。条件展开测试和输入前提见[桥接器接口](../../syntax/README.md#条件与精化展开)。
+对[默认匹配声明](../semantics.md#s-default-match)，文法只接受 `match P;`。声明头检查器能发现重复声明、词法分支覆盖、模式中的 `let`、计算型构造头、用形参选择构造头及对当前实例的非法引用。运行 `spore-spec check-headers spec/conformance/cases/static/reject/default-match-override.sp` 可查看覆盖诊断。构造头的最终解析、索引代入、可见性和完整的模式合法性由实现检查。分支特化测试和输入前提见[桥接器接口](../../syntax/README.md#条件与精化展开)。
 
 对[解释声明](../semantics.md#s-interpretation)，声明头检查器按 `type`、`fn` 关键字查重，核对显式注解或简单投影可推断的结果类别。若可判定定义体和注解的类别不符，报告 `E_AS_BODY`。这项检查不比较完整的函数签名或宇宙层级。透明别名等仍需归约的目标报告 `unknown`。例如 `spore-spec check-headers spec/conformance/cases/static/reject/interpretation-value-target.sp` 会拒绝 `as type: Int = 42;`。给定归约后的目标和接收者判断时，可用[解释展开](../../syntax/README.md#隐式解释展开)核对使用位置及转换冲突。
 

@@ -1,0 +1,31 @@
+rules = ["S-default-match", "S-if", "S-inductive", "S-match", "D-if"]
+
+[[binding]]
+name = "at_root"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "at_sent"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "at_code"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "other_code"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "waiting"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "failure"
+type = "Int"
+value = "0"

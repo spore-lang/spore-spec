@@ -1,1 +1,1 @@
-type Loop { match = self; }
+type Loop { match self {}; }

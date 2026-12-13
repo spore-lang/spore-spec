@@ -1,0 +1,4 @@
+id = "syntax-default-match-group"
+sources = ["default-literal.sp", "default-literal-group.sp"]
+same = true
+rules = ["G-default-match"]

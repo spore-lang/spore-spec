@@ -1,7 +1,7 @@
 type Switch {
     pub field enabled: Bool;
     pub field payload: Type@<0>;
-    match = enabled;
+    match Switch { enabled: Bool.True {}, ... };
     as type = payload;
     pub method evidence_type() -> Type@<0> { when (self.enabled) }
 }

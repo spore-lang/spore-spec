@@ -62,7 +62,7 @@ test("only the method binds the receiver; selectors and local names remain lexic
       body,
     );
   for (const body of [
-    "match = self.x;",
+    "match self.x {};",
     "as type = self.x;",
     "as fn: Int -> Int = x => self.x;",
     "property p: Self = self;",

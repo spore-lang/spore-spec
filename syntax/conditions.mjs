@@ -11,44 +11,137 @@ function* patternNodes(pattern) {
   for (const part of pattern.children) yield* patternNodes(part);
 }
 
-function bindingIn(pattern) {
-  return patternNodes(pattern).find((node) => node.kind === "Pattern_binding");
+// In an explicit condition, only simple paths need no purity judgment.
+// Defaults also admit static family arguments and literal indices.
+function namePath(expression, allowArguments = false) {
+  const node = ungroup(expression);
+  if (node.kind === "ident" || node.kind === "NameReference") return true;
+  if (!["RestrictedTrailedExpr", "TrailedExpr"].includes(node.kind)) return false;
+  const [base, ...steps] = node.children;
+  return (
+    namePath(base, allowArguments) &&
+    steps.every((step) => {
+      if (step.kind === "StructuralTrailer_member")
+        return !allowArguments || step.children[1].kind !== "naturalLiteral";
+      if (!allowArguments || step.kind !== "StructuralTrailer_generic") return false;
+      return step.children.every(
+        (part) =>
+          part.kind === "token" || ungroup(part).kind === "numberLiteral" || namePath(part, true),
+      );
+    })
+  );
 }
 
-function namePath(head) {
-  const node = ungroup(head);
-  if (node.kind === "ident" || node.kind === "NameReference") return true;
-  if (node.kind !== "RestrictedTrailedExpr" && node.kind !== "TrailedExpr") return false;
-  const [base, ...steps] = node.children;
-  return namePath(base) && steps.every((step) => step.kind === "StructuralTrailer_member");
+export function* patternHeads(pattern) {
+  for (const node of patternNodes(pattern))
+    if (node.kind === "Pattern_record") yield node.children[0];
 }
 
 function checkPatternHeads(pattern, facts, code) {
-  for (const node of patternNodes(pattern)) {
-    if (node.kind !== "Pattern_record") continue;
-    const [head] = node.children;
-    if (!namePath(head)) requireTotal(head, facts, code);
-  }
+  for (const head of patternHeads(pattern)) if (!namePath(head)) requireTotal(head, facts, code);
+}
+
+function bodyOf(declaration) {
+  return declaration.children.find((node) => node.kind === "ScopeBody")?.children ?? [];
 }
 
 export function defaultMatch(declaration, report = fail) {
   if (declaration.kind !== "TypeDecl" && declaration.kind !== "CaseDecl") return;
-  const body = declaration.children.find((node) => node.kind === "ScopeBody");
-  const rules = body?.children.filter((node) => node.kind === "DefaultMatchDecl") ?? [];
+  const rules = bodyOf(declaration).filter((node) => node.kind === "DefaultMatchDecl");
   if (rules.length === 0) return;
   if (rules.length > 1) {
     report(rules[1], "E_MATCH_DUPLICATE", "only one default match is allowed per type");
     return;
   }
-  const rule = rules[0].children[1];
-  const pattern = rule.kind === "DefaultMatchRule_delegate" ? undefined : rule.children[0];
-  const expression = rule.kind === "DefaultMatchRule_direct" ? undefined : rule.children.at(-1);
-  const binding = pattern && bindingIn(pattern);
-  if (binding) {
-    report(binding, "E_MATCH_BINDING", "use an explicit condition to bind a name");
-    return;
+  const pattern = rules[0].children[1];
+  for (const node of patternNodes(pattern)) {
+    if (node.kind === "Pattern_binding") {
+      report(node, "E_MATCH_BINDING", "use an explicit condition to bind a name");
+      return;
+    }
+    if (node.kind === "Pattern_record" && !namePath(node.children[0], true)) {
+      report(node.children[0], "E_MATCH_HEAD", "expected a static constructor path");
+      return;
+    }
   }
-  return { pattern, expression };
+  return { pattern };
+}
+
+// Index a lexical family at its declaration. Ordinary nested types and
+// subtyping edges never participate. Collect the root rule before its cases,
+// even if the cases block precedes the rule in the source.
+export function indexDefaultMatches(root, report = fail) {
+  const index = new Map();
+  function visit(declaration, parent, inherited) {
+    const direct = defaultMatch(declaration, report);
+    if (direct && inherited)
+      report(direct.pattern, "E_MATCH_OVERRIDE", "a case cannot replace the family pattern");
+    const rule = inherited ?? (direct && { ...direct, owner: declaration });
+    if (rule) index.set(declaration, { rule, parent });
+    for (const item of bodyOf(declaration)) {
+      if (item.kind !== "CasesBlock") continue;
+      for (const branch of item.children)
+        if (branch.kind === "CaseDecl") visit(branch, declaration, rule);
+    }
+  }
+  visit(root);
+  return index;
+}
+
+function patternInfo(pattern, facts) {
+  // A group and its contents describe one observation. A checked head may
+  // live on the record even when the expected type is on an outer group.
+  let { expected, head } = facts.get(pattern) ?? {};
+  while (pattern.kind === "Pattern_group") {
+    pattern = pattern.children[1];
+    const inner = facts.get(pattern);
+    expected ??= inner?.expected;
+    head ??= inner?.head;
+  }
+  return { pattern, expected, head };
+}
+
+// Use the resolved constructor identity after checking the family indices.
+// The path contains exactly the branches in which this tag is possible.
+function restrictPattern(rule, index, facts) {
+  const { pattern, head } = patternInfo(rule.pattern, facts);
+  if (pattern.kind === "underscore") return () => ({ outcome: true });
+  const target = head?.declaration ?? head;
+  if (
+    pattern.kind !== "Pattern_record" ||
+    target === rule.owner ||
+    index.get(target)?.rule !== rule ||
+    bodyOf(target).some((node) => node.kind === "CasesBlock")
+  )
+    fail(pattern, "E_MATCH_HEAD", "expected a resolved leaf constructor of this family");
+  const path = new Set();
+  for (let node = target; node !== rule.owner; node = index.get(node).parent) path.add(node);
+  const needsFields = patternNodes(pattern).some(
+    (part) =>
+      part.kind === "PatternField" &&
+      patternInfo(part.children.at(-1), facts).pattern.kind !== "underscore",
+  );
+  return (declaration) => {
+    if (!path.has(declaration)) return { outcome: false };
+    if (target === declaration && !needsFields) return { outcome: true };
+    return { pattern: rule.pattern };
+  };
+}
+
+// Populate each case's effective test once. A case can start its own
+// family only if the enclosing family did not already supply a pattern.
+export function specializeDefaultMatches(root, facts) {
+  const index = indexDefaultMatches(root);
+  const restrictions = new Map();
+  for (const [declaration, { rule }] of index) {
+    if (declaration === root) continue;
+    let test = { pattern: rule.pattern };
+    if (rule.owner !== declaration) {
+      if (!restrictions.has(rule)) restrictions.set(rule, restrictPattern(rule, index, facts));
+      test = restrictions.get(rule)(declaration);
+    }
+    facts.set(declaration, { ...facts.get(declaration), defaultMatch: test });
+  }
 }
 
 function conditionsOf(node) {
@@ -60,48 +153,29 @@ function conditionsOf(node) {
     : node.children.filter((part) => part.kind.startsWith("Condition_"));
 }
 
-// The caller supplies a finite map keyed by checked expression occurrences.
-// type is the canonical static type, with aliases already unfolded.
-// Only calculations introduced by a rule need both pure and total judgments.
+// The subject has a canonical static type, with aliases already unfolded.
 function expand(condition, facts) {
   if (condition.kind === "Condition_match") {
     const [pattern, , subject] = condition.children;
     return { subject, pattern };
   }
-  let [subject] = condition.children;
-  let source = subject;
-  const visited = new Set();
-  for (;;) {
-    const type = facts.get(source)?.type;
-    if (!type) fail(source, "E_MATCH_TYPE", "cannot determine the static condition type");
-    if (visited.has(type)) fail(source, "E_MATCH_CYCLE", "cyclic default match delegation");
-    visited.add(type);
-    const rule = defaultMatch(type.declaration ?? type);
-    if (!rule) fail(source, "E_MATCH_MISSING", "type has no default match");
-    if (rule.pattern) checkPatternHeads(rule.pattern, facts, "E_MATCH_TOTAL");
-    if (!rule.expression) return { subject, pattern: rule.pattern, owner: type };
-    requireTotal(rule.expression, facts, "E_MATCH_TOTAL");
-    // Bind the subject once for implicit member references in the declaration;
-    // it scopes over the rule body only, never over either user branch.
-    subject = { kind: "Let", binder: type, value: subject, body: rule.expression };
-    if (rule.pattern) return { subject, pattern: rule.pattern, owner: type };
-    source = rule.expression;
-  }
+  const [subject] = condition.children;
+  const type = facts.get(subject)?.type;
+  if (!type) fail(subject, "E_MATCH_TYPE", "cannot determine the static condition type");
+  const declaration = type.declaration ?? type;
+  const rule =
+    declaration.kind === "CaseDecl"
+      ? facts.get(declaration)?.defaultMatch
+      : defaultMatch(declaration);
+  if (!rule) fail(subject, "E_MATCH_MISSING", "type has no default match");
+  return { subject, ...rule, owner: type };
 }
 
 // Expected types are canonical. A projection names a stored field, and
 // a record head resolves to a particular type, regardless of its spelling.
 // Only visit pattern positions: constructor arguments may contain expressions.
-export function lowerPattern(pattern, facts) {
-  // A group and its contents describe one observation. A checked head may
-  // live on the record even when the expected type is on an outer group.
-  let { expected, head } = facts.get(pattern) ?? {};
-  while (pattern.kind === "Pattern_group") {
-    pattern = pattern.children[1];
-    const inner = facts.get(pattern);
-    expected ??= inner?.expected;
-    head ??= inner?.head;
-  }
+export function lowerPattern(node, facts) {
+  const { pattern, expected, head } = patternInfo(node, facts);
   if (pattern.kind === "Pattern_binding" || pattern.kind === "underscore") return pattern;
   let result = pattern;
   if (pattern.kind.startsWith("Pattern") && pattern.children) {
@@ -175,7 +249,15 @@ export function lowerRecordGap(pattern, facts) {
   fail(pattern, "E_MATCH_COVERAGE", "no accessible field reduces to Empty in this branch");
 }
 
-function binaryMatch({ subject, pattern, owner }, success, failure, facts, motive) {
+function binaryMatch({ subject, pattern, owner, outcome }, success, failure, facts, motive) {
+  // A statically determined tag still evaluates an effectful subject once.
+  if (outcome !== undefined)
+    return {
+      kind: "Let",
+      binder: { name: "subject" },
+      value: subject,
+      body: outcome ? success : failure,
+    };
   return {
     kind: "Match",
     subject,

@@ -1,4 +1,4 @@
-rules = ["S-default-match", "S-if", "D-if"]
+rules = ["S-default-match", "S-if", "S-condition-evidence", "D-if"]
 
 [[binding]]
 name = "accepted"

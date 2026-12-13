@@ -128,13 +128,13 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `if P = e, condition { a } else { b }` | 先显式匹配 e，再按 condition 的静态类型补全模式，依次短路 |
 | `true` / `false` | 在 `Bool` 下分别与 `Bool.True {}` / `Bool.False {}` 定义相等 |
 | `match Bool.True {};` | 类型直接指定成功模式 |
-| `match 0 = code;` | 类型指定要匹配的模式和表达式 |
-| `match = enabled;` | 委托给表达式的静态类型 |
+| `match Status { code: 0 };` | 直接匹配当前实例的独立字段 |
+| `if can_access(s) { a } else { b }` | 显式调用谓词，用结果类型的默认模式判断 |
 | `{ let x = value; result }` / `{ f(); }` | 前者返回 result，后者执行调用后返回 `()` |
 
 构造头引用已有定义，模式新绑定写 let，`_` 不绑定；`Some { value: let x }` 与构造用的 `Some { value: x }` 不同。记录模式的 `...` 忽略其余字段。裸 true／false 不是绑定模式。
 
-每个类型至多声明一条[默认匹配](semantics.md#s-default-match)，不写 `pub`。规则模式不能引入绑定，计算须纯且可证明终止。省略模式时必须能沿静态类型的声明找到显式模式。
+[默认匹配](semantics.md#s-default-match)只写 `match P;`，不加 `pub`。构造头静态确定，模式内不能绑定名字。一个静态视图至多有一个默认模式。归纳根的模式在嵌套的 `case` 上特化，分支不得覆盖。普通子类型和投影不继承模式。
 
 match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；不要求重叠臂结果一致。主语求值一次，只执行选中分支。记录模式只能点名当前视图中此处可见的独立 field。匹配派生值写 `match e.p { ... }`。分支模式不能通过父视图恢复隐藏子类型，兜底不扩大权限。
 
