@@ -1,0 +1,21 @@
+rules = ["S-integer-model", "S-visibility", "S-record-projection", "S-condition-evidence", "S-refinement-intro", "S-if", "D-if", "D-app", "D-lit"]
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "last"
+type = "Int"
+value = "255"
+
+[[binding]]
+name = "retained"
+type = "Int"
+value = "255"
+
+[[binding]]
+name = "endpoint"
+type = "Int"
+value = "1"

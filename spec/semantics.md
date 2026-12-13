@@ -96,6 +96,28 @@ fn no_arguments() -> List[Str] { [] }
 
 请求必须由处理器或入口声明的宿主接口承接。缺少所需接口时拒绝生成该入口。处理器可以放弃恢复并产生约定类型的结果。宿主传入的实参和应答也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
 
+#### S-integer-model
+
+`builtin.Int: Type@<0>` 仍是原语类型。按 [S-primitive](#s-primitive) 登记 [Int 声明](stdlib/builtin.sp)中的 `of_nat`、`neg_succ` 和 `inductor`。记 P(n) 为 `Int.of_nat(n)`，N(n) 为 `Int.neg_succ(n)`，其中 n 属于 `Nat`。P(n) 表示 n，N(n) 表示 −(n+1)。两种形式不相交，P(0) 是唯一的零。P 和 N 只用于描述计算，不引入可命名的分支类型、构造模式或 `Nat` 到 `Int` 的隐式转换。
+
+给定 `C: Int -> Type@<v>`、`p: (n: Nat) -> C(Int.of_nat(n))`、`q: (n: Nat) -> C(Int.neg_succ(n))` 和 `x: Int`，`Int.inductor(C, p, q, x)` 的类型为 `C(x)`。在 P(n) 上归约到 p(n)，在 N(n) 上归约到 q(n)，即使 n 仍是变量。对符号未知的中性 x 保留消去项。两臂不接收递归假设，分支内按需使用 `Nat.inductor`。将两臂分别取为 P、N 可[证明重建](conformance/cases/static/accept/integer-computation.sp)，这条等式不参加定义归约。
+
+预设整数的 `+`、`<=`、`<`、`>=`、`>` 依次调用 `Int.add`、`Int.le`、`Int.lt`、`Int.ge`、`Int.gt`。这些成员是纯全的普通定义。按声明身份解析后才适用这些规则，同形的用户定义仍按自己的正文检查。对已保存的两个输入，`lt(x,y)` 取 `le(y,x)` 的布尔反，`ge(x,y)` 计算 `le(y,x)`，`gt(x,y)` 计算 `lt(y,x)`。
+
+下列是源码展开所得的计算方程。S 为自然数后继，A、B、D 分别简写私有的自然数加法、非严格比较与有符号差。A 和 D 先消去第二个参数，B 先消去第一个参数。整数加法和非严格比较先消去左操作数，再消去右操作数。所需的消去卡住时保留该项，不能按代数恒等式继续改写。
+
+| 项 | 归约结果 |
+| --- | --- |
+| A(a,0)，A(a,S(b)) | a，S(A(a,b)) |
+| B(0,b)，B(S(a),0)，B(S(a),S(b)) | true，false，B(a,b) |
+| D(a,0)，D(0,S(b))，D(S(a),S(b)) | P(a)，N(b)，D(a,b) |
+| P(a) + P(b)，N(a) + N(b) | P(A(a,b))，N(S(A(a,b))) |
+| P(a) + N(b)，N(a) + P(b) | D(a,S(b))，D(b,S(a)) |
+| P(a) ≤ P(b)，N(a) ≤ N(b) | B(a,b)，B(b,a) |
+| P(a) ≤ N(b)，N(a) ≤ P(b) | false，true |
+
+例如 P(n) + 1 归约到 P(S(n))，N(0) + 1 归约到 P(0)，N(S(n)) + 1 归约到 N(n)。对中性整数 x，[x + 0 与 x](conformance/cases/static/reject/integer-neutral-zero.sp) 不能只靠 `refl` 互换。闭项与整数字面量的对应见 [D-lit](#d-lit)。
+
 #### S-integer-division
 
 预设的整数 `x / y` 和 `x % y` 分别按 `builtin.Int.divide(x, y)` 和 `builtin.Int.remainder(x, y)` 检查。两者的输入为 `(Int, Int.NonZero)`，结果为 `Int`，调用纯且终止。此规则只约束这两个[整数原语](stdlib/builtin.sp)及其预设记号。
@@ -473,6 +495,8 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
+公开类型引用的透明定义在模块边界外仍须支持同样的定义归约。模块接口须保留归约所需的已检查定义及其身份，或提供等价的计算能力。例如导入 os 后可按 `os.Byte` 的范围检查证据，但[不能按名称调用私有谓词](conformance/cases/static/reject/byte-private-test.sp)。
+
 #### S-definition-completeness
 
 `type T;`、`case C;`、`module m;` 都是完整的空体定义，等价于 `{}`，不等待后续补体。类型项的宇宙约束及实例要求仍须检查。没有额外要求的普通 `type T;` 定义空记录；无值类型须显式写 `type T { cases {} }`。再次定义同名容器是重复定义。
@@ -669,7 +693,7 @@ u \/ (u + 1)                 = u + 1
 
 `refl(a)` 构造 `Id[A, a, a]`。默认使用 `builtin.Id.refl`，显式 `import cubical;` 后使用 `cubical.Id.refl`。两个族的反身计算规则一致，证据不可混用。
 
-将 `refl(a)` 检查为 `Id[A, a, b]` 时，a 和 b 须在比较类型 A 下定义相等。第二阶段将 `cubical.Path.refl(a)` 检查为 `cubical.Path[A, a, b]` 时也要求两端定义相等。本稿采用函数应用、显式定义与纯局部 `let` 绑定的展开、字段投影、合法匹配和结构递归的计算规则，以及当前类型视图中的记录／元组 eta。含效果的 `let` 绑定不参与定义展开。重建须逐项保留 [S-equality](#s-equality) 所定的分支与全部独立 field，包括私有 field。每项与原投影定义相等时，重建的记录或分支才可用此 eta 规则。不能由此恢复子类型额外 field。证明 field 仅有命题相等时须使用对应证据，不能把它升级为定义相等。`property` 与 `method` 不进入重建。其纯定义可以按接收者展开，不能把默认初值当作任意实例的定义。
+将 `refl(a)` 检查为 `Id[A, a, b]` 时，a 和 b 须在比较类型 A 下定义相等。第二阶段将 `cubical.Path.refl(a)` 检查为 `cubical.Path[A, a, b]` 时也要求两端定义相等。本稿采用[整数的引入与消去](#s-integer-model)、函数应用、显式定义与纯局部 `let` 绑定的展开、字段投影、合法匹配和结构递归的计算规则，以及当前类型视图中的记录／元组 eta。含效果的 `let` 绑定不参与定义展开。重建须逐项保留 [S-equality](#s-equality) 所定的分支与全部独立 field，包括私有 field。每项与原投影定义相等时，重建的记录或分支才可用此 eta 规则。不能由此恢复子类型额外 field。证明 field 仅有命题相等时须使用对应证据，不能把它升级为定义相等。`property` 与 `method` 不进入重建。其纯定义可以按接收者展开，不能把默认初值当作任意实例的定义。
 
 这些规则不把任意“观察相同”、路径证明或外部定理自动登记成归约。函数 field 按该字段的值使用，不能把某个实例的函数值展开成所有实例的方程。归约系统的形式化、终止性和内核实现是[证明系统设计目标](proof-goals.md)，示例证明体不是内核验证结果。
 
@@ -734,6 +758,8 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 3. 若透明定义展开为以条件列表选择标准 `true`、`false` 的 Bool 测试，可用同一决策树在该测试的正证据与列表正证据之间转换。例如 `byte_range(x)` 的两个比较分别成功时可补出 `when (byte_range(x))`。[普通布尔消去的组合与提取](conformance/cases/static/accept/refinement-evidence-combinators.sp)展示对应证明项。
 4. 目标为 `Empty` 时，可将已知反证应用于同条件的正证据。每一步只使用目标及局部证据中出现的有限条件结构。展开透明定义遵守纯性与终止性，拆分只访问已有组，组合只构造目标的子式，同一目标和候选组合不重复尝试。算术蕴含或新的领域定理通过显式引理提供。
 5. 同一优先级有多个候选项时，按定义相等合并。仍有多个不同的项则报告歧义，调用者可以传具名证据或显式构造 `.valid`。组合和提取均生成证明函数，不将逻辑等价登记为定义相等。只有正证据及其反证等规定的目标使用这项搜索，任意数据型字段由程序给出。
+
+在 [S-integer-model](#s-integer-model) 下，`Int.succ_nonneg`、`Int.succ_lt_succ` 和 `Int.add_one_le_of_lt` 是带证明体的函数。搜索不会自动调用它们。[字节自增](conformance/cases/dynamic/ok/byte-successor.sp)先从 `x.valid` 取出 `x.value >= 0`，显式调用前两个引理。第二个引理的上界 `255 + 1` 定义归约到 `256`，两份局部证据可组合成结果的 `valid`。只有原范围、给出[较弱的上界](conformance/cases/static/reject/byte-successor-weak-bound.sp)或[另一个值的上界](conformance/cases/static/reject/byte-successor-other-subject.sp)均不足以完成检查。对中性的 i、n，`when (i < n)` 与 `when (i + 1 <= n)` 也不能[直接互换](conformance/cases/static/reject/integer-neutral-bound.sp)。
 
 经过函数边界后，组合证明可以重新消去纯且可证终止的条件。原控制流仍先保存已到达的主语。生成的类型或证明只能引用有作用计算的稳定结果，不能重跑原调用、提前执行短路的后续项或假定证据一定擦除。
 
@@ -819,6 +845,8 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 ### D-lit
 
 整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。`Int` 上的预设前缀 `-x` 求值一次后取相反数。中缀 `+`、`-`、`*` 按数学整数计算，不发生定宽溢出。
+
+闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的作用调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
 
 对通过 [S-integer-division](#s-integer-division) 的调用，按 [D-app](#d-app) 从左到右各求值一次。令 x 为被除数、y 为除数的基础整数。取唯一满足 `x = y * q + r` 且 `0 ≤ r < abs(y)` 的整数对。`Int.divide` 返回 q，`Int.remainder` 返回 r。定义归约与运行时使用同一规则。例如 [负数与大整数](conformance/cases/dynamic/ok/integer-division.sp) 中，`-7 / 3` 得到 `-3`，`-7 % 3` 得到 `2`，`7 / (-3)` 得到 `-2`。除数为零没有归约规则。
 

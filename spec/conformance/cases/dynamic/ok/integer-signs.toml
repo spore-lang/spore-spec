@@ -1,0 +1,66 @@
+rules = ["S-integer-model", "S-primitive", "D-lit", "D-app"]
+
+[[binding]]
+name = "positive"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "negative"
+type = "Int"
+value = "-1"
+
+[[binding]]
+name = "negative_branch"
+type = "Int"
+value = "6"
+
+[[binding]]
+name = "cross_zero"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "negative_order"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "strict_order"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "nonnegative"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "greater"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "cancel"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "surplus"
+type = "Int"
+value = "-1"
+
+[[binding]]
+name = "two_negatives"
+type = "Int"
+value = "-11"
+
+[[binding]]
+name = "mixed"
+type = "Int"
+value = "-3"
+
+[[binding]]
+name = "large"
+type = "Int"
+value = "18446744073709551616"

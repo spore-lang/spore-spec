@@ -149,7 +149,18 @@ function assertPublic(bindings, names, label) {
 test("standard library modules own their primitives and expose builtin and cubical declarations", () => {
   const parser = createParser(grammar);
   const primitiveOwners = {
-    "builtin.sp": ["Id", "Id.inductor", "Id.refl", "Int", "Int.divide", "Int.remainder", "Str"],
+    "builtin.sp": [
+      "Id",
+      "Id.inductor",
+      "Id.refl",
+      "Int",
+      "Int.divide",
+      "Int.inductor",
+      "Int.neg_succ",
+      "Int.of_nat",
+      "Int.remainder",
+      "Str",
+    ],
     "cubical.sp": [
       "Id",
       "Id.inductor",
@@ -194,6 +205,17 @@ test("standard library modules own their primitives and expose builtin and cubic
     builtin,
     [
       "Int",
+      "Int.of_nat",
+      "Int.neg_succ",
+      "Int.inductor",
+      "Int.add",
+      "Int.le",
+      "Int.lt",
+      "Int.ge",
+      "Int.gt",
+      "Int.succ_nonneg",
+      "Int.succ_lt_succ",
+      "Int.add_one_le_of_lt",
       "Int.is_nonzero",
       "Int.NonZero",
       "Int.divide",
@@ -614,6 +636,44 @@ test("list literals retain empty, singleton, and nested element boundaries", () 
   assert.deepEqual(shape("static xs = [[], [1, 2]];"), shape("static xs = ([[], [1, 2,],]);"));
   assert.notDeepEqual(shape("static xs = [];"), shape("static xs = ();"));
   assert.notDeepEqual(shape("static xs = [1];"), shape("static xs = 1;"));
+});
+
+test("an entire bracket group before either arrow is reserved for implicit binders", () => {
+  const parser = createParser(grammar);
+  for (const arrow of ["->", "-[]->", "-[IO]->"]) {
+    for (const entry of ["Expr", "HeaderExpr", "HeaderTargetExpr"]) {
+      for (const head of ["[A]", "[A, B]", "[A: Type]", "[T <: Base]", "[erased A: Type]"]) {
+        const match = parser.match(head + " " + arrow + " R", entry);
+        assert.ok(match.accepted, head);
+        assert.equal(match.shape().n, "ImplicitFunctionType");
+      }
+      for (const head of ["[] ~= xs", "[a] ~= xs", "[].T", "F[1]", "([1])", "[a] - [b]"]) {
+        const match = parser.match(head + " " + arrow + " R", entry);
+        assert.ok(match.accepted, head);
+        assert.equal(match.shape().n, "FunctionType");
+      }
+    }
+    for (const [domain, bad] of [
+      ["[]", "]"],
+      ["[1]", "1"],
+      ["[A, 1]", "1"],
+      ["[x+1]", "+"],
+      ["[f(a)]", "("],
+      ["[[a,b]]", "["],
+    ]) {
+      const source = "static 名 = [X] -> " + domain + " # comment\n " + arrow + " R;";
+      const result = parser.match(source);
+      assert.equal(result.accepted, false, source);
+      const { start, end, message } = result.diagnostic;
+      assert.equal(Buffer.from(source).subarray(start, end).toString(), bad, source);
+      assert.match(message, /implicit parameter/);
+    }
+  }
+  for (const input of ["[] => e", "[1] => e", "[1] ->", "[A: Type, 1] -> R"]) {
+    assert.equal(parser.match(input, "Expr").accepted, false, input);
+  }
+  assert.equal(value("static v = xs[0];").n, "StructuralTrailer_generic");
+  assert.equal(value("static v = f[[1,2]];").c[1].n, "ListLiteral");
 });
 
 test("list literals compose with calls, operators, and generic arguments", () => {

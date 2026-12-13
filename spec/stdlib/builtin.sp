@@ -5,6 +5,199 @@ By default, `a ~= b` uses `Id` from this module.
 
 ## Mathematical integers, including negative values.
 pub primitive type Int {
+    ## Embeds a natural number as a nonnegative integer.
+    @doc.example("integer-signs#positive")
+    pub primitive fn of_nat(n: Nat) -> Int;
+
+    ## Constructs the integer `-(n + 1)`. Zero as input gives minus one.
+    @doc.example("integer-signs#negative")
+    pub primitive fn neg_succ(n: Nat) -> Int;
+
+    ## Eliminates an integer into a dependent family. Each branch receives a natural number.
+    @doc.example("integer-signs#negative_branch")
+    pub primitive fn@<v> inductor(
+        C: Int -> Type@<v>,
+        nonnegative: (n: Nat) -> C(Int.of_nat(n)),
+        negative: (n: Nat) -> C(Int.neg_succ(n)),
+        x: Int
+    ) -> C(x);
+
+    fn next(n: Nat) -> Nat { Nat.Succ { previous: n } }
+
+    # Recurse on the right so adding one exposes a successor even for unknown a.
+    fn nat_add(a: Nat, b: Nat) -> Nat {
+        Nat.inductor(_ => Nat, a, (_, sum) => Int.next(sum), b)
+    }
+
+    fn nat_le(a: Nat, b: Nat) -> Bool {
+        Nat.inductor(
+            _ => Nat -> Bool,
+            _ => true,
+            (_, previous) => n => match n {
+                Nat.Zero {} => false,
+                Nat.Succ { previous: let k } => previous(k)
+            },
+            a
+        )(b)
+    }
+
+    fn difference(a: Nat, b: Nat) -> Int {
+        Nat.inductor(
+            _ => Nat -> Int,
+            Int.of_nat,
+            (k, previous) => n => match n {
+                Nat.Zero {} => Int.neg_succ(k),
+                Nat.Succ { previous: let m } => previous(m)
+            },
+            b
+        )(a)
+    }
+
+    ## Adds two mathematical integers without fixed-width overflow.
+    @doc.example("integer-signs#cross_zero")
+    pub fn add(x: Int, y: Int) -> Int {
+        Int.inductor(
+            _ => Int,
+            a => Int.inductor(
+                _ => Int,
+                b => Int.of_nat(Int.nat_add(a, b)),
+                b => Int.difference(a, Int.next(b)),
+                y
+            ),
+            a => Int.inductor(
+                _ => Int,
+                b => Int.difference(b, Int.next(a)),
+                b => Int.neg_succ(Int.next(Int.nat_add(a, b))),
+                y
+            ),
+            x
+        )
+    }
+
+    ## Tests whether the first integer is less than or equal to the second.
+    @doc.example("integer-signs#negative_order")
+    pub fn le(x: Int, y: Int) -> Bool {
+        Int.inductor(
+            _ => Bool,
+            a => Int.inductor(_ => Bool, b => Int.nat_le(a, b), _ => false, y),
+            a => Int.inductor(_ => Bool, _ => true, b => Int.nat_le(b, a), y),
+            x
+        )
+    }
+
+    fn invert(b: Bool) -> Bool { if b { false } else { true } }
+
+    ## Tests strict integer order.
+    @doc.example("integer-signs#strict_order")
+    pub fn lt(x: Int, y: Int) -> Bool { Int.invert(Int.le(y, x)) }
+
+    ## Tests whether the first integer is greater than or equal to the second.
+    @doc.example("integer-signs#nonnegative")
+    pub fn ge(x: Int, y: Int) -> Bool { Int.le(y, x) }
+
+    ## Tests whether the first integer is greater than the second.
+    @doc.example("integer-signs#greater")
+    pub fn gt(x: Int, y: Int) -> Bool { Int.lt(y, x) }
+
+    ## Proves that incrementing a nonnegative integer preserves its lower bound.
+    @doc.example("byte-successor#last")
+    pub fn succ_nonneg(x: Int, h: when (x >= 0)) -> when (x + 1 >= 0) {
+        Int.inductor(
+            a => when (a >= 0) -> when (a + 1 >= 0),
+            _ => _ => (),
+            _ => bad => match bad {},
+            x
+        )(h)
+    }
+
+    fn Shift(x: Int, y: Int) -> Type@<0> {
+        when (x < y) -> when (x + 1 < y + 1)
+    }
+
+    ## Shifts both sides of a strict bound by one, including across zero.
+    @doc.example("byte-successor#last")
+    pub fn succ_lt_succ(x: Int, y: Int, h: when (x < y)) -> when (x + 1 < y + 1) {
+        Int.inductor(
+            a => Int.Shift(a, y),
+            n => Int.inductor(
+                b => Int.Shift(Int.of_nat(n), b),
+                _ => p => p,
+                _ => bad => match bad {},
+                y
+            ),
+            n => match n {
+                Nat.Zero {} => Int.inductor(
+                    b => Int.Shift(Int.neg_succ(Nat.Zero {}), b),
+                    _ => _ => (),
+                    _ => bad => match bad {},
+                    y
+                ),
+                Nat.Succ { previous: let a } => Int.inductor(
+                    b => Int.Shift(Int.neg_succ(Int.next(a)), b),
+                    _ => _ => (),
+                    m => match m {
+                        Nat.Zero {} => _ => (),
+                        Nat.Succ { ... } => p => p
+                    },
+                    y
+                )
+            },
+            x
+        )(h)
+    }
+
+    fn NatStep(a: Nat, b: Nat) -> Type@<0> {
+        when (Int.invert(Int.nat_le(b, a))) -> when (Int.nat_le(Int.next(a), b))
+    }
+
+    fn nat_step(a: Nat, b: Nat) -> Int.NatStep(a, b) {
+        Nat.inductor(
+            m => (n: Nat) -> Int.NatStep(m, n),
+            n => match n {
+                Nat.Zero {} => bad => match bad {},
+                Nat.Succ { ... } => _ => ()
+            },
+            (_, previous) => n => match n {
+                Nat.Zero {} => bad => match bad {},
+                Nat.Succ { previous: let k } => previous(k)
+            },
+            a
+        )(b)
+    }
+
+    fn Step(x: Int, y: Int) -> Type@<0> {
+        when (x < y) -> when (x + 1 <= y)
+    }
+
+    ## Converts a strict bound to an inclusive bound on the successor.
+    @doc.example("byte-successor#endpoint")
+    pub fn add_one_le_of_lt(x: Int, y: Int, h: when (x < y)) -> when (x + 1 <= y) {
+        Int.inductor(
+            a => Int.Step(a, y),
+            n => Int.inductor(
+                b => Int.Step(Int.of_nat(n), b),
+                m => Int.nat_step(n, m),
+                _ => bad => match bad {},
+                y
+            ),
+            n => match n {
+                Nat.Zero {} => Int.inductor(
+                    b => Int.Step(Int.neg_succ(Nat.Zero {}), b),
+                    _ => _ => (),
+                    _ => bad => match bad {},
+                    y
+                ),
+                Nat.Succ { previous: let a } => Int.inductor(
+                    b => Int.Step(Int.neg_succ(Int.next(a)), b),
+                    _ => _ => (),
+                    m => Int.nat_step(m, Int.next(a)),
+                    y
+                )
+            },
+            x
+        )(h)
+    }
+
     ## Returns `false` for zero and `true` for every other integer.
     @doc.example("integer-division#fallback")
     pub fn is_nonzero(x: Int) -> Bool {

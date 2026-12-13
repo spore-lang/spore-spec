@@ -444,6 +444,24 @@ fn is_slash(b: Byte) -> Bool {
 
 比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收该比较成功的证据。`Int when (self >= 0, self < 256)` 把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
 
+如果要返回自增后的字节，原有的 `x.value < 256` 允许 x 等于 255。先做一次更严格的检查，再把上下界都向前推一步。
+
+```spore
+import os;
+
+fn inc(x: os.Byte, h: when (x.value < 255)) -> os.Byte {
+    let lo = Int.succ_nonneg(x.value, _);
+    let hi = Int.succ_lt_succ(x.value, 255, h);
+    x.value + 1
+}
+
+fn inc_sat(x: os.Byte) -> os.Byte {
+    if h: x.value < 255 { inc(x, h) } else { x }
+}
+```
+
+`_` 从 `x.valid` 取得原值非负的证据。第二个引理将 `x.value < 255` 变成 `x.value + 1 < 255 + 1`，右边计算为 256。返回处用 lo 和 hi 补齐 `os.Byte` 的证据字段。输入 254 和 255 都返回 255，后者直接保留 x。可对照[显式构造](conformance/cases/static/accept/byte-successor-explicit.sp)和[自动构造](conformance/cases/dynamic/ok/byte-successor.sp)。
+
 下面的 `span` 在成功分支得到 `lo <= hi` 的证据，可以直接传给 `require_ordered`。
 
 ```spore

@@ -308,7 +308,9 @@ Spore {
   Lambda<chain> = LambdaBind lambdaArrow Expression<chain>
   FunctionType<chain> = ArrowParams (arrow | EffectArrow) Expression<chain> --parameterList
                      | GenericParams (arrow | EffectArrow) Expression<chain> --implicitList
-                     | ~("[" "]") (RefinedOperand<chain> | chain) (arrow | EffectArrow) Expression<chain> --domainExpr
+                     // Only an entire bracket group before the arrow is a parameter list.
+                     // [] in [] ~= xs is just an operand of the domain expression.
+                     | ~(ListLiteral (arrow | EffectArrow)) (RefinedOperand<chain> | chain) (arrow | EffectArrow) Expression<chain> --domainExpr
 
   // Preserve source-level parameter-list structure before removing grouping.
   // A bare (A, B) is a tuple expression; in (A, B) -> C it is a parameter list.
