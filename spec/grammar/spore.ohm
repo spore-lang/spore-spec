@@ -192,7 +192,7 @@ Spore {
   attributeChar = "\\" ("\\" | "\"") --escape
                 | ~("\"" | "\\" | lineEnd) any --plain
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
-                | FnDecl | ModifiedDecl | OperatorDecl | MembershipDecl | EffectDecl
+                | FnDecl | ModifiedDecl | OperatorDecl | OverloadDecl | MembershipDecl | EffectDecl
   TypeMember = InstanceField | PropertyDecl | MethodDecl | ContainerDecl
   ScopeBody<item> = "{" item* "}"
   Visibility = pubKw ("(" ScopePath ")")?
@@ -278,12 +278,13 @@ Spore {
   // Source modifiers select an assumption or theory primitive on a signed fn/static.
   // Defaults are inherited only after checking types, compatibility, and evidence.
 
-  // 12. Scoped operator notation: prefix and infix only.
+  // 12. Closed overloads and scoped operator notation.
+  OverloadDecl = overloadKw ident "{" OverloadCandidate+ "}"
   OperatorDecl = OperatorFixity colon naturalLiteral operatorLiteral
                  defineSign OperatorTarget ";"
   OperatorTarget = OperatorOverload | ~(overloadKw "{") Expr
-  OperatorOverload = overloadKw "{" OperatorCandidate+ "}"
-  OperatorCandidate = Expr ";"
+  OperatorOverload = overloadKw "{" OverloadCandidate+ "}"
+  OverloadCandidate = Expr ";"
   overloadKw = "overload" keywordBoundary
   OperatorFixity = prefixKw | infixKw | infixlKw | infixrKw
   // The checker rejects reserved-operator redefinitions and conflicting fixities.

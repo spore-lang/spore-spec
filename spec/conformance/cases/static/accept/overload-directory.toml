@@ -1,0 +1,1 @@
+rules = ["S-overload", "S-effects", "S-generic-inference", "S-container-scope", "S-visibility"]

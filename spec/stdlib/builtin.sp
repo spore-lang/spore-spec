@@ -678,14 +678,27 @@ pub fn@<u, v> funext[
     )
 }
 
+## Adds two integers or two natural numbers. Both inputs must belong to the same number type.
+@doc.example("overload-arithmetic#integer")
+@doc.example("overload-arithmetic#natural")
+pub overload add { Int.add; Nat.plus; }
+
+## Multiplies two integers or two natural numbers.
+@doc.example("overload-arithmetic#product")
+pub overload multiply { Int.multiply; Nat.multiply; }
+
+## Compares two integers, natural numbers or strings for equality.
+@doc.example("overload-arithmetic#text")
+pub overload same { Int.same; Nat.same; Str.same; }
+
 # Preloaded notation. Each declaration binds one role in the surrounding scope.
 prefix:70 "-" = Int.negate;
-infixl:70 "*" = overload { Int.multiply; Nat.multiply; };
+infixl:70 "*" = multiply;
 infixl:70 "/" = Int.divide;
 infixl:70 "%" = Int.remainder;
-infixl:60 "+" = overload { Int.add; Nat.plus; };
+infixl:60 "+" = add;
 infixl:60 "-" = Int.subtract;
-infix:50 "==" = overload { Int.same; Nat.same; Str.same; };
+infix:50 "==" = same;
 infix:50 "!=" = overload {
     (x: Int, y: Int) => if Int.same(x, y) { false } else { true };
     (x: Nat, y: Nat) => if Nat.same(x, y) { false } else { true };

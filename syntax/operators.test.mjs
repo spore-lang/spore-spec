@@ -15,9 +15,12 @@ function bind(source) {
   return bindings;
 }
 
-function targets(declaration) {
+function targets(bindings, declaration) {
   const target = declaration.c.at(-1);
-  return target.n === "OperatorOverload" ? target.c.slice(1).map((node) => node.c[0]) : [target];
+  const set = bindings.named.get(target) ?? target;
+  return ["OverloadDecl", "OperatorOverload"].includes(set.n)
+    ? set.c.filter((node) => node.n === "OverloadCandidate").map((node) => node.c[0])
+    : [target];
 }
 
 function name(expr) {
@@ -29,7 +32,8 @@ function name(expr) {
 function signatures(bindings, inputs) {
   const facts = new Map();
   for (const declaration of bindings.declarations)
-    for (const target of targets(declaration)) facts.set(target, { inputs: inputs[name(target)] });
+    for (const target of targets(bindings, declaration))
+      facts.set(target, { inputs: inputs[name(target)] });
   return facts;
 }
 
@@ -44,10 +48,17 @@ function annotate(facts, node, types) {
 test("builtin registrations select public functions by both inputs, never by the result", () => {
   const library = parser.match(read("stdlib/builtin.sp")).documentation();
   const api = new Map(library.declarations.map((d) => [d.name, d.signature]));
-  const bindings = bind(read("conformance/cases/dynamic/ok/operator-values.sp"));
+  const bindings = bind(
+    read("conformance/cases/dynamic/ok/operator-values.sp") +
+      `
+    static named_sum = add(one, one);
+    static named_product = multiply(sum, sum);
+    static named_equal = same("枝", "枝");
+  `,
+  );
   const facts = new Map();
   for (const declaration of bindings.declarations) {
-    for (const target of targets(declaration)) {
+    for (const target of targets(bindings, declaration)) {
       // These builtin targets have first-order signatures. Use the actual
       // input annotations as the canonical types for this fixture.
       let params;
@@ -62,7 +73,21 @@ test("builtin registrations select public functions by both inputs, never by the
       facts.set(target, { inputs: params.c.map((param) => name(param.c[1].c[0])) });
     }
   }
-  const lower = checkOperators(bindings, facts);
+  // Each annotation below models a separate typing context.
+  const lower = (node) => checkOperators(bindings, facts)(node);
+  const calls = [...bindings.calls.keys()];
+  assert.equal(calls.length, 3);
+  for (const [i, [symbol, input, expected]] of [
+    ["+", "Nat", "Nat.plus"],
+    ["*", "Int", "Int.multiply"],
+    ["==", "Str", "Str.same"],
+  ].entries()) {
+    const call = calls[i];
+    const declaration = [...bindings.uses].find(([node]) => node.c[1].t === symbol)[1];
+    assert.equal(bindings.calls.get(call), bindings.named.get(declaration.c.at(-1)));
+    for (const arg of call.c.slice(1)) facts.set(arg, { type: input });
+    assert.equal(name(lower(call).callee), expected);
+  }
   const plus = [...bindings.uses.keys()].filter((node) => node.c[1].t === "+");
   const [first, second] = plus;
   assert.equal(first.c[0].t, "one");
@@ -83,7 +108,7 @@ test("builtin registrations select public functions by both inputs, never by the
     assert.equal(name(lower(equal).callee), type + ".same");
   }
   for (const [node, declaration] of bindings.uses) {
-    for (const target of targets(declaration)) {
+    for (const target of targets(bindings, declaration)) {
       annotate(facts, node, facts.get(target).inputs);
       const call = lower(node);
       assert.equal(call.callee, target);
@@ -125,7 +150,7 @@ test("a forward use shares the grouped declaration and a shadow replaces the who
   assert.equal(outer.c.at(-1).c.at(-1), body);
   assert.equal(first.c[0].t, "a");
   assert.equal(right.c[2].n, "Infix");
-  assert.deepEqual(targets(inner).map(name), ["only"]);
+  assert.deepEqual(targets(bindings, inner).map(name), ["only"]);
   const separate = bind("static x = 1 + 2;");
   assert.notEqual([...separate.uses.values()][0], bindings.uses.get(body));
 });
@@ -139,11 +164,12 @@ test("exact match wins, otherwise exactly one checked widening must exist", () =
       right: ["Int", "Vector"],
       both: ["Vector", "Vector"],
     });
-    const lower = checkOperators(
-      bindings,
-      facts,
-      (from, to) => (from === "Child" && to === "Vector") || from === "EitherInput",
-    );
+    const lower = (use) =>
+      checkOperators(
+        bindings,
+        facts,
+        (from, to) => (from === "Child" && to === "Vector") || from === "EitherInput",
+      )(use);
     assert.throws(() => lower(node), /unknown operand/);
     for (const [a, b, expected] of [
       ["Vector", "Int", "left"],
@@ -187,7 +213,7 @@ test("direct calls accept contextual arguments and fixed relations bypass overlo
 test("only the chosen callee and the original ordered requests reach application", () => {
   const bindings = bind(read("conformance/cases/dynamic/ok/operator-evaluation.sp"));
   const [node, declaration] = [...bindings.uses].find(([use]) => use.c[1].t === "++");
-  const [choose, alternative] = targets(declaration);
+  const [choose, alternative] = targets(bindings, declaration);
   const facts = signatures(bindings, {
     "Int.add": ["Int", "Int"],
     "Nat.plus": ["Nat", "Nat"],
@@ -198,7 +224,12 @@ test("only the chosen callee and the original ordered requests reach application
   facts.set(choose, { inputs: ["Int", "Int"] });
   facts.set(alternative, { inputs: ["Nat", "Nat"] });
   annotate(facts, node, ["Int", "Int"]);
-  const call = checkOperators(bindings, facts)(node);
+  const lower = checkOperators(bindings, facts);
+  const call = lower(node);
+  const [direct] = bindings.calls.keys();
+  for (const arg of direct.c.slice(1)) facts.set(arg, { type: "Int" });
+  assert.equal(lower(direct).callee, call.callee);
+  assert.deepEqual(lower(direct).args, call.args);
   assert.equal(call.callee, choose);
   assert.equal(call.callee.c[0].t, "choose");
   assert.deepEqual(

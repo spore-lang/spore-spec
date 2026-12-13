@@ -163,3 +163,9 @@ kind = "fn"
 name = "os.Directory.open"
 based_on = "v1:sha256:eef3f4e7927b6135152234e195c90b6c3dab4389ce691b665a78bece1c9573f3"
 text = "请求文件系统解析相对路径并跟随符号链接，检查目标是可读、可搜索的目录。成功时返回目录，解析或检查失败时返回 `Err`。"
+
+[[entry]]
+kind = "overload"
+name = "os.open_dir"
+based_on = "v1:sha256:9958f89e4b79c4c1949d22f923ea41337ebc9c1e1c474f9d542ab7006cdc28ca"
+text = "根据字节路径或字符串打开目录。仅字符串需要经过 UTF-8 编码。"

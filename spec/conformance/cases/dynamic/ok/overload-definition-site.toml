@@ -1,0 +1,16 @@
+rules = ["S-overload", "S-generic-inference", "S-record-projection", "S-refinement-intro", "D-app"]
+
+[[binding]]
+name = "plain"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "refined"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "fixed"
+type = "Int"
+value = "0"
