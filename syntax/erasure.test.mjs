@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { createParser } from "./cst.mjs";
-import { erase, parameterContract } from "./erasure.mjs";
+import { erase, fieldQuantity, parameterContract } from "./erasure.mjs";
 
 const runtimeOf = (program, options) => erase(program, options).runtime;
 
@@ -216,8 +216,8 @@ test("a dropped call cannot inherit demand from another caller of the same funct
 });
 
 test("field use is shared across a layout, including exported projections and defaults", () => {
-  const valid = "Refined.valid";
-  const value = "Refined.value";
+  const valid = "Box.valid";
+  const value = "Box.value";
   const make = fn(
     "make",
     ["n"],
@@ -577,4 +577,177 @@ test("projected callback contracts preserve strict producers without passing the
   }
   const [ordinary] = runtimeOf([main], { entries: ["main"] });
   assert.deepEqual(ordinary.body.steps.at(-1).args, ["f", "n"]);
+});
+
+test("erased marks instance fields contextually and preserves ordinary field names", () => {
+  const parsed = parser.match(`type Sample {
+    pub field value: Int;
+    pub erased field valid: Int;
+    field erased: Int;
+    erased field erased_name: Int = 0;
+  }`);
+  assert.ok(parsed.accepted, parsed.diagnostic?.message);
+  const fields = [];
+  function collect(node) {
+    if (node.kind === "InstanceField") fields.push(fieldQuantity(node));
+    for (const child of node.children ?? []) collect(child);
+  }
+  collect(parsed.sourceTree());
+  assert.deepEqual(fields, ["ω", 0, "ω", 0]);
+  assert.throws(() => fieldQuantity({ kind: "PropertyDecl" }), /instance field/);
+  for (const bad of [
+    "type T { erased property x: Int = 1; }",
+    "type T { erased method f() -> Int { 1 } }",
+    "type T { erased pub field x: Int; }",
+    "type T { erased erased field x: Int; }",
+    "type T { field erased x: Int; }",
+  ]) {
+    assert.equal(parser.match(bad).accepted, false, bad);
+  }
+});
+
+test("erased fields drop separate-compilation payloads while preserving strict producers", () => {
+  const valid = "Refined.valid";
+  const value = "Refined.value";
+  const pack = {
+    ...fn(
+      "pack",
+      ["x", "h"],
+      [{ op: "record", bind: "r", fields: [value, valid], args: ["x", "h"] }],
+      "r",
+    ),
+    contract: ["ω", 0],
+    exported: true,
+  };
+  const make = {
+    ...fn(
+      "make",
+      ["n"],
+      [
+        read("proof", "get"),
+        { op: "record", bind: "r", fields: [value, valid], args: ["n", "proof"] },
+      ],
+      "r",
+    ),
+    exported: true,
+  };
+  const fromAxiom = fn(
+    "fromAxiom",
+    ["n"],
+    [
+      { op: "axiom", bind: "assumed" },
+      { op: "record", bind: "r", fields: [value, valid], args: ["n", "assumed"] },
+      { op: "get", bind: "out", args: ["r"], field: value },
+    ],
+    "out",
+  );
+  const { runtime, layout } = erase([pack, make, fromAxiom], {
+    entries: ["fromAxiom"],
+    erasedFields: [valid],
+  });
+  assert.equal(layout.get(valid), 0);
+  assert.equal(layout.get(value), "ω");
+  assert.deepEqual(lookup(runtime, "pack").params, ["x"]);
+  assert.deepEqual(lookup(runtime, "pack").body.steps, [
+    { op: "record", bind: "r", fields: [value], args: ["x"] },
+  ]);
+  assert.deepEqual(lookup(runtime, "make").body.steps, [
+    read(null, "get"),
+    { op: "record", bind: "r", fields: [value], args: ["n"] },
+  ]);
+  assert.equal(execute(runtime, "fromAxiom", [42]), 42);
+  const log = [];
+  assert.deepEqual(
+    execute(runtime, "make", [47], (op) => {
+      log.push(op);
+      return 12;
+    }),
+    { [value]: 47 },
+  );
+  assert.deepEqual(log, ["get"]);
+});
+
+test("projecting an erased field allows forwarding, pure logical steps and empty matches, never runtime reads", () => {
+  const valid = "Refined.valid";
+  const value = "Refined.value";
+  const drop = { ...fn("drop", ["x", "h"], [], "x"), contract: ["ω", 0] };
+  const symm = fn("symm", ["p"], [], "p");
+  const forward = fn(
+    "forward",
+    ["r"],
+    [
+      { op: "get", bind: "v", args: ["r"], field: value },
+      { op: "get", bind: "p", args: ["r"], field: valid },
+      call("out", "drop", "v", "p"),
+    ],
+    "out",
+  );
+  const flipStep = { ...call("q", "symm", "p"), erased: true };
+  const flip = fn(
+    "flip",
+    ["r"],
+    [
+      { op: "get", bind: "v", args: ["r"], field: value },
+      { op: "get", bind: "p", args: ["r"], field: valid },
+      flipStep,
+      { op: "record", bind: "out", fields: [value, valid], args: ["v", "q"] },
+    ],
+    "out",
+  );
+  const absurd = {
+    ...fn("absurd", ["h"], [{ op: "branch", bind: "out", args: ["h"], arms: [] }], "out"),
+    contract: [0],
+  };
+  const absurdField = fn(
+    "absurdField",
+    ["r"],
+    [
+      { op: "get", bind: "h", args: ["r"], field: valid },
+      { op: "branch", bind: "out", args: ["h"], arms: [] },
+    ],
+    "out",
+  );
+  const { runtime } = erase([drop, symm, forward, flip, absurd, absurdField], {
+    entries: ["forward", "flip", "absurd", "absurdField"],
+    erasedFields: [valid],
+    facts: new Map([[flipStep, pure]]),
+  });
+  assert.equal(execute(runtime, "forward", [{ [value]: 42 }]), 42);
+  assert.deepEqual(execute(runtime, "flip", [{ [value]: 42 }]), { [value]: 42 });
+  assert.equal(lookup(runtime, "symm"), undefined);
+  assert.deepEqual(lookup(runtime, "absurd").params, []);
+  assert.deepEqual(lookup(runtime, "absurd").body.steps, [
+    { op: "branch", bind: "out", args: [], arms: [] },
+  ]);
+  assert.deepEqual(lookup(runtime, "absurdField").body.steps, [
+    { op: "branch", bind: "out", args: [], arms: [] },
+  ]);
+
+  const readField = fn(
+    "readField",
+    ["r"],
+    [{ op: "get", bind: "p", args: ["r"], field: valid }],
+    "p",
+  );
+  assert.throws(
+    () => erase([readField], { entries: [], erasedFields: [valid] }),
+    /runtime use of erased field: p/,
+  );
+
+  const badEffect = { op: "perform", bind: "q", operation: "log", args: ["p"], erased: true };
+  const effectful = fn(
+    "effectful",
+    ["r"],
+    [{ op: "get", bind: "p", args: ["r"], field: valid }, badEffect, literal("n", 0)],
+    "n",
+  );
+  assert.throws(
+    () =>
+      erase([effectful], {
+        entries: [],
+        erasedFields: [valid],
+        facts: new Map([[badEffect, pure]]),
+      }),
+    /effectful or non-total erased expression: q/,
+  );
 });

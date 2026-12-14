@@ -129,11 +129,13 @@ function readMembers(owner, body, reject) {
         reject(item, "E_HEADER_DUPLICATE", `duplicate instance member ${name}`);
         continue;
       }
+      const colonIndex = item.children.findIndex((childNode) => childNode.text === ":");
       owner.members.set(name, {
         declaration: item,
-        type: item.kind === "MethodDecl" ? item : item.children[3],
+        type: item.kind === "MethodDecl" ? item : item.children[colonIndex + 1],
         isPublic: child(part, "Visibility")?.children.length === 1,
         fixed: item.kind !== "InstanceField",
+        erased: item.kind === "InstanceField" && parameterQuantity(item) === 0,
         default: child(item, "Initializer")?.children.at(-1),
         optional: item.kind === "InstanceField" && !!child(item, "Initializer"),
       });
@@ -776,6 +778,7 @@ function memberSignature(member) {
 
 function incompatibleMember(actual, expected) {
   if (expected.isPublic && !actual.isPublic) return true;
+  if (!expected.erased && actual.erased) return true;
   const a = memberSignature(actual);
   const b = memberSignature(expected);
   if (!a || !b) return false;

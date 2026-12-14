@@ -308,16 +308,17 @@ static no: Bool = demo(false);
 
 两者的源码函数类型相同。编译器可对直接调用分别省去 b 或 x。这里构造 t 也可一起省去。若 t 的字段初值发出请求，就必须保留请求。见[隐式擦除](semantics.md#s-erasure)和[求值规则](semantics.md#d-erasure)。
 
-### 怎样让回调也能省去证据
+### 怎样让回调和精化记录也能省去证据
 
 ```spore
 axiom static assumed: (1 ~= 1);
 fn known(x: Int, erased h: 1 ~= 1) -> Int { x }
 fn via(f: (x: Int, erased h: 1 ~= 1) -> Int) -> Int { f(42, assumed) }
+fn safe_div(x: Int, y: Int, erased ok: when (Int.is_nonzero(y))) -> Int { x / y }
 static answer = via(known);
 ```
 
-检查 via 时只知道 f 的类型。它的第二个参数有 [`erased` 承诺](semantics.md#s-erased-parameter)，所以可以在逻辑项中传入 assumed，无须在运行时取得公设的值。结果是 42。若把 known 改成读取 h 的实现，定义本身就会被拒绝。若只去掉 known 的标记，即使函数体仍然只返回 x，传给 via 时也会因签名不匹配而被拒绝。
+检查 via 时只知道 f 的类型。它的第二个参数有 [`erased` 承诺](semantics.md#s-erased-parameter)，所以可以在逻辑项中传入 assumed，无须在运行时取得公设的值。结果是 42。若把 known 改成读取 h 的实现，定义本身就会被拒绝。若只去掉 known 的标记，即使函数体仍然只返回 x，传给 via 时也会因签名不匹配而被拒绝。记录字段同样支持 `erased field`；标准库 `Refined` 的 `valid` 声明为 `pub erased field`，因此 `safe_div` 可以把擦除的 `ok` 直接填入 `Int.NonZero` 并用于 `x / y`，同时在独立编译下也省去证明载荷。
 
 ### 调用在哪一步发出请求
 
@@ -579,7 +580,7 @@ fn head(xs: NonEmpty) -> Int {
 }
 ```
 
-假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。因此可以通过空类型消去排除这一情形。需要携带其他证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`。字段 `.valid` 直接给出 `P(value)` 的项。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
+假设 `xs.value` 是 `End`，它的 `xs.valid` 就必须有类型 `Empty`。虽然 `valid` 是擦除字段，仍可在不可达缺口通过零分支空类型消去排除这一情形。需要携带其他擦除证据时直接写 `Refined[A, P]`，其中 `P: A -> Type@<v>`；需要运行时可读的依赖数据时，使用依赖元组或不含 `erased` 的普通记录。详见[精化与覆盖](semantics.md#s-refinement-coverage)。
 
 ## 7. 立方路径与边界
 

@@ -166,8 +166,8 @@ Spore {
   TypeGenericParam = Variance? ident ParamConstraint?
   Variance = ("+" | "-") ~opChar
   GenericParams = "[" NonemptyTrailingList<GenericParam> "]"
-  // Contextual: (erased: T) still binds the ordinary name "erased".
-  Erased = erasedKw ~(~paramIdent)
+  // Contextual: (erased: T) and field erased: T still bind the ordinary name "erased".
+  Erased = erasedKw ~(~(fieldKw | paramIdent))
   erasedKw = "erased" keywordBoundary
   GenericParam = Erased? ident ParamConstraint?
   TypedParams = "(" TrailingList<DeclaredParam> ")"
@@ -267,7 +267,7 @@ Spore {
   MethodDecl = methodKw NameBinder TypedParams MethodTail
   MethodTail = ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
   ResultAnnotation<result> = (arrow | EffectArrow) result
-  InstanceField = fieldKw ValueBinder colon Expr Initializer? ";"
+  InstanceField = Erased? fieldKw ValueBinder colon Expr Initializer? ";"
   PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
   // Only field admits an optional default. A method defines a function-valued property.
   // Source modifiers select an assumption or theory primitive on a signed fn/static.

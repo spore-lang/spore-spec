@@ -7,4 +7,5 @@ static Payload = Refined[Int, x => Int];
 static Tagged = Payload when self.valid == 7;
 fn outer(x: Tagged) -> Int { x }
 fn inner(x: Tagged) -> Payload { x }
-fn tag(x: Tagged) -> Int { inner(x).valid }
+fn accept(x: Int, erased witness: Int) -> Int { x }
+fn tag(x: Tagged) -> Int { accept(inner(x).value, inner(x).valid) }

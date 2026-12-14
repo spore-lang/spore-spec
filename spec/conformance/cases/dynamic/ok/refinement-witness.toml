@@ -1,4 +1,4 @@
-rules = ["S-refinement", "S-refinement-pattern", "S-match", "S-erasure", "D-erasure"]
+rules = ["S-record-field", "S-match", "S-erasure", "D-erasure"]
 
 [[binding]]
 name = "first"

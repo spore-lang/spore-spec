@@ -112,6 +112,7 @@ static example = """"
 | `fn f(x: A) -> B { b }` | 用块体定义函数 |
 | `overload sum { Int.add; Nat.plus; }` | 声明[具名重载集](#g-overload) |
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
+| `erased field h: P;` / `pub erased field h: P = e;` | 运行时擦除的实例字段，标记写在可见性之后、`field` 之前 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
 | `property x: T = e;` | 直接引用实例成员的固定派生定义 |
 | `method f(x: A) -> B { b }` | 函数值 property 的简写，必须有块体 |
@@ -175,7 +176,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。当整个方括号组直接位于 `->` 或作用箭头之前时，该组只按隐式参数解析。即使缺少合法绑定项也不回退为列表参数域，故 `[1] -> R` 和 `[A, 1] -[IO]-> R` 都拒绝。换行或注释不改变这个判断。若组只是复合参数域中的一部分，如 `[] ~= xs -> R` 或 `F[1] -> R`，仍按通常表达式规则解析。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
-在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。`erased` 是上下文关键字，`(erased: Int)` 仍声明名为 erased 的普通参数。调用处照常提供实参，不写标记。字段本身和名义类型参数不接受该前缀。共用参数组语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
+在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。在实例字段中，`erased` 写在可见性之后、`field` 之前，如 `pub erased field valid: P(value);`。`erased` 是上下文关键字，`(erased: Int)` 与 `field erased: Int;` 仍声明名为 erased 的普通参数或字段。调用和构造处照常提供实参，不写标记。`property`、`method`、`fn`、`static` 与名义类型参数不接受该前缀。共用参数组和字段语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
 
 隐式参数、普通参数、箭头参数和 lambda 参数都可带约束。`x: A` 是项参数，`B <: A` 是有上界的类型参数。普通函数参数必须有约束，隐式参数和 lambda 参数可省略约束。
 

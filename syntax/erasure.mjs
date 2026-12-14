@@ -42,6 +42,11 @@ export function parameterContract(group) {
   return group.children.filter((p) => p.kind !== "token").map(parameterQuantity);
 }
 
+export function fieldQuantity(declaration) {
+  if (declaration?.kind !== "InstanceField") throw new Error("expected an instance field");
+  return parameterQuantity(declaration);
+}
+
 function checkContract(contract, arity) {
   if (
     !Array.isArray(contract) ||
@@ -80,6 +85,7 @@ function checkCallback(actual, expected) {
 }
 
 function checkRead(slot, name) {
+  if (slot.erased === "field") throw new Error(`runtime use of erased field: ${name}`);
   if (slot.erased) throw new Error(`runtime use of erased parameter: ${name}`);
 }
 
@@ -94,12 +100,20 @@ function retained(items, slots) {
   return items.filter((_, i) => slots[i].live);
 }
 
-export function erase(functions, { entries, closedFields = [], facts = new Map() }) {
+export function erase(
+  functions,
+  { entries, closedFields = [], erasedFields = [], facts = new Map() },
+) {
   const signatures = new Map(functions.map((fn) => [fn.name, signature(fn)]));
   if (signatures.size !== functions.length) throw new Error("duplicate Core function");
   const roots = [];
   const decisions = new Map();
   const fields = new Map(closedFields.map((name) => [name, demand()]));
+  for (const name of erasedFields) {
+    const slot = demand();
+    slot.erased = true;
+    fields.set(name, slot);
+  }
   function field(name) {
     if (!fields.has(name)) {
       // No closed-world evidence: a separate client might project this field.
@@ -153,11 +167,19 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
         case "record":
           slots = step.fields.map(field);
           break;
-        case "get":
-          requireWhen(value, field(step.field));
+        case "get": {
+          const targetField = field(step.field);
+          if (targetField.erased) {
+            value.erased = "field";
+            contract = [0];
+          } else {
+            requireWhen(value, targetField);
+          }
           break;
+        }
         case "branch":
           arms = step.arms.map((arm) => block(arm, env, execute, value));
+          if (!arms.length) contract = operands.map(() => 0);
           needed = arms.some((arm) => arm.mustRun);
           break;
         case "perform":
@@ -184,6 +206,11 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
         if (value.callback) checkCallback(value.callback, resultContract);
         value.callback = resultContract;
       }
+      if (step.erased) {
+        if (step.op === "perform" || !checkedSafe(facts, step))
+          throw new Error(`effectful or non-total erased expression: ${step.bind}`);
+        value.erased = true;
+      }
       if (slots && slots.length !== operands.length) throw new Error("Core arity mismatch");
       if (contract !== undefined) checkContract(contract, operands.length);
       // Check every definition before liveness, including unused definitions
@@ -191,7 +218,7 @@ export function erase(functions, { entries, closedFields = [], facts = new Map()
       operands.forEach((operand, i) => {
         if (step.op === "call" || step.op === "closure")
           checkCallback(operand.callback, slots[i].callback);
-        if (contract?.[i] === 0) return;
+        if (step.erased || contract?.[i] === 0 || slots?.[i]?.erased) return;
         checkRead(operand, args[i]);
         requireWhen(execute, operand, slots?.[i]);
       });

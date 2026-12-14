@@ -809,3 +809,19 @@ test("member signatures compare erasure per slot, including the implicit group",
     "E_RELATION_INCOMPLETE",
   );
 });
+
+test("erased fields cannot fulfill ordinary fields or serve as super/from targets", () => {
+  accepts(
+    "type Base { pub erased field valid: Int; } type Sub <: Base { pub property valid: Int = 1; }",
+  );
+  accepts("type Base { pub erased field valid: Int; } type Sub <: Base { pub field valid: Int; }");
+  accepts(
+    "type Base { pub erased field valid: Int; } type Sub <: Base { pub erased field valid: Int = 1; }",
+  );
+  rejects(
+    "type Base { pub field valid: Int; } type Sub <: Base { pub erased field valid: Int; }",
+    "E_RELATION_INCOMPLETE",
+  );
+  rejects("type Bad { pub erased field value: Int; as super = value; }", "E_RECORD_FIELD");
+  rejects("type Bad { pub erased field value: Int; from value; }", "E_RECORD_FIELD");
+});
