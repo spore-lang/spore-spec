@@ -5,8 +5,8 @@ const params = (group) => group?.children.filter((part) => part.kind === "Generi
 const nameOf = (param) => child(param, "ident")?.text;
 const domain = (param) => child(param, "ParamConstraint_membership")?.children[1];
 
-// Remember only locally established heads. A type family defined by a
-// constant lambda gives no information about its argument after reduction.
+// Keep the defining scope for simple transparent families. The completed
+// map includes forward declarations and preserves lexical shadowing.
 export function familyHeads(items, outer, local) {
   const heads = new Map(
     outer ?? [
@@ -33,26 +33,21 @@ export function familyHeads(items, outer, local) {
       continue;
     }
     heads.delete(name);
-    const tail = item.kind === "FnDecl" ? item.children.at(-1) : binding?.children[1];
-    const block = tail?.kind === "BlockExpr" ? tail : child(tail, "BlockExpr");
-    if (block && !child(child(item, "NameBinder"), "GenericParams")) {
-      const value = ungroup(block.children[1]);
-      if (value?.kind === "ident" && !mentions(child(item, "TypedParams"), value.text))
-        heads.set(name, "constant");
-    }
     const init = ungroup(child(binding?.children[1], "Initializer")?.children[1]);
     if (init?.kind === "Lambda") {
-      const body = ungroup(init.children.at(-1));
-      if (body.kind === "ident" && !mentions(init.children[0], body.text))
-        heads.set(name, "constant");
+      const type = child(binding, "BindingTail_annotated")?.children[1];
+      heads.set(name, { family: lambda(init, heads, type) });
+    }
+    if (item.kind === "FnDecl" && !child(child(item, "NameBinder"), "GenericParams")) {
+      const tail = item.children.at(-1);
+      const block = tail.kind === "BlockExpr" ? tail : child(tail, "BlockExpr");
+      if (block?.children.length === 3 && block.children[1].kind !== "ExprStmt")
+        heads.set(name, {
+          family: { group: child(item, "TypedParams"), body: block.children[1], heads },
+        });
     }
   }
   return heads;
-}
-
-function mentions(node, name) {
-  if (node.kind === "ident") return node.text === name;
-  return node.children?.some((part) => mentions(part, name)) ?? false;
 }
 
 export function shadow(heads, names) {
@@ -85,41 +80,148 @@ function bind(heads, param) {
   return new Map(heads).set(nameOf(param), binding);
 }
 
-function storedProjection(node, receiver, owner) {
-  if (!["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind) || node.children.length !== 2)
-    return false;
-  const [head, trailer] = node.children;
-  if (ungroup(head).text !== receiver || trailer.kind !== "StructuralTrailer_member") return false;
-  return owner?.members.get(nameOf(trailer))?.fixed === false;
+// Substitutions retain the lexical scope of each actual. In particular a
+// lambda binder can shadow a field, and a binder inside the result cannot
+// capture the caller's identifier. Only resolved field occurrences project.
+const RECEIVER = Symbol("receiver");
+
+// Bound expansion per binder, including duplicated arguments and cycles.
+// Reaching the limit leaves the question to elaboration.
+const query = (param) => ({ param, reductions: 128 });
+
+function reference(node, heads) {
+  const receiver = heads.get(RECEIVER);
+  const member = receiver?.owner.references.get(node);
+  if (member) return { member, receiver };
+  return heads.get(node.text ?? nameOf(node));
 }
 
-// At a universe demand, look through the one selected interpretation.
-// A stored field does not identify its receiver. A type formal can expose
-// an earlier binder, in the scope of the original application.
-function identifierSource(binding, target, position) {
-  if (!binding?.param) return ABSENT;
-  const direct = binding.param === target ? RECOVERABLE : ABSENT;
+function receiverScope(binding) {
   const { owner, args, scope } = binding;
+  const heads = new Map(owner.inferenceHeads);
+  heads.set(RECEIVER, binding);
+  owner.formals.forEach((name, i) => {
+    heads.set(name, { actual: args[i], scope, asType: argumentPosition(owner, i) === "type" });
+  });
+  return heads;
+}
+
+function interpretation(binding, kind) {
+  const rule = binding.owner?.interpretations.get(kind);
+  if (rule)
+    return {
+      body: child(rule, "Initializer").children.at(-1),
+      type: child(rule, "ValueSignature")?.children.at(-1),
+      heads: receiverScope(binding),
+    };
+}
+
+// A field's optional default is replaceable. Unfold only a property with
+// a definition in this owner, in the scope of its original receiver.
+function localProperty({ receiver, member }) {
+  if (member?.declaration.kind !== "PropertyDecl") return;
+  const name = nameOf(child(member.declaration, "ValueBinder"));
+  if (receiver.owner.members.get(name)?.declaration !== member.declaration) return;
+  return { body: ungroup(member.default), type: member.type, heads: receiverScope(receiver) };
+}
+
+// A blocked computation may still depend on a substituted argument or a
+// receiver. Do not mistake a changed spelling for absence of the binder.
+function bindingMayDepend(value, target) {
+  if (!value?.param) return false;
+  return (
+    value.param === target.param ||
+    value.args.some((arg) => --target.reductions < 0 || mayDepend(arg, target, value.scope))
+  );
+}
+
+function mayDepend(node, target, heads) {
+  if (node.kind === "ident") {
+    const binding = reference(node, heads);
+    if (binding?.actual)
+      return --target.reductions < 0 || mayDepend(binding.actual, target, binding.scope);
+    return bindingMayDepend(binding?.receiver ?? binding, target);
+  }
+  return node.children?.some((part) => mayDepend(part, target, heads)) ?? false;
+}
+
+function identifierSource(binding, target, position) {
+  if (binding?.actual)
+    return --target.reductions < 0
+      ? UNKNOWN
+      : sourceIn(binding.actual, target, binding.scope, binding.asType ? "type" : position);
+  if (binding?.member) {
+    if (!binding.member.fixed) return ABSENT;
+    const property = localProperty(binding);
+    if (property?.body.kind === "ident" && reference(property.body, property.heads))
+      return --target.reductions < 0
+        ? UNKNOWN
+        : sourceIn(property.body, target, property.heads, position);
+    return bindingMayDepend(binding.receiver, target) ? UNKNOWN : ABSENT;
+  }
+  if (!binding?.param) return ABSENT;
+  const direct = binding.param === target.param ? RECOVERABLE : ABSENT;
   if (position === "value") return direct;
-  if (!owner) {
-    if (!domain(binding.param) || binding.typeName === "Type") return direct;
-    return direct === RECOVERABLE ? UNKNOWN : ABSENT;
-  }
-  const body = ungroup(owner.typeInterpretation);
-  if (!body || position === "unknown") return direct === RECOVERABLE ? UNKNOWN : ABSENT;
-  const member = owner.references.get(body);
-  if (member) return member.fixed ? UNKNOWN : ABSENT;
-  if (body.kind === "ident") {
-    const index = owner.formals.indexOf(body.text);
-    if (index >= 0) return sourceIn(args[index], target, scope);
-    if (!owner.members.has(body.text) && body.text !== "self") return ABSENT;
-  }
-  if (
-    direct &&
-    (mentions(body, "self") || [...owner.members.keys()].some((key) => mentions(body, key)))
-  )
-    return UNKNOWN;
-  return args.some((arg) => mentions(arg, nameOf(target))) ? UNKNOWN : ABSENT;
+  if (!binding.owner && (!domain(binding.param) || binding.typeName === "Type")) return direct;
+  const rule = position === "type" && interpretation(binding, "Universe");
+  if (!rule) return direct === RECOVERABLE ? UNKNOWN : ABSENT;
+  return --target.reductions < 0 ? UNKNOWN : sourceIn(rule.body, target, rule.heads);
+}
+
+function lambda(node, heads, type) {
+  return { group: node.children[0], body: node.children.at(-1), heads, type };
+}
+
+// Follow actuals in head position too, as in (s => s.carrier)(m).
+function headOf(expr, heads) {
+  const node = ungroup(expr);
+  const binding = ["ident", "NameReference"].includes(node.kind)
+    ? reference(node, heads)
+    : undefined;
+  if (binding?.actual) return headOf(binding.actual, binding.scope);
+  return { node, binding, heads };
+}
+
+function callable({ node, binding, heads }) {
+  if (node.kind === "Lambda") return lambda(node, heads);
+  if (binding?.family) return binding.family;
+  const property = binding && localProperty(binding);
+  if (property?.body.kind === "Lambda") return lambda(property.body, property.heads, property.type);
+}
+
+function isUniverse(expr, heads) {
+  const type = ungroup(expr);
+  return (
+    !heads.has("Type") &&
+    (type?.text === "Type" || (type?.kind === "NameReference" && nameOf(type) === "Type"))
+  );
+}
+
+function arrowParts(expr) {
+  const type = ungroup(expr);
+  if (type?.kind !== "FunctionType") return;
+  const [group, effect, result] = type.children[0].children;
+  const inputs = ["GenericParams", "ArrowParams"].includes(group.kind)
+    ? argumentsOf(group)
+    : [group];
+  return { inputs, effect, result, implicit: group.kind === "GenericParams" };
+}
+
+// A Type parameter demands the carrier at the call site. An equality
+// endpoint in the body then refers to the already interpreted argument.
+function bindArguments(fn, arrow, args, caller) {
+  const { group, heads } = fn;
+  const parameters = ["ident", "underscore"].includes(group.kind) ? [group] : argumentsOf(group);
+  if (parameters.length !== args.length) return;
+  const scope = new Map(heads);
+  parameters.forEach((param, i) => {
+    const name = param.text ?? nameOf(child(param, "PolymorphicParam") ?? param);
+    if (!name || name === "_") return;
+    const declared = arrow?.inputs[i];
+    const asType = isUniverse(domain(param) ?? domain(declared) ?? declared, heads);
+    scope.set(name, { actual: args[i], scope: caller, asType });
+  });
+  return scope;
 }
 
 function argumentPosition(head, index) {
@@ -131,12 +233,51 @@ function argumentPosition(head, index) {
   return bounds.length ? "type" : "unknown";
 }
 
+// Only reduce matched applications. Each actual keeps its original scope
+// even when an earlier lambda or the owner binds a name with the same spelling.
+function applicationSource(node, target, heads, position) {
+  const [base, ...trailers] = node.children;
+  let term = headOf(base, heads);
+  let resultType;
+  for (const trailer of trailers) {
+    const last = trailer === trailers.at(-1);
+    const head = term.binding;
+    if (trailer.kind === "StructuralTrailer_member") {
+      const member = head?.owner?.instanceMembers.get(nameOf(trailer));
+      if (!member) return;
+      const binding = { member, receiver: head };
+      if (last) return identifierSource(binding, target, position);
+      term = { node: trailer, binding };
+      continue;
+    }
+    if (!["StructuralTrailer_call", "StructuralTrailer_generic"].includes(trailer.kind)) return;
+    const args = argumentsOf(trailer);
+    const implicit = trailer.kind === "StructuralTrailer_generic";
+    if (implicit && last && (head === "nominal" || head?.node))
+      return Math.max(
+        ABSENT,
+        ...args.map((arg, index) => sourceIn(arg, target, heads, argumentPosition(head, index))),
+      );
+
+    const rule = head?.owner && interpretation(head, "FunctionType");
+    const fn = callable(rule ? headOf(rule.body, rule.heads) : term);
+    if (!fn || implicit !== (fn.group.kind === "GenericParams")) return;
+    if (--target.reductions < 0) return UNKNOWN;
+    const arrow = arrowParts(rule?.type ?? resultType ?? fn.type);
+    if (arrow && (arrow.implicit !== implicit || arrow.inputs.length !== args.length)) return;
+    const scope = bindArguments(fn, arrow, args, heads);
+    if (!scope) return;
+    resultType = arrow?.result;
+    if (last) return sourceIn(fn.body, target, scope, position);
+    term = headOf(fn.body, scope);
+  }
+}
+
 function sourceIn(expr, target, heads, position = "type") {
   const node = ungroup(expr);
   if (!node) return ABSENT;
   if (node.kind === "underscore" || node.kind === "explicitHole") return UNKNOWN;
-  const name = nameOf(target);
-  if (node.kind === "ident") return identifierSource(heads.get(node.text), target, position);
+  if (node.kind === "ident") return identifierSource(reference(node, heads), target, position);
   if (node.kind === "NameReference") return ABSENT; // Explicit universe arguments.
   if (node.kind === "OperatorChain" && node.children.length === 2) {
     const [left, step] = node.children;
@@ -152,68 +293,39 @@ function sourceIn(expr, target, heads, position = "type") {
     for (const field of node.children.filter((part) => part.kind === "TupleTypeField")) {
       state = Math.max(state, sourceIn(field.children.at(-1), target, heads));
       const bound = nameOf(field);
-      if (bound === name) return state;
       if (bound) heads = shadow(heads, [bound]);
     }
     return state;
   }
   if (node.kind === "FunctionType") {
-    const [inputs, effect, output] = node.children[0].children;
-    if (inputs.kind === "GenericParams") {
+    const { inputs, effect, result, implicit } = arrowParts(node);
+    if (implicit) {
       let state = ABSENT;
-      for (const param of params(inputs)) {
+      for (const param of inputs) {
         state = Math.max(state, sourceIn(domain(param), target, heads));
-        if (nameOf(param) === name) return state;
         heads = bind(heads, param);
       }
-      return Math.max(state, sourceIn(output, target, heads));
+      return Math.max(state, sourceIn(result, target, heads));
     }
-    const domains =
-      inputs.kind === "ArrowParams" ? inputs.children.filter((p) => p.kind !== "token") : [inputs];
-    return signatureSource(domains, effect, output, target, heads);
+    return signatureSource(inputs, effect, result, target, heads);
   }
   if (node.kind === "EffectArrow") {
     const refs = node.children.filter((part) => part.kind === "EffectRef");
     if (
-      heads.get(name)?.param === target &&
-      refs.some((ref) => ref.children.length === 1 && nameOf(ref) === name)
+      refs.some(
+        (ref) => ref.children.length === 1 && heads.get(nameOf(ref))?.param === target.param,
+      )
     )
       return RECOVERABLE;
   }
   if (node.kind === "TrailedExpr" || node.kind === "RestrictedTrailedExpr") {
-    const head = ungroup(node.children[0]);
-    const trailer = node.children[1];
-    if (node.children.length === 2 && ["ident", "NameReference"].includes(head.kind)) {
-      const kind = heads.get(head.text ?? nameOf(head));
-      if (storedProjection(node, name, kind?.owner)) return ABSENT;
-      // A receiver-free interpretation drops m from m(T), but the
-      // supplied arguments can still mention m in their own right.
-      if (
-        trailer.kind === "StructuralTrailer_call" &&
-        kind?.param === target &&
-        kind.owner?.functionIgnoresReceiver &&
-        !mentions(trailer, name)
-      )
-        return ABSENT;
-      if (
-        kind === "constant" &&
-        ["StructuralTrailer_call", "StructuralTrailer_generic"].includes(trailer.kind)
-      )
-        return ABSENT;
-      if ((kind === "nominal" || kind?.node) && trailer.kind === "StructuralTrailer_generic")
-        return Math.max(
-          ABSENT,
-          ...argumentsOf(trailer).map((arg, index) =>
-            sourceIn(arg, target, heads, argumentPosition(kind, index)),
-          ),
-        );
-    }
+    const reduced = applicationSource(node, target, heads, position);
+    if (reduced !== undefined) return reduced;
   }
-  return mentions(node, name) ? UNKNOWN : ABSENT;
+  return mayDepend(node, target, heads) ? UNKNOWN : ABSENT;
 }
 
 function signatureSource(inputs, effect, result, target, heads) {
-  const name = nameOf(target);
   let state = ABSENT;
   for (const input of inputs) {
     if (input.kind !== "DeclaredParam") {
@@ -226,11 +338,9 @@ function signatureSource(inputs, effect, result, target, heads) {
       state = Math.max(state, sourceIn(domain(param), target, scope));
       scope = bind(scope, param);
     }
-    if (scope.get(name)?.param === target)
-      state = Math.max(state, sourceIn(domain(input), target, scope));
+    state = Math.max(state, sourceIn(domain(input), target, scope));
     const bound = nameOf(binder ?? input);
-    if (bound === name) return state;
-    heads = shadow(heads, [bound]);
+    heads = bound && !binder ? bind(heads, input) : shadow(heads, [bound]);
   }
   return Math.max(
     state,
@@ -293,12 +403,8 @@ export function collectSignature(node, heads, signatures, initializers) {
   // The universe alone cannot distinguish [X] => List[X] from [X] => Int.
   // Use a transparent type expression if available. An abstract family or
   // a block needing elaboration leaves the question open.
-  const output = ungroup(result);
   let family;
-  if (
-    !heads.has("Type") &&
-    (output?.text === "Type" || (output?.kind === "NameReference" && nameOf(output) === "Type"))
-  ) {
+  if (isUniverse(result, heads)) {
     result = block?.children.length === 3 ? block.children[1] : undefined;
     family = familyBody(initializers.get(node), parameters, heads, scopes[0]);
   }
@@ -311,13 +417,13 @@ export function checkParameterSources({ inputs, result, parameters, scopes, head
   // through the telescope, so an unreachable binder cannot seed a chain.
   const states = parameters.map((param, i) =>
     family
-      ? sourceIn(family.body, family.args[i], family.scope)
-      : signatureSource(inputs, undefined, result, param, heads),
+      ? sourceIn(family.body, query(family.args[i]), family.scope)
+      : signatureSource(inputs, undefined, result, query(param), heads),
   );
   for (let i = parameters.length - 1; i >= 0; --i) {
     if (states[i] === ABSENT) continue;
     for (let j = 0; j < i; ++j) {
-      const via = sourceIn(domain(parameters[i]), parameters[j], scopes[i]);
+      const via = sourceIn(domain(parameters[i]), query(parameters[j]), scopes[i]);
       states[j] = Math.max(states[j], Math.min(states[i], via));
     }
   }

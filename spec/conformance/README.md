@@ -23,7 +23,9 @@
 uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
 ```
 
-对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。可以识别简单常值族及同名遮蔽。对于本地结构，检查器区分类型实参和普通值索引，并识别 `as type` 指向的直接存储字段、常量和类型形参。`x: m` 展开为 `x: m.carrier` 时无法据此确定 `m`，`x: Element[m]` 的结构值索引则可以。若 `as fn` 的 lambda 未引用接收者，单凭 `m(Int)` 也不能确定 `m`。对于 `[X: Type] -> Type`，可检查直接给出的透明族定义。确定无来源时，`check-headers` 在参数声明处显示 `W_IMPLICIT_UNINFERABLE`。仅有警告时返回 `ok`，退出码为 0。需要更多归约或外部声明才能判断推断来源时，不发出警告，也不因此返回 `unknown`。其他声明头诊断仍独立决定结果。
+对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。对于本地结构，`as type` 和 `as fn` 都按定义处的作用域展开。检查器按位置代入所属类型和调用的实参，再分析归约后的表达式。若 `m(Int)` 归约为 `m.carrier`，单凭载体无法确定 m。若 `m(Element[m])` 归约为 `List[Element[m]]`，索引仍保留整份结构。
+
+检查器支持直接给出的 lambda、简单本地类型族及当前结构上直接引用字段或定义 lambda 的 property。函数字段的默认值可被替换，不能当作固定的函数定义。缺少定义、参数组需要进一步求解或超过局部归约上限时，保留尚未确定的推断来源。确定无来源时，`check-headers` 在参数声明处显示 `W_IMPLICIT_UNINFERABLE`。仅有警告时返回 `ok`，退出码为 0。需要更多归约或外部声明才能判断推断来源时，不发出警告，也不因此返回 `unknown`。其他声明头诊断仍独立决定结果。
 
 声明头检查不求解调用。标记 [S-generic-inference](../semantics.md#s-generic-inference) 的反例由实现检查具体应用，例如[省略结构值](cases/static/reject/implicit-structure-ambiguous.sp)和[常值族的占位实参](cases/static/reject/implicit-constant-family-hole.sp)。
 
@@ -31,7 +33,7 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 [作用层级检查](../../syntax/effect-levels.mjs)检查直接出现的集合参数、普通值位置、本地接口与操作的层级元数，以及直接量化无界类型的操作。对标有具体宇宙的作用箭头别名，可由局部签名、内建类型和已知类型实参计算主层级。对本地直接调用，若整个回调作用由一个集合变量接收，可用实参声明的调用上界或显式集合比较层级，检查多个参数共享的层级等式。外部、递归或需要展开的签名可报告 `unknown`。检查器不求解任意调用处的集合约束，也不证明层级泛化和请求树的健全性。
 
-[作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
+[作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。对能解析到本地接口的直接调用，检查操作名和层级实参。对 `E.op(patterns) => k => e`，[续延检查](../../syntax/handlers.mjs)区分本臂的直接调用与逃逸，顺序计算累加次数，`if` 和 `match` 的互斥分支取最大值。跨模块绑定、应答类型和模式穷尽性留给实现检查。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
 
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、[参数擦除标记](../semantics.md#s-erased-parameter)、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)和[擦除契约不匹配](cases/static/reject/erased-method-mismatch.sp)。
 

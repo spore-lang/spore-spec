@@ -1,8 +1,8 @@
 effect Ask { fn get() -> Int; }
-fn read() -[Ask]-> Int { perform Ask.get() }
+fn read() -[Ask]-> Int { Ask.get() }
 fn bad() -> (() -> Int) {
-    handle { read() } with {
-        return(let x) => () => x,
-        on Ask.get() resume k => () => k(1)()
+    handle read() {
+        let x => () => x,
+        Ask.get() => k => () => k(1)()
     }
 }

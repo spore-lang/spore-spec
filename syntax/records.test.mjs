@@ -83,7 +83,7 @@ test("only the method binds the receiver; selectors and local names remain lexic
     "method f() -> Int { let T = 1; T }",
     "method f() -> Int { if T: true { 1 } else { 0 } }",
     "method f() -> Int { match x { P { x: let T } => T } }",
-    "method f() -> Int { handle { 1 } with { return (let T) => T } }",
+    "method f() -> Int { handle 1 { let T => T } }",
   ])
     assert.equal(
       parse("type T { " + body + " }").headers().diagnostics[0].code,

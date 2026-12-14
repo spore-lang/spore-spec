@@ -160,12 +160,12 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       visit(node.c.at(-1), failure, node);
       return undefined;
     }
-    if (node.n.startsWith("HandlerArm_")) {
+    if (node.n === "HandlerArm_operation") {
       const inner = new Map(scope);
       for (const part of node.c.slice(0, -1)) {
         visit(part, scope, node);
         hidePattern(part, inner);
-        if (part.n === "Resumption") inner.delete(identifier(part));
+        if (part.n === "Resumption") inner.delete(parameterName(part));
       }
       visit(node.c.at(-1), inner, node);
       return undefined;

@@ -1,13 +1,13 @@
 effect Ask { fn first() -> Int; fn second() -> Int; }
 
 fn ignore(x: Int, y: Int) -> Int { 0 }
-fn ask() -[Ask]-> Int { ignore(perform Ask.first(), perform Ask.second()) }
+fn ask() -[Ask]-> Int { ignore(Ask.first(), Ask.second()) }
 
-static aborted: Int = handle { ask() } with {
-    on Ask.first() resume _ => 7,
-    on Ask.second() resume _ => 8
+static aborted: Int = handle ask() {
+    Ask.first() => _ => 7,
+    Ask.second() => _ => 8
 };
-static order: Int = handle { ask() } with {
-    on Ask.first() resume k => 10 * k(1) + 1,
-    on Ask.second() resume k => 10 * k(2) + 2
+static order: Int = handle ask() {
+    Ask.first() => k => 10 * k(1) + 1,
+    Ask.second() => k => 10 * k(2) + 2
 };

@@ -1,7 +1,8 @@
 import { checkEffectHeader } from "./effect-levels.mjs";
+import { checkResumption } from "./handlers.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
-import { indexDefaultMatches, patternHeads } from "./conditions.mjs";
+import { conditionsOf, indexDefaultMatches, patternBinders, patternHeads } from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { parameterQuantity, ungroup } from "./source-tree.mjs";
@@ -178,6 +179,13 @@ function bindValue(env, param) {
   return name;
 }
 
+function hideBindings(env, bound) {
+  if (!bound.length) return env;
+  const inner = new Map(env);
+  for (const name of bound) inner.set(name, undefined);
+  return inner;
+}
+
 function collect(root, reject) {
   const types = [];
   const uses = [];
@@ -186,7 +194,7 @@ function collect(root, reject) {
   const initializers = new WeakMap();
   function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
-      const scope = new Map(env);
+      let scope = new Map(env);
       const items = members(node);
       const local = new Map();
       const overloadNames = new Set(
@@ -196,6 +204,8 @@ function collect(root, reject) {
       );
       const declared = new Set();
       for (const item of items) {
+        // A let only hides the outer binding after its initializer.
+        if (item.kind === "LetDecl") continue;
         // An ordinary binding may hide the universe or another outer type.
         const binding = child(item, "NamedBinding");
         const binder =
@@ -208,7 +218,7 @@ function collect(root, reject) {
           (["OverloadDecl", "ModuleDecl", "ImportDecl"].includes(item.kind)
             ? child(item, "ident")?.text
             : undefined);
-        if (!["InstanceField", "PropertyDecl", "MethodDecl", "LetDecl"].includes(item.kind)) {
+        if (!["InstanceField", "PropertyDecl", "MethodDecl"].includes(item.kind)) {
           const key = name ?? child(child(item, "TypeBinder"), "ident")?.text;
           if (overloadNames.has(key) && declared.has(key))
             reject(item, "E_HEADER_DUPLICATE", `duplicate declaration of ${key}`);
@@ -260,6 +270,7 @@ function collect(root, reject) {
         types.push(owner);
       }
       heads = familyHeads(items, heads, local);
+      if (node.kind === "ScopeBody" && enclosing) enclosing.inferenceHeads = heads;
       checkEffectHeader(node, scope, reject);
       for (const item of items) {
         if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
@@ -280,8 +291,8 @@ function collect(root, reject) {
             if (constraint) owner.paramScopes.set(constraint, new Map(owner.env));
             const effectSet =
               constraint?.kind === "ParamConstraint_membership" &&
-              !owner.env.has("Effects") &&
-              nameOf(constraint.children[1]) === "Effects";
+              !owner.env.has("EffectSet") &&
+              nameOf(constraint.children[1]) === "EffectSet";
             owner.env.set(name, { ...symbol(name), parameter: true, effectSet });
           }
           const nested = shadow(heads, owner.formals);
@@ -292,8 +303,51 @@ function collect(root, reject) {
           assertions.push({ declaration: item, env: node === root ? scope : local });
         } else {
           visit(item, scope, item.kind === "ModuleDecl" ? undefined : enclosing, heads);
+          if (item.kind === "LetDecl") {
+            const binding = item.children.at(-1);
+            const binder = child(binding, "ValueBinder");
+            const bound = binder
+              ? names(binder)
+              : Array.from(patternBinders(binding.children[0]), (id) => id.text);
+            scope = hideBindings(scope, bound);
+            heads = shadow(heads, bound);
+          }
         }
       }
+      return;
+    }
+    if (node.kind === "IfExpr") {
+      let success = env;
+      let nested = heads;
+      for (const condition of conditionsOf(node)) {
+        visit(condition, success, enclosing, nested);
+        if (condition.kind !== "Condition_match") continue;
+        const bound = Array.from(patternBinders(condition.children[0]), (id) => id.text);
+        success = hideBindings(success, bound);
+        nested = shadow(nested, bound);
+      }
+      const evidence = names(child(node, "NamedCondition"));
+      visit(
+        node.children.at(-3),
+        hideBindings(success, evidence),
+        enclosing,
+        shadow(nested, evidence),
+      );
+      visit(node.children.at(-1), hideBindings(env, evidence), enclosing, shadow(heads, evidence));
+      return;
+    }
+    if (node.kind === "MatchArm" || node.kind === "HandlerArm_operation") {
+      if (node.kind === "HandlerArm_operation") checkResumption(node, reject);
+      const bound = [];
+      for (const part of node.children.slice(0, -1)) {
+        visit(part, env, enclosing, heads);
+        for (const id of patternBinders(part)) bound.push(id.text);
+        if (part.kind === "Resumption" && part.children[0].kind === "ident")
+          bound.push(part.children[0].text);
+      }
+      const inner = hideBindings(env, bound);
+      checkEffectHeader(node, inner, reject);
+      visit(node.children.at(-1), inner, enclosing, shadow(heads, bound));
       return;
     }
     if (node.kind === "WhereSubject") return;
@@ -307,7 +361,7 @@ function collect(root, reject) {
         if (
           parameterQuantity(param) === 0 &&
           (node.kind === "EffectDecl" ||
-            (annotation && !env.has("Effects") && nameOf(annotation) === "Effects"))
+            (annotation && !env.has("EffectSet") && nameOf(annotation) === "EffectSet"))
         )
           reject(param, "E_ERASED_PARAMETER", "only callable term inputs can be marked erased");
         // Keep B distinct from an outer declaration in Box[B]. A value
@@ -569,7 +623,7 @@ function checkUniverse(owner, source, judgment, report) {
 // This lower bound can disprove a stated level without inferring the full one.
 function checkFieldLevels(owner, report) {
   if (!/^\d+$/.test(owner.level)) return;
-  for (const { type, env, fixed } of instanceMembers(owner).values()) {
+  for (const { type, env, fixed } of owner.instanceMembers.values()) {
     if (fixed) continue;
     if (nameOf(type) !== "Type" || env.has("Type")) continue;
     const [arg] = levelArgs(ungroup(type));
@@ -621,8 +675,10 @@ function link(types, report) {
       if (!parameter) obligations.push({ owner, dest, clause });
     }
   }
-  for (const owner of types)
-    owner.references = checkReceiverScope(owner, instanceMembers(owner), report);
+  for (const owner of types) {
+    owner.instanceMembers = instanceMembers(owner);
+    owner.references = checkReceiverScope(owner, owner.instanceMembers, report);
+  }
   for (const owner of types) checkRecord(owner, report);
   for (const owner of types) {
     const active = new Map();
@@ -876,7 +932,7 @@ function dependsOnReceiver(node, references) {
 }
 
 function checkRecord(owner, report) {
-  const fields = instanceMembers(owner);
+  const fields = owner.instanceMembers;
   const rules = recordRules(owner.node, fields, report);
   owner.record = rules;
   if (!rules.projection) return;
@@ -951,9 +1007,7 @@ function checkInterpretations(owner, report) {
     },
     report,
   );
-  owner.typeInterpretation = child(rules.get("Universe"), "Initializer")?.children.at(-1);
-  const fn = ungroup(child(rules.get("FunctionType"), "Initializer")?.children.at(-1));
-  owner.functionIgnoresReceiver = fn?.kind === "Lambda" && !dependsOnReceiver(fn, owner.references);
+  owner.interpretations = rules;
 }
 
 function checkDefaultMatches(owner, report) {

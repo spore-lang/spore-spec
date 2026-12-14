@@ -1,0 +1,16 @@
+rules = ["S-match", "S-handler", "D-handler"]
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "101"
+
+[[binding]]
+name = "fallback"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "aborted"
+type = "Int"
+value = "0"

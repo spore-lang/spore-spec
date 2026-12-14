@@ -32,6 +32,11 @@ function namePath(expression, allowArguments = false) {
   );
 }
 
+export function* patternBinders(pattern) {
+  for (const node of patternNodes(pattern))
+    if (node.kind === "Pattern_binding") yield node.children[1];
+}
+
 export function* patternHeads(pattern) {
   for (const node of patternNodes(pattern))
     if (node.kind === "Pattern_record") yield node.children[0];
@@ -144,7 +149,7 @@ export function specializeDefaultMatches(root, facts) {
   }
 }
 
-function conditionsOf(node) {
+export function conditionsOf(node) {
   const group = node.children.find((part) =>
     ["GroupedConditions", "RefinementMatch", "NamedCondition"].includes(part.kind),
   );

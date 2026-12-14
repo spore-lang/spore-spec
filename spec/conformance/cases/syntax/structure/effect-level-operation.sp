@@ -1,1 +1,1 @@
-fn read() { perform io.Store.get@<0>() }
+fn read() { io.Store.get@<0>() }
