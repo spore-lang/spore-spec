@@ -23,7 +23,9 @@
 uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/where-parameter-and-type.sp
 ```
 
-对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。可以识别简单常值族及同名遮蔽。对于本地结构，检查器区分类型实参和普通值索引，并识别 `as type` 指向的直接存储字段、常量和类型形参。`x: m` 展开为 `x: m.carrier` 时无法据此确定 `m`，`x: Element[m]` 的结构值索引则可以。若 `as fn` 的 lambda 未引用接收者，单凭 `m(Int)` 也不能确定 `m`。对于 `[X: Type] -> Type`，可检查直接给出的透明族定义。确定无来源时，`check-headers` 在参数声明处显示 `W_IMPLICIT_UNINFERABLE`。仅有警告时返回 `ok`，退出码为 0。需要更多归约或外部声明才能判断推断来源时，不发出警告，也不因此返回 `unknown`。其他声明头诊断仍独立决定结果。
+对[隐式输入](../semantics.md#s-implicit-parameter)，检查器从显式参数和结果的已写类型追踪局部名义索引、函数箭头、回调作用和前序参数。对于本地结构，`as type` 和 `as fn` 都按定义处的作用域展开。检查器按位置代入所属类型和调用的实参，再分析归约后的表达式。若 `m(Int)` 归约为 `m.carrier`，单凭载体无法确定 m。若 `m(Element[m])` 归约为 `List[Element[m]]`，索引仍保留整份结构。
+
+检查器支持直接给出的 lambda、简单本地类型族及当前结构上直接引用字段或定义 lambda 的 property。函数字段的默认值可被替换，不能当作固定的函数定义。缺少定义、参数组需要进一步求解或超过局部归约上限时，保留尚未确定的推断来源。确定无来源时，`check-headers` 在参数声明处显示 `W_IMPLICIT_UNINFERABLE`。仅有警告时返回 `ok`，退出码为 0。需要更多归约或外部声明才能判断推断来源时，不发出警告，也不因此返回 `unknown`。其他声明头诊断仍独立决定结果。
 
 声明头检查不求解调用。标记 [S-generic-inference](../semantics.md#s-generic-inference) 的反例由实现检查具体应用，例如[省略结构值](cases/static/reject/implicit-structure-ambiguous.sp)和[常值族的占位实参](cases/static/reject/implicit-constant-family-hole.sp)。
 

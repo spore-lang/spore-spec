@@ -654,7 +654,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. 一个隐式输入可以确定后，它的类型也能为更早的参数提供约束。例如从 `p: a ~= b` 确定两个端点，也可确定端点的类型。按绑定身份追踪，嵌套作用域的同名参数不能提供外层约束。仅有隐式参数间的依赖而没有起点时不能推断。
 3. 只采用局部约束允许的求解途径。例如 `(x: A) -> B(x)` 可将对不同绑定变量的模式应用与期望函数类型对齐，抽象出族 B。若传入的显式族 F 可实例化为 `x => Tagged[x]`，则 `F(b)` 可展开到能确定 b 的索引。若 F 已固定为常值族，展开后 b 消失，该位置不提供约束。不得假设任意函数或投影可逆，也不得使用函数体中的分支、参数名、默认猜测或运行时需求作为来源。
 
-按 [S-interpretation](#s-interpretation) 先区分类型位置和值位置。若 `m: Monoid` 的 `as type = carrier;` 选择载体，则 [`x: m`](conformance/cases/static/accept/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/accept/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
+按 [S-interpretation](#s-interpretation) 区分类型位置、被调用位置和普通值位置。对已选定的 `as type` 或 `as fn`，先代入接收者和所属类型的参数，再按定义相等归约可计算的应用，最后从归约结果判断推断来源。代入须保留绑定身份和实参已经接受的解释。例如，形参要求 `Type` 时，若传入的 m 已展开为 `m.carrier`，把该形参用作相等端点也只保留载体。相同的局部约束归约到同一表达式时，推断来源相同。不能仅凭解释体读取了接收者或实参中写出了参数名就认为该参数可恢复。
+
+若 `m: Monoid` 的 `as type = carrier;` 选择载体，则 [`x: m`](conformance/cases/static/accept/implicit-structure-carrier.sp) 和 [`x: m.carrier`](conformance/cases/static/accept/implicit-structure-projection.sp) 给出同一约束。知道载体无法确定结构值 `m`。若 `m: MonoidOn[A]` 的解释为 `A`，展开后仍可约束 `A`，无法据此选出 `m`。若声明 `type Element[m: Monoid]`，则 [`x: Element[m]`](conformance/cases/static/accept/implicit-structure-index.sp) 按值保留 `m`，可从该索引确定它。相等的端点同样保留值。
+
+例如，结构同时声明 `as type = carrier;` 和 `as fn: Type -> Type = X => carrier;` 时，[`x: m`、`x: m(Int)` 和 `x: m.carrier`](conformance/cases/static/accept/implicit-interpretation-projection.sp) 都只约束载体，均无法确定 m。声明处警告，补传 `read[first](0)` 合法，[`read(0)`](conformance/cases/static/reject/implicit-interpretation-omitted.sp) 缺少结构实参。若函数解释改为 `X => List[X]`，[`m(Element[m])`](conformance/cases/static/accept/implicit-interpretation-index.sp) 归约为 `List[Element[m]]`，保留了可确定 m 的值索引。若调用的是尚未确定的函数字段，则不能假设它保留或丢弃了实参。
 
 单凭 `[X: Type] -> Type` 无法判断结果是否保留 X。检查[透明类型族](conformance/cases/static/accept/implicit-family-reduction.sp)时，可以对族应用做定义相等允许的归约。若 `F = [X] => List[X]`，将 `F[_]` 与 `List[Int]` 对齐可从元素类型确定 `X = Int`。若 `K = [X] => Int`，展开后 X 消失，声明处警告。`K[Bool]` 合法，[`K[_]` 与 `Int`](conformance/cases/static/reject/implicit-constant-family-hole.sp) 对齐仍缺少 X 的解。抽象族只有签名时，不假设其应用可逆或恒定。
 

@@ -270,6 +270,7 @@ function collect(root, reject) {
         types.push(owner);
       }
       heads = familyHeads(items, heads, local);
+      if (node.kind === "ScopeBody" && enclosing) enclosing.inferenceHeads = heads;
       checkEffectHeader(node, scope, reject);
       for (const item of items) {
         if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
@@ -622,7 +623,7 @@ function checkUniverse(owner, source, judgment, report) {
 // This lower bound can disprove a stated level without inferring the full one.
 function checkFieldLevels(owner, report) {
   if (!/^\d+$/.test(owner.level)) return;
-  for (const { type, env, fixed } of instanceMembers(owner).values()) {
+  for (const { type, env, fixed } of owner.instanceMembers.values()) {
     if (fixed) continue;
     if (nameOf(type) !== "Type" || env.has("Type")) continue;
     const [arg] = levelArgs(ungroup(type));
@@ -674,8 +675,10 @@ function link(types, report) {
       if (!parameter) obligations.push({ owner, dest, clause });
     }
   }
-  for (const owner of types)
-    owner.references = checkReceiverScope(owner, instanceMembers(owner), report);
+  for (const owner of types) {
+    owner.instanceMembers = instanceMembers(owner);
+    owner.references = checkReceiverScope(owner, owner.instanceMembers, report);
+  }
   for (const owner of types) checkRecord(owner, report);
   for (const owner of types) {
     const active = new Map();
@@ -929,7 +932,7 @@ function dependsOnReceiver(node, references) {
 }
 
 function checkRecord(owner, report) {
-  const fields = instanceMembers(owner);
+  const fields = owner.instanceMembers;
   const rules = recordRules(owner.node, fields, report);
   owner.record = rules;
   if (!rules.projection) return;
@@ -1004,9 +1007,7 @@ function checkInterpretations(owner, report) {
     },
     report,
   );
-  owner.typeInterpretation = child(rules.get("Universe"), "Initializer")?.children.at(-1);
-  const fn = ungroup(child(rules.get("FunctionType"), "Initializer")?.children.at(-1));
-  owner.functionIgnoresReceiver = fn?.kind === "Lambda" && !dependsOnReceiver(fn, owner.references);
+  owner.interpretations = rules;
 }
 
 function checkDefaultMatches(owner, report) {
