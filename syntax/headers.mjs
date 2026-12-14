@@ -280,8 +280,8 @@ function collect(root, reject) {
             if (constraint) owner.paramScopes.set(constraint, new Map(owner.env));
             const effectSet =
               constraint?.kind === "ParamConstraint_membership" &&
-              !owner.env.has("Effects") &&
-              nameOf(constraint.children[1]) === "Effects";
+              !owner.env.has("EffectSet") &&
+              nameOf(constraint.children[1]) === "EffectSet";
             owner.env.set(name, { ...symbol(name), parameter: true, effectSet });
           }
           const nested = shadow(heads, owner.formals);
@@ -307,7 +307,7 @@ function collect(root, reject) {
         if (
           parameterQuantity(param) === 0 &&
           (node.kind === "EffectDecl" ||
-            (annotation && !env.has("Effects") && nameOf(annotation) === "Effects"))
+            (annotation && !env.has("EffectSet") && nameOf(annotation) === "EffectSet"))
         )
           reject(param, "E_ERASED_PARAMETER", "only callable term inputs can be marked erased");
         // Keep B distinct from an outer declaration in Box[B]. A value

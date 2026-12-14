@@ -84,8 +84,14 @@ test("arrow levels include both operands and every request input and reply", () 
   }
 });
 
+test("only the unshadowed EffectSet name classifies static sets", () => {
+  assert.equal(check("type T { field x: EffectSet; }").diagnostics[0]?.code, "E_EFFECT_SORT");
+  assert.equal(check("type EffectSet; type T { field x: EffectSet; }").status, "ok");
+  assert.equal(check("type T { field x: Effects; }").status, "ok");
+});
+
 test("a set parameter is inferable from a callback and cannot be read as data", () => {
-  for (const annotation of ["Effects", "Effects@<0>", "Effects@<e>"]) {
+  for (const annotation of ["EffectSet", "EffectSet@<0>", "EffectSet@<e>"]) {
     const start = "fn@<e> f[E: " + annotation + "](g: () -[E, IO]-> Int) -[E, IO]-> Int ";
     assert.equal(check(start + "{ g() }").status, "ok");
     assert.equal(check(start + "{ let h = (E: Int) => E; g() }").status, "ok");
@@ -93,12 +99,11 @@ test("a set parameter is inferable from a callback and cannot be read as data", 
     assert.equal(check(start + "{ let x = E; g() }").diagnostics[0]?.code, "E_EFFECT_SORT");
   }
   assert.equal(
-    check("fn f[E: Effects@<0, 1>](g: () -[E]-> Int) { g() }").diagnostics[0].code,
+    check("fn f[E: EffectSet@<0, 1>](g: () -[E]-> Int) { g() }").diagnostics[0].code,
     "E_EFFECT_LEVEL",
   );
-  assert.equal(check("type Effects; type T { field x: Effects; }").status, "ok");
   assert.equal(
-    check("fn f[E: Effects](g: () -[E]-> Int) -[E]-> Int { perform E.op() }").diagnostics[0].code,
+    check("fn f[E: EffectSet](g: () -[E]-> Int) -[E]-> Int { perform E.op() }").diagnostics[0].code,
     "E_EFFECT_SORT",
   );
 });
@@ -114,10 +119,10 @@ test("unresolved and recursive signatures do not silently default to zero", () =
 
 test("closed callback levels are instantiated afresh and shared only by explicit equations", () => {
   const prefix = `effect SendType { fn send(T: Type@<0>) -> Unit; }
-fn@<e> relay[E: Effects@<e>](f: () -[E]-> Unit) -[E]-> Unit { f() }
+fn@<e> relay[E: EffectSet@<e>](f: () -[E]-> Unit) -[E]-> Unit { f() }
 fn send() -[SendType]-> Unit { perform SendType.send(Int) }
 fn pure() -> Unit { () }
-fn@<e> both[E: Effects@<e>, F: Effects@<e>](f: () -[E]-> Unit, g: () -[F]-> Unit)
+fn@<e> both[E: EffectSet@<e>, F: EffectSet@<e>](f: () -[E]-> Unit, g: () -[F]-> Unit)
     -[E, F]-> Unit { f(); g() }
 `;
   const valid = `fn high() -[SendType]-> Unit { relay@<1>(send) }
@@ -138,8 +143,8 @@ fn same() -[SendType]-> Unit { both(send, send) }`;
 
 test("static set arguments remain available to interface instances and requests", () => {
   const prefix =
-    "effect Outer[E: Effects] { fn get() -> (() -[E]-> Int); } " +
-    "fn relay[E: Effects](f: () -[E]-> Int) -[Outer[E]]-> (() -[E]-> Int) ";
+    "effect Outer[E: EffectSet] { fn get() -> (() -[E]-> Int); } " +
+    "fn relay[E: EffectSet](f: () -[E]-> Int) -[Outer[E]]-> (() -[E]-> Int) ";
   assert.equal(check(prefix + "{ perform Outer[E].get() }").status, "ok");
   assert.equal(check(ask + "static bad = Ask[Int];").diagnostics[0].code, "E_EFFECT_SORT");
 });
@@ -157,7 +162,7 @@ test("generalized formation levels accept explicit instantiation after named lev
     check(mixed + "static K: Type@<1> = () -[Mix@<0,1>[Int, Type@<0>]]-> Unit;").status,
     "ok",
   );
-  const generic = "fn via[E: Effects](f: () -[E]-> Unit) -[E]-> Unit { f() } ";
+  const generic = "fn via[E: EffectSet](f: () -[E]-> Unit) -[E]-> Unit { f() } ";
   const caller = "fn high() -[Send]-> Unit { perform Send.send(Int) } ";
   const use = "fn bad() -[Send]-> Unit { via@<0>(high) }";
   assert.equal(check(send + generic + caller + use).diagnostics[0].code, "E_EFFECT_LEVEL");
@@ -169,11 +174,11 @@ test("generalized formation levels accept explicit instantiation after named lev
 });
 
 test("a record can store a callback indexed by a set but cannot store the set", () => {
-  const box = "type Box[E: Effects] { field run: () -[E]-> Unit; } ";
+  const box = "type Box[E: EffectSet] { field run: () -[E]-> Unit; } ";
   assert.equal(check(send + box + "static X = Box[Send];").status, "ok");
   assert.equal(check(box + "static X = Box[Int];").diagnostics[0].code, "E_EFFECT_SORT");
   assert.equal(
-    check("type Bad[E: Effects] { field row: E; }").diagnostics[0].code,
+    check("type Bad[E: EffectSet] { field row: E; }").diagnostics[0].code,
     "E_EFFECT_SORT",
   );
 });

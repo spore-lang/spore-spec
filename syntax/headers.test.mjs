@@ -459,11 +459,11 @@ test("an implicit input without a source warns even when supplied", () => {
   warns("fn select[A, chosen: A](fallback: A) -> A { chosen }");
   accepts("fn choose(flag: Bool, x: Int, y: Int) -> Int { if flag { x } else { y } }");
   accepts("fn empty[A]() -> List[A] { [] }");
-  accepts("fn apply[E: Effects](f: () -[E]-> Int) -[E]-> Int { f() }");
+  accepts("fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }");
   accepts("type Tagged[b: Bool]; fn get[b: Bool](x: Tagged[b]) -> Bool { b }");
   accepts("fn f[A, a: A](x: Id[A, a, a]) -> A { a }");
   accepts("fn reverse[A, a: A, b: A](p: a ~= b) -> (b ~= a) { symm(p) }");
-  warns("fn unused[E: Effects]() -[E]-> Int { 0 }");
+  warns("fn unused[E: EffectSet]() -[E]-> Int { 0 }");
   const blocked = check("fn disconnected[A, n: A](x: Int) -> Int { x }");
   assert.equal(blocked.status, "ok");
   assert.deepEqual(
@@ -645,7 +645,7 @@ test("a nominal type slot demands the carrier, even when nested", () => {
 test("erased only marks term inputs of callable signatures", () => {
   rejects("effect Test[erased A: Type] { fn get() -> A; }", "E_ERASED_PARAMETER");
   rejects("[erased T: Type] t: T;", "E_ERASED_PARAMETER");
-  rejects("fn f[erased E: Effects](g: () -[E]-> Int) -[E]-> Int { g() }", "E_ERASED_PARAMETER");
+  rejects("fn f[erased E: EffectSet](g: () -[E]-> Int) -[E]-> Int { g() }", "E_ERASED_PARAMETER");
   accepts("effect Test { fn notify(erased x: Int) -> Unit; }");
   accepts("fn f[erased A: Type](x: A) -> A { x }");
 });

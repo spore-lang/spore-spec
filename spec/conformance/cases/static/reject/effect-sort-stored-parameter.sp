@@ -1,1 +1,1 @@
-type Box[E: Effects] { field row: E; }
+type Box[E: EffectSet] { field row: E; }

@@ -62,12 +62,12 @@ function typeLevel(expr, env, assignment, active) {
   return join(sizes);
 }
 
-// A bare Type or Effects on a formation parameter can contribute a freshly
+// A bare Type or EffectSet on a formation parameter can contribute a freshly
 // generalized level after the named ones. Preserve declaration order.
 function omittedLevels(binder) {
   return parts(first(binder, "GenericParams"), "GenericParam")
     .map((param) => ungroup(annotation(param)))
-    .filter((type) => type?.kind === "ident" && ["Type", "Effects"].includes(type.text));
+    .filter((type) => type?.kind === "ident" && ["Type", "EffectSet"].includes(type.text));
 }
 
 // Each reference gets a fresh substitution. Only a bare level parameter can
@@ -203,7 +203,7 @@ export function checkEffectHeader(node, env, report) {
     const simple = types.every((t) => ["ident", "NameReference"].includes(ungroup(t)?.kind));
     for (const type of types) {
       const id = name(type);
-      if (!["Type", "Effects"].includes(id) || env.has(id)) continue;
+      if (!["Type", "EffectSet"].includes(id) || env.has(id)) continue;
       const supplied = actuals(ungroup(type));
       if (supplied.some(mentions) || (simple && !supplied.length && inputs.includes(type)))
         report(type, "E_EFFECT_UNBOUNDED", "move this unbounded level to the effect interface");
@@ -243,18 +243,18 @@ function asReference(expr) {
 function isSet(binding) {
   return (
     binding?.effectSet ||
-    (name(binding?.value?.type) === "Effects" && !binding.scope.has("Effects"))
+    (name(binding?.value?.type) === "EffectSet" && !binding.scope.has("EffectSet"))
   );
 }
 
 function checkPosition(expr, parent, env, report) {
   const head = ungroup(expr);
   const id = name(head);
-  if (id === "Effects" && !env.has(id)) {
+  if (id === "EffectSet" && !env.has(id)) {
     if (!["GenericParam", "TypeGenericParam"].includes(parent))
-      report(expr, "E_EFFECT_SORT", "Effects classifies static set parameters only");
+      report(expr, "E_EFFECT_SORT", "EffectSet classifies static set parameters only");
     else if (actuals(head).length > 1)
-      report(head, "E_EFFECT_LEVEL", "Effects takes one universe level");
+      report(head, "E_EFFECT_LEVEL", "EffectSet takes one universe level");
     return;
   }
   if (["StructuralTrailer_generic", "EffectRef", "OperationRef"].includes(parent)) return;
@@ -283,7 +283,7 @@ function callbackLevel(expr, env) {
 function checkApplication(node, env, report) {
   const [head, next, tail] = node.children;
   const binding = env.get(name(head));
-  if (!binding?.fn || binding.scope.has("Effects")) return;
+  if (!binding?.fn || binding.scope.has("EffectSet")) return;
   const binder = first(binding.fn, "NameBinder");
   const params = parts(first(binder, "GenericParams"), "GenericParam");
   const explicit = next?.kind === "StructuralTrailer_generic";
@@ -294,7 +294,7 @@ function checkApplication(node, env, report) {
   const argumentsList = args(call);
   for (const [i, param] of params.entries()) {
     const type = ungroup(annotation(param));
-    if (name(type) !== "Effects") continue;
+    if (name(type) !== "EffectSet") continue;
     let actual;
     if (explicit) {
       const ref = asReference(args(next)[i]);

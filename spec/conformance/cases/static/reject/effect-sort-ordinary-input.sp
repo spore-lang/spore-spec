@@ -1,1 +1,1 @@
-fn first(row: Effects) -> Int { 0 }
+fn first(row: EffectSet) -> Int { 0 }

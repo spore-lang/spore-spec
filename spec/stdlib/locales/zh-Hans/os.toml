@@ -93,7 +93,7 @@ text = "导致本次操作失败的错误。"
 [[entry]]
 kind = "method"
 name = "os.Result.map"
-based_on = "v1:sha256:6b93400e1b56dc0e345b56d9e5ca78651125b7432d08ee94ebfb05b2c548a458"
+based_on = "v1:sha256:2a753eec7a49a89994fb6bf3bd55d1640ffead73e9365ea159a78fec8e6cde86"
 text = '''
 成功时调用 `transform` 一次并将结果包装为 `Ok`。失败时传递原错误并跳过回调。调用处保留回调的作用。
 如果回调本身返回 `Result`，使用 `os.Result.and_then` 可以避免嵌套。'''
@@ -101,7 +101,7 @@ text = '''
 [[entry]]
 kind = "method"
 name = "os.Result.and_then"
-based_on = "v1:sha256:9f00a8ee9ddd3e36e6234c078239ae5563287f53e4239407c2f687bb04f8ad09"
+based_on = "v1:sha256:5745e5662cf6c38ee0e6416866c92cf5b040acf82b4142c0af9517d0907f2e3a"
 text = "成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。调用处保留回调的作用。"
 
 [[entry]]
