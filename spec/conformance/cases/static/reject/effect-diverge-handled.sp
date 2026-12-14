@@ -1,2 +1,2 @@
 fn loop() -[Diverge]-> Int { loop() }
-fn fake() -> Int { handle { loop() } with { on Diverge.stop() => 1 } }
+fn fake() -> Int { handle loop() { Diverge.stop() => k => k(1) } }

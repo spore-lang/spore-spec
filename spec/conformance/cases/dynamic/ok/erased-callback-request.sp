@@ -1,5 +1,5 @@
 effect Ask { fn get() -> Int; }
-fn via(f: (erased x: Int) -> Int) -[Ask]-> Int { f(perform Ask.get()) }
+fn via(f: (erased x: Int) -> Int) -[Ask]-> Int { f(Ask.get()) }
 fn ignore(erased x: Int) -> Int { 42 }
-static aborted = handle { via(ignore) } with { on Ask.get() resume _ => 7 };
-static resumed = handle { via(ignore) } with { on Ask.get() resume k => k(1) + 1 };
+static aborted = handle { via(ignore) } { Ask.get() => _ => 7 };
+static resumed = handle { via(ignore) } { Ask.get() => k => k(1) + 1 };

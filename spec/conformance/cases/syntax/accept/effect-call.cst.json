@@ -303,40 +303,60 @@
                                                                   "n": "Atom",
                                                                   "c": [
                                                                     {
-                                                                      "n": "PerformExpr",
+                                                                      "n": "Atom_name",
                                                                       "c": [
                                                                         {
-                                                                          "n": "performKw",
-                                                                          "c": [
-                                                                            "perform",
-                                                                            {
-                                                                              "n": "keywordBoundary",
-                                                                              "c": []
-                                                                            }
-                                                                          ]
-                                                                        },
-                                                                        {
-                                                                          "n": "OperationRef",
+                                                                          "n": "NameReference",
                                                                           "c": [
                                                                             {
                                                                               "n": "ident",
                                                                               "t": "Ask"
-                                                                            },
-                                                                            ".",
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "n": "StructuralTrailer",
+                                                              "c": [
+                                                                {
+                                                                  "n": "StructuralTrailer_member",
+                                                                  "c": [
+                                                                    ".",
+                                                                    {
+                                                                      "n": "MemberSelector",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "MemberSelector_named",
+                                                                          "c": [
                                                                             {
                                                                               "n": "ident",
                                                                               "t": "get"
                                                                             }
                                                                           ]
-                                                                        },
-                                                                        "(",
-                                                                        {
-                                                                          "n": "TrailingList",
-                                                                          "c": []
-                                                                        },
-                                                                        ")"
+                                                                        }
                                                                       ]
                                                                     }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "n": "StructuralTrailer",
+                                                              "c": [
+                                                                {
+                                                                  "n": "StructuralTrailer_call",
+                                                                  "c": [
+                                                                    "(",
+                                                                    {
+                                                                      "n": "TrailingList",
+                                                                      "c": []
+                                                                    },
+                                                                    ")"
                                                                   ]
                                                                 }
                                                               ]

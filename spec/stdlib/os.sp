@@ -124,7 +124,7 @@ pub type Result[Value: Type] {
 Requests the process's current working directory through `FileRead`.
 Returns an absolute byte path on success or `Err` on failure.
 """)
-pub fn current_dir() -[FileRead]-> Result[Path] { perform FileRead.current_dir() }
+pub fn current_dir() -[FileRead]-> Result[Path] { FileRead.current_dir() }
 
 ## Records a single observation of a path. A type parameter ties the observation to that path.
 pub type PathInfo[path: Path] {
@@ -161,8 +161,8 @@ pub type Directory {
     Returns the directory on success or `Err` if resolution or a check fails.
     """)
     pub fn open(path: Path) -[FileRead]-> Result[Directory] {
-        (perform FileRead.canonicalize(path)).and_then(target => {
-            (perform FileRead.inspect_path(target)).and_then(info => match info {
+        FileRead.canonicalize(path).and_then(target => {
+            FileRead.inspect_path(target).and_then(info => match info {
                 PathInfo[target].Directory { readable: let readable, searchable: let searchable } =>
                     if readable, searchable {
                         Result[Directory].Ok { value: Directory { path: target } }

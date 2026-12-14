@@ -1,0 +1,6 @@
+rules = ["S-effects", "S-handler", "D-handler", "D-app"]
+
+[[binding]]
+name = "answer"
+type = "Int"
+value = "42"

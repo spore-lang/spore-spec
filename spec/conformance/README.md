@@ -31,7 +31,7 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 [作用层级检查](../../syntax/effect-levels.mjs)检查直接出现的集合参数、普通值位置、本地接口与操作的层级元数，以及直接量化无界类型的操作。对标有具体宇宙的作用箭头别名，可由局部签名、内建类型和已知类型实参计算主层级。对本地直接调用，若整个回调作用由一个集合变量接收，可用实参声明的调用上界或显式集合比较层级，检查多个参数共享的层级等式。外部、递归或需要展开的签名可报告 `unknown`。检查器不求解任意调用处的集合约束，也不证明层级泛化和请求树的健全性。
 
-[作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
+[作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。对能解析到本地接口的直接调用，检查操作名和层级实参。对 `E.op(patterns) => k => e`，[续延检查](../../syntax/handlers.mjs)区分本臂的直接调用与逃逸，顺序计算累加次数，`if` 和 `match` 的互斥分支取最大值。跨模块绑定、应答类型和模式穷尽性留给实现检查。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
 
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、[参数擦除标记](../semantics.md#s-erased-parameter)、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)和[擦除契约不匹配](cases/static/reject/erased-method-mismatch.sp)。
 

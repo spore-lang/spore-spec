@@ -59,9 +59,9 @@
 | `A -[E]-> B -[F]-> C` | 第一次调用允许 E，第二次允许 F |
 | `fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用 |
 | `effect Ask { fn get() -> Int; }` | 声明请求与应答类型 |
-| `perform io.Ask@<0>[Int].get()` | 先定接口层级与参数，再选择操作 |
-| `handle { perform Ask.get() } with { on Ask.get() => 42 }` | 应答后自动恢复 |
-| `on Ask.get() resume k => k(42)`、`on Ask.get() resume _ => 42` | 显式恢复、直接结束 |
+| `io.Ask@<0>[Int].get()` | 先定接口层级与参数，再选择操作 |
+| `handle read() { Ask.get() => k => k(42) }` | 用 42 恢复，正常完成时原样返回 |
+| `handle { read() + 1 } { Ask.get() => _ => 0, let n => n }` | 请求时跳过加法，直接得到 0。正常结果用普通模式匹配 |
 | `decreases n`、`decreases (m, n)` | 在定义体前给出下降度量 |
 | `A -[Diverge]-> B` | 调用可能发散，普通处理器无法消除 |
 
@@ -196,6 +196,6 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与目标实际引用的记录投影所携带的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 
-`(x: Int, erased h: Int) -> Int` 要求实现[不在运行时读取 h](semantics.md#s-erased-parameter)。该承诺也适用于未知回调。未标注的参数由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数，`ignore(perform Ask.get())` 仍须按[原顺序](semantics.md#d-erasure)发出请求。
+`(x: Int, erased h: Int) -> Int` 要求实现[不在运行时读取 h](semantics.md#s-erased-parameter)。该承诺也适用于未知回调。未标注的参数由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数，`ignore(Ask.get())` 仍须按[原顺序](semantics.md#d-erasure)发出请求。
 
 维度不是普通值。`@<u>` 指定层级，`@i` 投射维度，`X@<0>@1` 先实例化再投射；边界属于维度 binder。完整维度规则见[结构维度](dimensions.md)，剩余内核工作见[证明系统目标](proof-goals.md)。

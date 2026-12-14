@@ -1484,8 +1484,8 @@ test("endpoint token boundaries do not consume following whitespace or keywords"
 const effectType = (type) => value(`static F = ${type};`);
 const handledRequest = (arm) =>
   shape(`fn run() -> Int {
-    handle { perform io.Ask[Int].get() } with {
-      return(let x) => x, on io.Ask[Int].get() ${arm}
+    handle io.Ask[Int].get() {
+      let x => x, io.Ask[Int].get() ${arm}
     }
   }`);
 
@@ -1503,11 +1503,34 @@ test("effect rows stay with their arrow and leave subtraction and dimensions int
   assert.equal(recognize("fn f() -[E]-> Int decreases 0;").accepted, false);
 });
 
-test("handlers keep operation paths, reply bindings and omitted resumptions distinct", () => {
-  assert.notDeepEqual(handledRequest("=> 5"), handledRequest("resume _ => 5"));
-  const tree = nodes(handledRequest("resume k => k(5)"));
-  assert.equal(tree.filter((n) => n.n === "OperationRef").length, 2);
-  assert.equal(tree.filter((n) => n.n === "Resumption").length, 1);
+test("only operation patterns have an explicit resumption binder", () => {
+  assert.notDeepEqual(handledRequest("=> k => k(5)"), handledRequest("=> _ => 5"));
+  const tree = nodes(handledRequest("=> k => k(5)"));
+  for (const kind of ["OperationRef", "Resumption", "MatchArm", "HandlerArm_operation"])
+    assert.equal(tree.filter((n) => n.n === kind).length, 1, kind);
+  assert.equal(tree.filter((n) => n.n === "StructuralTrailer_call").length, 2);
+  assert.equal(
+    tree.some((n) => n.n === "Lambda"),
+    false,
+  );
+  const reply = "handle { Factory.create()(41) } { Factory.create() => k => k(x => x + 1) }";
+  assert.equal(nodes(value("static x = " + reply + ";")).filter((n) => n.n === "Lambda").length, 1);
+  assert.ok(recognize("fn f() { handle run() { 0 => y => y, let x => y => x } }").accepted);
+  assert.ok(recognize("fn perform(with: Int, on: Int, resume: Int, return: Int) { on }").accepted);
+});
+
+test("reject implicit replies, invalid binders and retired request and handler forms", () => {
   assert.equal(recognize("effect Ask { fn get() -> Int { 0 } }").accepted, false);
-  assert.equal(recognize("fn f() -> Int { perform get() }").accepted, false);
+  for (const expr of [
+    "perform Ask.get()",
+    "handle run() { Ask.get() => 42 }",
+    "handle run() { Factory.create() => (x => x + 1) }",
+    "handle run() { Ask.get() => let k => k(42) }",
+    "handle run() { Ask.get() => (k, next) => k(42) }",
+    "handle run() { Ask.get() resume k => k(42) }",
+    "handle run() { on Ask.get() => _ => 42 }",
+    "handle run() { return(let x) => x }",
+    "handle { run() } with { let x => x }",
+  ])
+    assert.equal(recognize("fn f() { " + expr + " }").accepted, false, expr);
 });

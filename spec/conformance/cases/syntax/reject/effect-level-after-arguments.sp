@@ -1,1 +1,1 @@
-fn run() { perform State[Int]@<0>.get() }
+fn run() { State[Int]@<0>.get() }

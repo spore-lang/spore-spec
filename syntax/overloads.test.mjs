@@ -192,6 +192,8 @@ test("local shadowing changes direct calls but leaves operator targets at the de
     fn second() -> Int { let add = Int.negate; add(3) }
     static third: Int -> Int = add => add;
     fn fourth(x: Int) -> Int { match x { let add => add } }
+    fn handled() -> Int { handle read() { Ask.get() => add => add(1), let add => add } }
+    fn argument() -> Int { handle read() { Ask.put(let add) => k => k(add) } }
     type Offset { pub property add: Int = 3; pub property other: Int = add; }
     static outside = (add)(1, 2);
   `).operatorBindings();

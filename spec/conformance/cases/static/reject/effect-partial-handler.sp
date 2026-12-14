@@ -1,2 +1,2 @@
 effect Counter { fn get() -> Int; fn inc() -> Int; }
-fn run() -> Int { handle { perform Counter.get() } with { on Counter.get() => 0 } }
+fn run() -> Int { handle Counter.get() { Counter.get() => k => k(0) } }
