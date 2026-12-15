@@ -1,0 +1,37 @@
+"""Only data in the rendering of the expected carrier can enter a replay."""
+
+import pytest
+
+from replay_rust import events, module, pair
+
+
+def test_the_negative_constructor_uses_the_predecessor_of_the_magnitude():
+    assert pair("(-1, 0)") == "((neg 0) , (pos 0))"
+    assert pair("(7, -19)") == "((pos 7) , (neg 18))"
+
+
+def test_event_boundaries_preserve_order_repetitions_and_zero():
+    tail = "List[Int].Empty {}"
+    for n in (0, 12, 12, 1):
+        tail = f"List[Int].Item {{ value: {n}, rest: {tail} }}"
+    assert events(tail) == "(1 ∷ 12 ∷ 12 ∷ 0 ∷ [])"
+
+
+@pytest.mark.parametrize("value", ["", "(1, 2)\npostulate", "(true, 1)", "(1, 2, 3)"])
+def test_incomplete_or_extended_pairs_are_not_proofs(value: str):
+    with pytest.raises(ValueError):
+        pair(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["List[Int].Empty {}\n", "List[Int].Item { value: 1, rest: List[Int].Empty {}", "[]"],
+)
+def test_a_truncated_or_extended_journal_cannot_be_replayed(value: str):
+    with pytest.raises(ValueError):
+        events(value)
+
+
+def test_an_empty_replay_fails():
+    with pytest.raises(ValueError):
+        module([])

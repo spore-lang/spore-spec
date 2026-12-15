@@ -1,0 +1,103 @@
+{-# OPTIONS --safe --without-K #-}
+
+module Cartesian.Faces where
+
+open import Foundation
+open import CartesianFaces public renaming (_⊎_ to _+ᵈ_)
+
+private
+  variable
+    I X Y Z V : Set
+
+infixr 8 _·_
+act-dim : (X → Dim Y) → Dim X → Dim Y
+act-dim σ (end b) = end b
+act-dim σ (var x) = σ x
+
+_·_ : (Y → Dim Z) → (X → Dim Y) → X → Dim Z
+τ · σ = act-dim τ ∘ σ
+
+act-assoc : (τ : Y → Dim Z) (σ : X → Dim Y) (r : Dim X) →
+            act-dim τ (act-dim σ r) ≡ act-dim (τ · σ) r
+act-assoc τ σ (end b) = refl
+act-assoc τ σ (var x) = refl
+
+act-test : (τ : X → Dim Y) (r : Dim X) (b : Bool) →
+           act τ (test r b) ≡ test (act-dim τ r) b
+act-test τ (end false) false = refl
+act-test τ (end false) true = refl
+act-test τ (end true) false = refl
+act-test τ (end true) true = refl
+act-test τ (var x) b = refl
+
+act-compose : (τ : Y → Dim Z) (σ : X → Dim Y) (φ : Face X) →
+              act τ (act σ φ) ≡ act (τ · σ) φ
+act-compose τ σ (const b) = refl
+act-compose τ σ (at x b) = act-test τ (σ x) b
+act-compose τ σ (meet p q) = cong₂ meet (act-compose τ σ p) (act-compose τ σ q)
+act-compose τ σ (join p q) = cong₂ join (act-compose τ σ p) (act-compose τ σ q)
+
+act-id : (φ : Face X) → act var φ ≡ φ
+act-id (const b) = refl
+act-id (at x b) = refl
+act-id (meet p q) = cong₂ meet (act-id p) (act-id q)
+act-id (join p q) = cong₂ join (act-id p) (act-id q)
+
+-- Generic worlds are essential. A dimension is allowed to remain free.
+-- In that case the disjunction of the two endpoints does not cover it.
+Holds : Face X → (X → Dim V) → Set
+Holds (const true) σ = ⊤
+Holds (const false) σ = ⊥
+Holds (at x b) σ = σ x ≡ end b
+Holds (meet p q) σ = Holds p σ × Holds q σ
+Holds (join p q) σ = Holds p σ ⊎ Holds q σ
+
+merge : (I → Dim V) → (X → Dim V) → I +ᵈ X → Dim V
+merge ρ σ (bound i) = ρ i
+merge ρ σ (free x) = σ x
+
+-- Projection discards precisely the constraints that would require
+-- knowing a bound coordinate. Any actual prefix therefore suffices.
+instantiate : (φ : Face (I +ᵈ X)) (ρ : I → Dim V) (σ : X → Dim V) →
+              Holds (project φ) σ → Holds φ (merge ρ σ)
+instantiate (const true) ρ σ h = h
+instantiate (const false) ρ σ ()
+instantiate (at (bound i) b) ρ σ ()
+instantiate (at (free x) b) ρ σ h = h
+instantiate (meet p q) ρ σ (u , v) = instantiate p ρ σ u , instantiate q ρ σ v
+instantiate (join p q) ρ σ (inl h) = inl (instantiate p ρ σ h)
+instantiate (join p q) ρ σ (inr h) = inr (instantiate q ρ σ h)
+
+unembed : {r : Dim V} {b : Bool} → embed {I} r ≡ end b → r ≡ end b
+unembed {r = end b} refl = refl
+unembed {r = var x} ()
+
+-- Conversely, every constraint valid for a fresh prefix survives.
+generalize : (φ : Face (I +ᵈ X)) (σ : X → Dim V) →
+             Holds φ (lift σ) → Holds (project φ) σ
+generalize (const true) σ h = h
+generalize (const false) σ ()
+generalize (at (bound i) b) σ ()
+generalize (at (free x) b) σ h = unembed {r = σ x} h
+generalize (meet p q) σ (u , v) = generalize p σ u , generalize q σ v
+generalize (join p q) σ (inl h) = inl (generalize p σ h)
+generalize (join p q) σ (inr h) = inr (generalize q σ h)
+
+-- The syntax of a kernel diagonal is deliberately separate from Face.
+data Cof (X : Set) : Set where
+  surface : Face X → Cof X
+  diagonal : Dim X → Dim X → Cof X
+
+restrict : (X → Dim Y) → Cof X → Cof Y
+restrict σ (surface φ) = surface (act σ φ)
+restrict σ (diagonal r s) = diagonal (act-dim σ r) (act-dim σ s)
+
+equal-ends : (r : Dim X) (σ : X → Dim Y) →
+             restrict σ (diagonal r r) ≡ diagonal (act-dim σ r) (act-dim σ r)
+equal-ends r σ = refl
+
+coe : ∀ {i} (A : Dim X → Set i) {r s} → r ≡ s → A r → A s
+coe = subst
+
+degenerate : ∀ {i} (A : Dim X → Set i) {r} (a : A r) → coe A refl a ≡ a
+degenerate A a = refl
