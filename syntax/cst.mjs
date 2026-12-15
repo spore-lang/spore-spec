@@ -54,6 +54,7 @@ const KEEP = new Set([
   "ScopeBody",
   "BlockExpr",
   "ExprStmt",
+  "DeferStmt",
   "LetDecl",
   "StaticDecl",
   "NamedBinding",

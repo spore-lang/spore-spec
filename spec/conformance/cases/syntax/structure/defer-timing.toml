@@ -1,0 +1,5 @@
+id = "syntax-defer-timing"
+left = "defer-immediate.sp"
+right = "defer-delayed.sp"
+same = false
+rules = ["G-defer"]

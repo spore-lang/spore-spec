@@ -574,6 +574,21 @@ layer = "dynamic"
 status = "documented"
 
 [[rule]]
+id = "G-defer"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-defer"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-defer"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
 id = "S-erased-parameter"
 layer = "static"
 status = "documented"

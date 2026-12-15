@@ -23,6 +23,7 @@
 | `static f: (x: A) -> B = g;` | 直接绑定函数值 g |
 | `type T { pub fn f(x: T) -> R { body } }` | 在类型声明体内定义关联函数，通过 `T.f(x)` 调用 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
+| `defer Lock.release();` | [登记清理](syntax.md#g-defer)，离开当前块时[逆序执行](semantics.md#d-defer) |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
 | `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 模块中声明，将签名绑定到理论原语 |
 | `pub` / `pub(package.internal)` | 公开／限定公开；声明默认私有 |

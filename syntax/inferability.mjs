@@ -41,7 +41,10 @@ export function familyHeads(items, outer, local) {
     if (item.kind === "FnDecl" && !child(child(item, "NameBinder"), "GenericParams")) {
       const tail = item.children.at(-1);
       const block = tail.kind === "BlockExpr" ? tail : child(tail, "BlockExpr");
-      if (block?.children.length === 3 && block.children[1].kind !== "ExprStmt")
+      if (
+        block?.children.length === 3 &&
+        !["ExprStmt", "DeferStmt"].includes(block.children[1].kind)
+      )
         heads.set(name, {
           family: { group: child(item, "TypedParams"), body: block.children[1], heads },
         });

@@ -359,6 +359,12 @@ static value = -a ** b; # 即 -(a ** b)
 
 有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`handle`、`decreases` 均为上下文关键字。
 
+### G-defer
+
+可执行[结果块](#g-scope-declarations)中可以写 `defer e;`。e 使用完整表达式，分号必需。例如 `defer Lock.release();` 或 `defer { close(file); unlock() };`。这是一条语句，不能充当初值、块末尾的结果表达式或容器成员。只有这条语句的块正常返回 `()`。
+
+`defer` 是上下文关键字。若整句可以解析为普通表达式语句，优先按普通语句识别。例如 `defer(x);` 和 `defer (x);` 都立即调用名为 defer 的函数。需要延迟带括号的表达式时可用显式块，如 `defer { (f)(x) };`。CST 与结构比较保留 `DeferStmt`，使[延迟语句](conformance/cases/syntax/structure/defer-delayed.sp)区别于[立即调用](conformance/cases/syntax/structure/defer-immediate.sp)。检查与退出顺序见 [S-defer](semantics.md#s-defer) 和 [D-defer](semantics.md#d-defer)。
+
 ### G-interpretation
 
 在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。

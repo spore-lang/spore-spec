@@ -179,8 +179,11 @@ Spore {
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
   TypeItem = FromFieldDecl | DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
-  BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt
+  BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt | DeferStmt
   ExprStmt = Expr ";"
+  // An ordinary call such as defer(x); retains its existing parse.
+  DeferStmt = deferKw Expr ";"
+  deferKw = "defer" keywordBoundary
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
   ModuleDoc = moduleDocHead "(" (attributeText | blockString) ")"

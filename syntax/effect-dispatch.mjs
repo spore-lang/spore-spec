@@ -17,8 +17,46 @@ export function routeCallback(callback, caller, row, sets) {
   return (local, ...args) => callback(new Map([...local, ...inherited]), ...args);
 }
 
-function* evaluate(value) {
-  return typeof value?.next === "function" ? yield* value : value;
+// Before a cleanup provider resumes, its own outward requests also need
+// guaranteed replies. Forward cancellation to the actual suspended generator.
+function* evaluate(value, protecting) {
+  if (typeof value?.next !== "function") return value;
+  if (!protecting) return yield* value;
+  let step = value.next();
+  while (!step.done) {
+    let reply;
+    try {
+      reply = yield protecting() ? { ...step.value, cleanup: true } : step.value;
+    } catch (reason) {
+      step = value.throw(reason);
+      continue;
+    }
+    step = value.next(reply);
+  }
+  return step.value;
+}
+
+function* drain(actions) {
+  while (actions.length) {
+    const release = actions.pop();
+    const result = yield* evaluate(release(), () => true);
+    if (result !== undefined) throw new Error("cleanup must return Unit");
+  }
+}
+
+// A block stores thunks, never pre-evaluated arguments. Suspension retains
+// the stack. Normal exit and throwing through a discarded continuation both
+// run the same finally, including when a suspended arm owns another block.
+export function* block(body) {
+  const actions = [];
+  function defer(action) {
+    actions.push(action);
+  }
+  try {
+    return yield* evaluate(body(defer));
+  } finally {
+    yield* drain(actions);
+  }
 }
 
 // Each invocation owns a fresh delimiter, including recursive invocations
@@ -28,6 +66,21 @@ export function* handle(outer, arms, body, result = (value) => value) {
   const local = new Map(outer);
   for (const label of arms.keys()) local.set(label, frame);
   const computation = evaluate(body(local));
+  const abandoned = Symbol();
+  let pending = true;
+
+  // An internal unwind crosses yield* without continuing after it. Drive
+  // the pending finalizers under their original routes. There is no normal
+  // result to pass to a result arm when the unwind reaches the delimiter.
+  function* discard() {
+    if (!pending) return;
+    pending = false;
+    try {
+      yield* drive(computation.throw(abandoned));
+    } catch (reason) {
+      if (reason !== abandoned) throw reason;
+    }
+  }
 
   function* drive(step) {
     while (!step.done) {
@@ -36,6 +89,12 @@ export function* handle(outer, arms, body, result = (value) => value) {
         step = computation.next(yield step.value);
         continue;
       }
+      const arm = arms.get(label)[op];
+      if (arm.discard) {
+        if (step.value.cleanup) throw new Error("cleanup request must resume");
+        yield* discard();
+        return yield* evaluate(arm.discard(...args));
+      }
       let live = true;
       function* resume(reply) {
         if (!live) throw new Error("inactive resumption");
@@ -43,12 +102,24 @@ export function* handle(outer, arms, body, result = (value) => value) {
         return yield* drive(computation.next(reply));
       }
       try {
-        return yield* evaluate(arms.get(label)[op](resume, ...args));
+        const guard = step.value.cleanup ? () => live : undefined;
+        const answer = yield* evaluate(arm(resume, ...args), guard);
+        if (live && step.value.cleanup) throw new Error("cleanup request must resume");
+        return answer;
       } finally {
-        live = false;
+        if (live) {
+          live = false;
+          yield* discard();
+        }
       }
     }
+    pending = false;
     return yield* evaluate(result(step.value));
   }
-  return yield* drive(computation.next());
+  try {
+    return yield* drive(computation.next());
+  } finally {
+    // An outer arm can discard this handler while it forwards a request.
+    yield* discard();
+  }
 }

@@ -1,0 +1,1 @@
+fn work() { defer release() }

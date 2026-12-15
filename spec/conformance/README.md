@@ -35,6 +35,8 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 [作用与处理器](../semantics.md#s-effects)的语法、标签位置及右结合性有文法和结构案例。对能解析到本地接口的直接调用，检查操作名和层级实参。对 `E.op(patterns) => k => e`，[续延检查](../../syntax/handlers.mjs)区分本臂的直接调用与逃逸，顺序计算累加次数，`if` 和 `match` 的互斥分支取最大值。跨模块绑定、应答类型和模式穷尽性留给实现检查。静态观察可检查指定绑定的 [unused_effect](protocol.md#观察-json) 警告。文法识别和声明头检查不证明处理器良基、终止性或作用传播。
 
+[清理语句](../syntax.md#g-defer)保留独立的结构节点。续延检查器拒绝在清理中捕获外围续延。[清理模型](../../syntax/defer.test.mjs)验证注册及展开中的具体执行路径。Unit 类型、作用传播、全路径终止、应答及尾恢复条件属于 [S-defer](../semantics.md#s-defer)，声明头检查不提供这些证明。
+
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、[参数擦除标记](../semantics.md#s-erased-parameter)、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)和[擦除契约不匹配](cases/static/reject/erased-method-mismatch.sp)。
 
 [核心项示例](../../syntax/README.md#参数擦除)检查显式承诺和运行时需求，覆盖未知回调和严格实参的执行顺序。声明头检查不验证函数体内对已擦除参数的全部使用。

@@ -215,6 +215,16 @@ fn no_arguments() -> List[Str] { [] }
 
 要取得无 `Diverge` 的结果，输入计算、各臂及其相互调用必须可证良基。可用 `W` 对请求树建模，每个请求节点的直接子树由应答索引，恢复对应子树上的归纳假设。检查操作输入、应答和潜在箭头的依赖，展开别名及实例化后仍须满足严格正性。不能建立良基解释时，处理结果保留 `Diverge`。例如 [Next.get](conformance/cases/static/reject/effect-higher-order-loop.sp) 返回一个可再请求 Next 的函数，处理器反复交回同一个函数，每轮只恢复一次仍会发散。
 
+#### S-defer
+
+[清理语句](syntax.md#g-defer) `defer e;` 在注册点的词法环境下检查 e，要求结果为 `Unit`。e 的作用并入所在块的作用，按 [S-effects](#s-effects) 传播并参与 [unused_effect](#s-unused-effect) 判断。即使正文在注册后中止，也不能[隐去清理的作用](conformance/cases/static/reject/defer-undeclared.sp)。e 不得捕获[外围续延](conformance/cases/static/reject/defer-resumption.sp)或读取[已擦除的载荷](conformance/cases/static/reject/defer-erased.sp)。e 内部处理器自己绑定的续延仍按 [S-handler](#s-handler) 使用。
+
+**完成条件。** e 必须可证终止且能完成，不能含 [Diverge](conformance/cases/static/reject/defer-diverge.sp)。每个从 e 向外发出的请求都附有必须应答的义务。按原请求来源将义务传过调用、回调、作用代入和转发，直至对应处理器或宿主。普通调用上界仍是集合，不能据此推断清理一定完成。
+
+- 接收清理请求的操作臂必须在每条可能路径上恰好恢复一次，恢复前的计算须可证终止并满足同样的应答条件。不能[丢弃](conformance/cases/static/reject/defer-cleanup-abort.sp)清理续延，也不能在恢复前通过[其他请求](conformance/cases/static/reject/defer-cleanup-indirect.sp)逃出。恢复交还控制权后，原计算中随后的普通请求仍可中止。
+- 若应答者本身可能位于正被丢弃的区段，须在尾位置恢复，不得依赖[已不存在的正常结果](conformance/cases/static/reject/defer-cleanup-result.sp)。仍在区段外的处理器按原结果类型继续执行。宿主必须保证按契约完成释放并应答。
+- 局部检查可保留待供给的清理义务。分离编译必须传递这些义务或保守覆盖可能的请求，不能依赖某个未公开的实现体。生成封闭入口前须核验全部义务，缺少证据时拒绝。该条件不证明用户选择了正确的释放动作，也不证明资源具有唯一所有者。
+
 #### S-unused-effect
 
 默认开启的 `unused_effect` 是警告。仅检查有定义的 `fn` 或 `method` 自己显式标出的调用箭头。按块体检查调用时执行的代码。跳过无体声明、操作签名、公设、原语、推断箭头、独立 lambda、字段、类型别名、回调与返回类型内的箭头。警告不影响静态接受、函数类型或调用者看到的上界。
@@ -895,7 +905,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ## 动态语义
 
-求值以通过静态检查为前提。请求与处理见 [D-handler](#d-handler)。求值环境绑定已求值的闭项。执行结果块时，按顺序求值局部 `let` 的初值并扩展当前环境，遇到 `e;` 则求值一次并丢弃其结果。最后求值块末尾的结果表达式，没有末尾表达式时返回 `()`。块外不能按名字引用这些局部绑定。`static` 表示容器侧声明，单凭这个关键字不要求初值在编译期求值。
+求值以通过静态检查为前提。请求与处理见 [D-handler](#d-handler)。求值环境绑定已求值的闭项。结果块按源码顺序执行。`let` 求值初值后扩展环境，`e;` 求值一次并丢弃结果，`defer e;` 登记退出动作。最后求值块末尾的结果表达式，没有末尾表达式时取 `()`，按 [D-defer](#d-defer) 清理后返回。块外不能按名字引用这些局部绑定。`static` 表示容器侧声明，单凭这个关键字不要求初值在编译期求值。
 
 ### D-builtin-mltt
 
@@ -930,7 +940,18 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 正文正常完成时，按源码顺序选择首个匹配的正常结果臂，在处理器外执行。没有正常结果臂就直接交回正文的值。收到请求时，按接口实例和操作选择操作臂，匹配参数并在处理器外执行臂体。调用 `k(reply)` 时在原暂停点填入应答，重新安装处理器和途经的内层上下文，完成后把处理结果交给调用 k 的位置。臂的结果直接成为本次处理的结果，不再交给同一处理器的正常结果臂。
 
-操作臂不会自动恢复。`E.op() => _ => e` 或绑定 k 后未调用它的路径会丢弃剩余计算，直接交回该操作臂的结果。中止不撤销此前已发生的作用。参见[两次恢复](conformance/cases/dynamic/ok/effect-deep.sp)、[中止](conformance/cases/dynamic/ok/effect-abort.sp)和[同名转发](conformance/cases/dynamic/ok/effect-forward.sp)。
+操作臂不会自动恢复。`E.op() => _ => e` 或绑定 k 后未调用它的路径会丢弃剩余计算，交回操作臂的结果。中止不撤销此前已发生的作用。丢弃时须按 [D-defer](#d-defer) 清理每个退出的块。参见[两次恢复](conformance/cases/dynamic/ok/effect-deep.sp)、[中止](conformance/cases/dynamic/ok/effect-abort.sp)和[同名转发](conformance/cases/dynamic/ok/effect-forward.sp)。
+
+### D-defer
+
+每次进入结果块都建立一份空的清理栈。执行到 `defer e;` 时压入 e 及其词法绑定和派发环境，连被调用者和实参也留到退出时求值。跳过的语句不注册。离开块时先从栈中取走最近注册的动作，再执行它，逐个逆序排空。嵌套块先内后外。清理表达式本身进入的新块同样遵守此规则。见[求值顺序](conformance/cases/dynamic/ok/defer-order.sp)。
+
+- **正常结束。** 先求出块的结果（语句块为 `()`），再执行清理，最后交回保存的结果。若这是处理器正文，清理先于正常结果臂。
+- **挂起与恢复。** 请求、向外转发和[穿透](conformance/cases/dynamic/ok/defer-tunnel.sp)只挂起经过的块。对应清理栈随剩余计算转移给续延。[恢复](conformance/cases/dynamic/ok/defer-resume.sp)把同一份栈移回原位置，不执行、复制或重新注册动作。
+- **丢弃。** 明写 `E.op() => _ => e` 时，在进入 e 前展开被丢弃的区段。绑定 k 后未调用它时，在臂体退出、其自身清理完成后，交回臂结果前展开。即使能提前看出 k 未用，也不能[挪动清理时机](conformance/cases/dynamic/ok/defer-abort.sp)。若臂体又被外层丢弃，依次清理臂内的块、它仍持有的续延，再继续向外展开。已恢复的续延不再属于原臂。见[深层中止](conformance/cases/dynamic/ok/defer-deep.sp)。
+- **清理期间的请求。** 保留各块注册时的处理器，直到它所服务的清理全部结束。按 [S-defer](#s-defer) 应答，在被丢弃的区段内，尾恢复只接着完成清理。越过该处理器边界时继续向外展开，不产生正文结果，不执行正常结果臂，也不继续原暂停点后的代码。见[释放操作](conformance/cases/dynamic/ok/defer-release.sp)。
+
+在满足完成条件的程序中，每个已退出块里实际注册的动作恰好执行一次。无限运行而从未退出的块、进程被终止或宿主违约不在此保证内。[擦除](#d-erasure)必须保持注册条件、执行次数、请求顺序和处理器身份。
 
 ### D-app
 

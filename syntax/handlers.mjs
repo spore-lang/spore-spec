@@ -16,7 +16,8 @@ export function checkResumption(arm, report) {
       report(node, "E_RESUMPTION_ESCAPE", "a resumption may only be called directly in its arm");
       return 0;
     }
-    if (["Lambda", "FnDecl", "StaticDecl", "HandlerArm_operation"].includes(kind)) captured = true;
+    if (["Lambda", "FnDecl", "StaticDecl", "HandlerArm_operation", "DeferStmt"].includes(kind))
+      captured = true;
     if (!captured && (kind === "TrailedExpr" || kind === "RestrictedTrailedExpr")) {
       const [base, call] = children;
       if (uses.has(ungroup(base)) && call.kind === "StructuralTrailer_call") {

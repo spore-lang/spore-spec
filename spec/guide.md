@@ -364,6 +364,25 @@ static concrete = local(read);
 
 `lib` 只知道回调会用到 E。它自己的 `Ask.get()` 得到 1，`cb()` 的请求穿过内层处理器，由调用者回答 40，所以 `tunneled` 是 41。换成 `local`，回调签名直接写明 Ask，两次请求都在本地得到 1，`concrete` 是 2。即使写成 `lib[Ask](read)`，处理器的选择也不变。见[抽象作用穿透](semantics.md#s-handler)。
 
+### 如果处理臂自己也被中止
+
+```spore
+effect Trace { fn mark(n: Int) -> Unit; }
+effect Stop { fn now() -> Unit; }
+
+static answer = handle {
+    handle {
+        handle { defer Trace.mark(1); Stop.now(); 0 } {
+            Stop.now() => k => { defer Trace.mark(2); Stop.now(); 0 }
+        }
+    } { Stop.now() => _ => 7 }
+} { Trace.mark(let n) => k => 10 * k(()) + n };
+```
+
+内层正文登记 1 后请求停止。操作臂暂时持有正文的续延 k，登记 2，又向外请求停止。外层丢弃续延，先清理正在运行的操作臂，记录 2，再清理它持有的正文，记录 1。最外层的 Trace 每次都恢复，返回时把数字追加到结果上，最后得到 `(7 * 10 + 1) * 10 + 2 = 712`。
+
+把清理放在 `Stop.now()` 之后的普通语句里，这条路径就执行不到它。用 [defer](semantics.md#d-defer) 注册后，挂起时保留清理，真正退出时才执行。清理请求要求应答者[保证恢复](semantics.md#s-defer)。
+
 ### 应答本身是函数时
 
 ```spore
