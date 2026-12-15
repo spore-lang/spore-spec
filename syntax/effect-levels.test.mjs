@@ -12,10 +12,10 @@ function check(source) {
   return match.headers();
 }
 
-const ask = "effect@<u> Ask[A: Type@<u>] { fn get() -> A; } ";
-const send = "effect Send { fn send(T: Type@<0>) -> Unit; } ";
+const ask = "effect Ask[A: Type@<0>] { fn get() -> A; } ";
+const send = "effect Send { fn send(n: Int) -> Unit; } ";
 
-test("interface and operation bind separate level and term groups on both paths", () => {
+test("syntax preserves level ownership before resolving the member", () => {
   const ref = "io.data.Store@<u>[A].echo@<v>[B]";
   const match = parser.match(
     "fn read() -[io.data.Store@<u>[A]]-> A { handle { " +
@@ -55,10 +55,6 @@ test("local declarations determine arities at arrows, requests and handler arms"
     "fn f() { handle { 1 } { Ask[Int].get@<0>() => k => k(2) } }",
   ])
     assert.equal(check(ask + source).diagnostics[0]?.code, "E_EFFECT_LEVEL");
-  assert.equal(
-    check("effect Maybe { fn@<u> get() -> Type@<u + 1>; }").diagnostics[0].code,
-    "E_EFFECT_UNBOUNDED",
-  );
 });
 
 test("an operation is selected only on a concrete interface and must be called", () => {
@@ -89,19 +85,17 @@ test("the request in an initializer and the failure branch see the outer interfa
     assert.equal(check(ask + source).diagnostics[0]?.code, "E_EFFECT_SORT", source);
 });
 
-test("arrow levels include both operands and every request input and reply", () => {
-  const prefix = ask + send + "effect Echo { fn echo[A: Type@<0>](x: A) -> A; } ";
+test("arrow universes depend only on term domains and the result", () => {
+  const prefix = ask + send;
   for (const [level, type] of [
     [0, "Int -[]-> Unit"],
     [0, "Int -[Diverge]-> Int"],
-    [0, "Int -[Ask[Int]]-> Int"],
-    [1, "Int -[Ask@<1>[Type@<0>]]-> Int"],
-    [1, "Int -[Echo]-> Int"],
-    [1, "Int -[Send, Ask[Int], Send]-> Int"],
+    [0, "Int -[Send, Ask[Int], Send]-> Int"],
+    [0, "[E: EffectSet] -> Int -[E]-> Unit"],
     [2, "(T: Type@<1>) -[Send]-> Int"],
     [3, "Unit -[Send]-> Type@<2>"],
-    [2, "(Unit -[Ask[Type@<1>]]-> Unit) -[Send]-> Unit"],
-    [2, "Int -[Ask@<0 \\/ (1 + 1)>[Type@<1>]]-> Int"],
+    [2, "(Unit -[Ask[Int]]-> Type@<1>) -[Send]-> Unit"],
+    [3, "Type@<0 \\/ (1 + 1)> -[Send]-> Int"],
   ]) {
     const signature = (u) => prefix + "static K: Type@<" + u + "> = " + type + ";";
     assert.equal(check(signature(level)).status, "ok", type);
@@ -109,61 +103,71 @@ test("arrow levels include both operands and every request input and reply", () 
   }
 });
 
+test("check every operation before erasure, even without uses", () => {
+  for (const signature of [
+    "fn send(T: Type@<0>) -> Unit;",
+    "fn send(erased T: Type) -> Unit;",
+    "fn get() -> Type@<0>;",
+    "fn get() -> List[Type@<0>];",
+    "fn echo[A: Type@<0>](x: A) -> A;",
+    "fn echo[erased A: Type](x: A) -> Unit;",
+    "fn run(f: ([A: Type@<0>] -> A -> A)) -> Unit;",
+    "fn run(f[A: Type]: A -> A) -> Unit;",
+    "fn run() -> (() -> Type@<0>);",
+    "fn@<u> get() -> Int;",
+  ]) {
+    const result = check("effect Bad { fn ok() -> Int; " + signature + " }");
+    assert.equal(result.diagnostics[0]?.code, "E_EFFECT_LEVEL", signature);
+  }
+  assert.equal(
+    check("effect Bad { fn get[E: EffectSet]() -> Int; }").diagnostics[0].code,
+    "E_EFFECT_SORT",
+  );
+  assert.equal(
+    check("effect Good { fn echo[n: Int](erased b: Bool) -> (Int -> Int); }").status,
+    "ok",
+  );
+  assert.equal(check("effect Good { fn get() -> (() -[Good]-> Int); }").status, "ok");
+  assert.equal(check("effect Read { fn get() -> External; }").status, "unknown");
+  assert.equal(check("effect Read { fn get() -> List[Int]; }").status, "ok");
+  assert.equal(
+    check("type Big[n: Int]: Type@<1>; effect Read { fn get(n: Int) -> Big[n]; }").status,
+    "rejected",
+  );
+  assert.equal(check("static F: Type@<0> = External -[Send]-> Unit;").status, "unknown");
+});
+
 test("only the unshadowed EffectSet name classifies static sets", () => {
   assert.equal(check("type T { field x: EffectSet; }").diagnostics[0]?.code, "E_EFFECT_SORT");
   assert.equal(check("type EffectSet; type T { field x: EffectSet; }").status, "ok");
   assert.equal(check("type T { field x: Effects; }").status, "ok");
+  for (const levels of ["0", "e", "0, 1"]) {
+    const start = "fn@<e> f[E: EffectSet@<" + levels + ">](g: () -[E]-> Int) ";
+    assert.equal(check(start + "{ g() }").diagnostics[0]?.code, "E_EFFECT_LEVEL");
+  }
 });
 
 test("a set parameter is inferable from a callback and cannot be read as data", () => {
-  for (const annotation of ["EffectSet", "EffectSet@<0>", "EffectSet@<e>"]) {
-    const start = "fn@<e> f[E: " + annotation + "](g: () -[E, IO]-> Int) -[E, IO]-> Int ";
-    assert.equal(check(start + "{ g() }").status, "ok");
-    assert.equal(check(start + "{ let h = (E: Int) => E; g() }").status, "ok");
-    assert.equal(check(start + "{ let h = E => E; g() }").status, "ok");
-    assert.equal(check(start + "{ let x = E; g() }").diagnostics[0]?.code, "E_EFFECT_SORT");
-  }
-  assert.equal(
-    check("fn f[E: EffectSet@<0, 1>](g: () -[E]-> Int) { g() }").diagnostics[0].code,
-    "E_EFFECT_LEVEL",
-  );
-  assert.equal(
-    check("fn f[E: EffectSet](g: () -[E]-> Int) -[E]-> Int { E.op() }").diagnostics[0].code,
-    "E_EFFECT_SORT",
-  );
+  const start = "fn f[E: EffectSet](g: () -[E, IO]-> Int) -[E, IO]-> Int ";
+  assert.equal(check(start + "{ g() }").status, "ok");
+  assert.equal(check(start + "{ let h = (E: Int) => E; g() }").status, "ok");
+  assert.equal(check(start + "{ let h = E => E; g() }").status, "ok");
+  assert.equal(check(start + "{ let x = E; g() }").diagnostics[0]?.code, "E_EFFECT_SORT");
+  assert.equal(check(start + "{ E.op() }").diagnostics[0]?.code, "E_EFFECT_SORT");
 });
 
-test("unresolved and recursive signatures do not silently default to zero", () => {
-  for (const s of [
-    "",
-    "effect Read { fn get() -> External; }",
-    "effect Read { fn get() -> (() -[Read]-> Int); }",
-  ])
-    assert.equal(check(s + "static K: Type@<0> = Int -[Read]-> Unit;").status, "unknown");
-});
-
-test("closed callback levels are instantiated afresh and shared only by explicit equations", () => {
-  const prefix = `effect SendType { fn send(T: Type@<0>) -> Unit; }
-fn@<e> relay[E: EffectSet@<e>](f: () -[E]-> Unit) -[E]-> Unit { f() }
-fn send() -[SendType]-> Unit { SendType.send(Int) }
-fn pure() -> Unit { () }
-fn@<e> both[E: EffectSet@<e>, F: EffectSet@<e>](f: () -[E]-> Unit, g: () -[F]-> Unit)
-    -[E, F]-> Unit { f(); g() }
-`;
-  const valid = `fn high() -[SendType]-> Unit { relay@<1>(send) }
-fn low() -> Unit { relay@<0>(pure) }
-fn same() -[SendType]-> Unit { both(send, send) }`;
-  assert.equal(check(prefix + valid).status, "ok");
-  for (const call of [
-    "relay@<0>[SendType](send)",
-    "relay@<0>(send)",
-    "relay@<1>(pure)",
-    "both(send, pure)",
-    "both(pure, send)",
-  ]) {
-    const result = check(prefix + "fn bad() -[SendType]-> Unit { " + call + " }");
-    assert.equal(result.diagnostics[0]?.code, "E_EFFECT_LEVEL", call);
-  }
+test("set abstraction introduces no generalized level at a direct call", () => {
+  const prefix =
+    send +
+    "fn relay[E: EffectSet](f: () -[E]-> Unit) -[E]-> Unit { f() } " +
+    "fn go() -[Send]-> Unit { Send.send(1) } ";
+  for (const call of ["relay(go)", "relay[Send](go)"])
+    assert.equal(check(prefix + "fn ok() -[Send]-> Unit { " + call + " }").status, "ok");
+  for (const call of ["relay@<0>(go)", "relay@<1>[Send](go)"])
+    assert.equal(
+      check(prefix + "fn bad() -[Send]-> Unit { " + call + " }").diagnostics[0]?.code,
+      "E_EFFECT_LEVEL",
+    );
 });
 
 test("static set arguments remain available to interface instances and requests", () => {
@@ -174,27 +178,30 @@ test("static set arguments remain available to interface instances and requests"
   assert.equal(check(ask + "static bad = Ask[Int];").diagnostics[0].code, "E_EFFECT_SORT");
 });
 
-test("generalized formation levels accept explicit instantiation after named levels", () => {
+test("only formation parameters used as payloads are constrained to level zero", () => {
   const inferred = "effect Read[A: Type] { fn get() -> A; } ";
-  const read = "fn f() -[Read@<0>[Int]]-> Int { Read@<0>[Int].get() }";
-  assert.equal(check(inferred + read).status, "ok");
+  assert.equal(check(inferred + "fn f() -[Read[Int]]-> Int { Read[Int].get() }").status, "ok");
+  for (const ref of ["Read[Type@<0>]", "Read@<0>[Int]"])
+    assert.equal(
+      check(inferred + "fn f() { " + ref + ".get() }").diagnostics[0].code,
+      "E_EFFECT_LEVEL",
+    );
+  const tag = "effect@<u> Tag[A: Type@<u>, B: Type] { fn get() -> B; } ";
   assert.equal(
-    check(inferred + read.replaceAll("@<0>", "@<1>")).diagnostics[0].code,
-    "E_EFFECT_LEVEL",
-  );
-  const mixed = "effect@<u> Mix[A: Type@<u>, B: Type] { fn get(x: A) -> B; } ";
-  assert.equal(
-    check(mixed + "static K: Type@<1> = () -[Mix@<0,1>[Int, Type@<0>]]-> Unit;").status,
+    check(tag + "static K: Type@<0> = () -[Tag@<1>[Type@<0>, Int]]-> Int;").status,
     "ok",
   );
-  const generic = "fn via[E: EffectSet](f: () -[E]-> Unit) -[E]-> Unit { f() } ";
-  const caller = "fn high() -[Send]-> Unit { Send.send(Int) } ";
-  const use = "fn bad() -[Send]-> Unit { via@<0>(high) }";
-  assert.equal(check(send + generic + caller + use).diagnostics[0].code, "E_EFFECT_LEVEL");
-  assert.equal(check(send + generic + caller + use.replace("@<0>", "@<1>")).status, "ok");
   assert.equal(
-    check("effect Echo { fn echo[A: Type](x: A) -> A; }").diagnostics[0].code,
-    "E_EFFECT_UNBOUNDED",
+    check(tag + "fn f() { Tag@<0>[Type@<0>, Int].get() }").diagnostics[0].code,
+    "E_EFFECT_LEVEL",
+  );
+  assert.equal(
+    check("effect@<u> Read[A: Type@<u>] { fn get() -> A; }").diagnostics[0].code,
+    "E_EFFECT_LEVEL",
+  );
+  assert.equal(
+    check("type Big: Type@<1>; effect E { fn get() -> Big; }").diagnostics[0].code,
+    "E_EFFECT_LEVEL",
   );
 });
 

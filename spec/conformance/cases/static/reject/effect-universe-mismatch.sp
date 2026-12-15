@@ -1,2 +1,2 @@
-effect@<u> State[S: Type@<u>] { fn get() -> S; }
-static wrong: Type@<1> = () -[State@<0>[Type@<0>]]-> Unit;
+effect State[S: Type@<0>] { fn get() -> S; }
+static wrong: Type@<0> = () -[State[Type@<0>]]-> Unit;

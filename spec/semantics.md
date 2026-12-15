@@ -159,31 +159,31 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-effect-universe
 
-`EffectSet@<e>` 分类静态作用集合，`Type@<u>` 分类普通类型。两者共用 [Level](#s-universe) 的层级表达式、代入、合层和相等判断。`E: EffectSet@<e>` 是单独的形成判断。它不给 E 普通项类型，也不引入 `EffectSet@<e> : Type@<v>` 或 `EffectSet@<e> : EffectSet@<e + 1>`。层级、[维度和面条件](dimensions.md#s-dimension-context维度只作结构参数)各有自己的判断。每个名字按绑定身份在相应位置检查，代入须保持类别、作用域和已核验的层级等式。
+`EffectSet` 是独立的单层作用宇宙。静态判断 `E: EffectSet` 不给 E 普通项类型，也不形成 `EffectSet: Type@<u>` 或 `EffectSet: EffectSet`。内建 `EffectSet` 不接受[层级实参](conformance/cases/static/reject/effect-level-explicit-set.sp)。层级、[维度和面条件](dimensions.md#s-dimension-context维度只作结构参数)各有自己的判断。代入按绑定身份保持类别与作用域。
 
-- `[E: EffectSet@<e>]` 在隐式参数组中引入集合变量。可在作用箭头和要求作用集合的静态实参位置使用。不能构造、匹配、存储、返回 E，不能写 `let x = E`、`static ES = EffectSet`、`field row: EffectSet` 或 `(row: EffectSet)`。`type Box[E: EffectSet] { field run: () -[E]-> Int; }` 可以保存函数，`field row: E` 则不合法。集合抽象及代入在静态检查时完成，保留实际请求和处理器需要的运行时信息。
-- 每个具体接口实例表示单元素集合。`-[E, Console]->` 中的 E 表示整个作用集合，与 `Console` 表示的单元素集合取并。空集与内建 `Diverge` 的主层级均为 0。并集按各项主层级合层，交换、结合、去重和去掉空集都不改变结果。若 E 的主层级为 e，则 `E: EffectSet@<v>` 要求 e 与 v 相等。作用包含允许扩大函数的调用上界，不给同一个集合增加另一层归属。
-- 先实例化接口的层级和形成参数，再逐项求每个操作的隐式输入、显式输入和依赖应答的类型所在层级，取它们的合层。已固定的接口形成参数不再作为请求输入计入。普通类型参数 `A: Type@<u>` 若是操作自身的输入，计入 `u + 1`。静态集合参数按其集合层级计入。先按完整签名计算，运行时布局和擦除优化不参与。
-- 接口层级须能用声明环境中的层级表达式给出。操作单独绑定的层级对每次请求独立实例化。若合层仍依赖这样的任意层级，拒绝该接口（`E_EFFECT_UNBOUNDED`），可将参数上移到接口。相互依赖的签名同时求满足形成方程的最小有限层级，无法确定时拒绝。良基检查另见 [S-handler](#s-handler)。
+- `[E: EffectSet]` 引入集合变量，可在作用箭头和要求集合的静态实参位置使用。不能构造、匹配、存储或返回 E。例如 `type Box[E: EffectSet] { field run: () -[E]-> Int; }` 可以保存函数，`field row: E` 则不合法。集合代入不省去实际请求或处理器需要的信息。
+- 具体接口实例表示单元素集合，空集、内建 `Diverge` 和有限并集也属于 `EffectSet`。`-[E, Console]->` 将整个 E 与单元素集合 Console 取并。并集和包含判断无需合层。
 
-在 `A: Type@<u>`、`x: A` 下 `B(x): Type@<v>` 且调用集合 `E: EffectSet@<e>` 时，形成以下类型。多输入依次扩展上下文，对各输入层级合层。空参数组贡献 0。纯箭头取空集，恢复普通依赖函数的形成规则。
+**操作签名。** 在接口声明处，对每个允许的形成实例，依次检查各操作的隐式和显式项参数，在前序参数的上下文中检查后续参数与依赖应答。每个输入类型和应答类型都必须属于 `Type@<0>`（违反时为 `E_EFFECT_LEVEL`）。检查完整逻辑签名，包含 [erased 输入](conformance/cases/static/reject/effect-erased-input.sp)。操作自身不能绑定层级或作用集合，可在接口或外围函数上量化。递归签名逐项检查，严格正性和良基性仍按 [S-handler](#s-handler) 判定。
+
+接口形成实参在确定标签时已固定，不随每次请求再传入。`effect State[A: Type@<0>] { fn get() -> A; }` 允许 `State[Int]`，拒绝 [State 的高层实例](conformance/cases/static/reject/effect-universe-mismatch.sp)。若把 A 移到[操作自己的输入](conformance/cases/static/reject/effect-implicit-type.sp)，其输入类型 `Type@<0>` 属于 `Type@<1>`，即使未调用也拒绝。只用作[接口索引](conformance/cases/dynamic/ok/effect-level-instance.sp)的高层参数不会抬升请求。允许[依赖应答](conformance/cases/static/accept/effect-dependency.sp)，应答族的每个结果都须是小类型。该限制不约束[处理器结果](conformance/cases/dynamic/ok/effect-large-result.sp)的层级。
+
+**箭头形成。** 设 `A: Type@<u>`，在 `x: A` 下有 `B(x): Type@<v>`，且 `E: EffectSet`。多输入依次扩展上下文，合并各项输入与结果的层级。空参数组和静态集合绑定不增加层级。纯箭头取空集。见[箭头合层](conformance/cases/static/accept/effect-universe-join.sp)。
 
 ```text
-((x: A) -[E]-> B(x)) : Type@<u \/ v \/ e>
+((x: A) -[E]-> B(x)) : Type@<u \/ v>
 ```
 
-例如只读写 S 的 `State@<u>[S]` 位于 `EffectSet@<u>`。`SendType.send(T: Type@<0>) -> Unit` 直接传递类型，故 `SendType: EffectSet@<1>`。即使输入和结果都是 Unit，`Unit -[SendType]-> Unit` 仍在第 1 层。[合层案例](conformance/cases/static/accept/effect-universe-join.sp)和[过低注解](conformance/cases/static/reject/effect-universe-small-arrow.sp)分别展示这两点。
+**省略与泛化。** 具名声明形参约束中每个省略层级的 `Type` 引入新鲜未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。层级多态的声明用作一等值前先实例化层级。
 
-**省略与泛化。** 在具名声明的形参约束中，每个省略层级的 `Type` 或 `EffectSet` 引入新鲜层级未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值、且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。等价的显式签名可直接写出所有层级。例如 `effect Ask[A: Type] { fn get() -> A; }` 泛化接口层级，允许写 `Ask@<0>[Int]`。若将 A 改由操作自身量化，且没有约束固定其层级，则操作需要支持任意高层，违反接口的有限层级要求。作用集合抽象按静态参数检查每个合法实例，后续函数类型按代入后的集合计算层级。作为一等隐式箭头时，集合输入贡献其固定的分类层级 e，函数形成仍计入该箭头自己的调用作用。层级多态的声明用作一等值前先实例化层级。
-
-`fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int` 等价于独立量化 e 并写 `[E: EffectSet@<e>]`。使用时对每次引用新鲜实例化，联合求解回调的最小作用集合与层级等式。显式层级、按位置补传的集合和实际回调都必须满足同一组约束。已知期待集合时可补传单个接口实例或外围集合变量，如 `apply[Ask[Int]](f)`、`apply[E](f)`。未解层级不能取 0，也不能通过猜测更大的作用集合凑足层级。[声明与实例化](conformance/cases/static/accept/effect-level-generalization.sp)
+`effect Ask[A: Type] { fn get() -> A; }` 中，应答要求将 A 的层级确定为 0。显式量化任意 u 再返回 `A: Type@<u>` 则[不能保证应答小](conformance/cases/static/reject/effect-large-formation.sp)。`EffectSet` 没有待泛化的层级。`fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int` 从回调推断最小调用集合，也可以写 `apply[Ask[Int]](f)` 或 `apply[E](f)`。普通类型层级仍逐次新鲜实例化，未解层级不默认取 0。见[声明与实例化](conformance/cases/static/accept/effect-level-generalization.sp)。
 
 #### S-effects
 
 [作用箭头](syntax.md#g-effects) 给出**调用该层函数**的计算上界。项判断同时记录结果类型与向外传播的作用集合。纯全箭头 `A -> B` 等价于 `A -[]-> B`。显式书写即约束定义体，省略整个结果注解时可推断类型和作用。构造闭包或取得绑定方法不调用函数体。求值被调用者、从左到右求值各实参、执行函数体三者的作用取并集。分支取所有静态可能分支的并集。作用声明与成员签名均使用定义处绑定身份。
 
 - `effect` 引入名义接口，操作继承接口可见性，接口内同名操作拒绝。标签由声明、接口层级实参和形成实参组成，分别按层级等式和静态定义相等比较。操作自身的实参不改变接口标签。不同模块的同名声明、不同实参的实例均不可混用。
-- 对 `E.op(args)` 先在词法作用域内解析 E。若 E 指向具体作用接口实例，op 必须是该接口声明的操作，且必须直接调用。不能将 `E.op` 单独取作函数值。检查实参和依赖代入后，得到实例化的应答类型，并在实参作用之外引入 E。操作名后可依次给出自己的层级和隐式实参，省略时从请求参数和期望应答求解。集合变量即使有确定层级，也不能用来选择操作。同名局部值遮蔽接口时，按普通成员调用检查。
+- 对 `E.op(args)` 先在词法作用域内解析 E。若 E 指向具体作用接口实例，op 必须是该接口声明的操作，且必须直接调用。不能将 `E.op` 单独取作函数值。检查实参和依赖代入后，得到实例化的应答类型，并在实参作用之外引入 E。操作名后可以补传隐式项实参，省略时从请求参数和期望应答求解。集合变量不能用来选择操作。同名局部值遮蔽接口时，按普通成员调用检查。
 - 集合是有限并集，顺序和重复不改变语义。`E: EffectSet` 按 [S-effect-universe](#s-effect-universe) 绑定集合变量。用实际回调的调用作用约束同一 E，在调用处选择满足包含约束的最小解。不存在唯一最小解时需补充信息，不能将未知量当成空集。函数参数逆变、结果协变，调用作用按集合包含协变。依赖结果先对齐参数及相关证据。
 - 检查声明时须对所有合法实例成立。定义体的必要作用必须包含在声明上界中，缺少标签为 `undeclared_effect` 错误。调用方按公开上界检查，不能根据某个实现体缩窄。把有作用的函数作为数据传递时保留该层上界。
 - 类型计算、定义相等和证明只使用纯且可证全定义的计算。空集合仍须排除未解洞和未经核验的宿主计算。含作用的实参或请求结果只求值一次，以稳定的局部变量进入后续依赖类型。禁止展开原调用或让局部索引逸出作用域。需要返回索引时同时返回索引与依赖它的值。见 [S-eq-refl](#s-eq-refl) 和 [S-condition-evidence](#s-condition-evidence)。
@@ -201,7 +201,7 @@ fn no_arguments() -> List[Str] { [] }
 
 设正文返回 A，整个处理器返回 B。正常结果臂与操作臂可以交错书写，分开检查。正常结果臂按 [S-match](#s-match) 匹配 A，必须穷尽，每臂结果都检查为 B。全部省略时使用恒等映射，要求 A 与 B 定义相等。每个显式处理的接口实例必须覆盖全部操作，每个操作恰有一臂，参数模式须覆盖该操作的所有输入。其他接口的请求转给外层。
 
-处理臂的接口实参确定被处理的实例。操作自己的多态参数在臂中全称量化。`Echo.echo[A](let x) => k => k(x)` 中的 A 绑定请求携带的任意类型，操作名后的 `@<v>` 同样绑定新鲜层级。省略这两组时引入相应的新鲜绑定。写出时须为与声明等长的、组内互异的绑定名，不得按某个具体层级或类型只覆盖部分请求。见[多态应答](conformance/cases/dynamic/ok/effect-operation-arguments.sp)。
+处理臂的接口实参确定被处理的实例。操作自己的隐式项参数在臂中全称量化。`Read.get[n]() => k => k(n)` 中的 n 绑定请求携带的整数。省略这一组时引入新鲜绑定。写出时须为与声明等长的、组内互异的绑定名，不得按某个具体值只覆盖部分请求。见[隐式输入](conformance/cases/dynamic/ok/effect-operation-arguments.sp)。
 
 应答类型 Q 按操作参数实例化。设处理后的剩余作用为 F。在 `E.op(patterns) => k => e` 中，参数模式和深续延 k 的绑定只在 e 内有效。调用 k 的类型为 `Q -[F]-> B`。k 仅可在本臂内直接调用，任一路径至多一次。不得存储、返回、传参、在可重复调用的闭包中捕获或跨越作用域。`E.op(patterns) => _ => e` 不引入可调用的绑定。两种写法都要求 e 的类型为 B。
 
@@ -686,7 +686,7 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as type = carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
 
-普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。形参约束的层级泛化与分层作用宇宙见 [S-effect-universe](#s-effect-universe)。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
+普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。形参约束的层级泛化与单层作用宇宙见 [S-effect-universe](#s-effect-universe)。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
 
 `x: A` 的 A 必须本身具有适当的宇宙归属。A 可以是类型声明、别名、函数结果或字段投影。仅有 `A: C` 且 C 属于宇宙不足以推出 A 本身属于宇宙。类型形成时根据参数、独立 field 和分支等推断层级。派生定义的签名及定义体须各自良构，不作为额外的独立 field 抬高记录的层级。`type A: Type@<u>` 与 `type A where A: Type@<u>` 都要求该层级与 u 相等。省略宇宙归属时仍须解出形成约束。`Type@<u> : Type@<u + 1>`，不能从源码拼写推出自包含或宇宙缩小。层级的源码拼写见 [G-level](syntax.md#g-level)。
 
@@ -709,7 +709,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-universe-cumulativity
 
-类型宇宙和作用宇宙都非累积。已确定的归属不能隐式提升或降低到另一层。
+类型宇宙非累积。已确定的归属不能隐式提升或降低到另一层。
 
 #### S-builtin-mltt
 

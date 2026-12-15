@@ -1,0 +1,6 @@
+rules = ["S-effect-universe", "S-handler", "D-handler"]
+
+[[binding]]
+name = "selected"
+type = "Type@<0>"
+value = "Int"

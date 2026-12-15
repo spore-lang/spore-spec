@@ -1,1 +1,1 @@
-rules = ["S-effect-universe", "S-generic-inference", "S-effects"]
+rules = ["S-effect-universe", "S-effects"]

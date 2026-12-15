@@ -16,9 +16,9 @@
 
 此外，现行规则拒绝带未定隐式参数的泛型候选（如 `List.same`、`Vec.add`），且选择阶段不触发 `from` 精化（一旦 `/` 扩展为多候选重载，`6 / 2` 会失去 `Int.NonZero` 构造）。同时跨模块组合自定义数值类型的同名运算符目前只能整块重绑。待评估是否引入**两阶段无回溯分发**（阶段 1 剥离 `as super`／`from` 精化层并允许刚性名义构造头的互不重叠泛型候选，锁定唯一目标后再在阶段 2 执行 `S-app` 与精化证据检查），以及如何权衡最特化优先与跨模块扩展，避免按顺序回溯导致的证据敏感分发、错误遮蔽和指数级回溯。[S-overload](semantics.md#s-overload)、[S-operator](semantics.md#s-operator)
 
-## 宇宙层级与作用宇宙的可用性
+## 类型宇宙的可用性
 
-Spore 当前采用非累积类型宇宙与分层作用宇宙，且层级多态仅在声明级泛化、未解层级不默认为 `0`。作为通用语言，仍需评估这组选择对日常工程代码的负担：[S-universe-cumulativity](semantics.md#s-universe-cumulativity) 导致跨层容器和一等结构值（如 `Option.monad`、`Functor`）出现显式 `Lift` 或多层级参数膨胀；[S-effect-universe](semantics.md#s-effect-universe) 使带类型参数的作用（如依赖注入、反射或日志）将普通业务箭头抬升到更高层级，且禁止操作独立量化层级（`E_EFFECT_UNBOUNDED`）会导致同一作用按层级分裂为互不兼容的标签。需要确定是否引入受限累积性、默认层级规则或更轻量的作用层级策略。
+[非累积类型宇宙](semantics.md#s-universe-cumulativity)在跨层容器和一等结构值（如 `Option.monad`、`Functor`）中可能需要显式 `Lift` 或多个层级参数。层级多态只在声明级泛化，未解层级不默认为 0。是否需要受限累积性或默认层级规则？[单层作用宇宙](semantics.md#s-effect-universe)允许小类型的依赖应答，开放式传递类型的协议仍需另行论证。
 
 ## 模块封装、不透明定义与原生接口
 

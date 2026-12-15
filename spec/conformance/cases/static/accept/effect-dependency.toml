@@ -1,1 +1,1 @@
-rules = ["S-effects", "S-app"]
+rules = ["S-effect-universe", "S-effects", "S-app"]

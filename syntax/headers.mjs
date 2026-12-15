@@ -1,4 +1,4 @@
-import { checkEffectHeader } from "./effect-levels.mjs";
+import { checkEffectDeclaration, checkEffectHeader } from "./effect-levels.mjs";
 import { checkResumption } from "./handlers.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
@@ -271,6 +271,9 @@ function collect(root, reject) {
         scope.set(header.name, owner);
         types.push(owner);
       }
+      // Resolve the whole scope first so an interface can be referenced before its declaration.
+      for (const binding of scope.values())
+        if (binding?.effect && binding.scope === scope) checkEffectDeclaration(binding, reject);
       heads = familyHeads(items, heads, local);
       if (node.kind === "ScopeBody" && enclosing) enclosing.inferenceHeads = heads;
       checkEffectHeader(node, scope, reject);

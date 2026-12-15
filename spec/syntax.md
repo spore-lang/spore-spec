@@ -355,7 +355,7 @@ static value = -a ** b; # 即 -(a ** b)
 - 正常结果臂复用 `match` 的 `pattern => e`，可以有多臂，也可全部省略。
 - 操作臂写作 `E.op(patterns) => k => e`。操作路径必须限定到接口，参数使用普通模式。两个 `=>` 之间必须写单个名字或 `_`。名字绑定本臂的续延，`_` 放弃续延。应答只能通过调用续延送回，见 [D-handler](semantics.md#d-handler)。
 
-接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `io.Ask@<0>[Int].get()` 和处理臂 `io.Ask@<0>[Int].get() => k => k(42)` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: EffectSet@<e>]` 或 `[E: EffectSet]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
+接口与操作各自使用 `NameBinder`。请求 `io.Ask[Int].get()` 和处理臂 `io.Ask[Int].get() => k => k(42)` 均在最后一个点之前实例化接口。操作名之后可写隐式项实参，如 `Read.get[42]()`。处理臂的对应位置绑定名字，见 [S-handler](semantics.md#s-handler)。文法保留名字各自的 `@<...>`，以便解析普通成员及接口的层级实参。操作自己声明或接收层级、给内建 `EffectSet` 加层级，都在[静态检查](semantics.md#s-effect-universe)时拒绝。集合参数写 `[E: EffectSet]`。
 
 有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`handle`、`decreases` 均为上下文关键字。
 

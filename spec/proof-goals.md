@@ -25,7 +25,7 @@
 
 ## 作用与处理器
 
-- 验证 [S-effect-universe](semantics.md#s-effect-universe) 的主层级、泛化和实例化保持形成。核验依赖请求树在签名合层中封闭，覆盖高层输入、应答、嵌套箭头、递归签名和多态操作。证明处理器不能通过低层函数类型把高层类型缩小。
+- 验证 [S-effect-universe](semantics.md#s-effect-universe) 的小签名条件在接口实例化、静态集合代入和普通层级泛化后保持。核验依赖请求树对小输入与小应答封闭，覆盖嵌套箭头、递归签名、擦除输入和高层结果消去。特别要证明高层形成索引和集合抽象不能让低层函数封装任意高层类型。
 - 对 [S-effects](semantics.md#s-effects) 证明依赖应答的保赋型、稳定结果的代入和调用上界的安全性。验证处理前后的作用包含约束和恢复环境一致。
 - 对 [S-termination](semantics.md#s-termination) 与 [S-handler](semantics.md#s-handler) 构造可核验的下降证据及严格正的请求树解释。证明对该树的归纳与深处理器恢复一致，覆盖空应答、同名转发、隐藏的高阶循环以及一次性续延。不得假定处理后空集本身蕴含规范化。
 

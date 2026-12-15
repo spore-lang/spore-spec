@@ -1,4 +1,4 @@
-fn@<u> run[E: EffectSet@<u>](f: () -[E]-> Int) -[E]-> Int { f() }
-fn read() -[io.State@<0>[Int]]-> Int {
-    io.State@<0>[Int].get@<1>[Int]()
+fn@<u> run[A: Type@<u>, E: EffectSet](f: () -[E]-> A) -[E]-> A { f() }
+fn read() -[io.Tag@<1>[Type@<0>]]-> Int {
+    io.Tag@<1>[Type@<0>].get[42]()
 }

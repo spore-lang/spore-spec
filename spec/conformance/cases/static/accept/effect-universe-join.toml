@@ -6,4 +6,4 @@ type = "Type@<1>"
 
 [[binding]]
 name = "joined"
-type = "Type@<1>"
+type = "Type@<0>"

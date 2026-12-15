@@ -1,1 +1,1 @@
-effect Store { fn@<v> send(T: Type@<v>) -> Unit; }
+effect Store { fn@<v> get() -> Int; }

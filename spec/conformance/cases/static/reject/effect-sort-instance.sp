@@ -1,2 +1,2 @@
-effect@<u> Ask[A: Type@<u>] { fn get() -> A; }
+effect Ask[A: Type@<0>] { fn get() -> A; }
 static bad = Ask[Int];

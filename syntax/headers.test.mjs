@@ -575,10 +575,13 @@ test("a carrier projection cannot recover the structure, even with an explicit c
     "type T { method f[m: Monoid](x: m) -> m { x } }",
     "type T { field f: [m: Monoid] -> m -> m; }",
     "fn run(f[m: Monoid]: m -> m) -> Int { 0 }",
-    "effect E { fn read[m: Monoid]() -> m; }",
     "axiom fn read[m: Monoid]() -> m;",
   ])
     warns(monoid + signature);
+  const operation = check(monoid + "effect E { fn read[m: Monoid]() -> m; }");
+  assert.equal(operation.status, "rejected");
+  assert.ok(operation.diagnostics.some((d) => d.code === "E_EFFECT_LEVEL"));
+  assert.ok(operation.diagnostics.some((d) => d.code === "W_IMPLICIT_UNINFERABLE"));
   accepts(monoid + "fn combine(m: Monoid, x: m, y: m) -> m { m(x,y) }");
 });
 
