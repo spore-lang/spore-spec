@@ -1,0 +1,11 @@
+rules = ["S-effects", "S-handler", "S-unused-effect"]
+
+[[binding]]
+name = "exposed"
+type = "() -[Ask]-> Int"
+unused_effects = []
+
+[[binding]]
+name = "closed"
+type = "() -[Ask]-> Int"
+unused_effects = ["Ask"]

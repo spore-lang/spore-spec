@@ -340,6 +340,30 @@ fn run() -> Int {
 
 如果把 `run` 的箭头写成 `-[Ask, Diverge]->`，检查器应报告两条 `unused_effect`。Ask 已被处理，整个定义也可证明终止。警告不会替调用者改写声明。回调类型中的 E 描述允许的调用，只有定义本身显式声明的作用才会受检查。见[静态规则](semantics.md#s-unused-effect)。
 
+### 回调里的同名请求由谁处理
+
+```spore
+effect Ask { fn get() -> Int; }
+fn read() -[Ask]-> Int { Ask.get() }
+
+fn lib[E: EffectSet](cb: () -[E]-> Int) -[E]-> Int {
+    handle { Ask.get() + cb() } {
+        Ask.get() => k => k(1)
+    }
+}
+
+fn local(cb: () -[Ask]-> Int) -> Int {
+    handle { Ask.get() + cb() } {
+        Ask.get() => k => k(1)
+    }
+}
+
+static tunneled = handle lib(read) { Ask.get() => k => k(40) };
+static concrete = local(read);
+```
+
+`lib` 只知道回调会用到 E。它自己的 `Ask.get()` 得到 1，`cb()` 的请求穿过内层处理器，由调用者回答 40，所以 `tunneled` 是 41。换成 `local`，回调签名直接写明 Ask，两次请求都在本地得到 1，`concrete` 是 2。即使写成 `lib[Ask](read)`，处理器的选择也不变。见[抽象作用穿透](semantics.md#s-handler)。
+
 ### 应答本身是函数时
 
 ```spore

@@ -62,6 +62,12 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 运行 `node --test syntax/interpretations.test.mjs` 可检查声明分类、位置选择、转换冲突和单次绑定。类型归约、依赖代入、全定义性证明及展开后的实参和宇宙层级检查由调用方负责。
 
+## 作用派发
+
+[处理器示例](effect-dispatch.mjs)以生成器表示已经展开的计算。运行 `node --test syntax/effect-dispatch.test.mjs` 对照 [S-handler](../spec/semantics.md#s-handler) 和 [D-handler](../spec/semantics.md#d-handler)。接口实例与集合参数使用绑定身份。测试手工供应已求解的集合和回调来源，不负责类型推断或完整源码求值。
+
+每次 `handle` 为所处理的接口提供新身份。调用者在进入泛型函数时用 `routeCallback` 传入本次调用的环境，形参中显式列出的接口按调用点的本地环境解析。经集合变量传播的请求保留传入的目标。逐层转交时，原始对应关系仍在内层适配之前生效。结果中的闭包在调用时重新取得环境。
+
 ## 参数擦除
 
 [擦除示例](erasure.mjs)在已经检查的核心项子集上先核验 [S-erased-parameter](../spec/semantics.md#s-erased-parameter)，再执行 [S-erasure](../spec/semantics.md#s-erasure)。运行 `node --test syntax/erasure.test.mjs` 可以比较擦除前后的值、请求顺序和形参布局。示例从源码参数组读取标记，手工建立对应的核心项。省略的实参已填入，纯类型引用留在逻辑项中。工具不从源码推断类型、证明或作用。

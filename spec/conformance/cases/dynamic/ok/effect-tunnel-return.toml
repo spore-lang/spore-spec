@@ -1,0 +1,11 @@
+rules = ["S-effects", "D-handler", "D-app"]
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "21"
+
+[[binding]]
+name = "second"
+type = "Int"
+value = "41"

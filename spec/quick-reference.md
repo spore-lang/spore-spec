@@ -57,7 +57,7 @@
 | --- | --- |
 | `A -> B`、`A -[]-> B` | 纯全函数 |
 | `A -[E]-> B -[F]-> C` | 第一次调用允许 E，第二次允许 F |
-| `fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用 |
+| `fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用，E 携带的请求[穿透局部同名处理器](semantics.md#s-handler) |
 | `effect Ask { fn get() -> Int; }` | 声明请求与应答类型 |
 | `io.Ask@<0>[Int].get()` | 先定接口层级与参数，再选择操作 |
 | `handle read() { Ask.get() => k => k(42) }` | 用 42 恢复，正常完成时原样返回 |
