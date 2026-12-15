@@ -28,7 +28,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 `match.headers()` 从带区间的源码树检查本地声明头。批量模式 `headers` 的 `accepted` 仍指语法识别结果，识别成功后从 `tree.status` 和 `tree.diagnostics` 读取声明头结论。[隐式参数检查](inferability.mjs)按绑定逐一查找来源，仅在确定无来源时附加 `severity: "warning"`、`code: "W_IMPLICIT_UNINFERABLE"` 的诊断。已知有来源或仍需展开时不发出诊断。警告不改变 `tree.status`。分析 `as type` 与 `as fn` 时，解释体使用定义处的作用域，实参保留各自的绑定。运行 `node --test syntax/headers.test.mjs` 可核对解释归约、同名遮蔽、常值族和字节区间。检查边界见[套件指南](../spec/conformance/README.md#声明头检查)。
 
-`E.op(args)` 与成员调用共用语法树。[作用签名检查](effect-levels.mjs)按本地绑定识别接口，在声明处核对请求与应答，在引用处检查形成实参。`handle` 中的正常结果臂沿用 `MatchArm`，操作臂 `HandlerArm_operation` 保留 `OperationRef`、参数模式、`Resumption` 和臂体。[续延检查](handlers.mjs)只跟踪该绑定的自由出现，拒绝跨闭包捕获、当值传递、错误的应答个数和单条路径上的重复调用。运行 `node --test syntax/handlers.test.mjs` 可核对示例。
+`E.op(args)` 与成员调用共用语法树。[作用签名检查](effect-levels.mjs)按本地绑定识别接口，在声明处核对请求与应答，在引用处检查形成实参。处理臂的操作名之前是接口形成实参，操作名之后的隐式参数在臂内绑定新名字。`handle` 中的正常结果臂沿用 `MatchArm`，操作臂 `HandlerArm_operation` 保留 `OperationRef`、参数模式、`Resumption` 和臂体。[续延检查](handlers.mjs)只跟踪该绑定的自由出现，拒绝跨闭包捕获、当值传递、错误的应答个数和单条路径上的重复调用。运行 `node --test syntax/handlers.test.mjs` 可核对示例。
 
 ## 条件与精化展开
 

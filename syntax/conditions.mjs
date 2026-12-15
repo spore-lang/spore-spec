@@ -1,5 +1,5 @@
 import { enterRecord } from "./records.mjs";
-import { fail, requireTotal, ungroup } from "./source-tree.mjs";
+import { fail, operationPattern, requireTotal, ungroup } from "./source-tree.mjs";
 
 // S-default-match, S-if and S-refinement over sourceTree() nodes. Keep references to the
 // resolved source occurrences: never splice the text of a subject or a branch.
@@ -33,6 +33,12 @@ function namePath(expression, allowArguments = false) {
 }
 
 export function* patternBinders(pattern) {
+  if (pattern.kind === "OperationRef") {
+    for (const expr of operationPattern(pattern).binders) {
+      const id = ungroup(expr);
+      if (id.kind === "ident") yield id;
+    }
+  }
   for (const node of patternNodes(pattern))
     if (node.kind === "Pattern_binding") yield node.children[1];
 }

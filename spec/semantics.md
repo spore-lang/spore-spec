@@ -161,10 +161,10 @@ fn no_arguments() -> List[Str] { [] }
 
 `EffectSet` 是独立的单层作用宇宙。静态判断 `E: EffectSet` 不给 E 普通项类型，也不形成 `EffectSet: Type@<u>` 或 `EffectSet: EffectSet`。内建 `EffectSet` 不接受[层级实参](conformance/cases/static/reject/effect-level-explicit-set.sp)。层级、[维度和面条件](dimensions.md#s-dimension-context维度只作结构参数)各有自己的判断。代入按绑定身份保持类别与作用域。
 
-- `[E: EffectSet]` 引入集合变量，可在作用箭头和要求集合的静态实参位置使用。不能构造、匹配、存储或返回 E。例如 `type Box[E: EffectSet] { field run: () -[E]-> Int; }` 可以保存函数，`field row: E` 则不合法。集合代入不省去实际请求或处理器需要的信息。
+- `[E: EffectSet]` 引入集合变量，可在作用箭头和要求集合的静态实参位置使用。[普通类型](conformance/cases/static/reject/effect-sort-argument.sp)不能填入集合参数，集合也不能作为项实参。不能构造、匹配、存储或返回 E。例如 `type Box[E: EffectSet] { field run: () -[E]-> Int; }` 可以保存函数，`field row: E` 则不合法。集合代入不省去实际请求或处理器需要的信息。
 - 具体接口实例表示单元素集合，空集、内建 `Diverge` 和有限并集也属于 `EffectSet`。`-[E, Console]->` 将整个 E 与单元素集合 Console 取并。并集和包含判断无需合层。
 
-**操作签名。** 在接口声明处，对每个允许的形成实例，依次检查各操作的隐式和显式项参数，在前序参数的上下文中检查后续参数与依赖应答。每个输入类型和应答类型都必须属于 `Type@<0>`（违反时为 `E_EFFECT_LEVEL`）。检查完整逻辑签名，包含 [erased 输入](conformance/cases/static/reject/effect-erased-input.sp)。操作自身不能绑定层级或作用集合，可在接口或外围函数上量化。递归签名逐项检查，严格正性和良基性仍按 [S-handler](#s-handler) 判定。
+**操作签名。** 在接口声明处，对每个允许的形成实例，依次检查各操作的隐式和显式项参数，在前序参数的上下文中检查后续参数与依赖应答。每个输入类型和应答类型都必须属于 `Type@<0>`（违反时为 `E_EFFECT_LEVEL`）。检查完整逻辑签名，包含 [erased 输入](conformance/cases/static/reject/effect-erased-input.sp)。操作自身不能绑定层级或作用集合，可在接口或外围函数上量化。回调自己的隐式参数属于回调类型。比如 `f[E: EffectSet]: () -[E]-> Int` 与 `f: ([E: EffectSet] -> () -[E]-> Int)` 的层级相同。检查[嵌套回调](conformance/cases/static/reject/effect-nested-payload.sp)时也须计入每层项参数。递归签名逐项检查，严格正性和良基性仍按 [S-handler](#s-handler) 判定。
 
 接口形成实参在确定标签时已固定，不随每次请求再传入。`effect State[A: Type@<0>] { fn get() -> A; }` 允许 `State[Int]`，拒绝 [State 的高层实例](conformance/cases/static/reject/effect-universe-mismatch.sp)。若把 A 移到[操作自己的输入](conformance/cases/static/reject/effect-implicit-type.sp)，其输入类型 `Type@<0>` 属于 `Type@<1>`，即使未调用也拒绝。只用作[接口索引](conformance/cases/dynamic/ok/effect-level-instance.sp)的高层参数不会抬升请求。允许[依赖应答](conformance/cases/static/accept/effect-dependency.sp)，应答族的每个结果都须是小类型。该限制不约束[处理器结果](conformance/cases/dynamic/ok/effect-large-result.sp)的层级。
 
@@ -201,7 +201,7 @@ fn no_arguments() -> List[Str] { [] }
 
 设正文返回 A，整个处理器返回 B。正常结果臂与操作臂可以交错书写，分开检查。正常结果臂按 [S-match](#s-match) 匹配 A，必须穷尽，每臂结果都检查为 B。全部省略时使用恒等映射，要求 A 与 B 定义相等。每个显式处理的接口实例必须覆盖全部操作，每个操作恰有一臂，参数模式须覆盖该操作的所有输入。其他接口的请求转给外层。
 
-处理臂的接口实参确定被处理的实例。操作自己的隐式项参数在臂中全称量化。`Read.get[n]() => k => k(n)` 中的 n 绑定请求携带的整数。省略这一组时引入新鲜绑定。写出时须为与声明等长的、组内互异的绑定名，不得按某个具体值只覆盖部分请求。见[隐式输入](conformance/cases/dynamic/ok/effect-operation-arguments.sp)。
+处理臂的接口实参确定被处理的实例。操作自己的隐式项参数在臂中全称量化。`Read.get[n]() => k => k(n)` 中的 n 绑定请求携带的整数。省略这一组时引入新鲜绑定。写出时须为与声明等长的、组内互异的绑定名，不得按[某个具体值](conformance/cases/static/reject/effect-operation-pattern.sp)只覆盖部分请求。见[隐式输入](conformance/cases/dynamic/ok/effect-operation-arguments.sp)。
 
 应答类型 Q 按操作参数实例化。设处理后的剩余作用为 F。在 `E.op(patterns) => k => e` 中，参数模式和深续延 k 的绑定只在 e 内有效。调用 k 的类型为 `Q -[F]-> B`。k 仅可在本臂内直接调用，任一路径至多一次。不得存储、返回、传参、在可重复调用的闭包中捕获或跨越作用域。`E.op(patterns) => _ => e` 不引入可调用的绑定。两种写法都要求 e 的类型为 B。
 

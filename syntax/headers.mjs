@@ -1,4 +1,4 @@
-import { checkEffectDeclaration, checkEffectHeader } from "./effect-levels.mjs";
+import { checkArgumentSort, checkEffectDeclaration, checkEffectHeader } from "./effect-levels.mjs";
 import { checkResumption } from "./handlers.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
@@ -518,7 +518,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
       const args = argumentsOf(trailer);
       const actuals = args.map((arg) => resolve(arg, env, undefined, true));
       const instance = apply(type, actuals);
-      onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer });
+      onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer, env });
       type = instance;
       levels = [];
     } else return;
@@ -887,7 +887,7 @@ function checkAssertion({ declaration, env }, report) {
   report(clause, "E_HEADER_MEMBERSHIP", "membership is not established by the declaration");
 }
 
-function checkUse({ owner, instance, args, actuals, levels, node }, report) {
+function checkUse({ owner, instance, args, actuals, levels, node, env }, report) {
   if (levels.length && levels.length !== owner.levels.length) {
     report(node, "E_HEADER_LEVEL", `expected ${owner.levels.length} levels for ${owner.name}`);
   }
@@ -896,8 +896,9 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     return;
   }
   for (const [i, formal] of owner.formals.entries()) {
-    if (owner.env.get(formal)?.effectSet && actuals[i])
-      report(args[i], "E_EFFECT_SORT", "an ordinary type or term cannot instantiate an effect set");
+    const set = owner.env.get(formal)?.effectSet;
+    if (set || child(owner.params[i], "ParamConstraint_membership"))
+      checkArgumentSort(args[i], !!set, env, report, actuals[i]);
   }
   if (!owner.bounds.length) return;
   for (const { subject, op, dest, universe } of owner.bounds) {

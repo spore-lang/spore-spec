@@ -1,4 +1,4 @@
-import { ungroup } from "./source-tree.mjs";
+import { operationPattern, ungroup } from "./source-tree.mjs";
 
 const parts = (node, kind) => node?.children?.filter((p) => p.kind === kind) ?? [];
 const first = (node, kind) => node?.children?.find((p) => p.kind === kind);
@@ -17,7 +17,8 @@ function name(node) {
 
 // Closed calculations only. A hole, a neutral expression or an external
 // signature must never turn into a guessed level zero.
-function join(values) {
+function join(values, small = false) {
+  if (small && values.some((size) => size > 0n)) return 1n;
   if (!values.includes(undefined)) return values.reduce((x, y) => (x > y ? x : y), 0n);
 }
 
@@ -76,20 +77,29 @@ function typeLevel(expr, env, small = false) {
   const [domain, , result] = node.children[0].children;
   const inputs = ["ArrowParams", "GenericParams"].includes(domain.kind) ? args(domain) : [domain];
   const local = new Map(env);
-  const sizes = inputs.map((input) => {
-    if (!["DeclaredParam", "GenericParam"].includes(input.kind))
-      return typeLevel(input, local, small);
-    const type = annotation(input);
-    const size =
-      input.kind === "GenericParam" && isBuiltin(type, "EffectSet", local)
-        ? 0n
-        : typeLevel(type, local, small);
-    local.set(first(input, "ident")?.text, undefined);
-    return size;
-  });
+  const sizes = inputs.map((input) =>
+    ["DeclaredParam", "GenericParam"].includes(input.kind)
+      ? parameterLevel(input, local, small)
+      : typeLevel(input, local, small),
+  );
   sizes.push(typeLevel(result, local, small));
-  if (small && sizes.some((size) => size > 0n)) return 1n;
-  return join(sizes);
+  return join(sizes, small);
+}
+
+// A callback's own telescope is part of its type, at any nesting depth.
+// Its binders are local to that parameter, including static set binders.
+function parameterLevel(param, env, small) {
+  const poly = first(param, "PolymorphicParam");
+  const local = poly ? new Map(env) : env;
+  const sizes = params(poly).map((p) => parameterLevel(p, local, small));
+  const type = annotation(param);
+  const set = param.kind === "GenericParam" && isBuiltin(type, "EffectSet", local);
+  sizes.push(set ? 0n : typeLevel(type, local, small));
+  env.set(
+    first(poly ?? param, "ident")?.text,
+    !poly && isBuiltin(type, "Type", local) ? { universe: type } : undefined,
+  );
+  return join(sizes, small);
 }
 
 // Check the declaration even when there is no request. A bare formation
@@ -107,7 +117,7 @@ export function checkEffectDeclaration(binding, report) {
     const variable = actuals(type)[0];
     const formal = isBuiltin(type, "Type", local)
       ? { formation: true, variable, size: variable ? level(variable, rigid) : 0n }
-      : undefined;
+      : type && { effectSet: isBuiltin(type, "EffectSet", local) };
     local.set(first(param, "ident").text, formal);
     return formal;
   });
@@ -117,15 +127,17 @@ export function checkEffectDeclaration(binding, report) {
     const own = first(signature, "LevelParams");
     if (own)
       report(own, "E_EFFECT_LEVEL", "quantify levels on the interface or enclosing function");
-    let inner = new Map(local);
-    function check(type) {
-      const size = typeLevel(type, inner, true);
+    const inner = new Map(local);
+    function check(type, size) {
       if (size > 0n)
         report(type, "E_EFFECT_LEVEL", "operation inputs and replies must inhabit Type@<0>");
       else if (size === undefined)
         report(type, "E_HEADER_UNKNOWN", "operation type needs elaboration");
     }
-    function input(param) {
+    for (const param of [
+      ...params(signature),
+      ...parts(first(op, "TypedParams"), "DeclaredParam"),
+    ]) {
       const type = annotation(param);
       if (isBuiltin(type, "EffectSet", inner))
         report(
@@ -133,26 +145,61 @@ export function checkEffectDeclaration(binding, report) {
           "E_EFFECT_SORT",
           "quantify effect sets on the interface or enclosing function",
         );
-      else check(type ?? param);
-      inner.set(
-        first(param, "ident")?.text,
-        isBuiltin(type, "Type", inner) ? { universe: type } : undefined,
-      );
+      else check(type ?? param, parameterLevel(param, inner, true));
     }
-    for (const param of params(signature)) input(param);
-    for (const param of parts(first(op, "TypedParams"), "DeclaredParam")) {
-      const poly = first(param, "PolymorphicParam");
-      if (!poly) input(param);
-      else {
-        const saved = new Map(inner);
-        for (const implicit of params(poly)) input(implicit);
-        check(annotation(param));
-        inner = saved;
-        inner.set(first(poly, "ident").text, undefined);
-      }
-    }
-    check(op.children.at(-2));
+    const reply = op.children.at(-2);
+    check(reply, typeLevel(reply, inner, true));
   }
+}
+
+// A set is a static argument. Use binding identity and leave an imported
+// path or a hole to elaboration rather than treating it as an ordinary type.
+function isSetName(id, env) {
+  const binding = env.get(id);
+  if (binding)
+    return Boolean(
+      binding.effect ||
+      binding.effectSet ||
+      (name(binding.value?.type) === "EffectSet" && !binding.scope.has("EffectSet")),
+    );
+  if (env.has(id)) return;
+  if (id === "Diverge") return true;
+  if (["Unit", "Empty", "Nat", "List", "Type", "true", "false"].includes(id)) return false;
+}
+
+export function checkArgumentSort(expr, expectsSet, env, report, resolved) {
+  const ref = asReference(expr);
+  let actual = ref && isSetName(ref.children[0].text, env);
+  if (actual === undefined) {
+    if (!expectsSet) return true;
+    const kind = ungroup(expr).kind;
+    if (
+      !resolved &&
+      ![
+        "FunctionType",
+        "Lambda",
+        "numberLiteral",
+        "stringLiteral",
+        "ListLiteral",
+        "Atom_emptyTuple",
+      ].includes(kind)
+    ) {
+      report(expr, "E_HEADER_UNKNOWN", "effect set argument needs elaboration");
+      return false;
+    }
+    actual = false;
+  }
+  if (actual !== expectsSet) {
+    report(
+      expr,
+      "E_EFFECT_SORT",
+      expectsSet
+        ? "expected a static effect set argument"
+        : "an effect set cannot instantiate a term parameter",
+    );
+    return false;
+  }
+  return true;
 }
 
 function checkFormation(head, binding, env, report) {
@@ -160,7 +207,7 @@ function checkFormation(head, binding, env, report) {
   const named = levels(binder);
   const supplied = actuals(head);
   const argsByName = new Map(named.map((p, i) => [p.text, level(supplied[i], new Map())]));
-  const omitted = binding.formals.filter((f) => f && !f.variable && !f.small);
+  const omitted = binding.formals.filter((f) => f?.formation && !f.variable && !f.small);
   if (
     supplied.length &&
     (supplied.length < named.length || supplied.length > named.length + omitted.length)
@@ -169,24 +216,39 @@ function checkFormation(head, binding, env, report) {
   const values = args(head)
     .slice(1)
     .filter((p) => p.kind !== "LevelArgs");
+  if (values.length > binding.formals.length)
+    report(values[binding.formals.length], "E_HEADER_ARITY", "too many interface arguments");
+  // Gather direct level equations before comparing offsets and joins.
+  // A later parameter can determine the level of an earlier one.
+  const constraints = [];
   for (const [i, formal] of binding.formals.entries()) {
-    if (!formal || !values[i]) continue;
-    const actual = typeLevel(values[i], env, formal.small);
+    const value = values[i];
+    if (!formal || !value || !checkArgumentSort(value, !!formal.effectSet, env, report)) continue;
+    if (!formal.formation) continue;
+    const actual = typeLevel(value, env, formal.small);
+    const variable = formal.variable;
+    if (
+      !supplied.length &&
+      variable?.kind === "ident" &&
+      argsByName.has(variable.text) &&
+      argsByName.get(variable.text) === undefined
+    )
+      argsByName.set(variable.text, actual);
+    constraints.push({ formal, value, actual });
+  }
+  const minimum = new Map(named.map((p) => [p.text, argsByName.get(p.text) ?? 0n]));
+  for (const { formal, value, actual } of constraints) {
     const v = formal.variable;
-    const expected = formal.small
-      ? 0n
-      : v
-        ? level(v, argsByName)
-        : level(supplied[named.length + omitted.indexOf(formal)], new Map());
-    if (actual === undefined) {
-      if (expected !== undefined)
-        report(values[i], "E_HEADER_UNKNOWN", "interface argument needs universe elaboration");
-      continue;
-    }
-    if (expected !== undefined && expected !== actual)
-      report(values[i], "E_EFFECT_LEVEL", "type argument disagrees with the interface level");
-    if (!supplied.length && v?.kind === "ident" && argsByName.has(v.text))
-      argsByName.set(v.text, actual);
+    const explicit = supplied[named.length + omitted.indexOf(formal)];
+    if (!formal.small && !v && !explicit) continue;
+    const expected = formal.small ? 0n : v ? level(v, argsByName) : level(explicit, new Map());
+    if (
+      actual !== undefined &&
+      (expected !== undefined ? actual !== expected : actual < level(v, minimum))
+    )
+      report(value, "E_EFFECT_LEVEL", "type argument disagrees with the interface level");
+    else if (actual === undefined || expected === undefined)
+      report(value, "E_HEADER_UNKNOWN", "interface argument needs universe elaboration");
   }
 }
 
@@ -195,45 +257,70 @@ function checkFormation(head, binding, env, report) {
 // any meaning to the selector. Imported paths need module elaboration.
 function checkReference(node, head, operation, env, report) {
   if (parts(head, "ident").length !== 1) return;
-  const binding = env.get(head.children[0].text);
-  if (isSet(binding)) {
+  const id = head.children[0].text;
+  const binding = env.get(id);
+  const set = isSetName(id, env);
+  if (set && !binding?.effect) {
     if (operation || head.children.length !== 1)
       report(node, "E_EFFECT_SORT", "an effect set is not an interface family");
     return;
   }
-  if (!binding?.effect) return;
+  if (!binding?.effect) {
+    if (["EffectRef", "OperationRef"].includes(node.kind) && set === false)
+      report(node, "E_EFFECT_SORT", "expected an effect interface or set");
+    return;
+  }
   checkFormation(head, binding, env, report);
   if (!operation) return;
-  const id = operation.kind === "ident" ? operation.text : first(operation, "ident")?.text;
+  const member = operation.kind === "ident" ? operation.text : first(operation, "ident")?.text;
   const op = parts(binding.effect, "EffectOperation").find(
-    (p) => first(first(p, "NameBinder"), "ident").text === id,
+    (p) => first(first(p, "NameBinder"), "ident").text === member,
   );
   if (!op) report(operation, "E_EFFECT_SORT", "unknown operation on this effect interface");
   else if (actuals(operation).length)
     report(first(operation, "LevelArgs"), "E_EFFECT_LEVEL", "operations take no level arguments");
+  return op;
 }
 
 function checkRequest(node, env, report) {
   const [base, ...steps] = node.children;
-  const binding = env.get(name(base));
-  if (!binding?.effect && !isSet(binding)) return;
   const head = asReference(base);
-  if (!head) return;
+  if (!head || !isSetName(head.children[0].text, env)) return;
   if (steps[0]?.kind === "StructuralTrailer_generic") head.children.push(...steps.shift().children);
   if (!steps.length) return; // An instance can be passed as a static set argument.
   const selector = steps.shift();
-  if (steps[0]?.kind === "StructuralTrailer_generic") steps.shift();
+  const implicit = steps[0]?.kind === "StructuralTrailer_generic" ? args(steps.shift()) : [];
   if (selector.kind !== "StructuralTrailer_member" || steps[0]?.kind !== "StructuralTrailer_call") {
     report(node, "E_EFFECT_SORT", "an effect operation must be called directly");
     return;
   }
-  checkReference(node, head, selector.children[1], env, report);
+  const op = checkReference(node, head, selector.children[1], env, report);
+  if (!op) return;
+  const formals = params(first(op, "NameBinder"));
+  if (implicit.length > formals.length)
+    report(implicit[formals.length], "E_HEADER_ARITY", "too many implicit operation arguments");
+  for (const value of implicit) checkArgumentSort(value, false, env, report);
 }
 
 export function checkEffectHeader(node, env, report) {
   if (node.kind === "TrailedExpr" || node.kind === "RestrictedTrailedExpr") {
     checkRequest(node, env, report);
     checkApplication(node, env, report);
+  }
+  if (node.kind === "OperationRef") {
+    const { head, operation, binders } = operationPattern(node);
+    const op = checkReference(node, head, operation, env, report);
+    for (const arg of parts(head, "OperatorChain")) checkPosition(arg, node.kind, env, report);
+    if (op && binders.length && binders.length !== params(first(op, "NameBinder")).length)
+      report(operation, "E_HEADER_ARITY", "wrong number of implicit operation binders");
+    const seen = new Set();
+    for (const expr of binders) {
+      const id = ungroup(expr);
+      if (id.kind !== "ident" || seen.has(id.text))
+        report(expr, "E_EFFECT_SORT", "operation parameters must be distinct binding names");
+      seen.add(id.text);
+    }
+    return;
   }
   if (node.kind !== "ParamConstraint_membership" && node.kind !== "Atom_group") {
     for (const part of node.children ?? []) {
@@ -242,12 +329,6 @@ export function checkEffectHeader(node, env, report) {
     }
   }
   if (node.kind === "EffectRef") checkReference(node, node, undefined, env, report);
-  if (node.kind === "OperationRef") {
-    const dot = node.children.findLastIndex((p) => p.text === ".");
-    const head = { children: node.children.slice(0, dot) };
-    const operation = { ...node, children: node.children.slice(dot + 1) };
-    checkReference(node, head, operation, env, report);
-  }
   if (node.kind === "BindingTail_annotated" && !env.has("Type")) {
     const expected = ungroup(node.children[1]);
     const value = ungroup(first(node, "Initializer")?.children[1]);
@@ -271,18 +352,14 @@ function hasEffectArrow(node) {
 function asReference(expr) {
   const node = ungroup(expr);
   if (!node) return;
-  const [head, trailer, rest] = node.kind === "TrailedExpr" ? node.children : [node];
+  const [base, trailer, rest] = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind)
+    ? node.children
+    : [node];
+  const head = ungroup(base);
   if (rest || (trailer && trailer.kind !== "StructuralTrailer_generic")) return;
   if (!["ident", "NameReference"].includes(head.kind)) return;
   const path = head.kind === "ident" ? [head] : head.children;
   return { children: [...path, ...(trailer?.children ?? [])], start: node.start, end: node.end };
-}
-
-function isSet(binding) {
-  return (
-    binding?.effectSet ||
-    (name(binding?.value?.type) === "EffectSet" && !binding.scope.has("EffectSet"))
-  );
 }
 
 function checkPosition(expr, parent, env, report) {
@@ -301,21 +378,33 @@ function checkPosition(expr, parent, env, report) {
   // belongs to a function, a nominal type, an arrow or a handler pattern.
   if (["StructuralTrailer_generic", "EffectRef", "OperationRef"].includes(parent))
     return checkReference(expr, ref, undefined, env, report);
-  const binding = env.get(ref.children[0].text);
-  if (binding?.effect || isSet(binding))
+  if (isSetName(ref.children[0].text, env))
     report(expr, "E_EFFECT_SORT", "effect sets cannot be used as ordinary terms");
 }
 
 // Only ordinary type parameters can generalize a level. A set-only
 // abstraction no longer accepts an extra level at the call site.
 function checkApplication(node, env, report) {
-  const head = node.children[0];
-  if (!actuals(head).length) return;
+  const head = ungroup(node.children[0]);
   const binding = env.get(name(head));
-  if (!binding?.fn || binding.scope.has("EffectSet")) return;
+  if (!binding?.fn) return;
+  const trailer = node.children[1];
+  const values = trailer?.kind === "StructuralTrailer_generic" ? args(trailer) : [];
+  if (!values.length && !actuals(head).length) return;
   const binder = first(binding.fn, "NameBinder");
   const formals = params(binder);
-  if (!formals.some((p) => name(annotation(p)) === "EffectSet")) return;
+  let setVisible = !binding.scope.has("EffectSet");
+  let hasSet = false;
+  for (const [i, param] of formals.entries()) {
+    const type = annotation(param);
+    const set = setVisible && name(type) === "EffectSet";
+    if (type && values[i]) checkArgumentSort(values[i], set, env, report);
+    hasSet ||= set;
+    if (first(param, "ident").text === "EffectSet") setVisible = false;
+  }
+  if (!hasSet) return;
+  if (values.length > formals.length)
+    report(values[formals.length], "E_HEADER_ARITY", "too many implicit arguments");
   const count = levels(binder).length;
   const omitted = formals.filter((p) => {
     const type = ungroup(annotation(p));

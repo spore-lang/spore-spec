@@ -1,4 +1,5 @@
 import { patternBinders } from "./conditions.mjs";
+import { operationPattern } from "./source-tree.mjs";
 
 // Resolve occurrences, not spellings. Selectors, record labels and binders do
 // not read a value. In particular the second name in Mapper.op is never free.
@@ -158,8 +159,7 @@ function scopeVisitor(reference, reserved) {
     if (kind === "OperationRef") {
       // Only the first path component is a bare reference. The selector
       // names the operation, and its explicit parameters are binders.
-      const dot = children.findLastIndex((part) => part.text === ".");
-      for (const part of children.slice(0, dot))
+      for (const part of operationPattern(node).head.children)
         if (part === children[0] || part.kind === "OperatorChain") visit(part, scope, instance);
       return;
     }

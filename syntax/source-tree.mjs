@@ -93,6 +93,18 @@ export function ungroup(node) {
   return node;
 }
 
+// In an operation pattern the group before the final dot supplies
+// interface arguments. The group after the selector introduces binders.
+export function operationPattern(node) {
+  const dot = node.children.findLastIndex((p) => p.text === ".");
+  const head = { children: node.children.slice(0, dot) };
+  const operation = { ...node, children: node.children.slice(dot + 1) };
+  const binders = operation.children
+    .slice(1)
+    .filter((p) => !["token", "LevelArgs"].includes(p.kind));
+  return { head, operation, binders };
+}
+
 function byteOffsets(source) {
   const offsets = new Int32Array(source.length + 1).fill(-1);
   let index = 0;
