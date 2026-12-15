@@ -1,0 +1,5 @@
+id = "syntax-erased-field-distinct"
+left = "erased-field.sp"
+right = "ordinary-field.sp"
+same = false
+rules = ["G-scope-declarations", "G-parameter-constraints"]

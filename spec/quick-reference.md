@@ -77,6 +77,7 @@ field、property 和 method 只能直接出现在类型或分支中。初值／�
 | --- | --- |
 | `field x: T;` | 构造实例时必须满足的成员要求 |
 | `field x: T = value;` | 可覆盖的字段默认初值 |
+| `erased field h: P;` / `pub erased field h: P = e;` | 运行时擦除的实例字段，不在运行时读取或存储载荷 |
 | `field f: A -> B;` | 普通函数字段，调用不额外注入 self |
 | `property x: T = e;` | 可直接引用实例成员的固定派生值，不能作为构造实参 |
 | `property map: [B] -> (A -> B) -> Option[B] = e;` | 函数值的隐式参数写在冒号右侧 |
@@ -188,7 +189,7 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
 | `as super = raw;` | [投影](semantics.md#s-record-projection)到字段类型并允许基础模式 |
 | `from raw;` | [按期望类型构造](semantics.md#s-refinement-intro)，其余独立字段用默认值或各自的 `_` |
-| `Refined[A, P]` | 保存 `value: A` 和 `valid: P(value)`，允许任意类型族 P |
+| `Refined[A, P]` | 保存 `value: A` 和擦除字段 `erased field valid: P(value)`，允许任意类型族 P |
 
 预设前缀 `-` 的优先级为 70，`-a * b` 读作 `(-a) * b`。中缀减法的优先级为 60。两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。
 
@@ -196,6 +197,6 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与目标实际引用的记录投影所携带的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 
-`(x: Int, erased h: Int) -> Int` 要求实现[不在运行时读取 h](semantics.md#s-erased-parameter)。该承诺也适用于未知回调。未标注的参数由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数，`ignore(Ask.get())` 仍须按[原顺序](semantics.md#d-erasure)发出请求。
+`(x: Int, erased h: Int) -> Int` 与 `pub erased field valid: P(value);` 要求实现[不在运行时读取相应参数或字段](semantics.md#s-erased-parameter)，并支持在 `Empty` 上做零分支空消去 `match h {}`。该承诺也适用于未知回调与独立编译布局。未标注的参数和字段由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数或字段被擦除，`ignore(Ask.get())` 及字段初值仍须按[原顺序](semantics.md#d-erasure)发出请求。
 
 维度不是普通值。`@<u>` 指定层级，`@i` 投射维度，`X@<0>@1` 先实例化再投射；边界属于维度 binder。完整维度规则见[结构维度](dimensions.md)，剩余内核工作见[证明系统目标](proof-goals.md)。

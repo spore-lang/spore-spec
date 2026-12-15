@@ -551,7 +551,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 只有继承来的独立 field 可以特化。对每个继承要求，先实例化父类型参数，再按下列规则决定当前类型的独立组成。普通类型和分支使用同一规则。
 
-1. 省略声明时继承原 field 及其默认值。用兼容的 field 改写默认值后，它仍是独立组成，后代可以继续特化。
+1. 省略声明时继承原 field 及其默认值和擦除标记。用兼容的 field 改写默认值后，它仍是独立组成，后代可以继续特化。普通（非擦除）继承字段不能用 `erased field` 满足；继承来的 `erased field` 可以保持 `erased field`，也可以由兼容的普通 `field`、`property` 或 `method` 满足。
 2. 同名 property 给出固定值定义，同名 method 给出固定函数定义。以 [S-member-lookup](#s-member-lookup) 展开后选取的值检查原要求，不将隐式接收者计入要求的参数。签名必须兼容，不能缩小可见性、收窄函数输入或丢失依赖约束。使用 [S-variance](#s-variance) 允许的转换时也须满足路径一致性。
 3. 特化取代原默认值，移除当前类型中这一项独立构造要求。此后该成员在这条继承链上固定。不得以 field、property 或 method 重开、遮蔽或重复实现，即使再次写出相同定义也拒绝。其他子类型可以分别实现仍开放的父要求。
 4. 所有依赖该成员的字段类型、默认项和证据都要代入选定的实现并重新检查。例如将 `field Element: Type;` 特化为 `property Element: Type = Int;` 后，`field value: Element;` 需要 Int 实参。若形成字段类型必须先取得尚未形成的实例或假设待证结论，则拒绝。
@@ -761,7 +761,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-record-projection
 
-[两条记录声明](syntax.md#g-record-rules)分别控制投影和构造。只有提供记录构造形式的普通类型或叶分支可以在原始正文中各声明一次。在收集、实例化和特化后，只在当前视图的公开独立字段中选取一个不带自身层级参数的字段 f。两条并用须指向同一字段。允许选取继承字段。透明别名保留声明身份。
+[两条记录声明](syntax.md#g-record-rules)分别控制投影和构造。只有提供记录构造形式的普通类型或叶分支可以在原始正文中各声明一次。在收集、实例化和特化后，只在当前视图的公开、非擦除的独立字段中选取一个不带自身层级参数的字段 f。两条并用须指向同一字段。允许选取继承字段。透明别名保留声明身份。
 
 - `as super = f;` 登记 `R <: A` 并定义转换为 `(r: R) => r.f`。字段类型 A 必须只依赖声明参数和外部环境，不能依赖实例。可选注解须与 A 定义相等。只接受直接的字段名。此关系可满足泛型上界并参与传递和变型，不引入 A 的成员要求、默认匹配或解释。
 - `from f;` 在已经期望 R 时允许[自动构造](#s-refinement-intro)，不建立子类型关系。f 的类型可以依赖其他字段。子类型不会继承自动构造和基础模式。能投影到 A 也不保证能用 A 构造 R。
@@ -772,7 +772,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-refinement
 
-对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `value: A` 及 `valid: P(value)`。用 `.value` 显式取得基础值，用 `.valid` 直接取证据。P 可以携带任意数据，只有选择了函数族才需要调用该字段，例如 `Refined[Int, x => (() -> Int)]`。该记录显式声明 `as super = value;` 和 `from value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。选择 `r.valid` 时取得本层证据。只有后缀 `when` 的展开需要引用标准记录的身份。
+对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `pub field value: A` 及擦除字段 `pub erased field valid: P(value)`。用 `.value` 显式取得基础值；`.valid` 遵守 [S-erased-parameter](#s-erased-parameter)，只在类型、静态证明、擦除位置和空类型消去中使用，不在运行时保留载荷。P 可以是任意类型族，只有选择了函数族才需要在证明或类型中调用该字段，例如 `Refined[Int, x => (() -> Int)]`。需要保存运行时可读的依赖数据时，使用依赖元组 `(value: A, valid: P(value))` 或不带 `erased` 的普通记录。`Refined` 显式声明 `as super = value;` 和 `from value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。只有后缀 `when` 的展开需要引用标准记录的身份。
 
 前缀 `when (C1, …, Cn)` 在当前环境中形成条件成功的证据类型。按 [S-if](#s-if) 展开同一条件列表，成功叶取标准库的 `Unit`，失败叶取标准库的 `Empty`。显式模式直接匹配主语，裸条件按静态类型展开默认匹配规则。所有进入类型的计算（含主语、构造头及后续条件）须纯且可证明终止。使用处的同名绑定不会捕获展开所引用的标准定义。显式模式的 `let` 和索引精化只在该项的成功臂中可用，包括后续条件。持有整组证据不会将内部名字引入外层。
 
@@ -787,7 +787,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 当 `A : Type@<u>` 时，由 [S-universe](#s-universe) 的 `u \/ 0 = u` 得 `A when C : Type@<u>`。匹配成功时证据类型归约为 `Unit`，确定失败时归约为 `Empty`。尚不能决定的匹配保持中性。类型族直接写成 `Refined[A, P]`，`when` 不隐式调用 P。布尔同一类型 `b ~= true` 和路径类型 `b ~~ true` 均与匹配得到的证据类型有别。
 
-固定 A 和 P 时，`value` 相等不足以使不同的 `valid` 定义相等。构造记录之间的 `Id` 时须先沿基础值的 `Id` 运输，再比较两份证据。构造记录路径时，沿基础值的路径运输后再比较证据。对于 `when`，可按同一次匹配（归纳主语用归纳依赖消去，整数字面量主语用 [S-match](#s-match) 的原语字面量消去）在两个分支分别证明证据类型满足 `builtin.Subsingleton`。此性质不引入定义级证明无关性，也不单独授权擦除。擦除还须证明保留程序的可观察行为。例如 `Refined[Int, x => Int]` 的两个值即使基础整数相同，程序仍可读出不同的 `.valid`。
+固定 A 和 P 时，`value` 相等不足以使不同的 `valid` 定义相等。构造记录之间的 `Id` 时须先沿基础值的 `Id` 运输，再比较两份证据。构造记录路径时，沿基础值的路径运输后再比较证据。对于 `when`，可按同一次匹配（归纳主语用归纳依赖消去，整数字面量主语用 [S-match](#s-match) 的原语字面量消去）在两个分支分别证明证据类型满足 `builtin.Subsingleton`。此性质不引入定义级证明无关性。`Refined.valid` 的运行时擦除由其 `erased field` 声明保证；普通记录中未标 `erased` 的字段仍保留运行时可观察的值。
 
 #### S-condition-evidence
 
@@ -803,7 +803,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 目标和稳定主语确定后，按下列顺序搜索。仅为条件证据、相应反证和 `builtin.Empty` 搜索证明，透明展开后具有同一 `Unit` / `Empty` 决策树的类型适用相同规则。对未知 `P(x)` 或一般数据不进行这项搜索。内核按普通项检查每个结果。
 
-1. 目标定义归约到标准 `Unit` 时取 `()`。否则先查类型直接吻合的函数参数、局部绑定和当前分支事实。没有解时才查直接字段证据。两层分别按 [S-eq-refl](#s-eq-refl) 比较类型和主语。
+1. 目标定义归约到标准 `Unit` 时取 `()`。否则先查类型直接吻合的函数参数、局部绑定和当前分支事实。没有解时才查直接字段证据。两层分别按 [S-eq-refl](#s-eq-refl) 比较类型和主语。填充普通（非擦除）目标位置时，不得选用 `erased` 绑定或 `erased field`；填充 `erased` 参数或 `erased field` 目标位置时，普通与 `erased` 证据均可选用。
    - 只从目标判定中实际使用的项出发，含已插入的投影。展开透明定义和纯别名，消去无用绑定，保留稳定投影 `r.f` 的来源，连续投影逐层记录。不得反向搜索所有满足 `r.f ≡ x` 的记录。
    - 对 r 的静态视图实例化参数，以新鲜变量表示独立字段。其他公开独立字段 h 的证据类型须自由出现 f，再以实际投影实例化并核验 `r.h`。不求值派生成员或递归搜索候选内部。只有本次请求取得的候选可参与后续组合。例如 `p.raw` 可引出 [`p.ok`](conformance/cases/static/accept/record-proof-source.sp)，[无关参数](conformance/cases/static/reject/record-unrelated-proof.sp)不能贡献证据。
 2. 缺少直接证据时，可将独立条件的正证据按列表顺序组合，或从成功列表中取出在目标作用域内独立良构的分量。对于依赖前一模式绑定的余项，只能在该绑定可用且指向同一主语的成功路径下构造或提取。一个组的反证不能拆为各项反证。
@@ -845,15 +845,16 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### S-erased-parameter
 
-`erased` 在可调用签名中承诺一个参数的运行时数量为 0。普通参数没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[声明处的推断警告](#s-implicit-parameter)同样适用于 `erased` 参数。调用处仍须[给出](conformance/cases/static/accept/erased-not-inferable.sp)或推断出完整实参。标记可以用于函数、方法、函数类型、lambda 和作用操作的项参数。接口形成参数、独立归属判断的量词和静态作用集合参数不接受该标记。
+`erased` 在可调用签名与实例字段中承诺该参数或字段的运行时数量为 0。普通参数与普通字段没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[声明处的推断警告](#s-implicit-parameter)同样适用于 `erased` 参数。调用和构造处仍须[给出](conformance/cases/static/accept/erased-not-inferable.sp)或推断出完整实参。标记可以用于函数、方法、函数类型、lambda、作用操作的项参数以及实例 `field`（写作 `erased field` 或 `pub erased field`）。接口形成参数、独立归属判断的量词、静态作用集合参数、`property`、`method`、`fn`、`static` 与名义类型参数不接受该标记。
 
-完成[完整项检查](#s-erasure)后，按绑定身份检查每个定义、每个分支和每个处理臂，包括没有调用者的定义。检查在可达性分析、特化和自动擦除之前进行。不能证明以下限制成立时拒绝定义。
+完成[完整项检查](#s-erasure)后，按绑定身份检查每个定义、每个分支、每个记录构造与投影和每个处理臂，包括没有调用者的定义。检查在可达性分析、特化和自动擦除之前进行。不能证明以下限制成立时拒绝定义。
 
-- 可在类型、索引、定义相等和纯静态证明中引用该参数，也可以直接转发到另一个有 `erased` 承诺的位置。例如 [forward](conformance/cases/static/accept/erased-index.sp) 将索引 b 传给 payload。实参中仍要执行的计算必须独立满足这些限制。
-- 禁止返回其运行时值、用它选择分支、存入普通字段、捕获为运行时环境、作为函数调用，或传给[没有承诺的回调](conformance/cases/static/reject/erased-ordinary-callback.sp)。即使已知某个实现没有读取普通参数，也不能依赖优化结果通过检查。需要运行时输入的消去和运输同样受限。
+- 可在类型、索引、定义相等和纯静态证明中引用已擦除绑定，也可以直接转发到另一个有 `erased` 承诺的参数或 `erased field`（例如将 `erased ok: when (Int.is_nonzero(y))` 填入 `Int.NonZero` 的 `Refined.valid`）。位于显式 `erased` 实参或 `erased field` 初值位置且已证纯、全定义的计算不产生运行时求值，允许在其内部调用普通纯全函数转换擦除证据（如 `symm(c.eq)`）。带作用或可能发散的实参和字段初值须按 [D-erasure](#d-erasure) 在运行时求值，其执行过程不得读取擦除绑定。
+- 在满足 [S-safety](#s-safety) 的程序中，允许对类型为 `builtin.Empty` 的擦除绑定执行零分支空消去 `match bad {}`（包括 [S-refinement-coverage](#s-refinement-coverage) 从 `erased field` 补出的不可达臂）。
+- 投影 `r.f` 或模式绑定 `R { f: let h, ... }` 读取 `erased field` 时，所得结果和模式绑定自动继承 `erased` 约束。禁止返回擦除值的运行时结果、用它做带臂分支选择、存入普通（非擦除）字段、捕获为运行时环境、作为函数调用，或传给[没有承诺的回调](conformance/cases/static/reject/erased-ordinary-callback.sp)。即使已知某个实现没有读取普通参数或字段，也不能依赖优化结果通过检查。需要运行时输入的消去和运输同样受限。
 - 操作的承诺对每个处理器都有效。对应的操作参数模式只能忽略或绑定整个输入，绑定继承同一限制，不能[读出请求参数](conformance/cases/static/reject/erased-handler-read.sp)。原语或外部实现须满足公开的承诺。
 
-逐层比较函数类型时，每组参数的标记按位置一致，之后再检查参数和结果的变型、依赖代入与调用作用。该规则同样适用于[成员特化](conformance/cases/static/accept/erased-method.sp)、回调和逃逸闭包。按期望函数类型检查 lambda 时可继承未写出的标记，仍须检查主体。不能凭实现推断出的数量将[已有普通函数值](conformance/cases/static/reject/erased-callback-mismatch.sp)改作带承诺的回调。标记不改变逻辑实参、证明义务或定义归约。
+逐层比较函数类型时，每组参数的标记按位置一致，之后再检查参数和结果的变型、依赖代入与调用作用。该规则同样适用于[成员特化](conformance/cases/static/accept/erased-method.sp)、回调和逃逸闭包。按期望函数类型检查 lambda 时可继承未写出的标记，仍须检查主体。不能凭实现推断出的数量将[已有普通函数值](conformance/cases/static/reject/erased-callback-mismatch.sp)改作带承诺的回调。实例字段的继承与特化遵守 [S-member-specialization](#s-member-specialization)：普通父字段不得由 `erased field` 满足。标记不改变逻辑实参、字段相等或定义归约。
 
 ### S-erasure
 
@@ -882,9 +883,9 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 #### 逻辑项与接口
 
 - 自动推断出的数量附着在核心程序上，不进入源码函数类型、定义相等、子类型或隐式解释的选择。保留完整逻辑项、索引与公设依赖。相同运行时布局不推出[记录相等](conformance/cases/static/reject/erasure-logical-equality.sp)。[公设](#s-axiom)没有运行时实现。[只传到无运行时需求的位置](conformance/cases/dynamic/ok/erasure-logical-axiom.sp)时不读取其值，仍可能读取公设值时拒绝生成可执行代码。
-- `Type`、`when`、`Id`、`Path`、`Subsingleton` 或字段名本身都不授权擦除。保留 [Refined.valid 的可观察内容](conformance/cases/dynamic/ok/refinement-witness.sp)。运行时的相等消去、运输和空消去保留其所需输入，除非已有保持行为的专门计算规则。仍须核验不可能分支的排除依据。
+- `Type`、`when`、`Id`、`Path`、`Subsingleton` 或字段名本身都不授权擦除。未标 `erased` 的普通字段仍保留其[可观察内容](conformance/cases/dynamic/ok/refinement-witness.sp)；标明 `erased field` 的字段（包括 `builtin.Refined.valid`）则由声明保证运行时数量为 0。运行时的相等消去和运输保留其所需输入，除非已有保持行为的专门计算规则。零分支空消去与不可达分支的排除依据仍须满足 [S-safety](#s-safety)。
 - 已知目标可同时精简形参和调用点。相同函数类型的不同实现可以有不同的内部数量。函数值逃逸或目标未知时，统一调用约定按声明省去 `erased` 输入，保守保留其余输入。特化或适配必须维持这个公开接口。所有参数都可擦除时仍保留调用这一层。
-- 独立编译时，外部可以读取的字段、未封闭的布局和无更精确约定的导出接口按 ω 处理。只有所有构造、投影、模式、捕获、父视图和外部消费者对布局的要求都已知时，才可省去相应载荷。未知用途不能按 0 处理。
+- 独立编译时，已声明 `erased field` 的字段保证按 0 擦除；其余外部可以读取的普通字段、未封闭的布局和无更精确约定的导出接口按 ω 处理。只有所有构造、投影、模式、捕获、父视图和外部消费者对布局的要求都已知时，才可省去未标注字段的相应载荷。未知用途不能按 0 处理。
 
 ## 动态语义
 
@@ -929,7 +930,7 @@ lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-contain
 
 ### D-erasure
 
-以完整程序的严格求值为准。[显式承诺](#s-erased-parameter)和[自动擦除](#s-erasure)都只允许省去数量为 0 的值传递、存储和捕获。即使回调的形参标记为 `erased`，实参中的[请求及中止](conformance/cases/dynamic/ok/erased-callback-request.sp)仍须保留。完整项先通过 [S-safety](#s-safety)，之后只有结果无需求且已确认纯、终止的计算才可随之省略。缺少任一保证时，仍须在原控制流和处理器边界内按原顺序执行，丢弃不需要的结果。
+以完整程序的严格求值为准。[显式承诺](#s-erased-parameter)和[自动擦除](#s-erasure)都只允许省去数量为 0 的值传递、存储和捕获。即使回调的形参或记录的字段标记为 `erased`，实参和字段初值中的[请求及中止](conformance/cases/dynamic/ok/erased-callback-request.sp)仍须按原顺序保留。完整项先通过 [S-safety](#s-safety)，之后只有结果无需求且已确认纯、终止的计算才可随之省略。缺少任一保证时，仍须在原控制流和处理器边界内按原顺序执行，丢弃不需要的结果。
 
 1. 先求被调用者，再从左到右求到达的实参，最后调用。保留求值次数和共享关系。不得把请求复制到依赖它的索引、证据或多次投影处。字段初值、默认值和闭包捕获来源同样适用。
 2. 保留分支选择、短路、请求次序、应答、转发、恢复与中止，未进入的路径不执行。擦除不能把调用提前到[闭包的构造](conformance/cases/dynamic/ok/erasure-closure.sp)，也不能使发散变成成功返回。

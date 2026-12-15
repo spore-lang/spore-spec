@@ -89,19 +89,19 @@ text = "判断两个整数是否相等。"
 [[entry]]
 kind = "fn"
 name = "builtin.Int.succ_nonneg"
-based_on = "v1:sha256:de2f7b2afa31444e802ffa98315dabca7fa88e4e8f23931141263b2185223f91"
+based_on = "v1:sha256:93c5b0be92e3dcf77d28debde5fa7cbe84c6a76cb811021ad86fe8929fdc3cd6"
 text = "证明非负整数加一后仍然非负。"
 
 [[entry]]
 kind = "fn"
 name = "builtin.Int.succ_lt_succ"
-based_on = "v1:sha256:9650933e1f09b56d6540e1b4f2fb5ea8bbbfa8de160325567ba6fe979a4da298"
+based_on = "v1:sha256:94eedd71d3ffcf565e16866dc5099ec2eba95ee1ce4a218866c87d3234fc4b2e"
 text = "证明严格不等式两边同时加一仍然成立，包括跨过零的情形。"
 
 [[entry]]
 kind = "fn"
 name = "builtin.Int.add_one_le_of_lt"
-based_on = "v1:sha256:dca9c8fe031d7cfe5333f5d66e945b63dec6b6f5ed431d14b9e3472615372451"
+based_on = "v1:sha256:e3b30336df76f560fa0bada1deaa6b0918644243c8ee2d23c2198ef7a827e6d7"
 text = "把严格上界转换为后继的非严格上界。"
 
 [[entry]]
@@ -167,8 +167,8 @@ text = "从 `x: Empty` 消去到 `C(x)`，无需提供任何构造分支。"
 [[entry]]
 kind = "type"
 name = "builtin.Refined"
-based_on = "v1:sha256:3858a05a6f36fa0e3eaf6057122137f8fc7f72a74069b40ff916132015048ec1"
-text = "把基础值与该值满足类型族 `P` 的证据保存在一起。"
+based_on = "v1:sha256:f498a654630226dccc0e029aef509e918dcd6d8a706dab3a56601089b5ef8d5a"
+text = "把基础值与该值满足类型族 `P` 的擦除证据保存在一起。"
 
 [[entry]]
 kind = "field"
@@ -179,8 +179,8 @@ text = "取出精化记录的基础值，也是向基础类型投影时返回的
 [[entry]]
 kind = "field"
 name = "builtin.Refined.valid"
-based_on = "v1:sha256:8b777cf5db465955f5a51559d2dbcccd39a730c8813432131c8e477b1b8131e9"
-text = "所存基础值的证据，类型为 `P(value)`。"
+based_on = "v1:sha256:06cc72090bf5d4763e10e3d31161512f1846bb2ceaf9c9175fc376c60f2ca894"
+text = "所存基础值的擦除证据，类型为 `P(value)`。"
 
 [[entry]]
 kind = "type"
