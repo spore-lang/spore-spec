@@ -210,7 +210,7 @@ fn no_arguments() -> List[Str] { [] }
 **抽象作用穿透。** 展开调用时，同时记录作用上界和每个请求的来源。上界仍是[有限集合](#s-effects)。来源由定义处的绑定和调用处的参数对应关系确定，不参与集合相等。
 
 1. 直接请求以及按具体标签调用的计算使用当前环境。对于形如 `cb: () -[E]-> R` 的参数，通过 E 传入的请求使用调用者为这一层箭头提供的处理环境。即使 E 恰好实例化为局部处理的标签，函数体内安装的同名处理器也不能截获它。
-2. 对混合上界，先保留已知来源。首次将具体回调传给形如 `-[Ask, E]->` 的参数时，显式匹配的 Ask 走具体标签，其余由对应的集合参数传入。转交抽象回调时，代入来源随原绑定传递。仅扩大调用上界不能改变已有来源。若有多种对应且无法确定唯一来源，要求补充约束，不能按集合顺序选择。
+2. 对混合上界，先保留已知来源。首次将具体回调传给形如 `-[Ask, E]->` 的参数时，显式匹配的 Ask 走具体标签，其余由对应的集合参数传入。转交抽象回调时，代入来源随原绑定传递。仅扩大调用上界不能改变已有来源。若同一请求同时匹配多个不同的集合参数且没有已知来源，须补充约束，不能按集合顺序选择。重复列出同一参数只算一个来源。
 3. 按每次实际调用传入环境。闭包可以保存来源间的对应关系，但不能保存已退出的处理器。将回调作为数据返回、存入字段或延迟调用时，在执行相应箭头时供应其向外作用。实现可专门化、内联或擦除静态集合，必须保持这些来源及[派发结果](#d-handler)。
 
 要取得无 `Diverge` 的结果，输入计算、各臂及其相互调用必须可证良基。可用 `W` 对请求树建模，每个请求节点的直接子树由应答索引，恢复对应子树上的归纳假设。检查操作输入、应答和潜在箭头的依赖，展开别名及实例化后仍须满足严格正性。不能建立良基解释时，处理结果保留 `Diverge`。例如 [Next.get](conformance/cases/static/reject/effect-higher-order-loop.sp) 返回一个可再请求 Next 的函数，处理器反复交回同一个函数，每轮只恢复一次仍会发散。
@@ -219,10 +219,10 @@ fn no_arguments() -> List[Str] { [] }
 
 [清理语句](syntax.md#g-defer) `defer e;` 在注册点的词法环境下检查 e，要求结果为 `Unit`。e 的作用并入所在块的作用，按 [S-effects](#s-effects) 传播并参与 [unused_effect](#s-unused-effect) 判断。即使正文在注册后中止，也不能[隐去清理的作用](conformance/cases/static/reject/defer-undeclared.sp)。e 不得捕获[外围续延](conformance/cases/static/reject/defer-resumption.sp)或读取[已擦除的载荷](conformance/cases/static/reject/defer-erased.sp)。e 内部处理器自己绑定的续延仍按 [S-handler](#s-handler) 使用。
 
-**完成条件。** e 必须可证终止且能完成，不能含 [Diverge](conformance/cases/static/reject/defer-diverge.sp)。每个从 e 向外发出的请求都附有必须应答的义务。按原请求来源将义务传过调用、回调、作用代入和转发，直至对应处理器或宿主。普通调用上界仍是集合，不能据此推断清理一定完成。
+**完成条件。** e 必须可证终止且能完成，不能含 [Diverge](conformance/cases/static/reject/defer-diverge.sp)。每个从 e 向外发出的请求都附有必须应答的义务。按原请求来源将义务传过调用、回调、作用代入和转发，直至对应处理器或宿主。普通调用上界仍是集合，不能据此推断清理一定完成。须按来源分别核验，再对调用上界去重。即使同名的局部臂一定恢复，它也不能替[穿透它的清理请求](conformance/cases/static/reject/defer-cleanup-tunnel.sp)履行应答义务。
 
 - 接收清理请求的操作臂必须在每条可能路径上恰好恢复一次，恢复前的计算须可证终止并满足同样的应答条件。不能[丢弃](conformance/cases/static/reject/defer-cleanup-abort.sp)清理续延，也不能在恢复前通过[其他请求](conformance/cases/static/reject/defer-cleanup-indirect.sp)逃出。恢复交还控制权后，原计算中随后的普通请求仍可中止。
-- 若应答者本身可能位于正被丢弃的区段，须在尾位置恢复，不得依赖[已不存在的正常结果](conformance/cases/static/reject/defer-cleanup-result.sp)。仍在区段外的处理器按原结果类型继续执行。宿主必须保证按契约完成释放并应答。
+- 若应答者本身可能位于正被丢弃的区段，须在尾位置恢复，不得依赖[已不存在的正常结果](conformance/cases/static/reject/defer-cleanup-result.sp)。判定可能丢弃的区段时，也须计入穿透本处理器的请求在外层中止的路径。尾位置要求恢复后直接交还控制权，没有后续运算、结果匹配或[待执行的臂内清理](conformance/cases/static/reject/defer-cleanup-tail.sp)。仍在区段外的处理器按原结果类型继续执行。宿主必须保证按契约完成释放并应答。
 - 局部检查可保留待供给的清理义务。分离编译必须传递这些义务或保守覆盖可能的请求，不能依赖某个未公开的实现体。生成封闭入口前须核验全部义务，缺少证据时拒绝。该条件不证明用户选择了正确的释放动作，也不证明资源具有唯一所有者。
 
 #### S-unused-effect
@@ -936,7 +936,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 请求 `E.op(args)` 先从左到右对各实参求值一次，再按 [S-handler](#s-handler) 确定的来源，在对应环境中选取最近匹配的处理器。每次进入 `handle`，为正文中显式处理的接口实例建立新绑定，原有的抽象来源仍指向传入的环境。回调自身仍可为自己的具体请求安装更内层的处理器。没有匹配处理器时，沿该来源转给宿主。封闭入口必须提供所需的处理器或宿主能力。
 
-请求暂停时捕获从请求点到所选边界的全部剩余计算，包括穿过的处理器及其派发环境。穿透本身不退出这些作用域，也不执行其臂。[外层恢复](conformance/cases/dynamic/ok/effect-tunnel-abort.sp)时恢复经过的每层上下文，外层中止则丢弃整段剩余计算。见[同名回调](conformance/cases/dynamic/ok/effect-tunnel.sp)、[转交和上界扩大](conformance/cases/dynamic/ok/effect-tunnel-relay.sp)与[延迟调用](conformance/cases/dynamic/ok/effect-tunnel-return.sp)。
+请求暂停时捕获从请求点到所选边界的全部剩余计算，包括穿过的处理器及其派发环境。穿透本身不退出这些作用域，也不执行其臂。[外层恢复](conformance/cases/dynamic/ok/effect-tunnel-abort.sp)时恢复经过的每层上下文，外层中止则丢弃整段剩余计算，其中各个已退出的操作臂所持的续延同时失效。见[同名回调](conformance/cases/dynamic/ok/effect-tunnel.sp)、[转交和上界扩大](conformance/cases/dynamic/ok/effect-tunnel-relay.sp)与[延迟调用](conformance/cases/dynamic/ok/effect-tunnel-return.sp)。
 
 正文正常完成时，按源码顺序选择首个匹配的正常结果臂，在处理器外执行。没有正常结果臂就直接交回正文的值。收到请求时，按接口实例和操作选择操作臂，匹配参数并在处理器外执行臂体。调用 `k(reply)` 时在原暂停点填入应答，重新安装处理器和途经的内层上下文，完成后把处理结果交给调用 k 的位置。臂的结果直接成为本次处理的结果，不再交给同一处理器的正常结果臂。
 
@@ -948,14 +948,15 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 - **正常结束。** 先求出块的结果（语句块为 `()`），再执行清理，最后交回保存的结果。若这是处理器正文，清理先于正常结果臂。
 - **挂起与恢复。** 请求、向外转发和[穿透](conformance/cases/dynamic/ok/defer-tunnel.sp)只挂起经过的块。对应清理栈随剩余计算转移给续延。[恢复](conformance/cases/dynamic/ok/defer-resume.sp)把同一份栈移回原位置，不执行、复制或重新注册动作。
-- **丢弃。** 明写 `E.op() => _ => e` 时，在进入 e 前展开被丢弃的区段。绑定 k 后未调用它时，在臂体退出、其自身清理完成后，交回臂结果前展开。即使能提前看出 k 未用，也不能[挪动清理时机](conformance/cases/dynamic/ok/defer-abort.sp)。若臂体又被外层丢弃，依次清理臂内的块、它仍持有的续延，再继续向外展开。已恢复的续延不再属于原臂。见[深层中止](conformance/cases/dynamic/ok/defer-deep.sp)。
-- **清理期间的请求。** 保留各块注册时的处理器，直到它所服务的清理全部结束。按 [S-defer](#s-defer) 应答，在被丢弃的区段内，尾恢复只接着完成清理。越过该处理器边界时继续向外展开，不产生正文结果，不执行正常结果臂，也不继续原暂停点后的代码。见[释放操作](conformance/cases/dynamic/ok/defer-release.sp)。
+- **丢弃。** 明写 `E.op() => _ => e` 时，在进入 e 前展开被丢弃的区段。绑定 k 后未调用它时，在臂体退出、其自身清理完成后，交回臂结果前展开。即使能提前看出 k 未用，也不能[挪动清理时机](conformance/cases/dynamic/ok/defer-abort.sp)。若臂体又被外层丢弃，依次清理臂内的块、它仍持有的续延，再继续向外展开。见[深层中止](conformance/cases/dynamic/ok/defer-deep.sp)。
+- **恢复后再次中止。** 调用 k 将挂起的区段放回调用点之上。若此时有请求穿透到外层，外层丢弃时须先展开已恢复的计算，再清理仍在等待 k 返回的臂。原臂不再持有另一份续延。例如[恢复后穿透](conformance/cases/dynamic/ok/defer-tunnel-resume.sp)依次清理回调、正文和操作臂，记录 3、1、2。
+- **清理期间的请求。** 保留各块注册时的派发环境，直到它所服务的清理全部结束。即使正在展开穿过的处理器，[来自回调的抽象请求](conformance/cases/dynamic/ok/defer-tunnel-source.sp)仍穿透，来自该处理器正文的具体请求仍由它应答。按 [S-defer](#s-defer) 应答，在被丢弃的区段内，尾恢复只接着完成清理。越过该处理器边界时继续向外展开，不产生正文结果，不执行正常结果臂，也不继续原暂停点后的代码。见[释放操作](conformance/cases/dynamic/ok/defer-release.sp)。
 
 在满足完成条件的程序中，每个已退出块里实际注册的动作恰好执行一次。无限运行而从未退出的块、进程被终止或宿主违约不在此保证内。[擦除](#d-erasure)必须保持注册条件、执行次数、请求顺序和处理器身份。
 
 ### D-app
 
-lambda 求值为捕获当前环境的闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[重载调用](#s-overload)和[运算符展开](#s-operator)遵守相同顺序。声明和筛选均不求值。每次执行展开后的调用都求值一次选定的目标表达式，未选目标不求值。[带作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，`apply` 与 `++` 都依次请求 `pick`、`left`、`right`。调用 `Int.subtract(8, 3)` 得到 5，处理臂按恢复的逆序分别追加 3、2、1，结果为 5321。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归。
+lambda 捕获词法绑定和[作用来源](#s-handler)之间的对应关系。调用时由本次调用者提供向外派发的环境。即使创建时的处理器仍然活跃，返回的回调也不能沿用创建者的处理器身份。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[重载调用](#s-overload)和[运算符展开](#s-operator)遵守相同顺序。声明和筛选均不求值。每次执行展开后的调用都求值一次选定的目标表达式，未选目标不求值。[带作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，`apply` 与 `++` 都依次请求 `pick`、`left`、`right`。调用 `Int.subtract(8, 3)` 得到 5，处理臂按恢复的逆序分别追加 3、2、1，结果为 5321。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归。
 
 ### D-erasure
 

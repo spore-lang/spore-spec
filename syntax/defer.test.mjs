@@ -166,7 +166,7 @@ test("tunneling does not discharge cleanup; an outer abort unwinds through the s
   ]) {
     const answer = trace((outer) =>
       install(outer, arm, (caller) => {
-        const cb = routeCallback(
+        const [scope, cb] = routeCallback(
           (env) =>
             block(function* (defer) {
               defer(() => mark(env, 2));
@@ -175,10 +175,10 @@ test("tunneling does not discharge cleanup; an outer abort unwinds through the s
             }),
           caller,
           [E],
-          new Map([[E, [Stop]]]),
+          new Map([[E, [Stop, Trace]]]),
         );
         return install(
-          caller,
+          scope,
           () => assert.fail("intercepted"),
           (inner) =>
             block(function* (defer) {
@@ -190,6 +190,121 @@ test("tunneling does not discharge cleanup; an outer abort unwinds through the s
       }),
     );
     assert.equal(answer, expected);
+  }
+});
+
+test("a resumed body unwinds inside the resuming arm on a tunneled abort", () => {
+  const Ask = Symbol("Ask");
+  const E = Symbol("E");
+  for (const [arm, expected] of [
+    [abort, 7213],
+    [() => 7, 7213],
+    [(k) => k(), 213],
+  ]) {
+    const answer = trace((outer) =>
+      install(outer, arm, (caller) => {
+        const [scope, cb] = routeCallback(
+          (env) =>
+            block(function* (defer) {
+              defer(() => mark(env, 3));
+              yield* stop(env);
+            }),
+          caller,
+          [E],
+          new Map([[E, [Stop, Trace]]]),
+        );
+        const arms = new Map([
+          [Stop, { now: () => assert.fail("intercepted") }],
+          [
+            Ask,
+            {
+              get: (k) =>
+                block(function* (defer) {
+                  defer(() => mark(scope, 2));
+                  return yield* k(1);
+                }),
+            },
+          ],
+        ]);
+        return handle(scope, arms, (local) =>
+          block(function* (defer) {
+            defer(() => mark(local, 1));
+            yield* request(local, Ask, "get");
+            yield* cb(local);
+            return 0;
+          }),
+        );
+      }),
+    );
+    assert.equal(answer, expected);
+  }
+});
+
+test("a returned callback's cleanup tunnels to its new caller on abort", () => {
+  const E = Symbol("E");
+  const sets = new Map([[E, [Stop, Trace]]]);
+  const saved = run(
+    withTrace(
+      new Map(),
+      () => assert.fail("stale"),
+      (creator) =>
+        routeCallback(
+          (env) =>
+            block(function* (defer) {
+              defer(() => mark(env, 1));
+              yield* stop(env);
+            }),
+          creator,
+          [E],
+          sets,
+        )[1],
+    ),
+  );
+  const local = [];
+  const work = (outer) =>
+    install(outer, abort, (caller) => {
+      const [scope, cb] = routeCallback(saved, caller, [E], sets);
+      return withTrace(
+        scope,
+        (k, n) => {
+          local.push(n);
+          return k();
+        },
+        (inner) =>
+          block(function* (defer) {
+            defer(() => mark(inner, 2));
+            yield* cb(inner);
+            return 0;
+          }),
+      );
+    });
+  assert.equal(trace(work), 71);
+  assert.deepEqual(local, [2]);
+  assert.throws(() => run(withTrace(new Map(), abort, work)), /must resume/);
+});
+
+test("a discarded delimiter cannot use a normal result or issue work after resuming", () => {
+  for (const markCleanup of [
+    function* (k) {
+      return (yield* k()) + 1;
+    },
+    function* (k) {
+      const value = yield* k();
+      yield* stop(new Map());
+      return value;
+    },
+  ]) {
+    const arms = new Map([
+      [Stop, { now: abort }],
+      [Trace, { mark: markCleanup }],
+    ]);
+    const program = handle(new Map(), arms, (env) =>
+      block(function* (defer) {
+        defer(() => mark(env, 1));
+        yield* stop(env);
+      }),
+    );
+    assert.throws(() => run(program), /tail/);
   }
 });
 

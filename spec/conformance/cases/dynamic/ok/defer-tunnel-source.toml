@@ -1,0 +1,6 @@
+rules = ["S-defer", "D-defer", "S-handler", "D-handler", "D-app"]
+
+[[binding]]
+name = "answer"
+type = "Int"
+value = "71"

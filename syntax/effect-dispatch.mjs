@@ -4,17 +4,23 @@ export function* request(env, label, op, ...args) {
   return yield { target: env.get(label), label, op, args };
 }
 
-// Adapt a callback for this activation only. Use its original formal row,
-// before specialization or weakening. Existing adapters remain inside this
-// one, so forwarding a callback cannot overwrite its earlier abstract routes.
+// The callback carries its source identity. Only this activation's scope
+// holds the routes, so returning the callback cannot retain a handler.
 export function routeCallback(callback, caller, row, sets) {
-  const inherited = new Map();
-  for (const source of row) {
-    if (!sets.has(source)) continue;
-    for (const label of sets.get(source))
-      if (!row.includes(label)) inherited.set(label, caller.get(label));
+  const known = caller.get(callback);
+  const routes = new Map(known);
+  for (const source of new Set(row)) {
+    for (const label of sets.get(source) ?? []) {
+      if (known?.has(label) || row.includes(label)) continue;
+      if (routes.has(label)) throw new Error("ambiguous effect source");
+      routes.set(label, caller.get(label));
+    }
   }
-  return (local, ...args) => callback(new Map([...local, ...inherited]), ...args);
+  function routed(local, ...args) {
+    const inherited = local.get(routed);
+    return callback(inherited ? new Map([...local, ...inherited]) : local, ...args);
+  }
+  return [new Map(caller).set(routed, routes), routed];
 }
 
 // Before a cleanup provider resumes, its own outward requests also need
@@ -86,7 +92,17 @@ export function* handle(outer, arms, body, result = (value) => value) {
     while (!step.done) {
       const { target, label, op, args } = step.value;
       if (target !== frame) {
-        step = computation.next(yield step.value);
+        // The forwarded request is above any arm that resumed this body.
+        // Unwind it here, before control can leave that arm's block.
+        let answered = false;
+        let reply;
+        try {
+          reply = yield step.value;
+          answered = true;
+        } finally {
+          if (!answered) yield* discard();
+        }
+        step = computation.next(reply);
         continue;
       }
       const arm = arms.get(label)[op];
@@ -96,14 +112,32 @@ export function* handle(outer, arms, body, result = (value) => value) {
         return yield* evaluate(arm.discard(...args));
       }
       let live = true;
+      let tail;
       function* resume(reply) {
         if (!live) throw new Error("inactive resumption");
         live = false;
+        // An abandoned segment has no result. Require the provider to
+        // hand its reply straight back to the unwinder.
+        if (!pending) {
+          tail = { reply };
+          return tail;
+        }
         return yield* drive(computation.next(reply));
       }
       try {
-        const guard = step.value.cleanup ? () => live : undefined;
-        const answer = yield* evaluate(arm(resume, ...args), guard);
+        function protecting() {
+          if (tail) throw new Error("cleanup must resume in tail position");
+          return live;
+        }
+        const answer = yield* evaluate(
+          arm(resume, ...args),
+          step.value.cleanup ? protecting : undefined,
+        );
+        if (tail) {
+          if (answer !== tail) throw new Error("cleanup must resume in tail position");
+          step = computation.next(tail.reply);
+          continue;
+        }
         if (live && step.value.cleanup) throw new Error("cleanup request must resume");
         return answer;
       } finally {
@@ -119,7 +153,6 @@ export function* handle(outer, arms, body, result = (value) => value) {
   try {
     return yield* drive(computation.next());
   } finally {
-    // An outer arm can discard this handler while it forwards a request.
     yield* discard();
   }
 }
