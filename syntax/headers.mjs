@@ -372,7 +372,13 @@ function collect(root, reject) {
         // Keep B distinct from an outer declaration in Box[B]. A value
         // parameter needs elaboration before it can stand for a type.
         if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
-        else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
+        else
+          env.set(name, {
+            ...symbol(name),
+            parameter: true,
+            localParameter: true,
+            universe: annotation,
+          });
       }
       let inputs = children(child(node, "TypedParams"), "DeclaredParam");
       if (node.kind === "Lambda") {

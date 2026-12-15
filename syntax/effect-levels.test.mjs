@@ -205,6 +205,38 @@ test("only formation parameters used as payloads are constrained to level zero",
   );
 });
 
+test("formation constraints survive every enclosing static argument", () => {
+  const prefix =
+    ask +
+    "type Box[E: EffectSet] { field run: () -[E]-> Unit; } " +
+    "effect Wrap[E: EffectSet] { fn run() -> (() -[E]-> Int); } " +
+    "fn relay[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() } ";
+  for (const use of [
+    "static X = Box[Ask[Int]];",
+    "fn f() -[Wrap[Ask[Int]]]-> Unit { () }",
+    "fn f() { Wrap[Ask[Int]].run() }",
+    "fn f() { handle run() { Wrap[Ask[Int]].run() => _ => 0 } }",
+    "fn f() { relay[Ask[Int]](cb) }",
+  ]) {
+    assert.equal(check(prefix + use).status, "ok", use);
+    const invalid = use.replace("Ask[Int]", "Ask[Type@<0>]");
+    const { diagnostics } = check(prefix + invalid);
+    assert.deepEqual(
+      diagnostics.map((d) => d.code),
+      ["E_EFFECT_LEVEL"],
+      invalid,
+    );
+    const { start, end } = diagnostics[0];
+    assert.equal((prefix + invalid).slice(start, end), "Type@<0>");
+  }
+  assert.equal(check(ask + "fn read[A: Type@<0>]() -[Ask[A]]-> A { Ask[A].get() }").status, "ok");
+  assert.equal(
+    check(ask + "fn bad[A: Type@<1>]() -[Ask[A]]-> A { Ask[A].get() }").status,
+    "rejected",
+  );
+  assert.equal(check(ask + "fn f() -[Ask[External]]-> Unit { () }").status, "unknown");
+});
+
 test("a record can store a callback indexed by a set but cannot store the set", () => {
   const box = "type Box[E: EffectSet] { field run: () -[E]-> Unit; } ";
   assert.equal(check(send + box + "static X = Box[Send];").status, "ok");

@@ -55,6 +55,7 @@ function typeLevel(expr, env, small = false) {
     if (small) binding.small = true;
     return binding.size;
   }
+  if (binding?.universe) return level(actuals(ungroup(binding.universe))[0], new Map());
   if (binding?.value && isBuiltin(binding.value.type, "Type", binding.scope))
     return level(actuals(ungroup(binding.value.type))[0], new Map());
   const ref = asReference(node);
@@ -133,7 +134,10 @@ export function checkEffectDeclaration(binding, report) {
           "quantify effect sets on the interface or enclosing function",
         );
       else check(type ?? param);
-      inner.set(first(param, "ident")?.text, undefined);
+      inner.set(
+        first(param, "ident")?.text,
+        isBuiltin(type, "Type", inner) ? { universe: type } : undefined,
+      );
     }
     for (const param of params(signature)) input(param);
     for (const param of parts(first(op, "TypedParams"), "DeclaredParam")) {
@@ -168,13 +172,17 @@ function checkFormation(head, binding, env, report) {
   for (const [i, formal] of binding.formals.entries()) {
     if (!formal || !values[i]) continue;
     const actual = typeLevel(values[i], env, formal.small);
-    if (actual === undefined) continue;
     const v = formal.variable;
     const expected = formal.small
       ? 0n
       : v
         ? level(v, argsByName)
         : level(supplied[named.length + omitted.indexOf(formal)], new Map());
+    if (actual === undefined) {
+      if (expected !== undefined)
+        report(values[i], "E_HEADER_UNKNOWN", "interface argument needs universe elaboration");
+      continue;
+    }
     if (expected !== undefined && expected !== actual)
       report(values[i], "E_EFFECT_LEVEL", "type argument disagrees with the interface level");
     if (!supplied.length && v?.kind === "ident" && argsByName.has(v.text))
@@ -287,8 +295,13 @@ function checkPosition(expr, parent, env, report) {
       report(head, "E_EFFECT_LEVEL", "EffectSet takes no universe levels");
     return;
   }
-  if (["StructuralTrailer_generic", "EffectRef", "OperationRef"].includes(parent)) return;
-  const binding = env.get(asReference(head)?.children[0].text);
+  const ref = asReference(head);
+  if (!ref) return;
+  // Nested instances are expressions, whether the enclosing argument
+  // belongs to a function, a nominal type, an arrow or a handler pattern.
+  if (["StructuralTrailer_generic", "EffectRef", "OperationRef"].includes(parent))
+    return checkReference(expr, ref, undefined, env, report);
+  const binding = env.get(ref.children[0].text);
   if (binding?.effect || isSet(binding))
     report(expr, "E_EFFECT_SORT", "effect sets cannot be used as ordinary terms");
 }
@@ -296,7 +309,8 @@ function checkPosition(expr, parent, env, report) {
 // Only ordinary type parameters can generalize a level. A set-only
 // abstraction no longer accepts an extra level at the call site.
 function checkApplication(node, env, report) {
-  const [head, next] = node.children;
+  const head = node.children[0];
+  if (!actuals(head).length) return;
   const binding = env.get(name(head));
   if (!binding?.fn || binding.scope.has("EffectSet")) return;
   const binder = first(binding.fn, "NameBinder");
@@ -309,10 +323,4 @@ function checkApplication(node, env, report) {
   });
   if (actuals(head).length > count + omitted.length)
     report(head, "E_EFFECT_LEVEL", "effect set parameters do not generalize levels");
-  if (next.kind !== "StructuralTrailer_generic") return;
-  for (const [i, param] of formals.entries()) {
-    if (name(annotation(param)) !== "EffectSet") continue;
-    const ref = asReference(args(next)[i]);
-    if (ref) checkReference(ref, ref, undefined, env, report);
-  }
 }
