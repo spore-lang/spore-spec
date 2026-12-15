@@ -1,4 +1,9 @@
-rules = ["S-effects", "D-handler", "D-app"]
+rules = ["S-effects", "S-handler", "D-handler", "D-app"]
+
+[[binding]]
+name = "nested"
+type = "Int"
+value = "30"
 
 [[binding]]
 name = "first"
