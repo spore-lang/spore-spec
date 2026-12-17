@@ -35,12 +35,13 @@ Spore {
   infixKw = "infix" keywordBoundary
   infixlKw = "infixl" keywordBoundary
   infixrKw = "infixr" keywordBoundary
+  awaitKw = "await" keywordBoundary
 
   keywordBoundary = ~identPart
   keyword = typeKw | moduleKw | casesKw | caseKw | letKw | staticKw
           | fnKw | fieldKw | methodKw | axiomKw | primitiveKw | pubKw | whenKw
           | ifKw | elseKw | matchKw | importKw | propertyKw | whereKw | asKw
-          | prefixKw | infixKw | infixlKw | infixrKw
+          | prefixKw | infixKw | infixlKw | infixrKw | awaitKw
 
   identStart = letter | "_"
   identPart = alnum | "_"
@@ -338,7 +339,11 @@ Spore {
   // 15. Structural trailers, distinct from symbolic postfix operators.
   RestrictedTrailedExpr = Atom StructuralTrailer*
   TrailedExpr = PrimaryExpr (StructuralTrailer | CtorBody)*
-  PrimaryExpr = IfExpr | MatchExpr | BlockExpr | Atom
+  PrimaryExpr = IfExpr | MatchExpr | TaskExpr | AwaitExpr | BlockExpr | Atom
+  taskKw = "task" keywordBoundary
+  TaskExpr = taskKw BlockExpr
+  AwaitExpr = awaitKw TrailedExpr
+  RestrictedAwaitExpr = awaitKw (RestrictedAwaitExpr | RestrictedTrailedExpr)
   StructuralTrailer = "(" TrailingList<Expr> ")" --call
                     | "[" NonemptyTrailingList<(PurityJoinExpr | Expr)> "]" --generic
                     | DimProjection --dim
@@ -352,7 +357,7 @@ Spore {
   // Parentheses and trailer arguments re-enter full Expr.
 
   // 16. Control flow and value-producing blocks.
-  ControlExpr = OperatorChain<RestrictedTrailedExpr, infixOp>
+  ControlExpr = OperatorChain<(RestrictedAwaitExpr | RestrictedTrailedExpr), infixOp>
   // Only if starts a two-way condition. Armed match keeps its subject and
   // does not look up a default match rule, so match cannot start this form.
   IfExpr = ifKw (NamedCondition | NonemptyListOf<Condition<ControlExpr>, ",">) BlockExpr elseKw ElseBranch

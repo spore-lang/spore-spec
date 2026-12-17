@@ -1,0 +1,1 @@
+static await = 1;

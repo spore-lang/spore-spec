@@ -60,6 +60,10 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
                     or set(spec.rules) <= {"S-purity", "S-erased-parameter"}
                 )
             )
+            or (
+                "S-task" in spec.rules
+                and (spec.stop == "static/accept" or set(spec.rules) <= {"S-task"})
+            )
         )
     ]
     stdlib = stdlib_files(ROOT)

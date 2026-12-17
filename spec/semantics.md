@@ -187,6 +187,18 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 3. 自动检查不足时，`decreases m` 给出纯全度量，默认采用自然数的严格小于及元组的字典序。对每条组内调用，在该分支的上下文中证明新度量严格小于原度量。一般关系还须提供良基证据。显式度量无法验证时报错，不能用 `~>` 绕过显式 `decreases` 检验。证明搜索超时不构成证据。
 4. 未获证的递归或调用 `~>` 函数均引入 `Runtime` 纯度。组合调用纯度时不能因本地递归已通过而消去外围的 `Runtime`。在要求 `Pure` 的上下文中拒绝，允许推断时保守保留 `Runtime`。运行步数、一次实际执行结果和尾递归优化均不能改变判断。
 
+#### S-task
+
+[`task { ... }` 与 `await`](syntax.md#g-task) 是面向标准库 [`task.Task`](stdlib/task.sp) 的表层语法糖，不引入新的语言内核原语、有栈协程或续延类型。
+
+- **作用域边界。** `await` 只能直接出现在所属 `task { ... }` 块的可执行表达式中；在块外使用（见[块外 await](conformance/cases/static/reject/await-outside-task.sp)）一律静态拒绝。`await` 不得跨越[闭包 lambda](conformance/cases/static/reject/await-across-lambda.sp)、嵌套 `fn`／`method`／`static`／`type` 声明、类型注解、`when` 精化条件、具名条件 `if h: ...` 或 `decreases` 度量边界。嵌套 `task { ... }` 块内的 `await` 归属于内层块。
+- **从左到右展开。** 通过边界检查后，按同一期望协议 `(Req, Reply)` 将 `task { ... }` 内的表达式从左到右展开为普通 `task.Task.bind` 与 `task.Task.done` 调用（类似 ANF 提升）：
+  - `let x = await t; rest` 展开为 `task.Task.bind(t, x => <rest>)`；`await t; rest` 展开为 `task.Task.bind(t, _ => <rest>)`。
+  - 复合表达式中的多个 `await`（如 `await a + await b`、`f(await a, await b)`）按源码从左到右依次绑定新鲜局部变量后再求值原表达式。
+  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。
+- **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（位于 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
+- **结构化清理与并发契约。** `task.Cleanup[Req, Reply]` 与 `task.Task` 在类型层分离，仅包含 `Done` 与 `Step`，不允许并发竞争或取消。`Task.Bracket` 将原子获取请求 `acquire`、使用体 `use`、不可中断清理 `release` 与外层续接 `next` 打包为单个构造节点；`Task.bind` 只延展 `Bracket`、`Race` 与 `All` 的 `next` 字段，静态保证清理与败者取消作用域不会被后续 `bind` 延后。参见[基础任务组合](conformance/cases/static/accept/task-basic.sp)。
+
 #### S-interpretation
 
 语言只为指定位置补全操作。类型位置需要类型，直接调用位置需要函数，[裸条件](#s-default-match)需要模式。主语的静态视图和位置共同确定至多一条规则。每处省略单独展开一次，不能为同一处省略继续查询其他解释。规则不接受外部登记、局部替换或由期望结果选择的候选。例如 `policy` 的类型声明了 `as fn = apply;`，且调用结果为 `Bool`，那么 `if policy(s) { a } else { b }` 有两处省略。调用展开为 `policy.apply(s)`，条件补上 `Bool.True {}` 模式。
@@ -893,6 +905,25 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 `Ref.new(initial)` 先求值 `initial` 一次，在运行时存储中分配一个独立的可变单元，写入该值并返回指向该单元的句柄。不同次 `Ref.new` 分配的单元彼此独立，修改其中一个不影响另一个。
 
 `Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
+
+### D-task
+
+纯任务构造与组合子（`Task.done`、`Task.request`、`Task.bind`、`Task.map`、`Task.with_resource`、`Task.race`、`Task.all`、`Task.sequence`、`Cleanup.then`）均按普通纯函数求值，不触发任何宿主操作。见[纯组合子案例](conformance/cases/dynamic/ok/task-pure-combinators.sp)。
+
+`task.run(driver, entry)` 在 `~>` 运行时边界按以下契约驱动一棵良基 `Task` 树：
+
+1. **`Done { value }`** 直接向当前外层作用域交付 `value`。
+2. **`Suspend { request, next }`** 通过 `driver.submit(request)` 非阻塞提交请求；取得匹配凭证的应答后调用 `next(reply)` 继续推进。若外层取消该分支，调用 `driver.cancel(ticket)` 并按逆序展开已登记的清理栈。
+3. **`Bracket { acquire, use, release, next }`** 通过 `driver.submit(acquire)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`；随后运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
+4. **`Race { left, right, next }`** 并发启动两路分支并各自提交待决请求；任一路率先完成时，立即取消败者分支，等待败者全部活跃凭证取消及其 `Cleanup` 栈完整执行完毕后，再以胜出结果调用 `next(winner)`。
+5. **`All { items, next }`** 并发提交列表中全部子任务，通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
+6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup` 提交，平台宿主不得取消清理请求且必须给出应答。可执行参考调度与取消竞争轨迹见[任务参考模型](../syntax/task.mjs)。
+
+### D-machine
+
+`task.Machine.step(machine, state, event)` 按普通纯函数调用 `machine.update(state, event)` 返回下一状态与命令列表。`task.Machine.simulate(machine, events)` 按输入列表从左到右在纯 `->` 世界里折叠状态转移并返回最终状态，不触发宿主操作。
+
+`task.run_machine(driver, next_event, machine)` 在 `~>` 边界以 `machine.initial` 启动循环：每轮调用 `next_event()` 取得一个外部事件，以纯函数 `machine.update(state, event)` 计算 `(next_state, commands)`，调用 `task.run(driver, task.Task.all(commands))` 并发执行本轮命令并等待其清理与完成后，以 `next_state` 进入下一轮。
 
 ### D-app
 

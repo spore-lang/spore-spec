@@ -1,0 +1,41 @@
+rules = ["S-task", "D-task", "D-machine", "D-app"]
+
+[[binding]]
+name = "mapped"
+type = "Int"
+value = "21"
+
+[[binding]]
+name = "chained"
+type = "Int"
+value = "2"
+
+[[binding]]
+name = "scoped"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "raced"
+type = "Int"
+value = "4"
+
+[[binding]]
+name = "all_items"
+type = "Int"
+value = "5"
+
+[[binding]]
+name = "sequenced"
+type = "Int"
+value = "30"
+
+[[binding]]
+name = "cleanup_seq"
+type = "Int"
+value = "2"
+
+[[binding]]
+name = "machine_state"
+type = "Int"
+value = "16"

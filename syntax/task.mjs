@@ -1,0 +1,597 @@
+// Static syntax-boundary checks for `task { ... }` / `await`, plus an executable
+// reference model for structured `Task`, uninterruptible `Cleanup`, `Machine`,
+// and platform `Driver` execution (`submit` / `poll` / `wait_any` / `cancel`).
+
+const RESET_BOUNDARIES = new Set([
+  "Lambda",
+  "FnDecl",
+  "MethodDecl",
+  "StaticDecl",
+  "TypeDecl",
+  "CaseDecl",
+  "ModuleDecl",
+  "PropertyDecl",
+  "AsDecl",
+  "DefaultMatchDecl",
+  "OverloadDecl",
+  "OperatorDecl",
+  "AxiomDecl",
+  "PrimitiveDecl",
+  "MembershipDecl",
+  "ParamConstraint_membership",
+  "ParamConstraint_upperBound",
+  "ResultAnnotation",
+  "ValueSignature",
+  "ConditionType",
+  "Refinement",
+  "Decreases",
+  "WhereClause",
+  "FunctionType",
+  "TupleType",
+  "NamedCondition",
+]);
+
+export function checkTaskSyntax(root, report) {
+  function visit(node, inTask) {
+    if (!node || typeof node !== "object") return;
+    if (node.kind === "TaskExpr") {
+      for (const part of node.children ?? []) visit(part, true);
+      return;
+    }
+    if (node.kind === "AwaitExpr" || node.kind === "RestrictedAwaitExpr") {
+      if (!inTask) {
+        report(
+          node,
+          "E_AWAIT_SCOPE",
+          "await is only allowed directly inside a task block, never across closures, declarations, or types",
+        );
+      }
+      for (const part of node.children ?? []) visit(part, inTask);
+      return;
+    }
+    if (node.kind === "BindingTail_annotated" || node.kind === "PatternBinding") {
+      for (const part of node.children ?? []) {
+        visit(part, part.kind === "Initializer" ? inTask : false);
+      }
+      return;
+    }
+    const nextInTask = RESET_BOUNDARIES.has(node.kind) ? false : inTask;
+    for (const part of node.children ?? []) visit(part, nextInTask);
+  }
+  visit(root, false);
+}
+
+function renderText(node) {
+  if (!node) return "";
+  if (node.text !== undefined) return node.text;
+  return (node.children ?? []).map(renderText).join(" ").replace(/\s+/gu, " ").trim();
+}
+
+function containsAwait(node) {
+  if (!node || typeof node !== "object") return false;
+  if (node.kind === "TaskExpr" || RESET_BOUNDARIES.has(node.kind)) return false;
+  if (node.kind === "AwaitExpr" || node.kind === "RestrictedAwaitExpr") return true;
+  return (node.children ?? []).some(containsAwait);
+}
+
+function wrapBinds(binds, body) {
+  let acc = body;
+  for (let i = binds.length - 1; i >= 0; i--) {
+    acc = { op: "bind", name: binds[i].name, task: binds[i].task, next: acc };
+  }
+  return acc;
+}
+
+function unwrapSingle(node) {
+  while (
+    node &&
+    ["OperatorChain", "PrefixOperand", "TrailedExpr", "RestrictedTrailedExpr"].includes(
+      node.kind,
+    ) &&
+    node.children?.length === 1
+  ) {
+    node = node.children[0];
+  }
+  return node;
+}
+
+// Left-to-right ANF desugaring of a parsed `TaskExpr` source tree into `bind` / `done` steps.
+export function desugarTaskBlock(taskExpr) {
+  if (taskExpr?.kind !== "TaskExpr") throw new Error("expected TaskExpr");
+  const block = taskExpr.children.find((part) => part.kind === "BlockExpr");
+  let tempId = 0;
+  const fresh = () => `$t${++tempId}`;
+
+  function liftExpr(node, binds) {
+    if (!node || typeof node !== "object") return { op: "raw", text: "" };
+    if (node.kind === "AwaitExpr" || node.kind === "RestrictedAwaitExpr") {
+      const operand = node.children.find(
+        (part) => part.kind !== "awaitKw" && part.kind !== "token",
+      );
+      const lowered = liftExpr(operand, binds);
+      const name = fresh();
+      binds.push({ name, task: lowered });
+      return { op: "var", name };
+    }
+    if (node.kind === "TaskExpr") {
+      return { op: "task", body: desugarTaskBlock(node) };
+    }
+    if (node.kind === "IfExpr") {
+      const [ifTok, cond, thenBlock, , elseBranch] = node.children;
+      void ifTok;
+      const loweredCond = liftExpr(cond, binds);
+      const name = fresh();
+      binds.push({
+        name,
+        task: {
+          op: "if",
+          cond: loweredCond,
+          whenTrue: lowerBlock(thenBlock),
+          whenFalse:
+            elseBranch.kind === "BlockExpr" ? lowerBlock(elseBranch) : lowerTailExpr(elseBranch),
+        },
+      });
+      return { op: "var", name };
+    }
+    if (node.kind === "BlockExpr") {
+      const name = fresh();
+      binds.push({ name, task: lowerBlock(node) });
+      return { op: "var", name };
+    }
+    if (RESET_BOUNDARIES.has(node.kind) || !node.children) {
+      return { op: "raw", text: renderText(node) };
+    }
+    if (!containsAwait(node)) return { op: "raw", text: renderText(node) };
+    const parts = [];
+    for (const part of node.children) {
+      if (part.kind === "token") parts.push({ op: "token", text: part.text });
+      else parts.push(liftExpr(part, binds));
+    }
+    return { op: "compound", kind: node.kind, parts };
+  }
+
+  function lowerTailExpr(expr) {
+    const core = unwrapSingle(expr);
+    if (core.kind === "AwaitExpr" || core.kind === "RestrictedAwaitExpr") {
+      const operand = core.children.find(
+        (part) => part.kind !== "awaitKw" && part.kind !== "token",
+      );
+      const binds = [];
+      const lowered = liftExpr(operand, binds);
+      return wrapBinds(binds, lowered);
+    }
+    if (core.kind === "IfExpr") {
+      const [, cond, thenBlock, , elseBranch] = core.children;
+      const binds = [];
+      const loweredCond = liftExpr(cond, binds);
+      return wrapBinds(binds, {
+        op: "if",
+        cond: loweredCond,
+        whenTrue: lowerBlock(thenBlock),
+        whenFalse:
+          elseBranch.kind === "BlockExpr" ? lowerBlock(elseBranch) : lowerTailExpr(elseBranch),
+      });
+    }
+    if (core.kind === "BlockExpr") return lowerBlock(core);
+    const binds = [];
+    const value = liftExpr(expr, binds);
+    return wrapBinds(binds, { op: "done", value });
+  }
+
+  function lowerItems(items, index, tail) {
+    if (index >= items.length) {
+      return tail ? lowerTailExpr(tail) : { op: "done", value: { op: "raw", text: "()" } };
+    }
+    const item = items[index];
+    const rest = lowerItems(items, index + 1, tail);
+    if (item.kind === "LetDecl") {
+      const binding = item.children[1];
+      const nameNode = binding.children[0];
+      const init =
+        binding.kind === "NamedBinding"
+          ? binding.children[1].children.find((p) => p.kind === "Initializer")
+          : binding.children.find((p) => p.kind === "Initializer");
+      const initExpr = init.children[1];
+      const core = unwrapSingle(initExpr);
+      if (core.kind === "AwaitExpr" || core.kind === "RestrictedAwaitExpr") {
+        const operand = core.children.find((p) => p.kind !== "awaitKw" && p.kind !== "token");
+        const binds = [];
+        const lowered = liftExpr(operand, binds);
+        return wrapBinds(binds, {
+          op: "bind",
+          name: renderText(nameNode),
+          task: lowered,
+          next: rest,
+        });
+      }
+      const binds = [];
+      const value = liftExpr(initExpr, binds);
+      return wrapBinds(binds, { op: "let", name: renderText(nameNode), value, next: rest });
+    }
+    if (item.kind === "ExprStmt") {
+      const expr = item.children[0];
+      const core = unwrapSingle(expr);
+      if (core.kind === "AwaitExpr" || core.kind === "RestrictedAwaitExpr") {
+        const operand = core.children.find((p) => p.kind !== "awaitKw" && p.kind !== "token");
+        const binds = [];
+        const lowered = liftExpr(operand, binds);
+        return wrapBinds(binds, { op: "bind", name: "_", task: lowered, next: rest });
+      }
+      const binds = [];
+      const value = liftExpr(expr, binds);
+      return wrapBinds(binds, { op: "seq", expr: value, next: rest });
+    }
+    return { op: "decl", text: renderText(item), next: rest };
+  }
+
+  function lowerBlock(blockNode) {
+    const body = blockNode.children[1];
+    if (body.kind === "BlockBody_result") {
+      const items = body.children.slice(0, -1);
+      const tail = body.children.at(-1);
+      return lowerItems(items, 0, tail);
+    }
+    if (body.kind === "BlockBody_statements") {
+      return lowerItems(body.children, 0, null);
+    }
+    if (body.kind === "LetDecl" || body.kind === "ExprStmt") {
+      return lowerItems([body], 0, null);
+    }
+    return lowerTailExpr(body);
+  }
+
+  return lowerBlock(block);
+}
+
+// --- Pure `Cleanup` and `Task` data constructors (matching `spec/stdlib/task.sp`) ---
+
+export const cleanupDone = () => ({ tag: "CleanupDone" });
+const cleanupStep = (request, next) => ({ tag: "CleanupStep", request, next });
+export const cleanupRequest = (request) => cleanupStep(request, () => cleanupDone());
+
+export function cleanupThen(first, second) {
+  if (first.tag === "CleanupDone") return second;
+  return cleanupStep(first.request, (reply) => cleanupThen(first.next(reply), second));
+}
+
+export const done = (value) => ({ tag: "Done", value });
+const suspend = (request, next) => ({ tag: "Suspend", request, next });
+export const requestTask = (request) => suspend(request, (reply) => done(reply));
+
+const bracket = (acquire, use, release, next) => ({
+  tag: "Bracket",
+  acquire,
+  use,
+  release,
+  next,
+});
+
+const raceNode = (left, right, next) => ({ tag: "Race", left, right, next });
+const allNode = (items, next) => ({ tag: "All", items, next });
+
+export function bind(first, next) {
+  switch (first.tag) {
+    case "Done":
+      return next(first.value);
+    case "Suspend":
+      return suspend(first.request, (reply) => bind(first.next(reply), next));
+    case "Bracket":
+      return bracket(first.acquire, first.use, first.release, (x) => bind(first.next(x), next));
+    case "Race":
+      return raceNode(first.left, first.right, (x) => bind(first.next(x), next));
+    case "All":
+      return allNode(first.items, (xs) => bind(first.next(xs), next));
+    default:
+      throw new Error(`unknown task node: ${first.tag}`);
+  }
+}
+
+export const mapTask = (source, transform) => bind(source, (value) => done(transform(value)));
+
+export const withResource = (acquire, use, release) =>
+  bracket(acquire, use, release, (value) => done(value));
+
+export const race = (left, right) =>
+  raceNode(
+    mapTask(left, (value) => ({ tag: "Left", value })),
+    mapTask(right, (value) => ({ tag: "Right", value })),
+    (winner) => done(winner),
+  );
+
+export const all = (items) => allNode(items, (results) => done(results));
+
+export function sequence(items) {
+  return items.reduceRight(
+    (rest, item) => bind(item, (x) => bind(rest, (xs) => done([x, ...xs]))),
+    done([]),
+  );
+}
+
+// --- Executable structured-concurrency scheduler over a Platform `Driver` ---
+//
+// `driver` supplies:
+// - `submit(request, { cleanup }) -> ticket`
+// - `poll() -> { ready: true, ticket, reply } | { ready: false }`
+// - `waitAny() -> { ticket, reply }`
+// - `cancel(ticket) -> { cancelled: true } | { cancelled: false, reply }`
+//
+// Note the atomic `cancel` contract: if a submitted request already completed in
+// the host before cancellation took effect, `cancel(ticket)` returns
+// `{ cancelled: false, reply }` so `Bracket` can still run `release(reply)`.
+
+class CancelSignal {
+  constructor(parent = null) {
+    this.cancelled = parent ? parent.cancelled : false;
+    this.children = new Set();
+    this.onCancel = new Set();
+    if (parent) parent.children.add(this);
+  }
+
+  trigger() {
+    if (this.cancelled) return;
+    this.cancelled = true;
+    for (const child of this.children) child.trigger();
+    for (const fn of this.onCancel) fn();
+    this.onCancel.clear();
+  }
+}
+
+function collectWaiters(fiber, map) {
+  if (fiber.state !== "waiting") return;
+  if (fiber.ticket) {
+    map.set(fiber.ticket.id, { kind: "suspend", fiber });
+  } else if (fiber.acquireWait) {
+    map.set(fiber.acquireWait.ticket.id, { kind: "acquire", fiber });
+  } else if (fiber.group) {
+    for (const branch of fiber.group.branches) collectWaiters(branch, map);
+  }
+}
+
+function runCleanupSync(driver, cleanup, pending) {
+  let current = cleanup;
+  while (current.tag !== "CleanupDone") {
+    const ticket = driver.submit(current.request, { cleanup: true });
+    let reply;
+    let answered = false;
+    while (!answered) {
+      const doneItem = driver.waitAny();
+      if (doneItem.ticket.id === ticket.id) {
+        reply = doneItem.reply;
+        answered = true;
+      } else {
+        pending.set(doneItem.ticket.id, doneItem.reply);
+      }
+    }
+    current = current.next(reply);
+  }
+}
+
+export function runTask(driver, rootTask) {
+  const pending = new Map();
+
+  function waitFor(waiters) {
+    for (const [id, waiter] of waiters) {
+      if (pending.has(id)) {
+        const reply = pending.get(id);
+        pending.delete(id);
+        return { waiter, reply };
+      }
+    }
+    while (true) {
+      const polled = driver.poll();
+      const item = polled.ready ? polled : driver.waitAny();
+      if (waiters.has(item.ticket.id)) {
+        return { waiter: waiters.get(item.ticket.id), reply: item.reply };
+      }
+      pending.set(item.ticket.id, item.reply);
+    }
+  }
+
+  // Build an incremental stepper machine for one task fiber with its own LIFO cleanup stack.
+  function startFiber(task, signal) {
+    const fiber = {
+      state: "running",
+      current: task,
+      signal,
+      value: undefined,
+      // Stack of scopes: either { kind: "bracket", release, next, active } or { kind: "race", ... }
+      frames: [],
+      ticket: null,
+      acquireWait: null, // { ticket, release, use, next }
+      group: null, // { kind: "race"|"all", branches, results, next }
+    };
+    advance(fiber);
+    return fiber;
+  }
+
+  function unwindFiber(fiber) {
+    if (fiber.state === "cancelled" || fiber.state === "done") return;
+    // Cancel active suspend ticket.
+    if (fiber.ticket) {
+      driver.cancel(fiber.ticket);
+      fiber.ticket = null;
+    }
+    // Atomic Bracket acquisition: if OS already completed acquire before cancel took effect,
+    // we MUST still run release(reply)!
+    if (fiber.acquireWait) {
+      const { ticket, release } = fiber.acquireWait;
+      fiber.acquireWait = null;
+      if (pending.has(ticket.id)) {
+        const reply = pending.get(ticket.id);
+        pending.delete(ticket.id);
+        runCleanupSync(driver, release(reply), pending);
+      } else {
+        const outcome = driver.cancel(ticket);
+        if (!outcome.cancelled) {
+          runCleanupSync(driver, release(outcome.reply), pending);
+        }
+      }
+    }
+    // Unwind any active concurrent child group (LIFO / all branches).
+    if (fiber.group) {
+      for (const branch of fiber.group.branches) {
+        branch.signal.trigger();
+        unwindFiber(branch);
+      }
+      fiber.group = null;
+    }
+    // Unwind acquired Bracket scopes in strict LIFO order (uninterruptible).
+    while (fiber.frames.length > 0) {
+      const frame = fiber.frames.pop();
+      runCleanupSync(driver, frame.cleanup, pending);
+    }
+    fiber.state = "cancelled";
+  }
+
+  function advance(fiber) {
+    while (true) {
+      if (fiber.signal.cancelled) {
+        unwindFiber(fiber);
+        return;
+      }
+      const node = fiber.current;
+      if (node.tag === "Done") {
+        if (fiber.frames.length === 0) {
+          fiber.state = "done";
+          fiber.value = node.value;
+          return;
+        }
+        const frame = fiber.frames.pop();
+        runCleanupSync(driver, frame.cleanup, pending);
+        if (fiber.signal.cancelled) {
+          unwindFiber(fiber);
+          return;
+        }
+        fiber.current = frame.next(node.value);
+        continue;
+      }
+      if (node.tag === "Suspend") {
+        fiber.ticket = driver.submit(node.request, { cleanup: false });
+        fiber.state = "waiting";
+        return;
+      }
+      if (node.tag === "Bracket") {
+        const ticket = driver.submit(node.acquire, { cleanup: false });
+        fiber.acquireWait = {
+          ticket,
+          release: node.release,
+          use: node.use,
+          next: node.next,
+        };
+        fiber.state = "waiting";
+        return;
+      }
+      if (node.tag === "Race") {
+        const leftSig = new CancelSignal(fiber.signal);
+        const rightSig = new CancelSignal(fiber.signal);
+        const left = startFiber(node.left, leftSig);
+        if (left.state === "done") {
+          rightSig.trigger();
+          fiber.current = node.next(left.value);
+          continue;
+        }
+        const right = startFiber(node.right, rightSig);
+        if (right.state === "done") {
+          leftSig.trigger();
+          unwindFiber(left);
+          fiber.current = node.next(right.value);
+          continue;
+        }
+        fiber.group = { kind: "race", branches: [left, right], next: node.next };
+        fiber.state = "waiting";
+        return;
+      }
+      if (node.tag === "All") {
+        if (node.items.length === 0) {
+          fiber.current = node.next([]);
+          continue;
+        }
+        const branches = node.items.map((item) => startFiber(item, new CancelSignal(fiber.signal)));
+        if (branches.every((b) => b.state === "done")) {
+          fiber.current = node.next(branches.map((b) => b.value));
+          continue;
+        }
+        fiber.group = { kind: "all", branches, next: node.next };
+        fiber.state = "waiting";
+        return;
+      }
+      throw new Error(`unexpected task tag: ${node.tag}`);
+    }
+  }
+
+  function settleGroups(fiber) {
+    if (!fiber.group) return;
+    for (const branch of fiber.group.branches) settleGroups(branch);
+    if (fiber.group.kind === "race") {
+      const winnerIndex = fiber.group.branches.findIndex((b) => b.state === "done");
+      if (winnerIndex >= 0) {
+        const winner = fiber.group.branches[winnerIndex];
+        const loser = fiber.group.branches[1 - winnerIndex];
+        loser.signal.trigger();
+        unwindFiber(loser);
+        const next = fiber.group.next;
+        fiber.group = null;
+        fiber.current = next(winner.value);
+        fiber.state = "running";
+        advance(fiber);
+      }
+    } else if (fiber.group.kind === "all") {
+      if (fiber.group.branches.every((b) => b.state === "done")) {
+        const values = fiber.group.branches.map((b) => b.value);
+        const next = fiber.group.next;
+        fiber.group = null;
+        fiber.current = next(values);
+        fiber.state = "running";
+        advance(fiber);
+      }
+    }
+  }
+
+  const root = startFiber(rootTask, new CancelSignal());
+  while (root.state === "waiting") {
+    const waiters = new Map();
+    collectWaiters(root, waiters);
+    if (waiters.size === 0) throw new Error("deadlocked task with no active driver tickets");
+    const { waiter, reply } = waitFor(waiters);
+    if (waiter.kind === "suspend") {
+      const { fiber } = waiter;
+      const next = fiber.current.next;
+      fiber.ticket = null;
+      fiber.current = next(reply);
+      fiber.state = "running";
+      advance(fiber);
+    } else if (waiter.kind === "acquire") {
+      const { fiber } = waiter;
+      const { release, use, next } = fiber.acquireWait;
+      fiber.acquireWait = null;
+      fiber.frames.push({ cleanup: release(reply), next });
+      fiber.current = use(reply);
+      fiber.state = "running";
+      advance(fiber);
+    }
+    settleGroups(root);
+  }
+  return root.value;
+}
+
+// --- Pure `Machine` simulation & unbounded runtime driver ---
+
+export function simulateMachine(machine, events) {
+  let state = machine.initial;
+  for (const event of events) {
+    state = machine.update(state, event)[0];
+  }
+  return state;
+}
+
+export function runMachine(driver, nextEvent, machine, maxSteps = Infinity) {
+  let state = machine.initial;
+  for (let i = 0; i < maxSteps; i++) {
+    const event = nextEvent();
+    if (event === undefined) break;
+    const [nextState, commands] = machine.update(state, event);
+    runTask(driver, all(commands));
+    state = nextState;
+  }
+  return state;
+}

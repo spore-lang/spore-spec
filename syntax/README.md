@@ -30,6 +30,8 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 [纯度类别检查](purity.mjs)核对 `Purity` 静态类别位置、`Pure`／`Runtime` 原子及 `-[...]->` 中的合法纯度表达式，拒绝将纯度记号用作普通项或传入类型参数。运行 `node --test syntax/purity.test.mjs` 可核对示例。
 
+[任务语法与调度参考模型](task.mjs)核对 `task { ... }` 与前缀 `await` 的词法及作用域边界，并给出 ANF 左到右展开与 `Bracket`／`Race`／`All`／`Cleanup`／`Machine` 在平台 `Driver` 下的可执行参考模型。运行 `node --test syntax/task.test.mjs` 可核对资源释放、取消竞争与状态机仿真轨迹。
+
 ## 条件与精化展开
 
 [条件展开](conditions.mjs)给出 [S-if](../spec/semantics.md#s-if) 的可执行示例。`lowerConditional(node, facts)` 接受同一次 `sourceTree()` 投影中的 `if` 节点和以源码节点为键的 Map。裸主语须给出已展开别名、实例化后的静态类型 `type`。类型实例用 `declaration` 指向源码声明。普通类型只取自身的模式。精化、记录投影与一般子类型关系不传播模式。显式条件保留原主语和模式。

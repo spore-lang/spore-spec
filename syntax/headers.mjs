@@ -1,4 +1,5 @@
 import { checkPurityHeader, isValidPurityArg } from "./purity.mjs";
+import { checkTaskSyntax } from "./task.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
 import { conditionsOf, indexDefaultMatches, patternBinders, patternHeads } from "./conditions.mjs";
@@ -1077,6 +1078,7 @@ export function checkHeaders(root) {
   for (const obligation of obligations) checkRelation(obligation, report);
   for (const assertion of assertions) checkAssertion(assertion, report);
   for (const { node, env } of uses) resolve(node, env, (use) => checkUse(use, report));
+  checkTaskSyntax(root, report);
   const failed = diagnostics.some((issue) => issue.code !== "E_HEADER_UNKNOWN");
   const status = failed ? "rejected" : diagnostics.length ? "unknown" : "ok";
   function warn({ start, end }, code, message) {

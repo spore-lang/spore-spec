@@ -559,6 +559,26 @@ layer = "dynamic"
 status = "documented"
 
 [[rule]]
+id = "G-task"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-task"
+layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-task"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "D-machine"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
 id = "S-erased-parameter"
 layer = "static"
 status = "documented"
