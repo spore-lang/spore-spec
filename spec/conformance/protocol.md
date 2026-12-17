@@ -92,7 +92,7 @@ checker.revision          产生观察的实现版本
 
 原语归属案例由实现装配包和模块上下文。`primitive-outside-builtin` 作为标准库的 `os.sp`，验证模块归属错误时必须拒绝声明。`primitive-user-builtin` 和 `primitive-user-builtin-path` 分别作为用户包的 `builtin.sp`，验证同名模块不能声明 `Id` 或 `Path` 原语。`primitive-annotation-must-be-type` 和 `primitive-static-id` 替换标准库的 `builtin.sp`，分别检查成员的结果注解和原语声明种类。实现尚不能供应所需上下文时报告 `unknown`。[S-primitive](../semantics.md#s-primitive)
 
-`builtin-preloaded-names` 和 `path-isset` 直接使用[预加载的声明](../stdlib/builtin.sp)。`builtin-reexports` 验证按需导入与再导出保留类型族、原语及普通函数的原始身份。`builtin-shadowing-and-import` 和 `imported-path-shadowing` 验证本地绑定与显式导入可遮蔽裸名，`~=` 和 `~~` 的展开目标保持不变。`builtin-module-not-in-scope` 要求拒绝未导入模块就使用 `builtin.*`。`removed-cubical-module` 仅供应标准库，要求拒绝对已移除模块的导入。
+`builtin-preloaded-names` 和 `path-isset` 直接使用[预加载的声明](../stdlib/builtin.sp)。`builtin-qualified-names` 验证限定访问和透明别名保留原声明身份。`builtin-shadowing-and-import` 验证本地绑定可以遮蔽裸名，`~=` 和 `~~` 的展开目标保持不变。`qualified-paths` 验证 `os.Path` 与预加载的 `Path` 可以同时使用。`module-imports` 识别单个模块名，`import-member` 在语法阶段拒绝成员导入，`import-unqualified-task` 与 `private-module-import` 在静态阶段分别检查裸名和导入项的可见性。`builtin-module-not-in-scope` 要求拒绝未导入模块就使用 `builtin.*`。`removed-cubical-module` 仅供应标准库，要求拒绝对已移除模块的导入。
 
 动态观察只接受 `ok` 与规定的值。报告运行时失败的观察不能通过，即使同时包含期望值也一样。`unknown` 表示未覆盖，`crashed` 表示实现失败。源码或文法哈希过期时，该记录记为 `stale` 并报告为未覆盖，不阻断。
 

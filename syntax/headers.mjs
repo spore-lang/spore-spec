@@ -217,11 +217,8 @@ function collect(root, reject) {
         const binding = child(item, "NamedBinding");
         const binder =
           child(binding, "ValueBinder") ?? child(item, "NameBinder") ?? child(item, "ValueBinder");
-        const pathEnd = child(item, "ScopePath")?.children.at(-1);
         const name =
           child(binder, "ident")?.text ??
-          pathEnd?.text ??
-          child(pathEnd, "ident")?.text ??
           (["OverloadDecl", "ModuleDecl", "ImportDecl"].includes(item.kind)
             ? child(item, "ident")?.text
             : undefined);
@@ -397,7 +394,6 @@ function collect(root, reject) {
       child(child(item, "NamedBinding"), "ValueBinder") ??
       child(item, "NameBinder") ??
       child(item, "ValueBinder") ??
-      child(item, "ScopePath")?.children.at(-1) ??
       item;
     builtins.delete(child(binder, "ident")?.text);
   }

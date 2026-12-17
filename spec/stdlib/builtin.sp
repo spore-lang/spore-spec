@@ -542,10 +542,10 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
 
 @doc("""
 Constructs an identity proof using the module shorthand.
-It refers to the same declaration as `Id.refl(a)`.
+This transparent alias unfolds to `Id.refl` at the selected universe level.
 """)
 @doc.example("builtin-preloaded-names")
-pub import builtin.Id.refl;
+pub static@<u> refl = Id.refl@<u>;
 
 @doc("""
 Transports a value of `F(a)` to `F(b)` along an identity proof.

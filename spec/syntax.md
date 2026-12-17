@@ -36,7 +36,7 @@ pub type Distance {
 
 ### 声明属性
 
-[可见性声明](#g-scope-declarations)和导入可以带文档属性。把 `##` 正文写在第一条属性上方，所有属性放在 `pub` 和来源修饰符之前。调用必须有圆括号，参数为一个静态文本字面量。`@doc` 和 `@doc.module` 可用[块字符串](#块字符串)。单行形式使用 `\"` 和 `\\` 表示引号和反斜线。属性名与 `@` 紧连。表达式、带前缀的字符串和其他属性名不符合文法。表达式里的维度、层级和洞仍按原来的规则解析。
+[可见性声明](#g-scope-declarations)可以带文档属性。导入只写模块名，不接受属性。把 `##` 正文写在第一条属性上方，所有属性放在 `pub` 和来源修饰符之前。调用必须有圆括号，参数为一个静态文本字面量。`@doc` 和 `@doc.module` 可用[块字符串](#块字符串)。单行形式使用 `\"` 和 `\\` 表示引号和反斜线。属性名与 `@` 紧连。表达式、带前缀的字符串和其他属性名不符合文法。表达式里的维度、层级和洞仍按原来的规则解析。
 
 | 属性 | 含义 |
 | --- | --- |
@@ -89,7 +89,7 @@ static example = """"
 
 ## G-scope-declarations
 
-每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。模块项可用 `import` 加点分路径和分号引入末段名字。[模块作用域](semantics.md#s-container-scope)
+每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。导入只接受 `import`、单个模块名和分号。例如 `import task;` 后可用 `task.Task` 访问成员。`import task.Task;`、`pub import task;`、改名和通配形式均为语法错误。[模块作用域](semantics.md#s-container-scope)
 
 声明按直接所在的作用域识别。模块使用 `ModuleItem`，类型和分支使用 `TypeItem`，结果块使用 `BlockItem`。`let` 只出现在函数体等可执行结果块中，文件顶层、嵌套模块体和类型体均不能直接声明 `let`。`field`、`property`、`method` 只出现在类型或分支中，模块和结果块不能直接声明它们。文法在模块、类型和结果块中均识别带来源修饰符的签名。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
@@ -99,7 +99,7 @@ static example = """"
 
 | 表面形式 | 角色 |
 | --- | --- |
-| `import builtin;` / `pub import builtin.Path;` | 导入模块或可见的声明。加 `pub` 时以同一身份再导出 |
+| `import task;` | 私有绑定模块名，成员通过限定名访问 |
 | `module m { ... }` / `module m;` | 没有类型能力的嵌套容器，分号表示空体 |
 | `type T { ... }` / `type T;` | 新类型的容器侧绑定，分号表示空体 |
 | `type T { cases { ... } }` | 显式分支集合，无本体记录构造器 |

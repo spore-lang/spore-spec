@@ -153,13 +153,14 @@ test("container substitution rechecks duplicate input groups before selection", 
   }
 });
 
-test("re-export and qualification keep the original identity and do not merge sets", () => {
+test("qualified access preserves the overload without exporting it from the client", () => {
   const os = parse(read("stdlib/os.sp")).operatorBindings();
   const root = parse(example("directory", "static/accept")).operatorBindings(
     new Map([["os", os.exports]]),
   );
   const set = os.exports.get("open_dir");
-  assert.equal(root.exports.get("open_dir"), set);
+  assert.ok(!root.exports.has("os"));
+  assert.ok(!root.exports.has("open_dir"));
   assert.ok(!os.exports.has("open_text"));
   assert.deepEqual([...root.calls.values()], [set, set, set]);
   const facts = signatures(set, ["FileRead", "Path"], ["FileRead", "Str"]);
@@ -172,7 +173,11 @@ test("re-export and qualification keep the original identity and do not merge se
   const client = parse("import api; static x = api.open_dir(fs, path);").operatorBindings(
     new Map([["api", root.exports]]),
   );
-  assert.equal([...client.calls.values()][0], set);
+  assert.equal(client.calls.size, 0);
+  const bare = parse("import os; static x = open_dir(fs, path);").operatorBindings(
+    new Map([["os", os.exports]]),
+  );
+  assert.equal(bare.calls.size, 0);
   assert.throws(
     () => parse(negative("as-callback")).operatorBindings(new Map([["os", os.exports]])),
     /direct call/,

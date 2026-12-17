@@ -11,7 +11,7 @@
 | 写法 | 含义 |
 | --- | --- |
 | `## A distance in meters.`、`@doc("A distance in meters.")` | 在声明头之前写[文档和属性](syntax.md#声明属性) |
-| `import builtin;` / `pub import builtin.Path;` | 引入模块或公开声明，加 `pub` 时按原身份再导出 |
+| `import task;` | 只引入模块名，通过 `task.Task` 等限定名使用其公开声明 |
 | `module m { ... }` / `module m;` | 模块；分号表示空体 |
 | `type T { ... }` / `type T;` | 普通类型，省略 cases 时有记录构造形式 |
 | `type T { cases { case C; } }` | 显式分支集合，根没有本体构造器 |
@@ -29,7 +29,7 @@
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。`case` 继承所属类型的可见性，不单独标注 `pub`。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 的公开名字默认可用，包括基础类型、`Refined`、`Id`、`Path` 和 `funext`。`refl(a)` 与 `Id.refl(a)` 指向同一声明。使用 `builtin.*` 限定名须显式写 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准库 `builtin` 的公开名字默认可用，包括基础类型、`Refined`、`Id`、`Path` 和 `funext`。`refl(a)` 通过透明别名展开为 `Id.refl(a)`。使用 `builtin.*` 限定名须显式写 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
 
 `type`、`module`、`static`（包括 `fn`）和 `overload` 属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 

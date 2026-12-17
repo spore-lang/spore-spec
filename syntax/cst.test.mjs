@@ -92,31 +92,26 @@ function readModule(file, parser) {
 
 const identifiers = (parts) => parts.filter((node) => node.n === "ident").map((node) => node.t);
 
-test("an import path keeps each dot with the name it selects", () => {
-  const path = nodes(shape("pub import builtin.Path;")).find((node) => node.n === "ScopePath");
-  const [root, ...steps] = path.c;
-  assert.equal(root.t, "builtin");
-  assert.deepEqual(
-    steps.map((step) => [step.c[0], step.c[1].t]),
-    [[".", "Path"]],
-  );
+test("an import binds one name while visibility can still use a path", () => {
+  const tree = shape("import task; pub(pkg.tools) static run = task.run;");
+  const item = nodes(tree).find((node) => node.n === "ImportDecl");
+  assert.deepEqual(identifiers(item.c), ["task"]);
+  const path = nodes(tree).find((node) => node.n === "ScopePath");
+  assert.deepEqual(identifiers(nodes(path)), ["pkg", "tools"]);
+  for (const source of ["import task.Task;", "pub import task;", "import task as work;"])
+    assert.equal(recognize(source).accepted, false, source);
 });
 
 function moduleBindings(tree) {
   const declarations = new Map();
-  const imports = new Map();
+  const imports = [];
   function collect(scope, prefix) {
     for (const item of scope.c) {
       if (item.n !== "ModuleItem" && item.n !== "TypeItem") continue;
       const declaration = item.c[0];
       const parts = nodes(declaration);
       if (declaration.n === "ImportDecl") {
-        const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
-        const visibility = declaration.c.find((node) => node.n === "Visibility");
-        imports.set(
-          path.join("."),
-          visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
-        );
+        imports.push(...identifiers(declaration.c));
         continue;
       }
       const binder = parts.find((node) =>
@@ -187,7 +182,7 @@ test("builtin owns the standard library primitives and exports identity and path
     assert.equal(nodes(tree).filter((node) => node.n === "primitiveKw").length, primitives.length);
   }
   const builtin = moduleBindings(readModule("builtin.sp", parser));
-  assert.deepEqual([...builtin.imports], [["builtin.Id.refl", "pub"]]);
+  assert.deepEqual(builtin.imports, []);
   assertPublic(
     builtin,
     [
@@ -242,6 +237,7 @@ test("builtin owns the standard library primitives and exports identity and path
       "W.inductor",
       "Id",
       "Id.refl",
+      "refl",
       "Id.inductor",
       "transport",
       "symm",

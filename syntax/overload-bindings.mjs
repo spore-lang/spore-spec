@@ -31,11 +31,6 @@ function declaredName(decl) {
   );
 }
 
-function importPath(decl) {
-  const path = child(decl, "ScopePath");
-  return path ? path.c.map((part) => part.t ?? identifier(part)) : [identifier(decl)];
-}
-
 function hidePattern(pattern, scope) {
   if (pattern.n === "Pattern_binding") scope.delete(identifier(pattern));
   else pattern.c?.forEach((part) => hidePattern(part, scope));
@@ -61,8 +56,7 @@ function parameterName(param) {
   if (param.n === "GenericParam" || param.n === "TypeGenericParam") return identifier(param);
 }
 
-// modules maps absolute module names to the exports of already linked
-// modules. Importing a set keeps the original declaration and candidates.
+// A module import binds its exports for qualified access in this scope.
 export function bindOverloads(tree, references, operators, defaults, modules = new Map()) {
   const overloads = new Set();
   const named = new Map();
@@ -84,6 +78,11 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
     }
     for (const item of items) {
       const decl = unwrap(item);
+      if (decl.n === "ImportDecl") {
+        const name = identifier(decl);
+        declare(name, name === "builtin" ? defaults.overloads : modules.get(name), item);
+        continue;
+      }
       if (decl.n === "LetDecl") continue;
       const name = declaredName(decl);
       if (!name) continue;
@@ -93,14 +92,6 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       }
       if (decl.n === "OverloadDecl") overloads.add(decl);
       declare(name, body(decl) ? index(body(decl), decl) : decl, item);
-    }
-    for (const item of items) {
-      if (item.n !== "ImportDecl") continue;
-      const path = importPath(item);
-      const root =
-        path[0] === "builtin" ? defaults.overloads : (modules.get(path[0]) ?? locals.get(path[0]));
-      const value = path.slice(1).reduce((scope, part) => scope?.get?.(part), root);
-      declare(path.at(-1), value, item);
     }
     return exported;
   }

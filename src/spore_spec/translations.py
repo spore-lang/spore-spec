@@ -82,7 +82,7 @@ def materials(ref: Reference) -> dict[str, Material]:
             deprecated=e.deprecated,
             interface=interface(ref, e),
             examples=[_example(ref, k) for k in e.examples],
-            target=interface(ref, ref.entries[e.target]) if e.target else None,
+            target=None,  # Keep the v1 digest stable for unchanged declarations.
         )
         item = Material(e.module, source)
         result[item.key] = item

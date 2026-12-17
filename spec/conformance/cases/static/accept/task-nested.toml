@@ -1,1 +1,1 @@
-rules = ["S-task"]
+rules = ["S-task", "S-container-scope"]

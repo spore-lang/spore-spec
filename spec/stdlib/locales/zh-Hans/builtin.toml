@@ -452,10 +452,10 @@ text = '''
 只关心终点时可用 `builtin.transport`。'''
 
 [[entry]]
-kind = "import"
+kind = "static"
 name = "builtin.refl"
-based_on = "v1:sha256:f358d68e361acb6b67b43ac4dbc6c4a28d84391d8be75874adb670e84a474170"
-text = "以模块短名构造同一证明，与 `Id.refl(a)` 指向同一声明。"
+based_on = "v1:sha256:b086532b8c2685e23b9c379c60d30baef6b58b15f5856a3387bcb331bafb5dac"
+text = "以模块短名构造同一证明。此透明别名在所选层级展开为 `Id.refl`。"
 
 [[entry]]
 kind = "fn"

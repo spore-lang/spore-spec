@@ -46,7 +46,7 @@ fn twice(value: Int) -> Int {
 static answer: Int = twice(21);
 ```
 
-声明默认私有。这里 arithmetic 内的 add 用 `pub`，因此外部可以选择 `arithmetic.add`。`pub(package.internal)` 可以限定公开范围；模块导入系统的完整设计仍未完成。
+声明默认私有。这里 arithmetic 内的 add 用 `pub`，因此外部可以选择 `arithmetic.add`。`pub(package.internal)` 可以限定公开范围。导入只绑定模块名。例如写 `import task;` 后用 `task.Task` 访问公开声明。
 
 `fn` 在容器侧定义函数，没有隐式 self。签名中的参数可以直接用在块体里。要给已有函数取另一个名字，用 `static`。
 
@@ -227,14 +227,13 @@ static also_ok = same(natural, one + one);
 
 ### 怎样把重载调用传给回调
 
-[`os.open_dir`](stdlib/os.md#宿主操作与待补定义) 同时接受路径和字符串。直接传 `open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `open_dir(fs, text)`。
+[`os.open_dir`](stdlib/os.md#宿主操作与待补定义) 同时接受路径和字符串。直接传 `os.open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `os.open_dir(fs, text)`。
 
 ```spore
 import os;
-import os.open_dir;
 
 fn configured(fs: os.FileRead, result: os.Result[Str]) ~> os.Result[os.Directory] {
-    result.and_then(text => open_dir(fs, text))
+    result.and_then(text => os.open_dir(fs, text))
 }
 ```
 

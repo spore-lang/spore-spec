@@ -69,13 +69,6 @@ function contract(decl, end) {
 }
 
 function identity(decl, signature) {
-  if (decl.kind === "ImportDecl") {
-    const path = child(decl, "ScopePath");
-    const names = path
-      ? path.children.map((n) => n.text ?? child(n, "ident").text)
-      : [child(decl, "ident").text];
-    return { kind: "import", name: names.at(-1), target: names.join(".") };
-  }
   const binding = child(decl, "NamedBinding") ?? decl;
   const binder = binding.children.find((n) =>
     ["TypeBinder", "NameBinder", "ValueBinder"].includes(n.kind),

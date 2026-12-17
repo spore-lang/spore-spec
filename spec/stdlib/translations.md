@@ -9,7 +9,7 @@
 - `pub` 成员需要所有外层容器都对外公开。受限公开成员的说明随源码检查，公开手册、搜索和译文集合只收录对外可见的入口。
 - 同一作用域内，公开签名与同种类、同名且声明头词法单元一致的单个实现共用一个入口。两处重复写正文会报错。文档工具无法确认的组合会报告冲突。兼容性最终由 [S-static-unique](../semantics.md#s-static-unique) 检查。
 - 实例成员和容器侧声明可以同名。遇到两者同名时用 `field:m.T.n` 和 `fn:m.T.n` 分别查阅。改名后的旧译文只出现在维护报告里，新入口需显式复核。
-- `builtin.refl` 是 `import` 入口，单独维护说明、弃用信息和示例。当前签名取自最终定义 `builtin.Id.refl`。目标不可见、缺失或循环引用时须先修复原文索引。
+- `builtin.refl` 是公开的 `static` 透明别名，单独维护说明和示例。由于声明省略类型标注，初值 `Id.refl@<u>` 也参与译文依据的计算。
 
 ## 维护译本
 
@@ -22,7 +22,7 @@ uv run --frozen spore-spec docs -f report -l zh-Hans
 uv run --frozen spore-spec docs -f report -l zh-Hans --strict
 ```
 
-`review` 的 `items` 以 `kind:name` 索引。`source` 列出原文、容器和声明头、再导出目标与示例契约。`signature` 和 `location` 方便回到源码。`template` 是可翻译的正文，`slots` 列出代码。指定前一份提取结果后，`changes` 给出变化字段的前后内容，`removed` 列出已移除的键。命令只读资源，不自动刷新任何翻译依据。
+`review` 的 `items` 以 `kind:name` 索引。`source` 列出原文、容器、声明头与示例契约。`signature` 和 `location` 方便回到源码。`template` 是可翻译的正文，`slots` 列出代码。指定前一份提取结果后，`changes` 给出变化字段的前后内容，`removed` 列出已移除的键。命令只读资源，不自动刷新任何翻译依据。
 
 每个译本放在 `locales/<语言标签>/`。每个模块一个 UTF-8 TOML 文件，文件头为 `format = 1`、`language` 和 `module`。文件名、模块名和目录标签必须匹配。每个文件至多 1 MiB。文件和语言目录均不得使用符号链接。模块本身使用 `kind = "module"` 和完整模块名。分组在 [groups.toml](locales/zh-Hans/groups.toml) 中用 `kind = "group"`、分组 ID 和 `title` 维护。
 

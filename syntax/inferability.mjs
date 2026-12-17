@@ -18,15 +18,12 @@ export function familyHeads(items, outer, local) {
   );
   for (const item of items) {
     const binding = child(item, "NamedBinding");
-    const path = child(item, "ScopePath");
-    const name = path
-      ? (nameOf(path.children.at(-1)) ?? nameOf(path))
-      : nameOf(
-          child(item, "TypeBinder") ??
-            child(item, "NameBinder") ??
-            child(binding ?? item, "ValueBinder") ??
-            item,
-        );
+    const name = nameOf(
+      child(item, "TypeBinder") ??
+        child(item, "NameBinder") ??
+        child(binding ?? item, "ValueBinder") ??
+        item,
+    );
     if (!name) continue;
     if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
       heads.set(name, local.get(name));

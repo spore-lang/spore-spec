@@ -90,7 +90,7 @@ fn no_arguments() -> List[Str] { [] }
 
 [G-overload](syntax.md#g-overload) 声明一个封闭的候选集合。只收集显式列出的表达式，按声明处的词法环境解析并保留声明身份。名字在整个所在作用域可见。前置引用仍须满足局部变量的作用域和初始化要求。普通 `fn` 各自绑定一个函数值，同名定义不能自动组成候选集。
 
-具名集合按 [S-container-scope](#s-container-scope) 和 [S-visibility](#s-visibility) 查找。限定访问、[导入与再导出](conformance/cases/static/accept/overload-directory.sp)保留原集合和候选身份，公开集合不单独导出候选名字。禁止同域追加或合并，包括[导入冲突](conformance/cases/static/reject/overload-import-conflict.sp)。内层绑定[整体遮蔽](conformance/cases/dynamic/ok/overload-shadow.sp)外层名字，[匹配失败](conformance/cases/static/reject/overload-closed-shadow.sp)也不回到外层。变更公开集合可能改变调用的选择或引入歧义。
+具名集合按 [S-container-scope](#s-container-scope) 和 [S-visibility](#s-visibility) 查找。[通过模块名限定访问](conformance/cases/static/accept/overload-directory.sp)保留原集合和候选身份，公开集合不单独导出候选名字。禁止同域追加或合并，包括[导入冲突](conformance/cases/static/reject/overload-import-conflict.sp)。内层绑定[整体遮蔽](conformance/cases/dynamic/ok/overload-shadow.sp)外层名字，[匹配失败](conformance/cases/static/reject/overload-closed-shadow.sp)也不回到外层。变更公开集合可能改变调用的选择或引入歧义。
 
 集合名仅可直接接显式实参组，或作为[运算符登记](#s-operator)的完整目标。分组括号透明。集合本身没有函数值、主类型、层级或隐式参数，不能[赋给带注解的绑定](conformance/cases/static/reject/overload-expected-function.sp)、[传作回调](conformance/cases/static/reject/overload-as-callback.sp)、用作 `as fn` 的定义或直接[嵌套为候选](conformance/cases/static/reject/overload-nested.sp)。可用 `text => open_dir(text)` 包装调用，也可直接传入具体函数。
 
@@ -376,7 +376,7 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 
 关联函数由所属类型或分支在自己的正文中以 `fn f` 声明。其身份由包、模块、容器路径和 f 确定，调用写作 `T.f(args)`。普通类型和原语类型共用这条规则。模块与类型先收集同一作用域的声明头，再核验签名和定义体，因此签名可引用后写的同级类型，函数可按终止规则递归。
 
-族级函数自行绑定所用层级和参数，可在整个族上选取。例如 `List.inductor[A](C, empty, item, xs)` 的 A 是归纳器的隐式参数。成员的签名或实现若依赖外层类型实参（含经其他成员产生的依赖），选取它时须确定这些实参，如 `Box[Int].make`。容器侧函数只在原声明的作用域中完成定义。语法拒绝后写的 `fn T.f` 声明头和带正文的归属判断。导入、再导出与透明别名按原声明路径选取既有成员。
+族级函数自行绑定所用层级和参数，可在整个族上选取。例如 `List.inductor[A](C, empty, item, xs)` 的 A 是归纳器的隐式参数。成员的签名或实现若依赖外层类型实参（含经其他成员产生的依赖），选取它时须确定这些实参，如 `Box[Int].make`。容器侧函数只在原声明的作用域中完成定义。语法拒绝后写的 `fn T.f` 声明头和带正文的归属判断。模块限定名与透明别名按原声明路径选取既有成员。
 
 #### S-static-unique
 
@@ -469,17 +469,19 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供 [builtin](stdlib/builtin.md) 和 [os](stdlib/os.md) 两个模块。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供 [builtin](stdlib/builtin.md)、[os](stdlib/os.md) 和 [task](stdlib/task.md) 三个模块。
 
-每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 再导出 `Id.refl`，因此预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明。常值路径写作 `Path.refl(a)`。
+每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 以 `pub static@<u> refl = Id.refl@<u>;` 提供透明别名，预加载的 `refl(a)` 按定义展开为 `Id.refl(a)`。常值路径写作 `Path.refl(a)`。
 
-[运算符登记](#s-operator)按词法嵌套继承。一般的 `import` 和再导出不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
+[运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
-模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os.Path;` 使裸名 `Path` 表示文件系统路径。
+模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os;` 后，`os.Path` 表示文件系统路径，裸名 `Path` 仍指预加载的立方路径类型。
 
 语法固定展开的目标不受导入或同名绑定影响。`a ~= b` 和 `a ~~ b` 分别指向 `builtin.Id` 和 `builtin.Path`，`(:)` 与 `()` 指向标准库的零元组类型与值，`[]` 指向 `builtin.List`，`A when C` 使用 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`。
 
-模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。模块也可按自身完整路径再导出已声明的公开类型成员，如 `pub import builtin.Id.refl;`。该路径在本模块已收集的声明中解析。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import os;` 绑定模块名 `os`，`pub import builtin.Path;` 将标准库的立方路径类型绑定为局部名字 `Path` 并再导出。[包、库与模块](stdlib/README.md#包库与模块)
+模块项 `import m;` 在当前模块私有绑定包所供应的模块 m。同域名字冲突按 [S-static-unique](#s-static-unique) 检查。模块不存在是静态错误。沿限定名逐段检查可见性，保留声明的包、所属模块、参数与原语身份。导入不会把成员引入当前模块，也不会让其他模块经由此绑定访问被导入的模块。
+
+例如 `import task;` 允许使用 [`task.Task`](conformance/cases/static/accept/task-nested.sp)，单凭这条导入不能使用[裸名 `Task`](conformance/cases/static/reject/import-unqualified-task.sp)。模块 `api` 导入 `os` 后，其调用者不能借 [`api.os`](conformance/cases/static/reject/private-module-import.sp) 访问它。导入的语法见 [G-scope-declarations](syntax.md#g-scope-declarations)，模块供给见[包、库与模块](stdlib/README.md#包库与模块)。
 
 `module` 是没有实例成员的容器。`type`、`module`、`static`、`fn` 和 `overload` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
 
@@ -513,7 +515,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-primitive
 
-原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 模块可以声明登记项。导入、透明别名和再导出保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
+原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 模块可以声明登记项。模块限定名和透明别名保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
 
 `primitive type` 按普通类型声明绑定层级、参数与成员名。`Int` 与 `Str` 在 `builtin.sp` 中声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
@@ -521,7 +523,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-visibility
 
-模块导入项及 `type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
+模块导入项始终私有。`type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 

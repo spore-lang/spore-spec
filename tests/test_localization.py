@@ -131,7 +131,7 @@ def test_english_source_and_optional_chinese_translation(tmp_path: Path) -> None
     assert updated.ref.lookup("T").docstring == "Updated type."
 
 
-def test_real_reexport_proof_observations_and_expectations() -> None:
+def test_real_alias_proof_observations_and_expectations() -> None:
     files = stdlib_files(paths.ROOT)
     ref, errors = read_reference(files, load_cases())
     assert not errors
@@ -139,12 +139,12 @@ def test_real_reexport_proof_observations_and_expectations() -> None:
     assert ref.source_language == "en" and "zh-Hans" in ref.translations
     en = lib.read([])
     alias = en.ref.lookup("builtin.refl")
-    assert alias.target == "builtin.Id.refl"
+    assert alias.kind == "static" and alias.definition
     assert (
-        lib.materials["import:builtin.refl"].based_on
+        lib.materials["static:builtin.refl"].based_on
         != lib.materials["fn:builtin.Id.refl"].based_on
     )
-    assert "builtin.Id.refl" in render_text(en.ref, alias, en)
+    assert "Id.refl" in render_text(en.ref, alias, en)
     entry = ref.lookup("builtin.Id.inductor")
     assert lib.export(en, entry)["examples"] == lib.export(None, entry)["examples"]
     example = ref.examples["builtin-mltt-computation#from_id"]
@@ -155,14 +155,16 @@ def test_real_reexport_proof_observations_and_expectations() -> None:
     assert materials(ref)["fn:builtin.Id.inductor"].based_on != original
 
 
-def test_review_ignores_syntax_layout_and_follows_container_and_target(tmp_path: Path) -> None:
+def test_review_ignores_syntax_layout_and_tracks_container_and_inferred_initializer(
+    tmp_path: Path,
+) -> None:
     def version(doc: str, typ: str = "Int", body: str = "1", target: str = "T") -> Library:
         return build(
             tmp_path,
             '@doc("T") pub type T {'
             + f"\n{doc}\npub fn f(x: {typ}) -> Int {{ {body} }}\n}}\n"
             + '@doc("U") pub type U { @doc("D") pub fn f(x: Int) -> Int; }\n'
-            + f'@doc("Alias") pub import m.{target}.f;',
+            + f'@doc("Alias") pub static f = {target}.f;',
         )
 
     old = version("## D")
@@ -170,9 +172,8 @@ def test_review_ignores_syntax_layout_and_follows_container_and_target(tmp_path:
         current = version(doc, body="2")
         assert current.materials == old.materials
         assert current.ref.lookup("m.T.f").end != old.ref.lookup("m.T.f").end
-    for key in ("fn:m.T.f", "import:m.f"):
-        assert version("## D", "Bool").materials[key].based_on != old.materials[key].based_on
-    assert version("## D", target="U").materials["import:m.f"] != old.materials["import:m.f"]
+    assert version("## D", "Bool").materials["fn:m.T.f"] != old.materials["fn:m.T.f"]
+    assert version("## D", target="U").materials["static:m.f"] != old.materials["static:m.f"]
     before = build(tmp_path, '@doc("Box") pub type Box[A: Type] { @doc("x") pub field x: A; }')
     after = build(tmp_path, '@doc("Box") pub type Box[A: Type@<1>] { @doc("x") pub field x: A; }')
     assert before.materials["field:m.Box.x"] != after.materials["field:m.Box.x"]

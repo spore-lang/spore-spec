@@ -62,7 +62,7 @@
 
 ## 同一类型与相等
 
-`a ~= b` 形成 `builtin.Id[A, a, b]`。这个原语类型族具备 Kan 结构，允许沿路径运输同一证明。`Id.refl(a)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。[同一类型](../semantics.md#s-id)
+`a ~= b` 形成 `builtin.Id[A, a, b]`。这个原语类型族具备 Kan 结构，允许沿路径运输同一证明。`Id.refl(a)` 给出反身证明，模块级透明别名 `refl` 在每个层级展开为 `Id.refl`。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。[同一类型](../semantics.md#s-id)
 
 `transport(F, p, v)` 以 `[x] => _ => F(x)` 为动机使用 `Id.inductor`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `Id.refl(v)` 足以证明 `transport(F, Id.refl(a), v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `unique: UniqueId[A]` 后，`squash(unique, p, q)` 用 `unique(p, q)` 构造 `p ~= q`，端点从两份证据推断。
 

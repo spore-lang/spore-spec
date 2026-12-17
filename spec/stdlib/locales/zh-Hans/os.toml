@@ -185,5 +185,5 @@ text = "通过 `fs` 解析相对路径并跟随符号链接，检查目标是可
 [[entry]]
 kind = "overload"
 name = "os.open_dir"
-based_on = "v1:sha256:9f8518b09fd116899750883373efefddcece4be7c69236d2b17e70c0e051805f"
+based_on = "v1:sha256:d3cbf7943fafb5439b405c4074665583dc719b0ca6b7b483a7e07e4393157e49"
 text = "通过 `fs` 根据字节路径或字符串打开目录。仅字符串需要经过 UTF-8 编码。"

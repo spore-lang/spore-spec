@@ -1,9 +1,7 @@
 import builtin;
-pub import builtin.Id;
-pub import builtin.refl;
-pub import builtin.funext;
-pub import builtin.Path;
 
+static same_function: refl[Int] ~= builtin.Id.refl[Int] = builtin.refl(Id.refl[Int]);
+static higher: Int ~= Int = builtin.refl(Int);
 static same: Id[Int, 1, 1] = refl[Int](1);
 static constant_path: Path[Int, 1, 1] = Path.refl(1);
 
@@ -16,7 +14,7 @@ fn@<u> join_ids[A: Type@<u>, a: A, b: A, c: A](
 fn@<u, v> extensional_id[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](h: (x: A) -> Id[B(x), f(x), g(x)]) -> builtin.Id[(x: A) -> B(x), f, g] {
-    funext(h)
+    builtin.funext(h)
 }
 
 fn@<u> join_paths[A: Type@<u>, a: A, b: A, c: A](

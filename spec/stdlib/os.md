@@ -23,7 +23,7 @@
 | `(fs: os.FileRead, path: os.Path)` | `os.Directory.open(fs, path)` |
 | `(fs: os.FileRead, text: Str)` | 私有函数 `open_text(fs, text)`，调用 `os.Directory.open(fs, os.Path.from_text(text))` |
 
-此[重载集](../semantics.md#s-overload)可以直接调用或再导出。传给 `and_then` 时可写 `text => os.open_dir(fs, text)`。私有函数的名字留在模块内。
+此[重载集](../semantics.md#s-overload)通过 `os.open_dir` 调用。传给 `and_then` 时可写 `text => os.open_dir(fs, text)`。私有函数的名字留在模块内。
 
 `os.current_dir(fs)` 读取进程当前目录，返回 `Result[os.Path]`，成功时路径为绝对字节路径。`os.Directory.open(fs, path)` 先按当前目录解析相对路径并跟随符号链接，再检查目标的类型、可读和可搜索权限。返回的 `Directory.path` 是检查时的绝对规范路径，后续访问仍可能失败。
 

@@ -29,8 +29,8 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       "    }",
       "  }",
       "}",
-      "## Re-export.",
-      "pub(pkg.tools) import other.name;",
+      "## Alias.",
+      "pub(pkg.tools) static name = other.name;",
     ].join(newline);
     const { module, declarations } = documentation(source);
     assert.equal(module, "模块 🌱");
@@ -44,7 +44,7 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
         ["pub type T {", "A choice.\n\n  Example"],
         ["case Leaf {", "A leaf."],
         ["pub field value: T;", "Its payload."],
-        ["pub(pkg.tools) import other.name;", "Re-export."],
+        ["pub(pkg.tools) static name = other.name;", "Alias."],
       ],
     );
   }
@@ -129,7 +129,7 @@ test("documentation decorates the whole signature and leaves proof inputs unchan
     '@doc.example("one") @doc.example("two#first")',
     member,
     "}",
-    '@deprecated("Use Id.refl") pub(pkg) import builtin.Id.refl;',
+    '@deprecated("Use Id.refl") pub(pkg) static refl = Id.refl;',
   ].join("\n");
   const {
     declarations: [type, refl, alias],
@@ -144,7 +144,8 @@ test("documentation decorates the whole signature and leaves proof inputs unchan
   assert.deepEqual(refl.examples, ["one", "two#first"]);
   assert.equal(alias.name, "refl");
   assert.equal(alias.visibility, "pub(pkg)");
-  assert.equal(alias.target, "builtin.Id.refl");
+  assert.equal(alias.kind, "static");
+  assert.equal(alias.definition, true);
   assert.equal(alias.deprecated, "Use Id.refl");
   const decorated = parser.match(source.slice(0, source.lastIndexOf("}") + 1));
   assert.match(JSON.stringify(decorated.cst()), /attributeHead/u);

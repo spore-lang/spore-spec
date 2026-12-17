@@ -29,7 +29,7 @@ mise run check
 | 字段 | 读法 |
 | --- | --- |
 | `version` | 索引格式版本，当前为整数 `1` |
-| `entries` | 按完整限定名索引模块与公开声明。`file` 相对仓库根目录，`line` 从 1 起算，`[start, end)` 以 UTF-8 字节计。再导出的 `target` 指向原声明 |
+| `entries` | 按完整限定名索引模块与公开声明。`file` 相对仓库根目录，`line` 从 1 起算，`[start, end)` 以 UTF-8 字节计。为保持版本 1 的索引格式，保留字段 `target` 固定为 `null` |
 | `examples` | 以条目中引用的案例或绑定为键。`source` 给出完整程序，`snippet` 定位选中的绑定，`stop`、`type` 和 `value` 表示预期，`verified_by` 列出在目标层通过判定的实现版本 |
 
 ### 翻译与读者接口

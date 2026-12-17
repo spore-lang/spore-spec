@@ -1,5 +1,5 @@
-import builtin;
-pub import builtin.Path;
+import task;
 module paths {
-    pub import builtin.refl;
+    import os;
+    static file = os.Path.from_text("src");
 }
