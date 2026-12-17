@@ -2,7 +2,7 @@
 
 import pytest
 
-from replay_rust import events, module, pair
+from replay_rust import events, module, nat, pair
 
 
 def test_the_negative_constructor_uses_the_predecessor_of_the_magnitude():
@@ -35,3 +35,11 @@ def test_a_truncated_or_extended_journal_cannot_be_replayed(value: str):
 def test_an_empty_replay_fails():
     with pytest.raises(ValueError):
         module([])
+
+
+def test_natural_replay_rejects_non_digits():
+    assert nat("0") == "0"
+    assert nat("42") == "42"
+    for bad in ("", "-1", "12\npostulate", "12 "):
+        with pytest.raises(ValueError):
+            nat(bad)

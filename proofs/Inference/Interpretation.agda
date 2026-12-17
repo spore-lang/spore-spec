@@ -4,7 +4,7 @@ module Inference.Interpretation where
 
 open import Foundation
 open import PathRules using (Rules)
-open import Effects.Tree using (Signature; Tree; done; ask; _>>=_; _≈_; same; step)
+open import Task.Tree using (Signature; Tree; done; ask; _>>=_; _≈_; same; step)
 
 -- Formation is checked at declaration time. In particular a variable
 -- of arbitrary type cannot be used as a type by inspecting a later

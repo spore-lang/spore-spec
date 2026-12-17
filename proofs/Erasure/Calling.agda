@@ -3,18 +3,17 @@
 module Erasure.Calling where
 
 open import Foundation
-open import Effects.Tree
-open import Effects.Handler using (Arms; handle)
+open import Task.Tree
 open import Erasure.Layout using
   (Layout; empty; retain; erase; Full; Kept; compact; Expr; Result; Valid; ok
-  ; meaning; compile; simulate; handler-valid; lift-arms; continue; lift)
+  ; meaning; compile; simulate; bind-valid; continue; lift; lifted)
 
 private
   variable
     i j k : Level
     Γ : Layout i j
     A : Set k
-    S T : Signature
+    S : Signature
 
 -- A direct call physically omits the erased argument. A uniform call
 -- preserves the slot number with a dummy. No inhabitant of its original
@@ -112,13 +111,13 @@ same-call : (xs : Inputs S Γ) (body : Expr Γ S A) →
             call direct xs body ≈ call uniform xs body
 same-call xs body = agree (call-valid direct xs body) (call-valid uniform xs body)
 
--- An aborting arm need never evaluate later arguments or the callee.
--- An arm that answers a request reinstalls the rest of the packet build.
-under-handler : ∀ {l} {B : Set l} (ret : A → Tree T B) (arms : Arms S T B)
-                (m : Convention) (xs : Inputs (S ⊕ T) Γ) (body : Expr Γ (S ⊕ T) A) →
-                Rel Valid (handle ret arms (full-call xs body))
-                  (handle (continue (lift ∘ ret)) (lift-arms arms) (call m xs body))
-under-handler ret arms m xs body = handler-valid ret arms (call-valid m xs body)
+-- Continuing a compacted call with any pure task continuation preserves
+-- exact request order and never observes an erased slot.
+under-bind : ∀ {l} {B : Set l} (k : A → Tree S B)
+             (m : Convention) (xs : Inputs S Γ) (body : Expr Γ S A) →
+             Rel Valid (full-call xs body >>= k)
+               (call m xs body >>= continue (lift ∘ k))
+under-bind k m xs body = bind-valid k (lift ∘ k) (call-valid m xs body) (λ a → lifted (k a))
 
 
 module NoRemainingParameters where

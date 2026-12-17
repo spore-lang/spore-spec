@@ -8,8 +8,8 @@ open import Model using (Env; interpret; ⊥; sound; substitute)
 import Consistency
 import Paths
 import Foundation as Base
-import Effects.Language as Scoped
-open import Effects.Tree using (∅)
+open import Task.Tree using (∅)
+open import Task.Structured using (Task; run-empty)
 open import Cubical.Identity using (I; i0; i1; Partial)
 open import Agda.Builtin.Cubical.Sub renaming (Sub to Cap)
 import Cubical.Kan as K
@@ -73,20 +73,14 @@ computes : {f g : Tm Γ (Π A B)}
              (λ r a → C.Bridge.id-to-path (sound h (ρ Base., a)) r)
 computes h ρ = Paths.unfolds model h ρ
 
--- These statements quantify over all checked derivations, including
--- those containing concrete paths and discharged handlers.
+-- Pure derivations and well-founded `Task ∅` trees cannot construct false
+-- paths or collapse distinct types.
 no-false-path : Tm ε (Path model zero (suc zero)) → ⊥
 no-false-path = Paths.distinct
 
-no-false-program : Program ε ∅ (Path model zero (suc zero)) → ⊥
-no-false-program p = no-false-path (discharge p)
-
-no-type-collapse : Program ε ∅ (Id (code Empty) (code Unit)) → ⊥
-no-type-collapse p = Consistency.distinct-types (discharge p)
-
-no-false-scoped : Scoped.Scoped ε ∅ ∅ (Path model zero (suc zero)) → ⊥
-no-false-scoped p with C.Bridge.path-to-id (Scoped.closed p)
+no-false-task : Task ∅ (interpret (Path model zero (suc zero)) Base.tt) → ⊥
+no-false-task t with C.Bridge.path-to-id (run-empty t)
 ... | ()
 
-no-scoped-collapse : Scoped.Scoped ε ∅ ∅ (Id (code Empty) (code Unit)) → ⊥
-no-scoped-collapse p = Model.transport (Model.inverse (Scoped.closed p)) Base.tt
+no-task-empty : Task ∅ (interpret Empty Base.tt) → ⊥
+no-task-empty = run-empty

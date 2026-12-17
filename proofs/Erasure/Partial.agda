@@ -3,8 +3,8 @@
 module Erasure.Partial where
 
 open import Foundation
-open import Effects.Tree using (Signature)
-open import Effects.Partial
+open import Task.Tree using (Signature)
+open import Purity.Partial
 
 -- An implementation can carry proof or layout state across requests,
 -- tail calls and silent steps. The update is arbitrary. No transition

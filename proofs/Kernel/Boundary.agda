@@ -9,7 +9,7 @@ open import Evidence.Decision using (Choice; hit; miss)
 open import Arithmetic.Integer using (ℤ; pos; neg)
 open import Arithmetic.Primitive using (Part; compute)
 open import Arithmetic.Kernel using (compact; no-failure)
-open import Effects.Tree using (Tree; Signature; done; _>>=_; _≈_; result; step; ask)
+open import Task.Tree using (Tree; Signature; done; _>>=_; _≈_; result; step; ask)
 
 private
   variable
@@ -48,8 +48,8 @@ guarantee (d , p) = closed d p
 zero-refuted : Checked safety Δ Γ (nz (pos 0)) → Env Γ → ⊥
 zero-refuted d ρ = guarantee d ρ
 
--- Substitution includes the response from a suspended handler. Under
--- every permitted response the erased primitive returns the same result.
+-- Substitution includes replies from a suspended task step. Under
+-- every permitted reply the erased primitive returns the same result.
 module Resume (S : Signature) (Δ Γ : List Claim) (op : Part) (x y : ℤ)
               (cert : Checked safety Δ Γ (nz y)) where
   safe-tail : (t : Tree S (Env Γ)) →

@@ -6,7 +6,7 @@ open import Foundation
 open import Arithmetic.Primitive using (When)
 open import Arithmetic.Integer using (pos; neg)
 open import Evidence.Matrix hiding (present)
-open import Effects.Tree using (Signature; Tree; save; _≈_; ask; done; step; same)
+open import Task.Tree using (Signature; Tree; save; _≈_; ask; done; step; same)
 
 private
   variable

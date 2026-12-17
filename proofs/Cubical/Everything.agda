@@ -6,6 +6,6 @@ import Cubical.Identity
 import Cubical.Kan
 import Cubical.Kernel
 import Cubical.Erasure
-import Cubical.Effects
+import Cubical.Task
 import Cubical.Views
 import Cubical.Applications

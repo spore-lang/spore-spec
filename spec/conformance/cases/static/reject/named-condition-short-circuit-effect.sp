@@ -1,4 +1,4 @@
 import os;
-fn bad(b: Bool) -> Int {
-    if h: (b, os.Result[os.Path].Ok { ... } = os.current_dir()) { 1 } else { 0 }
+fn bad(fs: os.FileRead, b: Bool) ~> Int {
+    if h: (b, os.Result[os.Path].Ok { ... } = os.current_dir(fs)) { 1 } else { 0 }
 }

@@ -3,11 +3,10 @@
 module Arithmetic.Kernel where
 
 open import Syntax
-open import Model using (Env; sound; evaluate; substitute; computation)
+open import Model using (Env; sound; substitute; computation)
 open import Foundation using (_≡_; ¬_; ⊤; tt; _⊎_; inl; inr; _,_; ⊥; true)
 import Foundation as F
-import Effects.Tree as E
-import Effects.Handler as H
+import Task.Tree as T
 import Arithmetic.Integer as I
 import Arithmetic.Euclidean as D
 import Arithmetic.Primitive as P
@@ -35,8 +34,8 @@ reduction-under : {x y : Tm Γ A} → x ≃ y → (σ : Sub Δ Γ) (ρ : Env Δ)
 reduction-under e σ ρ = F.cong (λ f → f ρ) (computation (reindex e σ))
 
 closed-divmod : (op : P.Part) (x y : I.ℤ) (p : P.When (D.is-nonzero y)) →
-  E.run (evaluate {Γ = ε} (return
-    (divmod op (integer x) (integer y) (cast (rev (when-literal y)) (literal p)))) tt)
+  sound {Γ = ε}
+    (divmod op (integer x) (integer y) (cast (rev (when-literal y)) (literal p))) tt
   ≡ P.compute op x y p
 closed-divmod op x y p = reduction-under (β-divmod {Γ = ε} op x y p) ident tt
 
@@ -59,24 +58,22 @@ no-failure op x (I.pos F.zero) ()
 no-failure op x (I.pos (F.suc n)) tt = F.refl
 no-failure op x (I.neg n) tt = F.refl
 
-full : P.Part → E.Tree S I.ℤ → E.Tree S Input → E.Tree S Outcome
-full op a b = a E.>>= λ x → b E.>>= λ { (y , p) → E.done (inr (P.compute op x y p)) }
+full : {S : T.Signature} → P.Part → T.Tree S I.ℤ → T.Tree S Input → T.Tree S Outcome
+full op a b = a T.>>= λ x → b T.>>= λ { (y , p) → T.done (inr (P.compute op x y p)) }
 
-erased : P.Part → E.Tree S I.ℤ → E.Tree S I.ℤ → E.Tree S Outcome
-erased op a b = a E.>>= λ x → b E.>>= λ y → E.done (compact op x y)
+erased : {S : T.Signature} → P.Part → T.Tree S I.ℤ → T.Tree S I.ℤ → T.Tree S Outcome
+erased op a b = a T.>>= λ x → b T.>>= λ y → T.done (compact op x y)
 
-drop : E.Tree S Input → E.Tree S I.ℤ
-drop b = b E.>>= λ d → E.done (F.fst d)
+drop : {S : T.Signature} → T.Tree S Input → T.Tree S I.ℤ
+drop b = b T.>>= λ d → T.done (F.fst d)
 
-erasure : (op : P.Part) (a : E.Tree S I.ℤ) (b : E.Tree S Input) →
-          full op a b E.≈ erased op a (drop b)
-erasure op (E.ask c k) b = E.step c λ r → erasure op (k r) b
-erasure op (E.done x) (E.ask c k) = E.step c λ r → erasure op (E.done x) (k r)
-erasure op (E.done x) (E.done (y , p)) = E.result (no-failure op x y p)
+erasure : {S : T.Signature} (op : P.Part) (a : T.Tree S I.ℤ) (b : T.Tree S Input) →
+          full op a b T.≈ erased op a (drop b)
+erasure op (T.ask c k) b = T.step c λ r → erasure op (k r) b
+erasure op (T.done x) (T.ask c k) = T.step c λ r → erasure op (T.done x) (k r)
+erasure op (T.done x) (T.done (y , p)) = T.result (no-failure op x y p)
 
-after-handler : {B : Set i} (ret : Outcome → E.Tree T B) (arms : H.Arms S T B)
-                (op : P.Part) (a : Program Γ (S E.⊕ T) Int)
-                (b : Program Γ (S E.⊕ T) Divisor) (ρ : Env Γ) →
-  H.handle ret arms (full op (evaluate a ρ) (evaluate b ρ)) E.≈
-  H.handle ret arms (erased op (evaluate a ρ) (drop (evaluate b ρ)))
-after-handler ret arms op a b ρ = H.handle-cong ret arms (erasure op (evaluate a ρ) (evaluate b ρ))
+after-bind : {S : T.Signature} {B : Set i} (k : Outcome → T.Tree S B)
+             (op : P.Part) (a : T.Tree S I.ℤ) (b : T.Tree S Input) →
+  (full op a b T.>>= k) T.≈ (erased op a (drop b) T.>>= k)
+after-bind k op a b = T.congruent k k (erasure op a b) (λ v → T.same (k v))

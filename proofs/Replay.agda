@@ -6,12 +6,10 @@ open import Foundation
 open import Arithmetic.Integer using (ℤ; pos; neg)
 import Arithmetic.Euclidean as D
 import Arithmetic.Primitive as P
-import Effects.Activation as Activation
-import Effects.Projection as Projection
-import Effects.Tree as E
-import Effects.Scoped as Q
-import Effects.Ownership as Ownership
-import Effects.Occurrences as Occurrences
+open import Task.Tree using (Signature; signature)
+open import Task.Structured using (Task; done; suspend; with-resource; cleanup-request; _>>=ᵗ_)
+open import Task.Cancellation as Cancel using (CancelOutcome; cancelled; already-completed; module Accounting; module Scenarios)
+open import Task.Machine using (StateMachine; machine; simulate)
 
 -- A replay obligation fixes both operands and the *observed* pair.
 -- Agreement is with every implementation satisfying the Euclidean
@@ -26,202 +24,59 @@ division {x} {d} valid eq = nz , λ a → trans (D.agree a (D.divide-all x d nz)
   where
   nz = D.certify (P.truth valid)
 
--- Two occurrences of Read at the same concrete label, with different
--- origins. The local handler sees only the direct one.
-module Read where
-  S : E.Signature
-  S = E.signature ⊤ (λ _ → ℤ)
+-- Structured Task resource cleanup replays: verify LIFO nesting and
+-- 1-to-1 resource conservation on both normal completion and cancellation.
+module BracketReplay (outer inner : ℕ) where
+  open Accounting ℕ
+  open Scenarios outer inner 0
 
-  open Activation.Activate S ⊤
+  VerifiedNormal : List Event → Set
+  VerifiedNormal observed =
+    (nested-normal-log ≡ observed) ×
+    (Exec [] (outer ∷ inner ∷ []) (inner ∷ outer ∷ []) observed [] ×
+     (entries (outer ∷ inner ∷ []) ≅ entries (inner ∷ outer ∷ [])))
 
-  body : callback (ℤ × ℤ)
-  body = E.ask (parameter tt , tt) λ x → E.ask (direct , tt) λ y → E.done (x , y)
+  verify-normal : {observed : List Event} → nested-normal-log ≡ observed →
+                  VerifiedNormal observed
+  verify-normal refl = refl , nested-normal , nested-normal-balanced
 
-  host : ℤ → ℤ → E.Host (mark ℕ)
-  host outer inner (zero , tt) = outer
-  host outer inner (suc _ , tt) = inner
+  VerifiedCancelled : List Event → Set
+  VerifiedCancelled observed =
+    (nested-cancelled-log ≡ observed) ×
+    (Exec [] (outer ∷ inner ∷ []) (inner ∷ outer ∷ []) observed [] ×
+     (entries (outer ∷ inner ∷ []) ≅ entries (inner ∷ outer ∷ [])))
 
-  routed : ℤ → ℤ → ℤ × ℤ
-  routed outer inner = E.answer (host outer inner) (invoke (install ambient (λ _ → 1)) body)
-    where
-    ambient = env (λ _ → 0) (λ _ _ → 0)
+  verify-cancelled : {observed : List Event} → nested-cancelled-log ≡ observed →
+                     VerifiedCancelled observed
+  verify-cancelled refl = refl , nested-cancelled , zero-leaks nested-cancelled
 
-  preserves : (outer inner : ℤ) → routed outer inner ≡ (outer , inner)
-  preserves outer inner = refl
+-- Acquire-vs-cancel race replay: verify that when `Driver.cancel` reports
+-- `AlreadyCompleted`, the loser's cleanup runs to completion before `next`.
+module RaceReplay (loser : ℕ) where
+  open Accounting ℕ
+  open Scenarios 0 0 loser
 
-  -- Selecting the first coordinate is pure. The second coordinate is a
-  -- suspended field with its own layer, even when both labels coincide.
-  open Projection.Layers lzero Bool using (Shape; Value; call; branch; plain)
-  module Adapt = Projection.Layers.Routing lzero Bool S ⊤
+  VerifiedRace : List Event → Set
+  VerifiedRace observed =
+    (race-loser-cleanup-log ≡ observed) ×
+    (Exec [] (loser ∷ []) (loser ∷ []) observed [] ×
+     (entries (loser ∷ []) ≅ entries (loser ∷ [])))
 
-  Factory : Shape
-  Factory = call ⊤ (λ _ → false) λ _ →
-            branch ℤ λ _ → call ⊤ (λ _ → true) (λ _ → plain ℤ)
+  verify-race : {observed : List Event} → race-loser-cleanup-log ≡ observed →
+                VerifiedRace observed
+  verify-race refl = refl , race-loser-cleanup , race-loser-balanced
 
-  make : Value Factory S
-  make tt = E.ask tt λ n → E.done (n , λ _ → E.request S tt)
+-- Bounded pure `task.Machine.simulate` replay over an event stream.
+module MachineReplay where
+  LogSig : Signature
+  LogSig = signature ℕ (λ _ → ⊤)
 
-  projected : Bool → ℤ → ℤ → ℤ × ℤ
-  projected abstract-first outer inner =
-    E.answer (host outer inner) (E._>>=_ (job tt) λ { (n , get) →
-      E._>>=_ (get tt) λ m → E.done (n , m) })
-    where
-    origin : Bool → ⊤ → Source
-    origin true tt = parameter tt
-    origin false tt = if-first abstract-first
-      where
-      if-first : Bool → Source
-      if-first true = parameter tt
-      if-first false = direct
-    job = Adapt.supply (λ _ → env (λ _ → 1) (λ _ _ → 0)) Factory
-            (Adapt.store origin Factory make)
+  counter : StateMachine ℕ ℕ LogSig
+  counter = machine zero (λ s e → (s + e) , (done tt ∷ []))
 
-  distinct-layers : ∀ x y → projected false x y ≡ (y , x)
-  distinct-layers x y = refl
+  VerifiedSimulate : List ℕ → ℕ → Set
+  VerifiedSimulate evs final = simulate counter evs ≡ final
 
-  same-source : ∀ x y → projected true x y ≡ (x , x)
-  same-source x y = refl
-
--- The source registers an outer job, two jobs before suspension and
--- another job only if the continuation resumes. The arm has its own
--- registration. Observe the actual list of request arguments.
-data Mode : Set where
-  immediate unused resumed : Mode
-
-module Trace (outer first second later arm : ℕ) where
-  open Ownership ℕ
-
-  saved : Stack
-  saved = second ▷ first ▷ end
-
-  tail : Stack
-  tail = outer ▷ end
-
-  pending : Mode → Stack
-  pending immediate = held saved (arm ▷ tail)
-  pending unused = arm ▷ held saved tail
-  pending resumed = later ▷ saved ∙ arm ▷ tail
-
-  suffix : Mode → List ℕ
-  suffix resumed = arm ∷ later ∷ []
-  suffix _ = arm ∷ []
-
-  registrations : Mode → List ℕ
-  registrations m = outer ∷ first ∷ second ∷ suffix m
-
-  -- The mode fixes the cut at the delimiter. For an explicit discard,
-  -- the saved jobs start before even *registering* the arm's job.
-  execution : (m : Mode) → Execution end (registrations m) (order (pending m)) end
-  execution m = register outer (register first (register second
-    (move (suspend {p = saved} {s = tail}) (finish m))))
-    where
-    finish : (k : Mode) → Execution (held saved tail)
-      (suffix k) (order (pending k)) end
-    finish immediate = move discard (start second (start first
-      (register arm (start arm (start outer halt)))))
-    finish unused = register arm (drain-executes (drain (pending unused)))
-    finish resumed = register arm (move (resume {arm = arm ▷ end} {p = saved} {s = tail})
-      (register later (drain-executes (drain (pending resumed)))))
-
-  Verified : Mode → List ℕ → Set
-  Verified m observed = Drain (pending m) observed × Execution end (registrations m) observed end
-
-  verify : ∀ {m observed} → order (pending m) ≡ observed → Verified m observed
-  verify {m} refl = drain (pending m) , execution m
-
-  module Jobs = Occurrences ℕ
-
-  correspondence : ∀ {m observed} → Verified m observed →
-                   Jobs.entries (registrations m) Jobs.≅ Jobs.entries observed
-  correspondence (_ , run) = Jobs.complete run
-
-  faithful : ∀ {m observed} → Verified m observed → observed ≡ order (pending m)
-  faithful (d , _) = exact d
-
-
--- Cancellation may overtake an arm holding a continuation, or the
--- resumed suffix while that arm is waiting. Both reach the same outer
--- delimiter. A second copy of the original segment would duplicate a job.
-module Interrupted (outer first second later arm : ℕ) where
-  open Ownership ℕ
-  module Jobs = Occurrences ℕ
-
-  body : Stack
-  body = second ▷ end
-
-  under : Stack
-  under = first ▷ outer ▷ end
-
-  cut : Bool → Stack
-  cut false = arm ▷ held body (first ▷ end)
-  cut true = later ▷ second ▷ arm ▷ first ▷ end
-
-  rest : Bool → List ℕ
-  rest false = []
-  rest true = later ∷ []
-
-  reached : Bool → List ℕ
-  reached r = outer ∷ first ∷ second ∷ arm ∷ rest r
-
-  finish : (r : Bool) → Execution (cut r ∙ outer ▷ end) []
-                          (order (cut r) ++ outer ∷ []) end
-  finish r = move (suspend {p = cut r} {s = outer ▷ end})
-                 (move discard (sequence (unwind (cut r) (outer ▷ end)) (start outer halt)))
-
-  arm-exit : (r : Bool) → Execution (arm ▷ held body under) (rest r)
-                            (order (cut r) ++ outer ∷ []) end
-  arm-exit false = finish false
-  arm-exit true = move (resume {arm = arm ▷ end} {p = body} {s = under})
-                       (register later (finish true))
-
-  execution : (r : Bool) → Execution end (reached r) (order (cut r) ++ outer ∷ []) end
-  execution r = register outer (register first (register second
-    (move (suspend {p = body} {s = under}) (register arm (arm-exit r)))))
-
-  Verified : Bool → List ℕ → Set
-  Verified r observed = (order (cut r) ++ outer ∷ [] ≡ observed) ×
-    (Execution end (reached r) observed end × (Jobs.entries (reached r) Jobs.≅ Jobs.entries observed))
-
-  verify : (r : Bool) {observed : List ℕ} → order (cut r) ++ outer ∷ [] ≡ observed →
-           Verified r observed
-  verify r refl = refl , execution r , Jobs.complete (execution r)
-
-  -- Also obtain the list by actually evaluating both nested handlers,
-  -- independently from the stack cut above. A surviving responder
-  -- conses its argument after the tail of the journal has been computed.
-  open E using (∅; _⊕_; done; ask; request)
-  open Q using (Block; yield; suspend; handle; defer)
-  Signal = E.signature ⊤ (λ _ → ⊤)
-  Journal = E.signature ℕ (λ _ → ⊤)
-  O = Signal ⊕ ∅
-  M = ∅ ⊕ Journal
-  V = List ℕ
-
-  prompt : Block (Signal ⊕ O) (∅ ⊕ M) V
-  prompt = defer (request _ (inr (inr second))) (
-    suspend (inl tt) (λ _ →
-      defer (request _ (inr (inr later))) (suspend (inr (inl tt)) (λ _ → yield []) (done tt)))
-      (done tt))
-
-  decision : Bool → Q.Script O M ⊤ V
-  decision true = Q.resume tt yield
-  decision false = Q.prefix (suspend (inl tt) (λ _ → yield tt) (done tt)) (λ _ → Q.leave [])
-
-  inner : Bool → Block O M V
-  inner r = defer (request _ (inr first))
-    (handle yield (λ _ → Q.named (Q.register (request _ (inr arm)) (decision r)))
-            (λ ()) prompt)
-
-  program : Bool → Block ∅ Journal V
-  program r = defer (request _ outer)
-    (handle yield (λ _ → Q.explicit (yield [])) (λ ()) (inner r))
-
-  observe : Bool → V
-  observe r = E.run (Q.finish done (λ n → done (tt , λ xs → done (n ∷ xs))) (program r))
-
-  agrees : ∀ r → observe r ≡ order (cut r) ++ outer ∷ []
-  agrees false = refl
-  agrees true = refl
-
-  from-evaluation : ∀ r {xs} → observe r ≡ xs → Verified r xs
-  from-evaluation r e = verify r (trans (sym (agrees r)) e)
+  verify-simulate : ∀ {evs final} → simulate counter evs ≡ final →
+                    VerifiedSimulate evs final
+  verify-simulate eq = eq

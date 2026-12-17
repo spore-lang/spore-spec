@@ -3,7 +3,7 @@
 module Data.Indices where
 
 open import Foundation
-open import Effects.Tree using (Signature; Tree; save; _≈_; ask; done; step; same)
+open import Task.Tree using (Signature; Tree; save; _≈_; ask; done; step; same)
 
 -- A lexical constructor owns a telescope D c. Only index c d is exposed
 -- as the index of the family. In particular, index need not be injective.

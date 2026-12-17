@@ -1,5 +1,0 @@
-id = "syntax-effect-placement"
-left = "effect-placement-left.sp"
-right = "effect-placement-right.sp"
-same = false
-rules = ["G-effects", "G-lambda-arrow"]

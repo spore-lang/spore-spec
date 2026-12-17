@@ -3,9 +3,6 @@
 module Model where
 
 open import Syntax
-import Effects.Tree as E
-import Effects.Rows as Rows
-import Effects.Handler as H
 open import Agda.Builtin.Equality using (_≡_) renaming (refl to rfl)
 open import Agda.Builtin.Sigma using (_,_) renaming (Σ to Pair; fst to π₁; snd to π₂)
 open import Agda.Builtin.Nat using () renaming (Nat to ℕ; zero to z; suc to s)
@@ -54,8 +51,6 @@ Env : Ctx g → Set g
 interpret : Ty Γ i → Env Γ → Set i
 substitute : Sub Δ Γ → Env Δ → Env Γ
 sound : Tm Γ A → (ρ : Env Γ) → interpret A ρ
-evaluate : Program Γ S A → (ρ : Env Γ) → E.Tree S (interpret A ρ)
-reply-arm : Arm Γ T X A → (ρ : Env Γ) → E.Tree T (H.Decision T X (interpret A ρ))
 conversion : {A D : Ty Γ i} → A ≈ D → interpret A ≡ interpret D
 computation : {x y : Tm Γ A} → x ≃ y → sound x ≡ sound y
 
@@ -70,8 +65,6 @@ interpret Bool ρ = F.Bool
 interpret Str ρ = String
 interpret (When b) ρ = P.When (sound b ρ)
 interpret (payload X) ρ = X
-interpret (response S q) ρ = E.Reply S (sound q ρ)
-interpret (Πᵉ S A B) ρ = E.Arrow S (interpret A ρ) (λ a → interpret B (ρ , a))
 interpret (U i) ρ = Set i
 interpret (El a) ρ = sound a ρ
 interpret (Either A D) ρ = interpret A ρ F.⊎ interpret D ρ
@@ -114,8 +107,6 @@ sound top ρ = π₂ ρ
 sound (t ⟨ σ ⟩) ρ = sound t (substitute σ ρ)
 sound (cast p t) ρ = transport (cong (λ F → F ρ) (conversion p)) (sound t ρ)
 sound (literal a) ρ = a
-sound (function body) ρ = λ a → evaluate body (ρ , a)
-sound (discharge p) ρ = E.run (evaluate p ρ)
 sound (code A) ρ = interpret A ρ
 sound (abort e) ρ = absurd (sound e ρ)
 sound unit ρ = tt
@@ -183,22 +174,6 @@ sound (nat-induction C base step n) ρ =
   nat-elim (λ x → interpret C (ρ , x)) (sound base ρ)
     (λ x h → sound step ((ρ , x) , h)) (sound n ρ)
 
-evaluate (return a) ρ = E.done (sound a ρ)
-evaluate (perform S q) ρ = E.request S (sound q ρ)
-evaluate (invoke f a) ρ = sound f ρ (sound a ρ)
-evaluate (let-in t b) ρ = evaluate t ρ E.>>= λ x → evaluate b (ρ , x)
-evaluate (save-index t b) ρ = E.save (evaluate t ρ) λ x → evaluate b (ρ , x)
-evaluate (widen r t) ρ = Rows.widen r (evaluate t ρ)
-evaluate (rebase t σ) ρ = evaluate t (substitute σ ρ)
-evaluate (convert e t) ρ =
-  transport (cong (λ F → E.Tree _ (F ρ)) (conversion e)) (evaluate t ρ)
-evaluate (handle p ret arms) ρ =
-  H.handle (λ x → evaluate ret (ρ , x)) (λ c → reply-arm (arms c) ρ) (evaluate p ρ)
-
-reply-arm (abandon p) ρ = evaluate p ρ E.>>= λ b → E.done (H.stop b)
-reply-arm (resume r post) ρ = E.done (H.resume (sound r ρ) (λ x → evaluate post (ρ , x)))
-reply-arm (before q k) ρ = E.ask q (λ r → reply-arm (k r) ρ)
-
 conversion same = rfl
 conversion (rev p) = inverse (conversion p)
 conversion (chain p q) = trans (conversion p) (conversion q)
@@ -215,9 +190,6 @@ conversion (lookup t) = rfl
 conversion (sub-Empty σ) = rfl
 conversion (sub-Unit σ) = rfl
 conversion (sub-payload σ) = rfl
-conversion (sub-response σ q) = rfl
-conversion (known-response q) = rfl
-conversion (sub-arrow σ) = rfl
 conversion (sub-Either σ) = rfl
 conversion (sub-left C a) = rfl
 conversion (sub-right C b) = rfl
@@ -270,8 +242,6 @@ computation (β-var a) = rfl
 computation (β-app b a) = rfl
 computation (β-fst a b) = rfl
 computation (β-snd a b) = rfl
-computation (β-return a) = rfl
-computation (β-invoke body a) = rfl
 computation (β-apply-top t) = rfl
 computation (β-id-to-path a) = rfl
 computation (β-id C d) = rfl

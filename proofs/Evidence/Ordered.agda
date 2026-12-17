@@ -5,7 +5,7 @@ module Evidence.Ordered where
 open import Foundation
 open import Evidence.Convoy
 open import Evidence.Decision
-open import Effects.Tree using (Signature; Tree; _>>=_; done; ask; _≈_; same; step)
+open import Task.Tree using (Signature; Tree; _>>=_; done; ask; _≈_; same; step)
 
 private
   variable

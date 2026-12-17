@@ -28,10 +28,15 @@ export function recordRules(declaration, fields, report = fail) {
     if (
       !field ||
       field.fixed ||
+      field.erased ||
       !field.isPublic ||
       child(child(field.declaration, "ValueBinder"), "LevelParams")
     ) {
-      report(name, "E_RECORD_FIELD", "expected a public, independent field name without levels");
+      report(
+        name,
+        "E_RECORD_FIELD",
+        "expected a public, non-erased, independent field name without levels",
+      );
       continue;
     }
     if (
@@ -75,13 +80,18 @@ export function projectRecord(subject, type, target) {
 // The caller normalizes types and evidence. Equal evidence shares a canonical
 // key, not merely a proposition. Only consider projections actually reached
 // in the goal, before reducing their receivers to constructor arguments.
-export function solveEvidence(at, goal, { locals = [], projections = [], derive, normalize } = {}) {
+export function solveEvidence(
+  at,
+  goal,
+  { locals = [], projections = [], derive, normalize, erased = false } = {},
+) {
   if (goal?.kind === "Builtin" && goal.name === "Unit") return { kind: "Unit" };
   const empty = goal?.kind === "Builtin" && goal.name === "Empty";
   if (!empty && goal?.kind !== "Condition" && goal?.kind !== "Refutation") return;
   function choose(candidates) {
     const solutions = new Map();
     for (const proof of candidates) {
+      if (!erased && proof.erased) continue;
       if (proof.type === goal) solutions.set(normalize?.(proof) ?? proof.normal ?? proof, proof);
     }
     if (solutions.size > 1) {
@@ -129,6 +139,7 @@ export function solveEvidence(at, goal, { locals = [], projections = [], derive,
           receiver,
           field: name,
           type,
+          erased: !!entry.erased,
           declaration: entry.declaration,
         });
     }
@@ -171,7 +182,11 @@ export function lowerRecord(subject, target, facts, check, path = new Map()) {
     if (fields.get(hole.name) !== hole) continue;
     const field = target.fields.get(hole.name);
     const goal = field.instantiate ? field.instantiate(record) : field.type;
-    const proof = solveEvidence(hole, goal, check.evidence?.(goal, record));
+    const evidenceContext = check.evidence?.(goal, record);
+    const proof = solveEvidence(hole, goal, {
+      ...evidenceContext,
+      erased: evidenceContext?.erased ?? !!field.erased,
+    });
     if (!proof) fail(hole, "E_RECORD_HOLE", `cannot synthesize field ${hole.name}`, { goal });
     fields.set(hole.name, proof);
   }

@@ -32,7 +32,6 @@ def test_expectations_cannot_influence_the_request(tmp_path: Path):
         "ok": True,
         "types": {"x": "Int"},
         "values": {"x": "2"},
-        "unused": {"x": []},
     }
     results = observe(case, "grammar", IMPL, "build", reply)
     assert len(results) == 3
@@ -56,11 +55,19 @@ def test_expectations_cannot_influence_the_request(tmp_path: Path):
             {
                 "parse": True,
                 "ok": True,
+                "values": {"x": "2"},
+            },
+            ["pass", "uncovered", "pass"],
+        ),
+        (
+            {
+                "parse": True,
+                "ok": True,
                 "types": {"x": "Int"},
                 "values": {"x": "2"},
                 "errors": {"x": "abort"},
             },
-            ["pass", "uncovered", "fail"],
+            ["pass", "pass", "fail"],
         ),
     ],
 )
@@ -81,11 +88,9 @@ def test_protocol_selects_the_package_independently_of_the_program(tmp_path: Pat
     assert judge(user, rejected, IMPL).status == "uncovered"
 
 
-def test_unused_labels_must_be_observed_even_when_empty(tmp_path: Path):
-    case = replace(
-        sample(tmp_path), stop="static/accept", bindings=(Binding("x", "Int", unused_effects=()),)
-    )
-    data = {"parse": True, "ok": True, "types": {"x": "Int"}}
-    for unused, status in [({}, "uncovered"), ({"x": ["Extra"]}, "fail"), ({"x": []}, "pass")]:
-        observation = observe(case, "grammar", IMPL, "build", {**data, "unused": unused})[-1][0]
+def test_missing_static_type_stays_uncovered(tmp_path: Path):
+    case = replace(sample(tmp_path), stop="static/accept", bindings=(Binding("x", "Int"),))
+    data = {"parse": True, "ok": True}
+    for types, status in [({}, "uncovered"), ({"x": "Bool"}, "fail"), ({"x": "Int"}, "pass")]:
+        observation = observe(case, "grammar", IMPL, "build", {**data, "types": types})[-1][0]
         assert judge(case, observation, IMPL).status == status

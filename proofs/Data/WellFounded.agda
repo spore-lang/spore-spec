@@ -4,8 +4,8 @@ module Data.WellFounded where
 
 open import Foundation
 open import Arithmetic.Natural using (_<_; _≤_; ≤-refl; ≤-trans; rise)
-open import Effects.Tree using (Signature; Tree)
-open import Effects.Partial using (Machine; Step; halt; tick; send; module Termination)
+open import Task.Tree using (Signature; Tree)
+open import Purity.Partial using (Machine; Step; halt; tick; send; module Termination)
 
 private
   variable

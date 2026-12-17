@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --without-K #-}
 
-open import Effects.Tree
+open import Task.Tree
 
 -- A source closure may retain a proof even if no target slot exists for
 -- it. At function types the simulation quantifies over future invocations,

@@ -3,8 +3,13 @@ import os;
 # Same transparent test as os.Byte. The private name is not in scope.
 fn both(a: Bool, b: Bool) -> Bool { if a, b { true } else { false } }
 
-fn lower(a: Bool, b: Bool, h: when (both(a, b))) -> when (a) {
-    Bool.inductor(t => when (both(t, b)) -> when (t), bad => bad, _ => (), a)(h)
+fn lower(a: Bool, b: Bool, erased h: when (both(a, b))) -> when (a) {
+    Bool.inductor(
+        t => (erased _: when (both(t, b))) -> when (t),
+        (erased bad) => match bad {},
+        (erased _) => (),
+        a
+    )(h)
 }
 
 fn join(a: Bool, b: Bool, p: when (a), q: when (b)) -> when (both(a, b)) {

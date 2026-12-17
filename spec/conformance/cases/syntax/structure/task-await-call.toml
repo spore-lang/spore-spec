@@ -1,0 +1,4 @@
+id = "syntax-task-await-call"
+sources = ["task-await-call-left.sp", "task-await-call-right.sp"]
+same = true
+rules = ["G-task"]

@@ -5,7 +5,7 @@ module Evidence.Completion where
 open import Foundation
 open import Inference.Unique
 open import Inference.Overload using (Priority; prefer; no-fallback)
-open import Effects.Tree
+open import Task.Tree
 
 private
   variable

@@ -1,9 +1,9 @@
-rules = ["S-erasure", "D-erasure", "S-effects", "D-app", "D-handler"]
+rules = ["S-erasure", "D-erasure", "S-purity", "D-app", "D-ref"]
 
 [[binding]]
 name = "result"
-type = "Int"
-value = "7"
+type = "() ~> Int"
+value = "77"
 
 [[binding]]
 name = "captured"
@@ -12,5 +12,5 @@ value = "42"
 
 [[binding]]
 name = "dormant"
-type = "Int"
+type = "() ~> Int"
 value = "42"

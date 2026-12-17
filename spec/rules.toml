@@ -539,17 +539,12 @@ layer = "static"
 status = "documented"
 
 [[rule]]
-id = "G-effects"
+id = "G-purity"
 layer = "syntax"
 status = "checked"
 
 [[rule]]
-id = "S-effect-universe"
-layer = "static"
-status = "documented"
-
-[[rule]]
-id = "S-effects"
+id = "S-purity"
 layer = "static"
 status = "documented"
 
@@ -559,17 +554,27 @@ layer = "static"
 status = "documented"
 
 [[rule]]
-id = "S-handler"
+id = "D-ref"
+layer = "dynamic"
+status = "documented"
+
+[[rule]]
+id = "G-task"
+layer = "syntax"
+status = "checked"
+
+[[rule]]
+id = "S-task"
 layer = "static"
 status = "documented"
 
 [[rule]]
-id = "S-unused-effect"
-layer = "static"
-status = "checked"
+id = "D-task"
+layer = "dynamic"
+status = "documented"
 
 [[rule]]
-id = "D-handler"
+id = "D-machine"
 layer = "dynamic"
 status = "documented"
 

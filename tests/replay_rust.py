@@ -38,6 +38,12 @@ def integer(n: int) -> str:
     return f"(pos {n})" if n >= 0 else f"(neg {-1 - n})"
 
 
+def nat(value: str) -> str:
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ValueError(f"invalid natural {value!r}")
+    return value
+
+
 def pair(value: str) -> str:
     match = re.fullmatch(r"\((-?[0-9]+), (-?[0-9]+)\)", value)
     if not match:
@@ -66,112 +72,24 @@ def divisions(binary: Path) -> Iterator[tuple[str, str]]:
             yield f"Division {integer(x)} {integer(d)} {result}", "division tt refl"
 
 
-def routes(binary: Path) -> Iterator[tuple[str, str]]:
-    for outer, inner in ((13, 7), (7, 13), (0, -1), (-9, 2)):
+def machine_simulations(binary: Path) -> Iterator[tuple[str, str]]:
+    for trace in ((), (1,), (2, 3, 5), (0, 7, 1, 4)):
+        items = ", ".join(str(n) for n in trace)
+        agda_list = "(" + "".join(f"{n} ∷ " for n in trace) + "[])"
         source = f"""
-            effect Read {{ fn get() -> Int; }}
-            fn through[E: EffectSet](cb: () -[E]-> Int) -[E]-> (:Int,:Int) {{
-                handle (cb(), Read.get()) {{ Read.get() => k => k({inner}) }}
-            }}
-            static main = handle through(() => Read.get()) {{ Read.get() => k => k({outer}) }};
+            import task;
+            fn reply(q: Int) -> Type {{ Unit }}
+            static counter: task.Machine[Int, Int, Int, reply] = task.Machine {{
+                initial: 0,
+                update: (s, e) => (s + e, [task.Task.done(())]),
+            }};
+            static main = task.Machine.simulate(counter, [{items}]);
         """
-        result = pair(observe(binary, source))
-        yield f"Read.routed {integer(outer)} {integer(inner)} ≡ {result}", "refl"
-
-
-def projections(binary: Path) -> Iterator[tuple[str, str]]:
-    for outer, inner in ((13, 7), (7, 13), (0, -1), (-9, 2)):
-        for layer, abstract in (("Read", "false"), ("E", "true")):
-            source = f"""
-                effect Read {{ fn get() -> Int; }}
-                type Task[E: EffectSet] {{
-                    pub field first: Int;
-                    pub field run: () -[E]-> Int;
-                }}
-                fn make() -[Read]-> Task[Read] {{
-                    let n = Read.get();
-                    Task[Read] {{ first: n, run: () => Read.get() }}
-                }}
-                fn through[E: EffectSet](get: () -[{layer}]-> Task[E]) -[E]-> (:Int,:Int) {{
-                    handle {{
-                        let job = get();
-                        (job.first, job.run())
-                    }} {{ Read.get() => k => k({inner}) }}
-                }}
-                static main = handle through[Read](make) {{ Read.get() => k => k({outer}) }};
-            """
-            result = pair(observe(binary, source))
-            goal = f"Read.projected {abstract} {integer(outer)} {integer(inner)} ≡ {result}"
-            yield goal, "refl"
-
-
-def cleanup(binary: Path) -> Iterator[tuple[str, str]]:
-    for ids in ((7, 1, 3, 8, 5), (10, 0, 9, 1, 25)):
-        outer, first, second, later, arm = ids
-        trace = " ".join(map(str, ids))
-        for mode, binder, body in (
-            ("immediate", "_", "nil"),
-            ("unused", "k", "nil"),
-            ("resumed", "k", "k(())"),
-        ):
-            source = f"""
-                effect Journal {{ fn write(n: Int) -> Unit; }}
-                effect Prompt {{ fn get() -> Unit; }}
-                static nil: List[Int] = List[Int].Empty {{}};
-                static main = handle {{
-                    defer Journal.write({outer});
-                    handle {{
-                        defer Journal.write({first});
-                        defer Journal.write({second});
-                        Prompt.get();
-                        defer Journal.write({later});
-                        nil
-                    }} {{
-                        Prompt.get() => {binder} => {{ defer Journal.write({arm}); {body} }}
-                    }}
-                }} {{
-                    Journal.write(let n) => ack => List[Int].Item {{value:n, rest:ack(())}}
-                }};
-            """
-            result = events(observe(binary, source))
-            yield (
-                f"Trace.Verified {trace} {mode} {result}",
-                f"Trace.verify {trace} {{m = {mode}}} refl",
-            )
-
-
-def interrupted(binary: Path) -> Iterator[tuple[str, str]]:
-    for ids in ((7, 1, 3, 8, 5), (10, 0, 9, 1, 25), (4, 4, 4, 4, 4)):
-        outer, first, second, later, arm = ids
-        trace = " ".join(map(str, ids))
-        for resume, body in (("false", "Cancel.fire(); nil"), ("true", "k(())")):
-            source = f"""
-                effect Journal {{ fn write(n: Int) -> Unit; }}
-                effect Prompt {{ fn get() -> Unit; }}
-                effect Cancel {{ fn fire() -> Unit; }}
-                static nil: List[Int] = List[Int].Empty {{}};
-                fn emit(erased skip: Int, n: Int) -[Journal]-> Unit {{ Journal.write(n) }}
-                static main = handle {{
-                    defer emit(999, {outer});
-                    handle {{
-                        defer emit(888, {first});
-                        handle {{
-                            defer emit(777, {second});
-                            Prompt.get();
-                            defer emit(666, {later});
-                            Cancel.fire();
-                            nil
-                        }} {{ Prompt.get() => k => {{ defer emit(555, {arm}); {body} }} }}
-                    }} {{ Cancel.fire() => _ => nil }}
-                }} {{
-                    Journal.write(let n) => ack => List[Int].Item {{value:n, rest:ack(())}}
-                }};
-            """
-            result = events(observe(binary, source))
-            yield (
-                f"Interrupted.Verified {trace} {resume} {result}",
-                f"Interrupted.from-evaluation {trace} {resume} refl",
-            )
+        result = nat(observe(binary, source))
+        yield (
+            f"MachineReplay.VerifiedSimulate {agda_list} {result}",
+            "MachineReplay.verify-simulate refl",
+        )
 
 
 def module(claims: list[tuple[str, str]]) -> str:
@@ -188,10 +106,7 @@ def main() -> None:
     binary = cli.parse_args().observer.resolve(strict=True)
     claims = [
         *divisions(binary),
-        *routes(binary),
-        *projections(binary),
-        *cleanup(binary),
-        *interrupted(binary),
+        *machine_simulations(binary),
     ]
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "Observed.agda"

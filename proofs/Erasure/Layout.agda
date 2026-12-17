@@ -3,8 +3,7 @@
 module Erasure.Layout where
 
 open import Foundation
-open import Effects.Tree
-open import Effects.Handler using (Arms; handle; handle-cong)
+open import Task.Tree
 
 -- A telescope is used for both parameter groups and record layouts.
 -- Only the retain constructor introduces a readable runtime location.
@@ -19,7 +18,7 @@ private
     Γ : Layout i j
     A : Set k
     B : Set ℓ
-    S T : Signature
+    S : Signature
 
 Full : Layout i j → Set i
 Full empty = ⊤
@@ -66,7 +65,6 @@ data Expr : ∀ {i j k} → Layout i j → Signature → Set k → Setω where
   strict : Expr Γ S A → Expr (erase Γ A) S B → Expr Γ S B
   logical : (Full Γ → A) → Expr (erase Γ A) S B → Expr Γ S B
   impossible : (Full Γ → ⊥) → Expr Γ S B
-  handled : (A → Tree T B) → Arms S T B → Expr Γ (S ⊕ T) A → Expr Γ T B
 
 meaning : Expr Γ S A → Full Γ → Tree S A
 meaning (constant x) ρ = done x
@@ -76,7 +74,6 @@ meaning (keep x b) ρ = meaning x ρ >>= λ a → meaning b (ρ , a)
 meaning (strict x b) ρ = meaning x ρ >>= λ a → meaning b (ρ , a)
 meaning (logical f b) ρ = meaning b (ρ , f ρ)
 meaning (impossible p) ρ = abort (p ρ)
-meaning (handled ret arms x) ρ = handle ret arms (meaning x ρ)
 
 -- A target expression sees only the compact layout. The impossible
 -- branch is represented by a separate invalid state. The simulation
@@ -92,17 +89,6 @@ continue : (A → Tree S (Result B)) → Result A → Tree S (Result B)
 continue f invalid = done invalid
 continue f (ok a) = f a
 
--- A handler suffix is lifted over valid results without recovering a
--- deleted value from an invalid state.
-import Effects.Handler as H
-
-lift-decision : {R : Set} → H.Decision S R A → H.Decision S R (Result A)
-lift-decision (H.stop a) = H.stop (ok a)
-lift-decision (H.resume r k) = H.resume r (continue (lift ∘ k))
-
-lift-arms : Arms S T A → Arms S T (Result A)
-lift-arms arms q = arms q >>= λ d → done (lift-decision d)
-
 compile : Expr Γ S A → Kept Γ → Tree S (Result A)
 compile (constant x) σ = done (ok x)
 compile (variable′ p) σ = done (ok (load p σ))
@@ -111,8 +97,6 @@ compile (keep x b) σ = compile x σ >>= continue (λ a → compile b (σ , a))
 compile (strict x b) σ = compile x σ >>= continue (λ _ → compile b σ)
 compile (logical f b) σ = compile b σ
 compile (impossible p) σ = done invalid
-compile (handled ret arms x) σ =
-  handle (continue (lift ∘ ret)) (lift-arms arms) (compile x σ)
 
 Valid : A → Result A → Set _
 Valid a r = ok a ≡ r
@@ -127,28 +111,6 @@ bind-valid : {x : Tree S A} {y : Tree S (Result A)}
              Rel Valid (x >>= f) (y >>= continue g)
 bind-valid f g p h = bind-rel {f = f} {g = continue g} p λ { {a} refl → h a }
 
--- Lift outward requests made by an operation arm in their original order.
-arm-valid : {R : Set} (prefix : Tree S (H.Decision S R A))
-            (f : R → Tree S A) (g : R → Tree S (Result A)) →
-            ((r : R) → Rel Valid (f r) (g r)) →
-            Rel Valid (prefix >>= H.execute f)
-              ((prefix >>= λ d → done (lift-decision d)) >>= H.execute g)
-arm-valid (done (H.stop a)) f g h = result refl
-arm-valid (done (H.resume r k)) f g h = bind-valid k (lift ∘ k) (h r) (λ a → lifted (k a))
-arm-valid (ask c k) f g h = step c λ r → arm-valid (k r) f g h
-
-handler-valid : (ret : A → Tree T B) (arms : Arms S T B)
-                {x : Tree (S ⊕ T) A} {y : Tree (S ⊕ T) (Result A)} →
-                Rel Valid x y →
-                Rel Valid (handle ret arms x)
-                          (handle (continue (lift ∘ ret)) (lift-arms arms) y)
-handler-valid ret arms (result {a = a} refl) = lifted (ret a)
-handler-valid ret arms (step (inr q) h) = step q λ r → handler-valid ret arms (h r)
-handler-valid ret arms (step (inl q) {f} {g} h) =
-  arm-valid (arms q) (handle ret arms ∘ f)
-            (handle (continue (lift ∘ ret)) (lift-arms arms) ∘ g)
-            (λ r → handler-valid ret arms (h r))
-
 simulate : (x : Expr Γ S A) (ρ : Full Γ) →
            Rel Valid (meaning x ρ) (compile x (compact Γ ρ))
 simulate (constant a) ρ = result refl
@@ -162,7 +124,6 @@ simulate {Γ = Γ} (strict x b) ρ =
              (simulate x ρ) λ a → simulate b (ρ , a)
 simulate (logical f b) ρ = simulate b (ρ , f ρ)
 simulate (impossible p) ρ = abort (p ρ)
-simulate (handled ret arms x) ρ = handler-valid ret arms (simulate x ρ)
 
 safe : (x : Expr Γ ∅ A) (ρ : Full Γ) →
        ok (run (meaning x ρ)) ≡ run (compile x (compact Γ ρ))

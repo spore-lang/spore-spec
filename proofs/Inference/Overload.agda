@@ -4,7 +4,7 @@ module Inference.Overload where
 
 open import Foundation
 open import Inference.Unique
-open import Effects.Tree using (Tree; Signature; request; _>>=_; done; ask; _≈_; same; congruent; step)
+open import Task.Tree using (Tree; Signature; request; _>>=_; done; ask; _≈_; same; congruent; step)
 
 private
   variable

@@ -5,7 +5,7 @@ module Evidence.Convoy where
 open import Foundation
 open import Evidence.Decision
 open import Arithmetic.Primitive using (When)
-open import Effects.Tree using (Signature; Tree; ask; done; _>>=_; _≈_; same; congruent; step)
+open import Task.Tree using (Signature; Tree; ask; done; _>>=_; _≈_; same; congruent; step)
 
 private
   variable

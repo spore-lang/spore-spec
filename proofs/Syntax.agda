@@ -8,8 +8,6 @@ import Arithmetic.Integer as I
 import Arithmetic.Euclidean as D
 import Arithmetic.Primitive as P
 open import Agda.Builtin.String using (String; primStringEquality)
-open import Effects.Tree using (Signature; Command; Reply; ∅; _⊕_)
-open import Effects.Rows using (Route)
 open import Agda.Primitive public using (Level; lzero; lsuc; _⊔_; Setω)
 open import Agda.Primitive using (SSetω)
 
@@ -26,15 +24,12 @@ infix 4 _≈_ _≃_
 data Ctx : Level → SSetω
 data Ty : ∀ {g} → Ctx g → Level → SSetω
 data Tm : ∀ {g i} (Γ : Ctx g) → Ty Γ i → SSetω
-data Program : ∀ {g i} (Γ : Ctx g) → Signature → Ty Γ i → SSetω
-data Arm : ∀ {g i} (Γ : Ctx g) → Signature → Set → Ty Γ i → SSetω
 data Sub : ∀ {d g} → Ctx d → Ctx g → SSetω
 data _≈_ : ∀ {g i} {Γ : Ctx g} → Ty Γ i → Ty Γ i → SSetω
 data _≃_ : ∀ {g i} {Γ : Ctx g} {A : Ty Γ i} → Tm Γ A → Tm Γ A → SSetω
 
 variable
   g d e i j k : Level
-  S T : Signature
   R : Rules
   X : Set
   Γ : Ctx g
@@ -52,11 +47,9 @@ variable
 data Ty where
   Empty Unit Nat Bool Int Str : Ty Γ lzero
   When : Tm Γ Bool → Ty Γ lzero
-  -- External signatures index judgments. Only their small fibres can be
-  -- quoted as ordinary request and reply types. There is no EffectSet code.
+  -- Pure logical payload witness (e.g. nonzero divisor evidence).
+  -- Runtime ~> functions live strictly outside the pure proof kernel.
   payload : Set → Ty Γ lzero
-  response : (S : Signature) → Tm Γ (payload (Command S)) → Ty Γ lzero
-  Πᵉ : Signature → (A : Ty Γ i) → Ty (Γ ▻ A) j → Ty Γ (i ⊔ j)
   U : (i : Level) → Ty Γ (lsuc i)
   El : Tm Γ (U i) → Ty Γ i
   List : Ty Γ i → Ty Γ i
@@ -104,8 +97,6 @@ data Tm where
   _⟨_⟩ : Tm Γ A → (σ : Sub Δ Γ) → Tm Δ (A [ σ ])
   cast : {A D : Ty Γ i} → A ≈ D → Tm Γ A → Tm Γ D
   literal : X → Tm Γ (payload X)
-  function : Program (Γ ▻ A) S B → Tm Γ (Πᵉ S A B)
-  discharge : Program Γ ∅ A → Tm Γ A
   code : Ty Γ i → Tm Γ (U i)
   abort : Tm Γ Empty → Tm Γ A
   unit : Tm Γ Unit
@@ -177,25 +168,6 @@ data Tm where
   nat-induction : (C : Ty (Γ ▻ Nat) j) → Tm Γ (C [ single zero ]) →
     Tm (Γ ▻ Nat ▻ C) (C [ next ] [ wk ]) → (n : Tm Γ Nat) → Tm Γ (C [ single n ])
 
--- Only certified programs have a derivation here. A general recursion
--- marker is not an operation in a signature and cannot be discharged.
-data Program where
-  return : Tm Γ A → Program Γ S A
-  perform : (S : Signature) (q : Tm Γ (payload (Command S))) → Program Γ S (response S q)
-  invoke : Tm Γ (Πᵉ S A B) → (a : Tm Γ A) → Program Γ S (B [ single a ])
-  let-in : {D : Ty Γ j} → Program Γ S D → Program (Γ ▻ D) S (A [ wk ]) → Program Γ S A
-  save-index : Program Γ S A → Program (Γ ▻ A) S B → Program Γ S (Σ A B)
-  widen : Route S T → Program Γ S A → Program Γ T A
-  rebase : Program Γ S A → (σ : Sub Δ Γ) → Program Δ S (A [ σ ])
-  convert : {D : Ty Γ i} → A ≈ D → Program Γ S A → Program Γ S D
-  handle : {D : Ty Γ j} → Program Γ (S ⊕ T) D → Program (Γ ▻ D) T (A [ wk ]) →
-           ((q : Command S) → Arm Γ T (Reply S q) A) → Program Γ T A
-
-data Arm where
-  abandon : Program Γ T A → Arm Γ T X A
-  resume : Tm Γ (payload X) → Program (Γ ▻ A) T (A [ wk ]) → Arm Γ T X A
-  before : (q : Command T) → (Reply T q → Arm Γ T X A) → Arm Γ T X A
-
 data _≈_ where
   same : A ≈ A
   rev : {A D : Ty Γ i} → A ≈ D → D ≈ A
@@ -214,10 +186,6 @@ data _≈_ where
   sub-Empty : (σ : Sub Δ Γ) → Empty [ σ ] ≈ Empty
   sub-Unit : (σ : Sub Δ Γ) → Unit [ σ ] ≈ Unit
   sub-payload : (σ : Sub Δ Γ) → payload X [ σ ] ≈ payload X
-  sub-response : (σ : Sub Δ Γ) (q : Tm Γ (payload (Command S))) →
-                 response S q [ σ ] ≈ response S (cast (sub-payload σ) (q ⟨ σ ⟩))
-  known-response : (q : Command S) → response {Γ = Γ} S (literal q) ≈ payload (Reply S q)
-  sub-arrow : (σ : Sub Δ Γ) → Πᵉ S A B [ σ ] ≈ Πᵉ S (A [ σ ]) (B [ lift σ ])
   sub-Either : {D : Ty Γ j} (σ : Sub Δ Γ) → Either A D [ σ ] ≈ Either (A [ σ ]) (D [ σ ])
   sub-left : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) (a : Tm Γ A) →
     (C [ at-left D ]) [ single a ] ≈ C [ single (left a) ]
@@ -285,10 +253,6 @@ data _≃_ where
   η-pair : (p : Tm Γ (Σ A B)) → pair (fst p) (snd p) ≃ p
   η-function : (f : Tm Γ (Π A B)) →
     lam (cast (eta-split B) (app (cast (sub-Π wk) (f ⟨ wk ⟩)) top)) ≃ f
-
-  β-return : (a : Tm Γ A) → discharge (return a) ≃ a
-  β-invoke : (apply-top : Program (Γ ▻ A) ∅ B) (a : Tm Γ A) →
-             discharge (invoke (function apply-top) a) ≃ discharge (rebase apply-top (single a))
 
   β-apply-top : (t : Tm (Γ ▻ A) B) → apply-top (lam t) ≃ t
   β-id-to-path : (a : Tm Γ A) → id-to-path {R = R} (refl a) ≃ path-refl a

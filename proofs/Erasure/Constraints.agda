@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --without-K #-}
 
-open import Effects.Tree
+open import Task.Tree
 
 module Erasure.Constraints (S : Signature) where
 

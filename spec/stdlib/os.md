@@ -10,23 +10,23 @@
 
 ## D-os-result
 
-`Ok(value).map(f)` 调用一次 `f(value)` 并把结果包装为 `Ok`。`Ok(value).and_then(f)` 也调用一次回调，直接返回其 `Result`。两者对 `Err` 都原样传递错误，跳过回调。回调被调用时，其作用传播到调用者。[结果分支案例](../conformance/cases/dynamic/ok/os-result-branches.sp)
+`Ok(value).map(f)` 调用一次 `f(value)` 并把结果包装为 `Ok`。`Ok(value).and_then(f)` 也调用一次回调，直接返回其 `Result`。两者对 `Err` 都原样传递错误，跳过回调。回调的静态纯度传播到调用者。[结果分支案例](../conformance/cases/dynamic/ok/os-result-branches.sp)
 
 ## 宿主操作与待补定义
 
 `os.Path.from_text(text)` 以 UTF-8 编码 Unicode 标量，保留顺序、空串和 NUL。
 
-[`os.open_dir`](../conformance/cases/static/accept/overload-directory.sp) 提供两个公开的调用形式，两者都保留 `FileRead` 作用和 `Result[Directory]` 结果。
+[`os.open_dir`](../conformance/cases/static/accept/overload-directory.sp) 提供两个公开的调用形式，两者都通过 `fs: os.FileRead` 在运行时箭头 `~>` 下返回 `Result[Directory]`。
 
 | 输入 | 选定的调用 |
 | --- | --- |
-| `path: os.Path` | `os.Directory.open(path)` |
-| `text: Str` | 私有函数 `open_text(text)`，调用 `os.Directory.open(os.Path.from_text(text))` |
+| `(fs: os.FileRead, path: os.Path)` | `os.Directory.open(fs, path)` |
+| `(fs: os.FileRead, text: Str)` | 私有函数 `open_text(fs, text)`，调用 `os.Directory.open(fs, os.Path.from_text(text))` |
 
-此[重载集](../semantics.md#s-overload)可以直接调用或再导出。传给 `and_then` 时可写 `text => os.open_dir(text)`。私有函数的名字留在模块内。
+此[重载集](../semantics.md#s-overload)可以直接调用或再导出。传给 `and_then` 时可写 `text => os.open_dir(fs, text)`。私有函数的名字留在模块内。
 
-`os.current_dir()` 读取进程当前目录，返回 `Result[os.Path]`，成功时路径为绝对字节路径。`os.Directory.open(path)` 先按当前目录解析相对路径并跟随符号链接，再检查目标的类型、可读和可搜索权限。返回的 `Directory.path` 是检查时的绝对规范路径，后续访问仍可能失败。
+`os.current_dir(fs)` 读取进程当前目录，返回 `Result[os.Path]`，成功时路径为绝对字节路径。`os.Directory.open(fs, path)` 先按当前目录解析相对路径并跟随符号链接，再检查目标的类型、可读和可搜索权限。返回的 `Directory.path` 是检查时的绝对规范路径，后续访问仍可能失败。
 
 `current_dir` 读取失败时返回 `Err`。`Directory.open` 遇到空路径、NUL、缺失目标、循环链接、非目录、不可搜索的父目录、权限或读取失败时返回 `Err`。它按字节解析给定路径，跳过 shell 展开，整个过程只读文件系统。非 UTF-8 字节是合法的 Unix 路径数据。目录变化和权限变化须在真实宿主上验证。
 
-`os.FileRead` 声明三个请求。`current_dir` 发送同名请求，`Directory.open` 依次调用 `canonicalize` 与 `inspect_path`，前者失败就跳过后者。成功时 `inspect_path(target)` 返回的 `PathInfo[target]` 以同一次观察的目标为索引。这些接口在箭头上保留 `FileRead`，调用者须提供处理器或继续传播。`map` 和 `and_then` 用同一 `E: EffectSet` 连接回调与方法的调用作用，即使某次收到 `Err` 也保留静态上界。宿主处理器、包的装配与纯编码 `encode_utf8` 仍待供应。[作用检查](../semantics.md#s-effects)、[声明完整性](../semantics.md#s-definition-completeness)
+`os.FileRead` 是宿主平台传入的只读能力记录，包含三个运行时函数字段：`current_dir`、`canonicalize` 与 `inspect_path`。`os.current_dir(fs)` 调用 `fs.current_dir()`；`Directory.open(fs, path)` 依次调用 `fs.canonicalize(path)` 与 `fs.inspect_path(target)`，前者失败就跳过后者。成功时 `fs.inspect_path(target)` 返回的 `PathInfo[target]` 以同一次观察的目标为索引。`map` 和 `and_then` 用同一 `p: Purity` 连接回调与方法的调用纯度，即使某次收到 `Err` 也保留静态上界。平台宿主的默认装配与纯编码 `encode_utf8` 仍待供应。[纯度规则](../semantics.md#s-purity)、[声明完整性](../semantics.md#s-definition-completeness)

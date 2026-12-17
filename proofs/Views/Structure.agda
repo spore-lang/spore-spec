@@ -4,7 +4,7 @@ module Views.Structure where
 
 open import Foundation
 open import Evidence.Decision using (Choice; hit; miss; accepted)
-open import Effects.Tree using (Signature; Arrow; Tree; _>>=_; done; _≈_; same; congruent)
+open import Task.Tree using (Signature; Arrow; Tree; _>>=_; done; _≈_; same; congruent)
 
 private
   variable
@@ -114,7 +114,7 @@ module Receiver {i j k} {X : Set i} {Parent : Set j} (view : X → Parent)
          use-twice m t a b ≈
          (t >>= λ x → m x a >>= λ u → m x b >>= λ v → done (x , u , v))
   once m (done x) a b = same (use-twice m (done x) a b)
-  once m (Effects.Tree.ask c k) a b = Effects.Tree.step c λ r → once m (k r) a b
+  once m (Task.Tree.ask c k) a b = Task.Tree.step c λ r → once m (k r) a b
 
   open-self : (x : X) → Σ X λ y → view x ≡ view y
   open-self x = x , refl

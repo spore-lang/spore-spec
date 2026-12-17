@@ -85,9 +85,8 @@ def result_for(
     name = claim["binding"]
     if layer == "static":
         typ = reply.get("types", {}).get(name)
-        unused = reply.get("unused", {}).get(name)
-        if isinstance(typ, str) and isinstance(unused, list):
-            return "ok", {"binding": name, "type": typ, "unused_effects": unused}
+        if isinstance(typ, str):
+            return "ok", {"binding": name, "type": typ}
     elif name in reply.get("errors", {}):
         return "crashed", {"failure": reply["errors"][name]}
     elif isinstance(value := reply.get("values", {}).get(name), str):
