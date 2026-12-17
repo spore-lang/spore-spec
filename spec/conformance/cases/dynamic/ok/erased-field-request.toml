@@ -1,0 +1,6 @@
+rules = ["S-erased-parameter", "S-purity", "D-erasure", "D-record", "D-ref"]
+
+[[binding]]
+name = "observed"
+type = "() ~> Int"
+value = "43"

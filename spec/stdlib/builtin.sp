@@ -119,45 +119,55 @@ pub primitive type Int {
     @doc.example("operator-values#integer_equal")
     pub fn same(x: Int, y: Int) -> Bool { if Int.le(x, y) { Int.le(y, x) } else { false } }
 
+    fn when_unit(b: Bool, erased h: when (b)) -> when (b) {
+        Bool.inductor(
+            t => (erased _: when (t)) -> when (t),
+            (erased bad) => match bad {},
+            (erased _) => (),
+            b
+        )(h)
+    }
+
     ## Proves that incrementing a nonnegative integer preserves its lower bound.
     @doc.example("byte-successor#last")
-    pub fn succ_nonneg(x: Int, h: when (x >= 0)) -> when (x + 1 >= 0) {
+    pub fn succ_nonneg(x: Int, erased h: when (x >= 0)) -> when (x + 1 >= 0) {
         Int.inductor(
-            a => when (a >= 0) -> when (a + 1 >= 0),
-            _ => _ => (),
-            _ => bad => match bad {},
+            a => (erased _: when (a >= 0)) -> when (a + 1 >= 0),
+            _ => (erased _) => (),
+            _ => (erased bad) => match bad {},
             x
         )(h)
     }
 
     fn Shift(x: Int, y: Int) -> Type@<0> {
-        when (x < y) -> when (x + 1 < y + 1)
+        (erased _: when (x < y)) -> when (x + 1 < y + 1)
     }
 
     ## Shifts both sides of a strict bound by one, including across zero.
     @doc.example("byte-successor#last")
-    pub fn succ_lt_succ(x: Int, y: Int, h: when (x < y)) -> when (x + 1 < y + 1) {
+    pub fn succ_lt_succ(x: Int, y: Int, erased h: when (x < y)) -> when (x + 1 < y + 1) {
         Int.inductor(
             a => Int.Shift(a, y),
             n => Int.inductor(
                 b => Int.Shift(Int.of_nat(n), b),
-                _ => p => p,
-                _ => bad => match bad {},
+                m => (erased p) => Int.when_unit(Int.invert(Nat.le(m, n)), p),
+                _ => (erased bad) => match bad {},
                 y
             ),
             n => match n {
                 Nat.Zero {} => Int.inductor(
                     b => Int.Shift(Int.neg_succ(Nat.Zero {}), b),
-                    _ => _ => (),
-                    _ => bad => match bad {},
+                    _ => (erased _) => (),
+                    _ => (erased bad) => match bad {},
                     y
                 ),
                 Nat.Succ { previous: let a } => Int.inductor(
                     b => Int.Shift(Int.neg_succ(Int.next(a)), b),
-                    _ => _ => (),
+                    _ => (erased _) => (),
                     m => match m {
-                        Nat.Zero {} => _ => (),
-                        Nat.Succ { ... } => p => p
+                        Nat.Zero {} => (erased _) => (),
+                        Nat.Succ { previous: let k } => (erased p) =>
+                            Int.when_unit(Int.invert(Nat.le(a, k)), p)
                     },
                     y
                 )
@@ -167,18 +177,18 @@ pub primitive type Int {
     }
 
     fn NatStep(a: Nat, b: Nat) -> Type@<0> {
-        when (Int.invert(Nat.le(b, a))) -> when (Nat.le(Int.next(a), b))
+        (erased _: when (Int.invert(Nat.le(b, a)))) -> when (Nat.le(Int.next(a), b))
     }
 
     fn nat_step(a: Nat, b: Nat) -> Int.NatStep(a, b) {
         Nat.inductor(
             m => (n: Nat) -> Int.NatStep(m, n),
             n => match n {
-                Nat.Zero {} => bad => match bad {},
-                Nat.Succ { ... } => _ => ()
+                Nat.Zero {} => (erased bad) => match bad {},
+                Nat.Succ { ... } => (erased _) => ()
             },
             (_, previous) => n => match n {
-                Nat.Zero {} => bad => match bad {},
+                Nat.Zero {} => (erased bad) => match bad {},
                 Nat.Succ { previous: let k } => previous(k)
             },
             a
@@ -186,30 +196,30 @@ pub primitive type Int {
     }
 
     fn Step(x: Int, y: Int) -> Type@<0> {
-        when (x < y) -> when (x + 1 <= y)
+        (erased _: when (x < y)) -> when (x + 1 <= y)
     }
 
     ## Converts a strict bound to an inclusive bound on the successor.
     @doc.example("byte-successor#endpoint")
-    pub fn add_one_le_of_lt(x: Int, y: Int, h: when (x < y)) -> when (x + 1 <= y) {
+    pub fn add_one_le_of_lt(x: Int, y: Int, erased h: when (x < y)) -> when (x + 1 <= y) {
         Int.inductor(
             a => Int.Step(a, y),
             n => Int.inductor(
                 b => Int.Step(Int.of_nat(n), b),
                 m => Int.nat_step(n, m),
-                _ => bad => match bad {},
+                _ => (erased bad) => match bad {},
                 y
             ),
             n => match n {
                 Nat.Zero {} => Int.inductor(
                     b => Int.Step(Int.neg_succ(Nat.Zero {}), b),
-                    _ => _ => (),
-                    _ => bad => match bad {},
+                    _ => (erased _) => (),
+                    _ => (erased bad) => match bad {},
                     y
                 ),
                 Nat.Succ { previous: let a } => Int.inductor(
                     b => Int.Step(Int.neg_succ(Int.next(a)), b),
-                    _ => _ => (),
+                    _ => (erased _) => (),
                     m => Int.nat_step(m, Int.next(a)),
                     y
                 )
@@ -264,12 +274,12 @@ pub type Empty {
     }
 }
 
-## Pairs a value with evidence that it satisfies the type family `P`.
+## Pairs a value with erased evidence that it satisfies the type family `P`.
 pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
     ## The underlying value of the refined record. Projection to the base type returns this value.
     pub field value: A;
-    ## Evidence for the stored value, of type `P(value)`.
-    pub field valid: P(value);
+    ## Erased evidence for the stored value, of type `P(value)`.
+    pub erased field valid: P(value);
 
     as super = value;
     from value;
@@ -330,6 +340,22 @@ pub type Bool {
 pub static false: Bool = Bool.False {};
 ## The preloaded value `Bool.True {}`.
 pub static true: Bool = Bool.True {};
+
+## A runtime mutable cell holding one value of type `A`. Operations on `Ref` require the runtime arrow `~>`.
+@doc.example("ref-basic#isolated")
+pub primitive type@<u> Ref[A: Type@<u>] {
+    ## Allocates a fresh mutable cell initialized with `initial`.
+    @doc.example("ref-basic#isolated")
+    pub primitive fn@<v> new[T: Type@<v>](initial: T) ~> Ref[T];
+
+    ## Reads the current value stored in `cell`.
+    @doc.example("ref-basic#alias")
+    pub primitive fn@<v> get[T: Type@<v>](cell: Ref[T]) ~> T;
+
+    ## Replaces the value stored in `cell` with `value`.
+    @doc.example("ref-basic#alias")
+    pub primitive fn@<v> set[T: Type@<v>](cell: Ref[T], value: T) ~> Unit;
+}
 
 ## Natural numbers generated by zero and successor.
 pub type Nat {

@@ -2,7 +2,7 @@
 
 ## 包、库与模块
 
-每个 `.sp` 文件定义同名模块。标准库提供 `builtin` 和 `os`。`builtin` 的公开声明预加载到模块外层作用域，裸名可以被本地绑定遮蔽。`import builtin;` 绑定模块名，便于按 `builtin.Path` 等限定名访问原声明。使用 `os` 的声明须显式导入。导入、再导出及语法固定引用的规则见 [S-container-scope](../semantics.md#s-container-scope)。
+每个 `.sp` 文件定义同名模块。标准库提供 `builtin`、`os` 和 `task`。`builtin` 的公开声明预加载到模块外层作用域，裸名可以被本地绑定遮蔽。`import builtin;` 绑定模块名，便于按 `builtin.Path` 等限定名访问原声明。使用 `os` 与 `task` 的声明须显式导入。导入、再导出及语法固定引用的规则见 [S-container-scope](../semantics.md#s-container-scope)。
 
 标准库以英语（`en`）为原文语言。每个模块及其公开声明都在源码中提供英文[文档注释](../syntax.md#文档注释)，包括分支、字段、方法和再导出项。第一句说明调用者能构造、取得或观察什么。有前提、计算规则、作用或可见错误时，紧接着写出。跨声明的用法和共用规则由各模块手册解释。
 
@@ -38,3 +38,7 @@
 ## Unix 路径与目录访问
 
 `import os;` 后可用 `os.Path` 表示文件系统的字节路径。`os.open_dir` 接受字节路径或字符串。纯路径操作、`Result` 和只读目录访问的宿主契约见 [os 模块](os.md)，定义见 [os.sp](os.sp)。
+
+## 异步任务、结构化清理与状态机
+
+`import task;` 后可用 `task.Task`、`task.Cleanup`、`task.Machine` 与 `task.Driver` 构造纯异步任务、不可中断资源清理及长期交互状态机，并配合 `task { ... }` 与前缀 `await` 语法糖。模块契约见 [task 模块](task.md)，定义见 [task.sp](task.sp)。

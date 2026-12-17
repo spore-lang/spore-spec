@@ -25,11 +25,13 @@
 - 证明[精化覆盖](semantics.md#s-refinement-coverage)在遗漏分支中对可访问的独立字段做空类型消去时保持类型与求值顺序。证明须在分支上下文中完成，不能把中性证据类型当作空类型。
 - 形式化 S-view-elimination：从静态视图确定合法模式，匹配成功与提取的绑定都保持相等。隐藏子类型测试即使附带兜底也拒绝；类型内部或辅助函数不获豁免。
 
-## 作用与处理器
+## 纯度与运行时隔离
 
-- 验证 [S-effect-universe](semantics.md#s-effect-universe) 的主层级、泛化和实例化保持形成。核验依赖请求树在签名合层中封闭，覆盖高层输入、应答、嵌套箭头、递归签名和多态操作。证明处理器不能通过低层函数类型把高层类型缩小。
-- 对 [S-effects](semantics.md#s-effects) 证明依赖应答的保赋型、稳定结果的代入和调用上界的安全性。验证处理前后的作用包含约束和恢复环境一致。
-- 对 [S-termination](semantics.md#s-termination) 与 [S-handler](semantics.md#s-handler) 构造可核验的下降证据及严格正的请求树解释。证明对该树的归纳与深处理器恢复一致，覆盖空应答、同名转发、隐藏的高阶循环以及一次性续延。不得假定处理后空集本身蕴含规范化。
+- 验证 [S-purity](semantics.md#s-purity) 的二元格结构（`Pure ≤ Runtime`、并运算 `\/`）、函数类型形成及纯度协变子类型在代入后保持。
+- 证明纯逻辑内核隔离性：`A ~> B` 与 `A -> B` 保持互异、不适用 `funext` 与 η 归约、不在纯上下文中被调用或展开函数体，确保发散与运行时状态不破坏纯核一致性。
+- 对 [S-termination](semantics.md#s-termination) 构造可核验的下降证据，确保 `Pure` 闭项正规化，未获证递归与运行时调用准确保持 `Runtime`。
+- 验证 [D-ref](semantics.md#d-ref) 在严格从左到右求值下保持类型与状态隔离，且 `Ref` 操作无法绕过 `~>` 进入纯证明。
+- 证明 [S-task](semantics.md#s-task) 的 ANF 展开保持类型、求值顺序与纯度，且 `task.Task`／`task.Cleanup` 满足严格正性与良基归纳性。对 [D-task](semantics.md#d-task) 建立结构化清理栈不变式：验证 `Bracket` 在正常完成、普通取消与 `CancelOutcome.AlreadyCompleted` 竞争路径上均恰好执行一次不可中断 `Cleanup`，`Race`／`All` 在败者清理完成前不推进外层 `next`，以及 `Machine.simulate` 与 `run_machine` 状态转移一致。
 
 ## 证明与运行时边界
 
@@ -37,11 +39,11 @@
 - 核验 `function_path_from_pointwise` 的两个端点和 `builtin.funext` 的[定义展开](conformance/cases/static/accept/funext-unfolds.sp)，确认推导只依赖所给逐点证明和标准库定义与原语。[S-equality](semantics.md#s-equality)
 - 验证类型宇宙的形成、闭包、非累积约束和 `fhcom` 计算。[S-universe](semantics.md#s-universe)
 - 对 [S-erasure](semantics.md#s-erasure) 证明约束生成覆盖展开后每个运行时读取，有限需求系统有最小解，且删除的绑定不会被闭包、模式、父视图或其他模块读取。分别验证精简直接调用与统一高阶调用的对应关系。
-- 对 [D-erasure](semantics.md#d-erasure) 建立完整项与运行时项之间的模拟。比较可观察返回值及发散，按相同应答比较请求序列、一次性恢复和中止。覆盖丢弃结果但必须执行的实参、字段默认值、所有形参都擦除的函数和未调用的闭包。分别验证 `Id`、`Path` 的消去和运输，不把运行时表示相同提升为逻辑相等。
-- 证明 [S-erased-parameter](semantics.md#s-erased-parameter) 的承诺在代入、成员特化、捕获、处理臂和独立编译下保持。验证已检查的回调只依赖签名保留的输入，自动分析和特化不能使无效承诺通过检查。
-- 证明 [S-operator](semantics.md#s-operator) 的分组独立于 [S-overload](semantics.md#s-overload) 的选择。核验同一组输入下直接调用与符号调用的选择一致，候选重排保持唯一解或歧义，局部遮蔽与泛型特化保持已有选择。证明容器参数代入后的输入组仍须唯一。核验展开保留普通调用的类型、前置条件和作用顺序，覆盖未选目标与两个实参各自带作用的情形。
-- 证明[整数分类](semantics.md#s-integer-model)的两种引入不相交、覆盖全部闭整数且消去保类型。验证字面量消去与符号分类相容、紧凑表示的加法与比较符合源码方程、反向比较保持作用顺序。逐项核验三个后继引理与跨模块字节构造，证明开放项归约在代入下保持。
-- 证明 [S-safety](semantics.md#s-safety) 在代入、传递调用、证据擦除和处理器恢复下保持。纯全闭项须产生规定类型的值。对整数除法和取余证明除数非零、商余存在且唯一，定义归约与动态求值一致。
+- 对 [D-erasure](semantics.md#d-erasure) 建立完整项与运行时项之间的模拟。比较可观察返回值、运行时 `Ref`／宿主副作用顺序及发散。覆盖丢弃结果但必须执行的实参、字段默认值、所有形参都擦除的函数和未调用的闭包。分别验证 `Id`、`Path` 的消去和运输，不把运行时表示相同提升为逻辑相等。
+- 证明 [S-erased-parameter](semantics.md#s-erased-parameter) 的承诺在代入、成员特化、字段投影与模式匹配、零分支空消去、擦除位置中的纯全计算、捕获和独立编译下保持。验证已检查的回调与导出布局只依赖签名保留的输入和字段，自动分析和特化不能使无效承诺通过检查。
+- 证明 [S-operator](semantics.md#s-operator) 的分组独立于 [S-overload](semantics.md#s-overload) 的选择。核验同一组输入下直接调用与符号调用的选择一致，候选重排保持唯一解或歧义，局部遮蔽与泛型特化保持已有选择。证明容器参数代入后的输入组仍须唯一。核验展开保留普通调用的类型、前置条件和求值顺序，覆盖未选目标与两个实参各自带运行时副作用的情形。
+- 证明[整数分类](semantics.md#s-integer-model)的两种引入不相交、覆盖全部闭整数且消去保类型。验证字面量消去与符号分类相容、紧凑表示的加法与比较符合源码方程、反向比较保持求值顺序。逐项核验三个后继引理与跨模块字节构造，证明开放项归约在代入下保持。
+- 证明 [S-safety](semantics.md#s-safety) 在代入、传递调用与证据擦除下保持。纯全闭项须产生规定类型的值。对整数除法和取余证明除数非零、商余存在且唯一，定义归约与动态求值一致。
 
 ## 子类型、方法与路径
 

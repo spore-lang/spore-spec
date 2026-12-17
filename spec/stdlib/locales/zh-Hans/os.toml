@@ -93,22 +93,22 @@ text = "导致本次操作失败的错误。"
 [[entry]]
 kind = "method"
 name = "os.Result.map"
-based_on = "v1:sha256:2a753eec7a49a89994fb6bf3bd55d1640ffead73e9365ea159a78fec8e6cde86"
+based_on = "v1:sha256:2f7f1bc34957888abf6bc9d60b9044dad561d609fd1270602d3a9986dd5b65e9"
 text = '''
-成功时调用 `transform` 一次并将结果包装为 `Ok`。失败时传递原错误并跳过回调。调用处保留回调的作用。
+成功时调用 `transform` 一次并将结果包装为 `Ok`。失败时传递原错误并跳过回调。调用处保留回调的纯度。
 如果回调本身返回 `Result`，使用 `os.Result.and_then` 可以避免嵌套。'''
 
 [[entry]]
 kind = "method"
 name = "os.Result.and_then"
-based_on = "v1:sha256:5745e5662cf6c38ee0e6416866c92cf5b040acf82b4142c0af9517d0907f2e3a"
-text = "成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。调用处保留回调的作用。"
+based_on = "v1:sha256:37acedabb9d9e7ed94f786b07434d25d4184ee4194e6283e045efe3e18c669bc"
+text = "成功时调用 `next` 一次并直接返回其 `Result`。失败时传递原错误并跳过回调。调用处保留回调的纯度。"
 
 [[entry]]
 kind = "fn"
 name = "os.current_dir"
-based_on = "v1:sha256:665ecdcdddb3f6c1082fe4c8eecb4629e6d610671f48a630ad5b87c54f71e04c"
-text = "通过 `FileRead` 请求进程当前目录，成功时返回绝对字节路径，读取失败时返回 `Err`。"
+based_on = "v1:sha256:1563cb7b2c420944ddc078c8228dc4e050af57c6c6a557f72b95e9a20ce75f89"
+text = "通过能力 `fs` 读取进程当前目录，成功时返回绝对字节路径，读取失败时返回 `Err`。"
 
 [[entry]]
 kind = "type"
@@ -141,10 +141,28 @@ based_on = "v1:sha256:ccff2d1ff420da49d4bec46f8ec44213b8a976006cd9e3648c06bd30c3
 text = "检查时目标存在，且属于目录以外的类型。"
 
 [[entry]]
-kind = "effect"
+kind = "type"
 name = "os.FileRead"
-based_on = "v1:sha256:d956e0a30426f2c2425f5e4b902341bdace1855beedca0cb682238630cf033a2"
-text = "请求当前目录、解析路径或检查解析后的目标。`inspect_path` 的应答类型以目标路径为索引，由处理器提供观察结果。"
+based_on = "v1:sha256:7a33bbd7515aa2338ac3d28d2c0f18cc9583f3cac447eccc06d3e377e3f191da"
+text = "由宿主平台提供的只读文件系统能力记录。每个字段都是运行时操作；`inspect_path` 返回以目标路径为索引的观察结果。"
+
+[[entry]]
+kind = "field"
+name = "os.FileRead.current_dir"
+based_on = "v1:sha256:d37ebdf1001a459be9c30511dad1948c4417cfc95005cfd29e9c30bc41bd5443"
+text = "读取进程当前工作目录。"
+
+[[entry]]
+kind = "field"
+name = "os.FileRead.canonicalize"
+based_on = "v1:sha256:5137dcb3f08ae34780d1626d0884f8c49f02abf35a52d2c8898691e2f27e33f0"
+text = "解析相对路径并跟随符号链接，返回规范绝对路径。"
+
+[[entry]]
+kind = "field"
+name = "os.FileRead.inspect_path"
+based_on = "v1:sha256:1317457ebb4f40ea71c3f459a20b3ea0c9dca3c6f15ba4f1858d2f03407bef04"
+text = "检查已解析的路径，返回以 `target` 为索引的观察结果。"
 
 [[entry]]
 kind = "type"
@@ -161,11 +179,11 @@ text = "本次检查所得的绝对规范路径。"
 [[entry]]
 kind = "fn"
 name = "os.Directory.open"
-based_on = "v1:sha256:eef3f4e7927b6135152234e195c90b6c3dab4389ce691b665a78bece1c9573f3"
-text = "请求文件系统解析相对路径并跟随符号链接，检查目标是可读、可搜索的目录。成功时返回目录，解析或检查失败时返回 `Err`。"
+based_on = "v1:sha256:a2501d5e670d287cd8ad37b4d7da53d3f3331fe69798d9cb95d47feca3eee76a"
+text = "通过 `fs` 解析相对路径并跟随符号链接，检查目标是可读、可搜索的目录。成功时返回目录，解析或检查失败时返回 `Err`。"
 
 [[entry]]
 kind = "overload"
 name = "os.open_dir"
-based_on = "v1:sha256:9958f89e4b79c4c1949d22f923ea41337ebc9c1e1c474f9d542ab7006cdc28ca"
-text = "根据字节路径或字符串打开目录。仅字符串需要经过 UTF-8 编码。"
+based_on = "v1:sha256:9f8518b09fd116899750883373efefddcece4be7c69236d2b17e70c0e051805f"
+text = "通过 `fs` 根据字节路径或字符串打开目录。仅字符串需要经过 UTF-8 编码。"

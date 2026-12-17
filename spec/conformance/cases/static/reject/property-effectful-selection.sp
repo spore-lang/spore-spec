@@ -1,4 +1,4 @@
-effect Ask { fn source() -> (() -> Int); }
+fn source() ~> (() -> Int) { () => 1 }
 type Reader {
-    pub property read: () -> Int = Ask.source();
+    pub property read: () -> Int = source();
 }

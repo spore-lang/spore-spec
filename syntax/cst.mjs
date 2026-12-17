@@ -32,12 +32,15 @@ const LEXICAL = new Set([
   "infixOp",
   "operatorLiteral",
   "levelOpen",
+  "runtimeArrow",
   "Variance",
 ]);
 const GROUPING = new Set([
   "Atom_group",
   "Pattern_group",
   "LevelAtom_group",
+  "PurityAtom_group",
+  "PurityJoinExpr_group",
   "DimExpr_group",
   "FaceAtom_group",
 ]);
@@ -64,15 +67,8 @@ const KEEP = new Set([
   "TypeDecl",
   "ModuleDecl",
   "FnDecl",
-  "EffectDecl",
-  "EffectOperation",
-  "EffectArrow",
-  "EffectRef",
-  "OperationRef",
+  "PurityArrow",
   "Decreases",
-  "HandleExpr",
-  "Resumption",
-  "HandlerArm_operation",
   "PropertyDecl",
   "MethodDecl",
   "CaseDecl",
@@ -117,6 +113,8 @@ const KEEP = new Set([
   "Atom_hole",
   "LevelAtom_hole",
   "IfExpr",
+  "TaskExpr",
+  "AwaitExpr",
   "AsDecl",
   "FromFieldDecl",
   "NamedCondition",
@@ -368,6 +366,8 @@ function peel(node, references) {
       return kids[0];
     case "RefinedOperand":
       return { n: "RefinedExpr", c: kids };
+    case "RestrictedAwaitExpr":
+      return { n: "AwaitExpr", c: kids };
     case "Atom_tuple":
     case "Atom_emptyTuple":
       return { n: "Tuple", c: kids };
@@ -384,10 +384,10 @@ function peel(node, references) {
     case "FunctionType_domainExpr": {
       const domain =
         node.n === "FunctionType_domainExpr" ? { n: "Parameters", c: [kids[0]] } : kids[0];
-      const effects = kids[1]?.n === "EffectArrow" ? [kids[1]] : [];
+      const purity = ["runtimeArrow", "PurityArrow"].includes(kids[1]?.n) ? [kids[1]] : [];
       return {
         n: node.n === "FunctionType_implicitList" ? "ImplicitFunctionType" : "FunctionType",
-        c: [domain, ...effects, kids[2]],
+        c: [domain, ...purity, kids[2]],
       };
     }
     case "LambdaBind_params":
@@ -470,8 +470,8 @@ export function parserRevision() {
     "documentation.mjs",
     "block-strings.mjs",
     "headers.mjs",
-    "effect-levels.mjs",
-    "handlers.mjs",
+    "purity.mjs",
+    "task.mjs",
     "inferability.mjs",
     "conditions.mjs",
     "receivers.mjs",
@@ -489,7 +489,7 @@ export function parserRevision() {
 function bracketRecovery(grammar) {
   const recovery = ohm.grammar(
     `Recovery <: Base {
-      FunctionType_domainExpr<chain> += ListLiteral (arrow | EffectArrow) Expression<chain>
+      FunctionType_domainExpr<chain> += ListLiteral (arrow | runtimeArrow | PurityArrow) Expression<chain>
     }`,
     { Base: grammar },
   );
@@ -542,7 +542,9 @@ export function createParser(grammarSource, grammarName = "Spore") {
         const offset = result.getRightmostFailurePosition();
         if (
           grammar.rules.FunctionType_domainExpr &&
-          (input.startsWith("->", offset) || input.startsWith("-[", offset))
+          (input.startsWith("->", offset) ||
+            input.startsWith("~>", offset) ||
+            input.startsWith("-[", offset))
         ) {
           recover ??= bracketRecovery(grammar);
           const problem = recover(input, startRule, offset);

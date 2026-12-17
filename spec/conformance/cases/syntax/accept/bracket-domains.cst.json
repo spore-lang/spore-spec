@@ -89,29 +89,24 @@
                                                       ]
                                                     },
                                                     {
-                                                      "n": "EffectArrow",
+                                                      "n": "PurityArrow",
                                                       "c": [
                                                         "-[",
                                                         {
-                                                          "n": "TrailingList",
+                                                          "n": "PurityExpr",
                                                           "c": [
                                                             {
-                                                              "n": "NonemptyTrailingList",
+                                                              "n": "PurityJoin",
                                                               "c": [
                                                                 {
-                                                                  "n": "NonemptyListOf",
+                                                                  "n": "PurityAtom",
                                                                   "c": [
                                                                     {
-                                                                      "n": "EffectRef",
+                                                                      "n": "PurityAtom_variable",
                                                                       "c": [
                                                                         {
-                                                                          "n": "ScopePath",
-                                                                          "c": [
-                                                                            {
-                                                                              "n": "ident",
-                                                                              "t": "IO"
-                                                                            }
-                                                                          ]
+                                                                          "n": "ident",
+                                                                          "t": "Runtime"
                                                                         }
                                                                       ]
                                                                     }
@@ -122,7 +117,7 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "effectClose",
+                                                          "n": "purityClose",
                                                           "c": [
                                                             "]->"
                                                           ]
@@ -855,29 +850,24 @@
                                                       ]
                                                     },
                                                     {
-                                                      "n": "EffectArrow",
+                                                      "n": "PurityArrow",
                                                       "c": [
                                                         "-[",
                                                         {
-                                                          "n": "TrailingList",
+                                                          "n": "PurityExpr",
                                                           "c": [
                                                             {
-                                                              "n": "NonemptyTrailingList",
+                                                              "n": "PurityJoin",
                                                               "c": [
                                                                 {
-                                                                  "n": "NonemptyListOf",
+                                                                  "n": "PurityAtom",
                                                                   "c": [
                                                                     {
-                                                                      "n": "EffectRef",
+                                                                      "n": "PurityAtom_variable",
                                                                       "c": [
                                                                         {
-                                                                          "n": "ScopePath",
-                                                                          "c": [
-                                                                            {
-                                                                              "n": "ident",
-                                                                              "t": "IO"
-                                                                            }
-                                                                          ]
+                                                                          "n": "ident",
+                                                                          "t": "Runtime"
                                                                         }
                                                                       ]
                                                                     }
@@ -888,7 +878,7 @@
                                                           ]
                                                         },
                                                         {
-                                                          "n": "effectClose",
+                                                          "n": "purityClose",
                                                           "c": [
                                                             "]->"
                                                           ]

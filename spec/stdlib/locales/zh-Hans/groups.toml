@@ -61,3 +61,21 @@ kind = "group"
 name = "directories"
 based_on = "v1:sha256:4a0efc009ccb2df57564f1e1d3f556395b0523f65b2c9f7aaf2b07f240449918"
 title = "目录访问"
+
+[[entry]]
+kind = "group"
+name = "tasks"
+based_on = "v1:sha256:5a0bedc3d74497d48d7aa3c478857405a6b924f11ecf6dd826682d8bdc7b9107"
+title = "结构化任务与清理"
+
+[[entry]]
+kind = "group"
+name = "machines"
+based_on = "v1:sha256:a2b5c8278da9eda91d28591a298df0db7a6efa893ee5d08d4d358c010514db15"
+title = "纯状态机"
+
+[[entry]]
+kind = "group"
+name = "runtime_driver"
+based_on = "v1:sha256:61616059b6e6967b79d5058778d2d744817ad2e2a3d83356bc67fd09107dc3d6"
+title = "平台异步驱动"

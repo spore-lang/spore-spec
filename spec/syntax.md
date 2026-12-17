@@ -112,6 +112,7 @@ static example = """"
 | `fn f(x: A) -> B { b }` | 用块体定义函数 |
 | `overload sum { Int.add; Nat.plus; }` | 声明[具名重载集](#g-overload) |
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
+| `erased field h: P;` / `pub erased field h: P = e;` | 运行时擦除的实例字段，标记写在可见性之后、`field` 之前 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
 | `property x: T = e;` | 直接引用实例成员的固定派生定义 |
 | `method f(x: A) -> B { b }` | 函数值 property 的简写，必须有块体 |
@@ -173,9 +174,9 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 `fn` 与 `method` 使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`field`、`字段初始化`、`property`、`static`、`let` 及带来源修饰符的 `static` 统一使用 `ValueBinder = LevelParams? ident`，名字后不能附带 `[...]`，隐式参数写在冒号右侧的函数类型中。文法中的 `TypeGenericParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: Vec[A, n])` 中，A 和 n 是隐式参数，x 是显式参数。类型与值都可以放在显式或隐式参数组中。确定没有推断来源时在[声明处警告](semantics.md#s-implicit-parameter)，调用者可以按位置补传。
 
-隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。当整个方括号组直接位于 `->` 或作用箭头之前时，该组只按隐式参数解析。即使缺少合法绑定项也不回退为列表参数域，故 `[1] -> R` 和 `[A, 1] -[IO]-> R` 都拒绝。换行或注释不改变这个判断。若组只是复合参数域中的一部分，如 `[] ~= xs -> R` 或 `F[1] -> R`，仍按通常表达式规则解析。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
+隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。当整个方括号组直接位于 `->`、`~>` 或纯度箭头之前时，该组只按隐式参数解析。即使缺少合法绑定项也不回退为列表参数域，故 `[1] -> R` 和 `[A, 1] -[p]-> R` 都拒绝。换行或注释不改变这个判断。若组只是复合参数域中的一部分，如 `[] ~= xs -> R` 或 `F[1] -> R`，仍按通常表达式规则解析。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
-在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。`erased` 是上下文关键字，`(erased: Int)` 仍声明名为 erased 的普通参数。调用处照常提供实参，不写标记。字段本身和名义类型参数不接受该前缀。共用参数组语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
+在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。在实例字段中，`erased` 写在可见性之后、`field` 之前，如 `pub erased field valid: P(value);`。`erased` 是上下文关键字，`(erased: Int)` 与 `field erased: Int;` 仍声明名为 erased 的普通参数或字段。调用和构造处照常提供实参，不写标记。`property`、`method`、`fn`、`static` 与名义类型参数不接受该前缀。共用参数组和字段语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
 
 隐式参数、普通参数、箭头参数和 lambda 参数都可带约束。`x: A` 是项参数，`B <: A` 是有上界的类型参数。普通函数参数必须有约束，隐式参数和 lambda 参数可省略约束。
 
@@ -341,22 +342,28 @@ static value = -a ** b; # 即 -(a ** b)
 
 `->` 低于全部中缀并右结合；`A -> B ~= C` 是 `A -> (B ~= C)`，`A ~= B -> C` 是 `(A ~= B) -> C`。`~~` 遵循同一规则。结构消解要求为 `a ~= b ~~ c` 等同优先级混合链显式加括号。一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 与显式函数类型共享同一箭头优先级与右结合性。lambda 体继续向右延伸。显式 lambda 参数支持名字、匿名参数和约束；隐式 lambda 使用 `[A: Type] => e`／`[A] => e`。完整模式参数仍未提供。
 
-### G-effects
+### G-purity
 
-普通函数类型、显式或隐式参数组、`fn` 与 `method` 的结果注解可把 `->` 换成 `-[E, F]->`。两种箭头优先级相同且右结合。`A -[E]-> B -> C` 的作用标在第一次调用，`A -> B -[E]-> C` 标在第二次。维度绑定仍只写 `@i -> A`。参数值与隐式参数的应用写法不变。
+普通函数类型、显式或隐式参数组、`fn` 与 `method` 的结果注解可使用三种调用箭头：纯箭头 `->`、运行时箭头 `~>` 和纯度多态箭头 `-[p]->`（含并运算 `-[p \/ q]->`）。三种箭头优先级相同且右结合。`A ~> B -> C` 表示第一次调用属于运行时、第二次纯；`A -> B ~> C` 则相反。维度绑定仍只写 `@i -> A`。参数值与隐式参数的应用写法不变。
 
-`-[` 和 `]->` 各自连续。中间是可空、可带尾逗号的限定名字列表。每项在接口名后依次允许一组层级实参和一组形成实参，如 `io.State@<0>[Int]`。两组均可省略，写出时非空。完整箭头优先于减号和列表，`x-[a]` 仍可表示减法。CST 和结构比较保留标签、参数、顺序及所属箭头，集合相等另按 [S-effects](semantics.md#s-effects) 判断。
+`~>` 属于保留符号，不与 `~=`、`~~` 或自定义中缀冲突。`-[` 和 `]->` 各自连续，中间是非空纯度表达式，由名字、`\/` 和括号组成（`-[p]->`、`-[(p \/ q)]->` 去掉分组后结构相同；空 `-[]->` 与逗号列表 `-[p, q]->` 均语法拒绝）。完整纯度箭头优先于减号和列表，`x-[a]` 仍可表示减法。CST 和结构比较区分 `->`、`~>` 与 `-[...]->`。
 
-`effect Ask[A: Type] { fn get() -> A; }` 在容器中声明一个或多个操作。每个操作只写签名，外层箭头固定为 `->`，应答本身可以是函数。请求直接写作 `Ask[Int].get()`。它与普通成员调用共用语法，按[名称解析](semantics.md#s-effects)区分。
+`Purity`、`Pure` 和 `Runtime` 与 `Type` 一样仍是普通标识符（非硬关键字），由[纯度检查](semantics.md#s-purity)按预定义静态类别解析。静态纯度参数写作 `[p: Purity]`，与普通隐式参数共用参数组语法。语言不再内建 `effect` 声明或 `handle` 处理器语法，这两个词在词法上均为普通标识符。
 
-`handle read() { Ask[Int].get() => k => k(42), let x => x }` 与 `match` 共用主语的表达式限制，也可以写 `handle { read() + 1 } { Ask[Int].get() => _ => 0 }`。花括号内至少有一臂，臂之间用逗号分隔，可以带尾逗号。
+有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`decreases` 为上下文关键字。
 
-- 正常结果臂复用 `match` 的 `pattern => e`，可以有多臂，也可全部省略。
-- 操作臂写作 `E.op(patterns) => k => e`。操作路径必须限定到接口，参数使用普通模式。两个 `=>` 之间必须写单个名字或 `_`。名字绑定本臂的续延，`_` 放弃续延。应答只能通过调用续延送回，见 [D-handler](semantics.md#d-handler)。
+### G-task
 
-接口与操作各自使用 `NameBinder`。例如 `effect@<u> Ask[A: Type@<u>] { fn get() -> A; }`。请求 `io.Ask@<0>[Int].get()` 和处理臂 `io.Ask@<0>[Int].get() => k => k(42)` 均在最后一个点之前实例化接口。操作名之后还可写独立的 `@<...>` 与 `[...]`，例如 `Echo.echo[Int](42)`。处理臂的操作组绑定多态参数，见 [S-handler](semantics.md#s-handler)。静态集合参数写 `[E: EffectSet@<e>]` 或 `[E: EffectSet]`，与普通项共用参数组语法，按[作用宇宙](semantics.md#s-effect-universe)检查。
+`task { ... }` 在普通表达式位置构造纯异步任务块。`task` 为上下文关键字，仅当其后紧跟结果块 `{ ... }` 时解析为 `TaskExpr`；用作模块名、变量名或限定路径（如 `import task;`、`let task = 1;`、`task.Task`）时仍按普通标识符处理。
 
-有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`effect`、`handle`、`decreases` 均为上下文关键字。
+`await` 为硬关键字，构成前缀表达式 `await expr`，不能用作标识符。`await` 的结合优先级高于全部二元运算符，并覆盖其后的单个带尾随表达式：
+
+- `await Http.get(url)` 等价于 `await (Http.get(url))`，整个成员选择、泛型应用与调用链留在操作数内。
+- `await a + await b` 与 `(await a) + (await b)` [结构相同](conformance/cases/syntax/structure/task-await-precedence.toml)。
+- 先等待结果再取字段或调用方法须加括号，`(await f()).x` 与 `await f().x` [结构不同](conformance/cases/syntax/structure/task-await-chain.toml)。
+- `if await ready() { ... } else { ... }` 与 `match await tag() { ... }` 允许在控制条件和主语位置使用 `await`，不在模式或声明头中接受 `await`。
+
+`task { ... }` 块与前缀 `await` 在 CST 和结构比较中保留独立节点 `TaskExpr` 与 `AwaitExpr`。详见[任务块语法案例](conformance/cases/syntax/accept/task-block.sp)与 [S-task](semantics.md#s-task)。
 
 ### G-interpretation
 
@@ -423,7 +430,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 
 层级包括名字、洞 `_`、十进制自然数、`+` 自然数偏移、合层 `\/` 和分组。声明与引用都允许普通名字 `max`，合层不再使用单词 `max`。`+` 高于 `\/`；`@<u + 1 \/ v>` 与 `@<(u + 1) \/ v>` 同构。层级不是运行时数值，不接受后缀、科学记数法、函数调用或变量偏移。层级和泛型列表均非空，允许尾逗号。
 
-声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`effect`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。独立归属判断的层级组位于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
+声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`field`、`property`、`method`、`static` 和 `let` 共用这个顺序，带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。独立归属判断的层级组位于泛型参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
 
 ### G-dimension
 

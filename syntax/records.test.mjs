@@ -83,7 +83,6 @@ test("only the method binds the receiver; selectors and local names remain lexic
     "method f() -> Int { let T = 1; T }",
     "method f() -> Int { if T: true { 1 } else { 0 } }",
     "method f() -> Int { match x { P { x: let T } => T } }",
-    "method f() -> Int { handle 1 { let T => T } }",
   ])
     assert.equal(
       parse("type T { " + body + " }").headers().diagnostics[0].code,
@@ -320,6 +319,58 @@ test("Int.NonZero uses Refined input elaboration and evidence for the same divis
   assert.throws(() => check(zero), { code: "E_RECORD_HOLE" });
   assert.throws(() => check(subject), { code: "E_RECORD_HOLE" });
   assert.throws(() => check(subject, [{ type: { kind: "Condition", subject: three } }]), {
+    code: "E_RECORD_HOLE",
+  });
+});
+
+function evidenceCheck(evidence) {
+  return {
+    unify() {},
+    evidence: () => evidence,
+    validate() {},
+  };
+}
+
+test("erased fields accept erased witnesses while ordinary fields reject erased evidence", () => {
+  const goal = { kind: "Condition", subject };
+  const erasedLocal = { type: goal, erased: true };
+  const sourceRecord = {
+    type: {
+      fields: fields({
+        value: { type: int },
+        valid: { erased: true, dependsOn: new Set(["value"]), instantiate: () => goal },
+      }),
+    },
+  };
+  const projections = [{ receiver: sourceRecord, field: "value" }];
+  const [owner] = parse(
+    "type Checked { pub field value: Int; pub erased field valid: Int; from value; }",
+  ).sourceTree().children;
+  const erasedTarget = recordRules(
+    owner,
+    fields({ value: { type: int }, valid: { erased: true, type: goal } }),
+  );
+  const ordinaryTarget = recordRules(
+    owner,
+    fields({ value: { type: int }, valid: { type: goal } }),
+  );
+  const facts = new Map([[subject, { type: int }]]);
+  assert.equal(
+    lowerRecord(subject, erasedTarget, facts, evidenceCheck({ locals: [erasedLocal] })).fields.get(
+      "valid",
+    ),
+    erasedLocal,
+  );
+  assert.equal(
+    lowerRecord(subject, erasedTarget, facts, evidenceCheck({ projections })).fields.get("valid")
+      .field,
+    "valid",
+  );
+  assert.throws(
+    () => lowerRecord(subject, ordinaryTarget, facts, evidenceCheck({ locals: [erasedLocal] })),
+    { code: "E_RECORD_HOLE" },
+  );
+  assert.throws(() => lowerRecord(subject, ordinaryTarget, facts, evidenceCheck({ projections })), {
     code: "E_RECORD_HOLE",
   });
 });

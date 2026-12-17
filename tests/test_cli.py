@@ -93,6 +93,7 @@ def test_spec_check_rejects_invalid_shipped_module(tmp_path, monkeypatch) -> Non
     stdlib.mkdir(parents=True)
     (stdlib / "builtin.sp").write_text("type Bool;\n")
     (stdlib / "os.sp").write_text("type Path {\n")
+    (stdlib / "task.sp").write_text("type Task;\n")
     result = runner.invoke(spec_app, ["check"])
     assert result.exit_code == 1, result.output
     assert "stdlib" in result.output
@@ -107,7 +108,7 @@ def test_spec_check_requires_docs_on_public_members_of_new_stdlib_modules(
     monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
     stdlib = tmp_path / "spec/stdlib"
     stdlib.mkdir(parents=True)
-    for name in ("builtin", "os"):
+    for name in ("builtin", "os", "task"):
         (stdlib / f"{name}.sp").write_text(f"## The {name} module.\n", encoding="utf-8")
     extra = stdlib / "extra.sp"
     public_type = "## A record.\npub type T {\n"
