@@ -94,6 +94,83 @@ module Uncommitted where
   verify : ∀ {observed} → (continued ∷ []) ≡ observed → Verified observed
   verify refl = refl , cancel-clean (proceed-next halt)
 
+-- Completed requests and the value that reaches the caller are separate
+-- observations. This fragment covers successful sequential executions with
+-- an echo driver. It makes no assumption that a reply is safe to retain.
+module ScopeReplay where
+  open import Task.Structured using (Cleanup; bracket; run-cleanup; task-request; sequential)
+
+  protocol : Signature
+  protocol = signature ℕ (λ _ → ℕ)
+
+  data Runs {w : Level} : {A : Set w} → Task protocol A → List ℕ → A → Set (lsuc w) where
+    finish : ∀ {A} {x : A} → Runs (done x) [] x
+    wait : ∀ {A q log x} {k : ℕ → Task protocol A} →
+           Runs (k q) log x → Runs (suspend q k) (q ∷ log) x
+    scope : ∀ {A B q first last x y}
+            {use : ℕ → Task protocol B} {release : ℕ → Cleanup protocol}
+            {next : B → Task protocol A} →
+            Runs (use q) first x → Runs (next x) last y →
+            Runs (bracket B q use release next)
+                 (q ∷ first ++ run-cleanup id (release q) ++ last) y
+
+  -- Recording cleanup does not change the answer of the existing
+  -- sequential interpreter, even when the answer is a function or task.
+  agrees : ∀ {w} {A : Set w} {work : Task protocol A} {log x} →
+           Runs work log x → sequential id work ≡ x
+  agrees finish = refl
+  agrees (wait rest) = agrees rest
+  agrees (scope body next) rewrite agrees body = agrees next
+
+  scoped : ∀ {A : Set} → (ℕ → Task protocol A) → Task protocol A
+  scoped use = with-resource 1 use (λ h → cleanup-request protocol (h + 4))
+
+  content handle now : Task protocol ℕ
+  content = scoped λ h → task-request protocol (h + 1)
+  handle = scoped done
+  now = task-request protocol 1 >>=ᵗ λ n → task-request protocol (n + 1)
+
+  captured : Task protocol (⊤ → ℕ)
+  captured = scoped λ h → done (λ _ → h)
+
+  -- Returning a task is itself a higher-level result. Only the caller
+  -- executes the saved request, outside the recorded outer task.
+  later : Task protocol (Task protocol ℕ)
+  later = done (task-request protocol 2)
+
+  execute : Task protocol ℕ → ℕ
+  execute = sequential id
+
+  later-trace : Runs later [] (task-request protocol 2)
+  later-trace = finish
+
+  content-trace : Runs content (1 ∷ 2 ∷ 5 ∷ []) 2
+  content-trace = scope (wait finish) finish
+
+  handle-trace : Runs handle (1 ∷ 5 ∷ []) 1
+  handle-trace = scope finish finish
+
+  captured-trace : Runs captured (1 ∷ 5 ∷ []) (λ _ → 1)
+  captured-trace = scope finish finish
+
+  now-trace : Runs now (1 ∷ 2 ∷ []) 2
+  now-trace = wait (wait finish)
+
+  -- The sample encodes each of the commands 1, 2 and 5 as one digit.
+  digits : ℕ → List ℕ → ℕ
+  digits n [] = n
+  digits n (q ∷ qs) = digits (n * 10 + q) qs
+
+  Observed : ∀ {w} {A : Set w} → Task protocol A → (A → ℕ) → ℤ × ℤ → Set (lsuc w)
+  Observed work expose pair = Σ (List ℕ) λ log → Σ _ λ x →
+    Runs work log x × (sequential id work ≡ x) ×
+    ((pos (digits 0 log) , pos (expose x)) ≡ pair)
+
+  verify : ∀ {w} {A : Set w} {work : Task protocol A} {expose : A → ℕ} {log x pair} →
+           Runs work log x → (pos (digits 0 log) , pos (expose x)) ≡ pair →
+           Observed work expose pair
+  verify {log = log} {x} run eq = log , x , run , agrees run , eq
+
 module TupleReplay where
   open import Evidence.Decision using (hit)
   open import Evidence.Tuple

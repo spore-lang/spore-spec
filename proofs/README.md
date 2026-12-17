@@ -48,6 +48,7 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | 取消竞争与零泄漏 | [Cancellation](Task/Cancellation.agda)证明普通请求树无法区分普通请求与清理义务（`Interface.insufficient`）；在含 `CancelOutcome` 的执行机上证明资源获取与不可中断清理的双射 `zero-leaks`、计数守恒、嵌套 `Bracket` LIFO 清理以及 `Race` 败者清理先于 `next`。 |
 | 状态机与无界循环 | [Machine](Task/Machine.agda)分离纯有界仿真 `simulate`（满足事件列表拼接律）与无界运行循环 `runtime-loop`／`autonomous`，证明长期循环无纯终止证书而须留在 `~>`。 |
 | `task`／`await` 展开 | [Desugar](Task/Desugar.agda)建模 `task { ... }` 块到 `Task.bind`／`done` 的左到右 ANF 展开，证明尾 `await` 等价、顺序仿真一致与纯一致性。 |
+| 清理与返回值 | [ScopeReplay](Replay.agda)在串行成功轨迹中核对操作顺序，并证明返回值与 `Task.Structured.sequential` 一致。返回已关闭的句柄或捕获它的闭包，均可与正确的清理次序共存。[对照程序](../tests/observers/decisions.sp) |
 | 擦除下的清理保持 | [Cleanup](Erasure/Cleanup.agda)证明精简布局上的清理闭包不读取擦除绑定、不产生 `invalid`，且在任意 `Host` 下产生与完整布局相同的清理命令序列。 |
 | 纯任务立方运输 | [Cubical.Task](Cubical/Task.agda)在 `--safe --cubical=no-glue` 下证明 `Cleanup` 与 `Task` 组合子沿路径运输的自然性、纯任务箭头上的 Kan 填充以及不同请求的非坍塌性。 |
 

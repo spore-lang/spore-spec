@@ -166,6 +166,22 @@ def structured(binary: Path) -> Iterator[tuple[str, str]]:
         yield f"{theorem} {trace}", f"{proof} refl"
 
 
+def scope_results(binary: Path) -> Iterator[tuple[str, str]]:
+    source = (Path(__file__).parent / "observers/decisions.sp").read_text(encoding="utf-8")
+    for binding, work, expose in (
+        ("content", "content", "id"),
+        ("handle", "handle", "id"),
+        ("captured", "captured", "(λ f → f tt)"),
+        ("now", "now", "id"),
+        ("deferred", "later", "ScopeReplay.execute"),
+    ):
+        result = pair(observe(binary, source, binding))
+        yield (
+            f"ScopeReplay.Observed ScopeReplay.{work} {expose} {result}",
+            f"ScopeReplay.verify ScopeReplay.{work}-trace refl",
+        )
+
+
 def module(claims: list[tuple[str, str]]) -> str:
     if not claims:
         raise ValueError("no observations")
@@ -183,6 +199,7 @@ def main() -> None:
         *encodings(binary),
         *machine_simulations(binary),
         *structured(binary),
+        *scope_results(binary),
     ]
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "Observed.agda"
