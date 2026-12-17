@@ -19,14 +19,15 @@ module Observed where
 open import Foundation
 open import Arithmetic.Integer using (pos; neg)
 open import Replay
+import Platform.Encoding as UTF8
 """
 
 
-def observe(binary: Path, source: str) -> str:
-    reply = run(binary, {"stage": "dynamic", "source": source, "bindings": ["main"]})
+def observe(binary: Path, source: str, binding: str = "main") -> str:
+    reply = run(binary, {"stage": "dynamic", "source": source, "bindings": [binding]})
     values = reply.get("values")
     if reply.get("ok") is True and isinstance(values, dict) and not reply.get("errors"):
-        value = values.get("main")
+        value = values.get(binding)
         if isinstance(value, str):
             return value
     raise ValueError(f"failed observation {reply!r} for {source}")
@@ -52,7 +53,7 @@ def pair(value: str) -> str:
     return f"({integer(x)} , {integer(y)})"
 
 
-def events(value: str) -> str:
+def journal(value: str) -> list[int]:
     item = re.compile(r"List\[Int\]\.Item \{ value: ([0-9]+), rest: ")
     numbers = []
     offset = 0
@@ -61,7 +62,23 @@ def events(value: str) -> str:
         offset = match.end()
     if value[offset:] != "List[Int].Empty {}" + " }" * len(numbers):
         raise ValueError(f"invalid journal {value!r}")
-    return "(" + "".join(f"{n} ∷ " for n in numbers) + "[])"
+    return numbers
+
+
+def events(value: str) -> str:
+    return "(" + "".join(f"{n} ∷ " for n in journal(value)) + "[])"
+
+
+def resources(value: str) -> str:
+    # Inverse of the journal encoding, independent of the scenario.
+    def event(code: int) -> str:
+        if code == 0:
+            return "Log.continued"
+        if code % 2:
+            return f"Log.acquired {code // 2}"
+        return f"Log.released {code // 2 - 1}"
+
+    return "(" + "".join(f"{event(n)} ∷ " for n in journal(value)) + "[])"
 
 
 def divisions(binary: Path) -> Iterator[tuple[str, str]]:
@@ -72,6 +89,37 @@ def divisions(binary: Path) -> Iterator[tuple[str, str]]:
             yield f"Division {integer(x)} {integer(d)} {result}", "division tt refl"
 
 
+def encodings(binary: Path) -> Iterator[tuple[str, str]]:
+    # Include both sides of every width boundary, the surrogate gap,
+    # embedded NUL, and distinct canonically equivalent spellings.
+    for text in (
+        "",
+        "A\0B",
+        "\x7f\u0080",
+        "\u07ff\u0800",
+        "\ud7ff\ue000",
+        "\uffff\U00010000",
+        "\U0010ffff",
+        "é",
+        "e\u0301",
+        "Aé中𠮷",
+    ):
+        literal = text.replace("\0", "\\0")
+        source = f"""
+            import os;
+            fn bytes(s: Str) -> List[Int] {{
+                List.inductor[os.Byte](_ => List[Int], [],
+                    (b, _, rest) => List[Int].Item {{ value: b.value, rest: rest }},
+                    os.Path.from_text(s).bytes)
+            }}
+            static main = bytes("{literal}");
+        """
+        scalars = "(" + "".join(f"{ord(c)} ∷ " for c in text) + "[])"
+        valid = "(" + "tt , " * len(text) + "tt)"
+        observed = events(observe(binary, source))
+        yield f"UTF8.Observed {scalars} {observed}", f"{valid} , refl"
+
+
 def machine_simulations(binary: Path) -> Iterator[tuple[str, str]]:
     for trace in ((), (1,), (2, 3, 5), (0, 7, 1, 4)):
         items = ", ".join(str(n) for n in trace)
@@ -79,17 +127,43 @@ def machine_simulations(binary: Path) -> Iterator[tuple[str, str]]:
         source = f"""
             import task;
             fn reply(q: Int) -> Type {{ Unit }}
-            static counter: task.Machine[Int, Int, Int, reply] = task.Machine {{
-                initial: 0,
-                update: (s, e) => (s + e, [task.Task.done(())]),
-            }};
-            static main = task.Machine.simulate(counter, [{items}]);
+            static counter: task.Machine[Int, Int, task.Task[Int, reply, Unit]] =
+                task.Machine[Int, Int, task.Task[Int, reply, Unit]] {{
+                    initial: 0,
+                    update: (s, e) => (s + e, [task.Task.done[Int, reply, Unit](())]),
+                }};
+            static main = task.Machine.simulate[Int, Int, task.Task[Int, reply, Unit]](
+                counter, [{items}]
+            );
         """
         result = nat(observe(binary, source))
         yield (
             f"MachineReplay.VerifiedSimulate {agda_list} {result}",
-            "MachineReplay.verify-simulate refl",
+            f"MachineReplay.verify-simulate {{evs = {agda_list}}} refl",
         )
+
+
+def structured(binary: Path) -> Iterator[tuple[str, str]]:
+    source = (Path(__file__).parent / "observers/structured.sp").read_text(encoding="utf-8")
+    for binding, rows in (
+        ("short", "short"),
+        ("retry", "retry"),
+        ("strict", "strict-pair"),
+        ("guard", "guard"),
+    ):
+        trace = events(observe(binary, source, binding))
+        yield (
+            f"TupleReplay.Verified TupleReplay.{rows} {trace}",
+            f"TupleReplay.verify TupleReplay.{rows} refl refl",
+        )
+    for binding, theorem, proof in (
+        ("normal", "Nested.VerifiedNormal", "Nested.verify-normal"),
+        ("cancelled", "Nested.VerifiedCancelled", "Nested.verify-cancelled"),
+        ("acquired", "Racing.VerifiedRace", "Racing.verify-race"),
+        ("uncommitted", "Uncommitted.Verified", "Uncommitted.verify"),
+    ):
+        trace = resources(observe(binary, source, binding))
+        yield f"{theorem} {trace}", f"{proof} refl"
 
 
 def module(claims: list[tuple[str, str]]) -> str:
@@ -106,7 +180,9 @@ def main() -> None:
     binary = cli.parse_args().observer.resolve(strict=True)
     claims = [
         *divisions(binary),
+        *encodings(binary),
         *machine_simulations(binary),
+        *structured(binary),
     ]
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "Observed.agda"

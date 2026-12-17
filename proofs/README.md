@@ -39,9 +39,12 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | 需要核验的性质 | 构造与结论 |
 | --- | --- |
 | 二值纯度格与隔离 | [Lattice](Purity/Lattice.agda)证明 `Pure ≤ Runtime` 构成有界并半格，`Pure` 函数协变嵌入 `Runtime`；`loop-not-pure` 证明 `fn loop() ~> Empty` 无纯终止证书，`Separation.runtime-distinct` 证明两个 `Unit ~> Unit` 函数可按观察区分，因而 `~>` 不能在纯核中擦除为 `->`。 |
+| 符号纯度 | [Symbolic](Purity/Symbolic.agda)证明任意纯度赋值下的归一化，变量集合包含判定的可靠性、完备性与已知下界的最小并。 |
+| 共享状态与擦除 | [Reference](Purity/Reference.agda)以带类型的存储证明分配保持已有地址、写后读、别名可见性、互异单元不干扰和擦除时保留实参求值。 |
 | 发散与步进模拟 | [Partial](Purity/Partial.agda)将未证终止的运行时计算建模为带 `tick` 的步进机，给出无终止证书的自环 `again`，并证明锁步模拟同时保持和反射发散。 |
 | 依赖请求树 | [Tree](Task/Tree.agda)定义按请求值依赖应答族的 `Tree`，证明单子律、良基性 `Finite`、`no-loop` 无穷链排除以及保存依赖索引的 `save`。 |
-| 结构化任务与纯一致性 | [Structured](Task/Structured.agda)定义 `Cleanup` 与 `Task`（`Bracket`／`Race`／`All`），证明 `Task.bind` 保持作用域边界与单子律、`Task ∅ ⊥ → ⊥` 与纯顺序仿真 `sequential-bind`。 |
+| 结构化任务与纯一致性 | [Structured](Task/Structured.agda)分别量化请求、应答和结果的宇宙层级，定义 `Cleanup` 与 `Task`（`Bracket`／`Race`／`All`），证明 `Task.bind` 保持作用域边界与单子律、`Task ∅ ⊥ → ⊥` 与纯顺序仿真 `sequential-bind`。 |
+| 凭证与依赖应答 | [Ticket](Task/Ticket.agda)证明提交与应答的索引对应足以运输应答，编号相同不足以给出应答类型，公开凭证相同也不能证明来源。 |
 | 取消竞争与零泄漏 | [Cancellation](Task/Cancellation.agda)证明普通请求树无法区分普通请求与清理义务（`Interface.insufficient`）；在含 `CancelOutcome` 的执行机上证明资源获取与不可中断清理的双射 `zero-leaks`、计数守恒、嵌套 `Bracket` LIFO 清理以及 `Race` 败者清理先于 `next`。 |
 | 状态机与无界循环 | [Machine](Task/Machine.agda)分离纯有界仿真 `simulate`（满足事件列表拼接律）与无界运行循环 `runtime-loop`／`autonomous`，证明长期循环无纯终止证书而须留在 `~>`。 |
 | `task`／`await` 展开 | [Desugar](Task/Desugar.agda)建模 `task { ... }` 块到 `Task.bind`／`done` 的左到右 ANF 展开，证明尾 `await` 等价、顺序仿真一致与纯一致性。 |
@@ -55,6 +58,7 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | 主题 | 模块与结论 |
 | --- | --- |
 | 归纳与终止 | [Induction](Data/Induction.agda)构造依赖归纳族和 W 类型的消去与计算律。[Positivity](Data/Positivity.agda)拒绝负出现并给出反例。[WellFounded](Data/WellFounded.agda)、[Measures](Data/Measures.agda)、[Mutual](Data/Mutual.agda)、[SizeChange](Data/SizeChange.agda)、[Dickson](Data/Dickson.agda)、[FinitePowers](Data/FinitePowers.agda)、[Matrix](Data/Matrix.agda)、[Decision](Data/Decision.agda)与[CheckClosure](Data/CheckClosure.agda)核验良基度量与尺寸变化终止检查。[Indices](Data/Indices.agda)与[Kernel](Data/Kernel.agda)处理依赖索引捕获与归纳核心。 |
+| 元组与普通解构 | [Tuple](Evidence/Tuple.agda)证明分量复用与逐臂选择结果相同，直接匹配只读取连续前缀，整值绑定读取全部。确定性任务解释给出提交位置的模拟。[Coverage.Binding](Evidence/Coverage.agda)把解构全域性归结到单臂覆盖并保留遗漏输入。 |
 | 精化与条件证据 | [Decision](Evidence/Decision.agda)、[Convoy](Evidence/Convoy.agda)与[Ordered](Evidence/Ordered.agda)验证双向 Convoy 展开、短路与有序剩余证据。[Coverage](Evidence/Coverage.agda)对[模式矩阵](Evidence/Matrix.agda)的片段给出覆盖或遗漏值。[Completion](Evidence/Completion.agda)在依赖字段序列上证明补全的类型和求值顺序，包含局部证据与默认项。 |
 | 对象与视图 | [Structure](Views/Structure.agda)、[Specialization](Views/Specialization.agda)讨论字段保留、固定实现、菱形路径与不成立的默认律。[Polarity](Views/Polarity.agda)、[Variance](Views/Variance.agda)及[Recursive](Views/Recursive.agda)覆盖正负位置、依赖运输与归纳容器，函数相等显式使用路径规则。 |
 | 结构实例 | [Families](Views/Families.agda)区分构造、应用和数据，给出整个 Option 族上的 Monad。[Endomorphisms](Views/Endomorphisms.agda)从范畴的自同态构造幺半群，并核验函子对复合的保持。 |
@@ -62,6 +66,7 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | 省略与重载求解 | [Unique](Inference/Unique.agda)在给定候选空间区分无解、唯一与歧义。[Diagnostic](Inference/Diagnostic.agda)、[Interpretation](Inference/Interpretation.agda)、[Grouping](Inference/Grouping.agda)和[Overload](Inference/Overload.agda)分别核验警告、解释、分组与选择。 |
 | 宇宙层级与无压缩 | [Formation](Levels/Formation.agda)与[Decision](Levels/Decision.agda)处理后继、有限最大值、非累积和可分辨的环境。[Instantiation](Levels/Instantiation.agda)求解具有偏移的单未知量约束。[NoResizing](Levels/NoResizing.agda)用对角论证排除将高层类型统一压缩进小宇宙载体的普遍装箱。 |
 | 整数与除法 | [Integer](Arithmetic/Integer.agda)检查符号分类、加法、比较和后继引理。[Euclidean](Arithmetic/Euclidean.agda)对所有符号组合及非零除数证明商余存在、唯一和余数界限。[Kernel](Arithmetic/Kernel.agda)连接逻辑前提、紧凑求值与 `Task.Tree` 续延下的安全性。 |
+| 纯平台契约 | [Encoding](Platform/Encoding.agda)给出 UTF-8 编码函数、字节界限证明以及仅有范围约束不足以保证正确编码的反例。 |
 | 公设依赖 | [Certificate](Kernel/Certificate.agda)独立检查一个显式证书语言。[Dependencies](Kernel/Dependencies.agda)跟踪实际引用，[Boundary](Kernel/Boundary.agda)拒绝错误证据、缺失成员、洞和依赖公设的安全前提。[Carrier](Kernel/Carrier.agda)按观察字段区分不相关的假设与参与运输的假设。 |
 | 运行时需求与擦除 | [Demand](Erasure/Demand.agda)与[Saturation](Erasure/Saturation.agda)构造有限图及带前提规则的最小解。[Constraints](Erasure/Constraints.agda)从[闭包片段](Erasure/Closure.agda)提取读取条件，先检查承诺再按入口删减。[Layout](Erasure/Layout.agda)、[Calling](Erasure/Calling.agda)与[Partial](Erasure/Partial.agda)分别处理上下文压缩、两种调用约定和可能发散的机器。 |
 | 维度与路径 | [Faces](Cartesian/Faces.agda)和[Cover](Cartesian/Cover.agda)处理面公式、蕴涵与反例。[Extension](Cartesian/Extension.agda)、[Substitution](Cartesian/Substitution.agda)与[Checking](Cartesian/Checking.agda)核验边界、投影、分组和部分应用。[Identity](Cubical/Identity.agda)、[Kan](Cubical/Kan.agda)、[Views](Cubical/Views.agda)与[Erasure](Cubical/Erasure.agda)给出路径桥、盒子边界、依赖字段对齐与运输的模型。 |
@@ -70,6 +75,6 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 
 - Rust 的解析、展开、搜索、解释及宿主调用没有整体翻译到 Agda。独立证书检查器只接受所列证书语言。通过回放是一组具体程序的证据。
 - 闭包求值、擦除模拟、矩阵检查、覆盖与唯一求解各自量化其模型中的输入。尚未给出完整表层语言对这些片段的统一保型翻译、任意定义相等的判定完备性或一般递归程序的自动终止判定。
-- 运行时 `~>` 函数与 `Ref` 可变状态被有意隔离在纯核之外。若未来允许 `~>` 自由参与 `Id`、`Path`、`coe` 或 `hcom`，须为其另建纯语义模型。
+- 运行时函数和共享单元可以作为值保存，调用与读写不进入纯定义归约。运行时箭头上的一般函数外延性、η 归约和立方填充没有在这里建立。
 - 立方模型使用 Agda 的区间和合成运算。它验证所列等式可同时成立。Spore 的 Cartesian 维度语法另有独立模型。各类型构造上尚未定稿的 `coe`、`hcom`、`fhcom` 计算规则及整个系统的 Canonicity 仍见[待定边界](../spec/open-questions.md#完整立方计算)。
 - 清理零泄漏定理以平台宿主履行 `Driver.submit_cleanup` 与 `Driver.cancel` 契约、且清理请求自身能够获得应答为前提。它不覆盖进程被操作系统强制终止等外部故障。

@@ -2,7 +2,7 @@
 
 import pytest
 
-from replay_rust import events, module, nat, pair
+from replay_rust import events, module, nat, pair, resources
 
 
 def test_the_negative_constructor_uses_the_predecessor_of_the_magnitude():
@@ -30,6 +30,17 @@ def test_incomplete_or_extended_pairs_are_not_proofs(value: str):
 def test_a_truncated_or_extended_journal_cannot_be_replayed(value: str):
     with pytest.raises(ValueError):
         events(value)
+
+
+def test_resource_journal_decodes_events_without_reordering_or_deduplicating():
+    tail = "List[Int].Empty {}"
+    for n in (0, 4, 4, 3):
+        tail = f"List[Int].Item {{ value: {n}, rest: {tail} }}"
+    assert resources(tail) == (
+        "(Log.acquired 1 ∷ Log.released 1 ∷ Log.released 1 ∷ Log.continued ∷ [])"
+    )
+    with pytest.raises(ValueError):
+        resources(tail + "\npostulate")
 
 
 def test_an_empty_replay_fails():

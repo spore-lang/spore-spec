@@ -53,6 +53,7 @@ import Evidence.Coverage
 import Evidence.Decision
 import Evidence.Matrix
 import Evidence.Ordered
+import Evidence.Tuple
 
 import Inference.Diagnostic
 import Inference.Evaluation
@@ -74,13 +75,17 @@ import Levels.Instantiation
 import Levels.NoResizing
 import Levels.Order
 
+import Platform.Encoding
 import Purity.Lattice
 import Purity.Partial
+import Purity.Reference
+import Purity.Symbolic
 
 import Task.Cancellation
 import Task.Desugar
 import Task.Machine
 import Task.Structured
+import Task.Ticket
 import Task.Tree
 
 import Views.Endomorphisms

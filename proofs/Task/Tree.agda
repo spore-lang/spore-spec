@@ -6,13 +6,17 @@ open import Foundation
 
 -- Request signatures pair a request type with a dependent reply family.
 -- Only the request and its reply fibre occur in the strictly positive tree.
-record Signature : Set₁ where
+record Protocol (u v : Level) : Set (lsuc (u ⊔ v)) where
   constructor signature
   field
-    Command : Set
-    Reply   : Command → Set
+    Command : Set u
+    Reply   : Command → Set v
 
-open Signature public
+open Protocol public
+
+-- The small instance is used by the pure kernel and the trace examples.
+Signature : Set₁
+Signature = Protocol lzero lzero
 
 ∅ : Signature
 ∅ = signature ⊥ (λ ())
@@ -59,7 +63,7 @@ run-pure : (x : Tree ∅ A) → done (run x) ≡ x
 run-pure (done a) = refl
 run-pure (ask () _)
 
-Host : Signature → Set
+Host : ∀ {u v} → Protocol u v → Set (u ⊔ v)
 Host S = (c : Command S) → Reply S c
 
 answer : Host S → Tree S A → A

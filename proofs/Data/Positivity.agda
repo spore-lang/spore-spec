@@ -54,6 +54,18 @@ decide b (nest A B P) = decide b P
 double-negative : ∀ i → ¬ Strict true (arr (arr (rec i) (fixed ⊥)) (fixed ⊥))
 double-negative i ((() , _) , _)
 
+-- The position of an argument to a mutable cell must be independent of
+-- the recursive group. Use the read and write signatures to expose both
+-- polarities. This is a variance test, not a pure implementation of Ref.
+cell : Code → Code
+cell A = product (arr (fixed ⊤) A) (arr A (fixed ⊤))
+
+cell-independent : (A : Code) → Strict true (cell A) → Strict false A
+cell-independent A (_ , (closed , _)) = closed
+
+no-recursive-cell : (i : I) → ¬ Strict true (cell (rec i))
+no-recursive-cell i = cell-independent (rec i)
+
 -- An accepted input type is invariant under arbitrary replacement
 -- of the entire group. No decidable equality of types is required.
 constant : (P : Code) → Strict false P → (X Y : Family) → meaning P X ≡ meaning P Y

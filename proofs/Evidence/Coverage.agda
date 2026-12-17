@@ -114,6 +114,54 @@ module Check {s} (g : Pattern s) (rows : List (Pattern s)) where
     preserves f (done v) rewrite unique (f v) (actual v) = same _
     preserves f (ask c k) = step c λ r → preserves f (k r)
 
+-- Ordinary destructuring admits exactly the total, single-row matches.
+-- The guard is the admissible static input after index specialization.
+module Binding {s} (guard pat : Pattern s) where
+  rows = pat ∷ []
+
+  Total : Set
+  Total = (v : Input guard) → When (matches pat (fst v))
+
+  witness : ∀ {x} → Selected x rows → When (matches pat x)
+  witness (first h) = h
+  witness (skip _ ())
+
+  total : Covers guard rows → Total
+  total coverage v = witness (select rows (fst v) (coverage v))
+
+  covered : Total → Covers guard rows
+  covered bind v = present {x = fst v} {ps = rows} (first (bind v))
+
+  -- A rejection retains an actual uncovered subject, not just a flag.
+  check : Total ⊎ Gap guard rows
+  check with Check.decide guard rows
+  ... | inl coverage = inl (total coverage)
+  ... | inr sample = inr sample
+
+  impossible : Gap guard rows → ¬ Total
+  impossible sample bind = incompatible sample (covered bind)
+
+  -- The ordinary body runs once at the saved subject. Replacing the
+  -- single arm by direct binding preserves all requests of the subject.
+  module Run {i} {S : Signature} (P : Input guard → Set i)
+             (body : (v : Input guard) → Tree S (P v)) (bind : Total) where
+    module Arm = Check.Execute guard rows P (λ x _ → body x) (covered bind)
+
+    direct : Tree S (Input guard) → Tree S (Σ (Input guard) P)
+    direct t = save {P = P} t body
+
+    agrees : (t : Tree S (Input guard)) → direct t ≈ Arm.run Arm.actual t
+    agrees t = Arm.preserves (λ v → first (bind v)) t
+
+open-boolean-gap : Gap any (bool true ∷ [])
+open-boolean-gap = gap (false , tt) id
+
+no-partial-let : ¬ Binding.Total any (bool true)
+no-partial-let = Binding.impossible any (bool true) open-boolean-gap
+
+specialized-let : Binding.Total (bool true) (bool true)
+specialized-let (x , h) = h
+
 -- Closed examples reduce through the checker, not a supplied witness.
 complete? : {g : Pattern s} {ps : List (Pattern s)} → Covers g ps ⊎ Gap g ps → Bool
 complete? (inl _) = true

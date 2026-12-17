@@ -15,34 +15,34 @@ private
 
 -- A derivation exposes exactly one success with all previous failures,
 -- or a catch-all with all the failures. There is no out-of-order rule.
-data First {i} : List (Checks i) → Set (lsuc i) where
+data First {i} : List (ProductMatch i) → Set (lsuc i) where
   otherwise : First []
   now : ∀ {p ps} → Proof p → First (p ∷ ps)
   later : ∀ {p ps} → (¬ Proof p) → First ps → First (p ∷ ps)
 
-choose : (ps : List (Checks i)) → First ps
+choose : (ps : List (ProductMatch i)) → First ps
 choose [] = otherwise
 choose (p ∷ ps) with establish p
 ... | yes w = now w
 ... | no ne = later ne (choose ps)
 
-position : {ps : List (Checks i)} → First ps → ℕ
+position : {ps : List (ProductMatch i)} → First ps → ℕ
 position otherwise = 0
 position (now _) = 0
 position (later _ r) = suc (position r)
 
-deterministic : {ps : List (Checks i)} (a b : First ps) → position a ≡ position b
+deterministic : {ps : List (ProductMatch i)} (a b : First ps) → position a ≡ position b
 deterministic otherwise otherwise = refl
 deterministic (now _) (now _) = refl
 deterministic (now h) (later ne _) = abort (ne h)
 deterministic (later ne _) (now h) = abort (ne h)
 deterministic (later _ a) (later _ b) = cong suc (deterministic a b)
 
-data Refuted {i} : List (Checks i) → Set (lsuc i) where
+data Refuted {i} : List (ProductMatch i) → Set (lsuc i) where
   empty : Refuted []
   push : ∀ {p ps} → (¬ Proof p) → Refuted ps → Refuted (p ∷ ps)
 
-catch-all : {ps : List (Checks i)} (r : First ps) → position r ≡ length ps → Refuted ps
+catch-all : {ps : List (ProductMatch i)} (r : First ps) → position r ≡ length ps → Refuted ps
 catch-all otherwise refl = empty
 catch-all (now h) ()
 catch-all (later ne r) eq = push ne (catch-all r (cancel eq))
@@ -50,12 +50,12 @@ catch-all (later ne r) eq = push ne (catch-all r (cancel eq))
     cancel : ∀ {m n} → suc m ≡ suc n → m ≡ n
     cancel refl = refl
 
-refutation : {ps : List (Checks i)} {p : Checks i} → At p ps → Refuted ps → ¬ Proof p
+refutation : {ps : List (ProductMatch i)} {p : ProductMatch i} → At p ps → Refuted ps → ¬ Proof p
 refutation here (push ne _) = ne
 refutation (there a) (push _ r) = refutation a r
 
 -- The result of a match is indexed by the original, saved subject.
-module Cases {i j k} {X : Set i} (patterns : X → List (Checks j))
+module Cases {i j k} {X : Set i} (patterns : X → List (ProductMatch j))
              (R : X → Set k) where
   Branches : Set (i ⊔ lsuc j ⊔ k)
   Branches = (x : X) → First (patterns x) → R x
