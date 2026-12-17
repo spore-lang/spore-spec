@@ -1,0 +1,11 @@
+rules = ["S-match", "S-refinement-coverage", "S-default-match", "D-if"]
+
+[[binding]]
+name = "hit"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "7"

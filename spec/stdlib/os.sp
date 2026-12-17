@@ -66,6 +66,7 @@ fn join_byte(byte: Byte, tail: List[Byte], joined: List[Byte]) -> List[Byte] {
     List[Byte].Item { value: byte, rest: rest }
 }
 
+# The platform supplies the exact UTF-8 encoding, independently of FileRead.
 fn encode_utf8(text: Str) -> List[Byte];
 
 ## Records why a file system operation failed.

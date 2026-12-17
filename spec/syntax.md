@@ -234,13 +234,13 @@ type Ready <: Display {
 
 ### G-refinement-condition
 
-前缀 `when (C1, …, Cn)` 是表示条件成功证据类型的原子表达式。括号必需，至少一项，可带尾逗号。每一项是显式模式条件 `P = e` 或完整表达式 e。`when (a, b)` 顺序测试两项，`when ((a, b))` 以一个元组为主语。`when (C) -> Empty` 以该证据类型为函数的参数类型。前缀形式沿用当前位置的词法作用域。
+前缀 `when (C)` 是表示匹配成功证据类型的原子表达式。括号必需，内部为显式匹配 `P = e`、完整表达式 e 或元组匹配。`when (a, b)` 与 `when ((a, b))` 匹配同一个二元组。`when (a,)` 匹配一元组，`when (())` 匹配零元组。`when (C) -> Empty` 以该证据类型为函数的参数类型。前缀形式沿用当前位置的词法作用域。
 
 后缀 `A when C` 在条件内引入 `self: A`，形成精化。后缀 `when` 比中缀运算符结合得松，比箭头结合得紧。`A when p -> B when q` 读作 `(A when p) -> (B when q)`，`x => A when p` 读作 `x => (A when p)`。精化整个函数类型写 `(A -> B) when q`。C 复用[两路条件](#g-if-match-subject)的语法。括号外的逗号属于外围列表。
 
 - 省略模式写 `A when e`。e 可含完整的中缀链。用箭头表达式作条件时加括号，声明头中的复杂主语也须分组。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
 - 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。模式中的 `let` 可在后续条件中使用。
-- 一组条件写 `A when (C1, C2)`，可带尾逗号，也接受单项 `A when (C1,)`。这种写法形成一层精化。把元组值作为单个裸条件可写 `A when ((a, b))`。`A when (a, b).0` 的主语仍是字段选择。
+- 元组匹配写 `A when (C1, C2)`，可带尾逗号。`A when (C1,)` 匹配一元组。`A when (a, b)` 与 `A when ((a, b))` 形成相同的一层精化。`A when (a, b).0` 的主语仍是字段选择。
 
 在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
 
@@ -402,15 +402,15 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = 
 
 控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块须非空。末尾表达式给出结果，只有声明或语句时返回 `()`。例如 `{ f() }` 取调用结果，`{ f(); }` 丢弃它。
 
-`if C { a } else { b }` 是唯一的两路条件。条件列表 C 用逗号分隔，每项是显式模式条件 `P = e` 或省略模式的 `e`，不加 case。右侧 e 使用控制主语的表达式边界，模式 P 使用下述 Pattern。CST 保留关键字、条件顺序和两类条件的区别。结构比较保留显式模式与省略模式的区别。`match` 不能引导这种条件，`match C { a } else { b }` 语法拒绝。
+`if C { a } else { b }` 是唯一的两路条件。C 可以是 `P = e`、省略模式的 `e` 或递归的元组匹配 `(C1, C2)`，不加 case。元组分量内部可以写 `P = e`，仅在匹配位置引入成功绑定。控制主语外层的 e 使用上述表达式边界，模式 P 使用下述 Pattern。`if` 允许省略多元组的最外层括号。结构比较将 `if a, b` 和 `if (a, b)` 归为同一元组，保留嵌套层次、元数及各分量有无显式模式的区别。`match` 不能引导这种条件，`match C { a } else { b }` 语法拒绝。
 
 ```spore
 fn value_or(input: Option[Int], fallback: Int) -> Int {
-    if Option.Some { value: let x } = input, x > 0 { x } else { fallback }
+    if (Option.Some { value: let x } = input, x > 0) { x } else { fallback }
 }
 ```
 
-具名形式 `if h: C` 或 `if h: C1, C2` 将本次测试的证据绑定在两个分支中，也支持括号分组 `if h: (C1, C2)`。冒号左侧是一个名字。`A when (C1,)` 允许单项带尾逗号的条件列表。
+具名形式 `if h: C` 将本次匹配的证据绑定在两个分支中。冒号左侧是一个名字，右侧与匿名形式共用文法。紧跟 `=` 的元组模式优先作为完整模式处理，例如 `if h: (0, _) = pair`。
 
 绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。guard、assert 和循环的退出及运行边界尚未确定。
 
@@ -424,7 +424,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 }
 ```
 
-记录模式的 `...` 忽略其余字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。模式中的已有值比较、替代模式、guard 以及普通 let 解构的完整静态约束仍见待定设计。
+记录模式的 `...` 忽略其余字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。普通解构 `let P = e;` 的穷尽性见 [S-match](semantics.md#s-match)。模式中的已有值比较、替代模式和 guard 仍见待定设计。
 
 ### G-level
 

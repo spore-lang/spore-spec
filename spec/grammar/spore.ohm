@@ -295,14 +295,12 @@ Spore {
   HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>>
   headerInfixOp = ~relationOp infixOp
   // A naked "=" after a type annotation always starts its initializer.
-  // Group a pattern or a sequence to delimit it from an outer initializer/list.
+  // Group a pattern or a tuple to delimit it from an outer initializer/list.
   // In a larger expression, (a, b).0 still selects a field of a tuple.
   // A refined operand is a full infix chain on either side of an arrow.
   // Group a function or lambda to use it as the base or the condition.
   RefinedOperand<chain> = chain Refinement<chain>
-  Refinement<chain> = whenKw (GroupedConditions | RefinementMatch | Condition_default<chain>)
-  RefinementMatch = "(" Condition_match<Expr> ")"
-  GroupedConditions = "(" Condition<Expr> "," TrailingList<Condition<Expr>> ")" ~(StructuralTrailer | infixOp)
+  Refinement<chain> = whenKw (MatchGroup | Condition_default<chain>)
   Expression<chain> = DimForm<chain> | Lambda<chain> | FunctionType<chain> | RefinedOperand<chain> | chain
   DimForm<chain> = DimBind lambdaArrow Expression<chain> --lambda
                  | DimBind arrow Expression<chain> Boundary? ~"@[" --arrow
@@ -360,12 +358,18 @@ Spore {
   ControlExpr = OperatorChain<(RestrictedAwaitExpr | RestrictedTrailedExpr), infixOp>
   // Only if starts a two-way condition. Armed match keeps its subject and
   // does not look up a default match rule, so match cannot start this form.
-  IfExpr = ifKw (NamedCondition | NonemptyListOf<Condition<ControlExpr>, ",">) BlockExpr elseKw ElseBranch
-  // A tuple pattern followed by "=" starts the list, even if it looks like a group.
-  NamedCondition = ident colon (~Condition_match<ControlExpr> GroupedConditions
-                               | RefinementMatch | NonemptyListOf<Condition<ControlExpr>, ",">)
-  ConditionType = whenKw "(" NonemptyTrailingList<Condition<Expr>> ")"
-  Condition<subject> = Condition_match<subject> | Condition_default<subject>
+  IfExpr = ifKw (NamedCondition | ControlMatch) BlockExpr elseKw ElseBranch
+  NamedCondition = ident colon ControlMatch
+  ControlMatch = OpenTupleMatch | Condition<ControlExpr>
+  // Only if permits omitting a tuple's outer parentheses. A trailing comma
+  // inside parentheses distinguishes the unary product from grouping.
+  OpenTupleMatch = Condition<ControlExpr> ("," Condition<ControlExpr>)+
+  TupleMatch = Condition<Expr> "," TrailingList<Condition<Expr>>
+  ConditionType = whenKw "(" (TupleMatch | Condition<Expr>) ")"
+  // Try the entire pattern first. Trailers and operators belong to the
+  // surrounding expression, including in (a, b).0 and (a, b) == pair.
+  MatchGroup = "(" (TupleMatch | Condition_match<Expr> | MatchGroup) ")" ~(StructuralTrailer | infixOp)
+  Condition<subject> = Condition_match<subject> | MatchGroup | Condition_default<subject>
   Condition_match<subject> = Pattern defineSign subject
   Condition_default<subject> = subject
   ElseBranch = IfExpr | BlockExpr

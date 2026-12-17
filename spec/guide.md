@@ -572,17 +572,17 @@ static slash: Octet = 47;
 
 `as super` 让 `read` 返回 `b.raw`，也让 `classify` 直接匹配整数。删掉 `from`，这两个函数仍然成立，构造 `slash` 则要写出 `Octet { raw: 47, in_range: () }`。单独保留 `from` 可以从整数构造，但取值和匹配要写出字段。其他独立字段先取默认值，其余每项留下一个待求解的 `_`。两份不同的同级证据都能填同一个洞时，须显式指定要存入的证据。见[构造与证据](semantics.md#s-refinement-intro)。
 
-标准库用同样的两条声明选取 `Refined` 的 `value` 字段。`when` 与 `if` 共用模式和短路条件列表。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
+标准库用同样的两条声明选取 `Refined` 的 `value` 字段。`when` 与 `if` 共用元组的短路匹配规则。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
 ```spore
 fn byte_range(x: Int) -> Bool {
-    if x >= 0, x < 256 { true } else { false }
+    if (x >= 0, x < 256) { true } else { false }
 }
 static Byte = Int when byte_range(self);
 static Slash = Byte when (47 = self);
 
 fn byte_or_zero(x: Int) -> Byte {
-    if x >= 0, x < 256 { x } else { 0 }
+    if (x >= 0, x < 256) { x } else { 0 }
 }
 fn pack(x: Int, lower: when (x >= 0), upper: when (x < 256)) -> Byte { x }
 fn is_slash(b: Byte) -> Bool {
@@ -592,7 +592,21 @@ fn is_slash(b: Byte) -> Bool {
 
 在成功分支里，x 的类型仍是 `Int`。返回位置期望 `Byte`，两份比较成功的证据可按 `byte_range` 的定义组合。调用 `pack` 时同样可以把证据作为参数传入。失败分支的 `0` 本身就能通过范围检查。在期望 `Int` 的位置使用已有的 `Byte` 会投影其 `.value`。
 
-比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收该比较成功的证据。`Int when (self >= 0, self < 256)` 把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。模式中的 `let` 对后续条件可见，例如匹配出 `Option.Some` 的字段后再检查其值。
+比较 `x >= 0` 返回 `Bool`。`lower: when (x >= 0)` 接收该比较成功的证据。`Int when (self >= 0, self < 256)` 把整数和整组证据放进一个记录，条件里的 `self` 指向该整数。元组模式中的 `let` 对后续分量可见，例如匹配出 `Option.Some` 的字段后再检查其值。
+
+下面的程序在除数为零时跳过求余。把两个表达式先存入普通元组会在构造时就尝试求余，此时尚无非零证据。后一个函数使用精化保存的证据，使单臂解构覆盖全部输入。
+
+```spore
+fn divides(n: Int, d: Int) -> Bool {
+    if (Int.is_nonzero(d), n % d == 0) { true } else { false }
+}
+
+static Both = (: Bool, : Bool) when self;
+fn unpack(x: Both) -> Int {
+    let (Bool.True {}, Bool.True {}) = x;
+    1
+}
+```
 
 如果要返回自增后的字节，原有的 `x.value < 256` 允许 x 等于 255。先做一次更严格的检查，再把上下界都向前推一步。
 

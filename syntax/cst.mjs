@@ -38,6 +38,7 @@ const LEXICAL = new Set([
 const GROUPING = new Set([
   "Atom_group",
   "Pattern_group",
+  "MatchGroup",
   "LevelAtom_group",
   "PurityAtom_group",
   "PurityJoinExpr_group",
@@ -118,7 +119,6 @@ const KEEP = new Set([
   "AsDecl",
   "FromFieldDecl",
   "NamedCondition",
-  "GroupedConditions",
   "ConditionType",
   "DefaultMatchDecl",
   "MatchExpr",
@@ -368,6 +368,8 @@ function peel(node, references) {
       return { n: "RefinedExpr", c: kids };
     case "RestrictedAwaitExpr":
       return { n: "AwaitExpr", c: kids };
+    case "OpenTupleMatch":
+    case "TupleMatch":
     case "Atom_tuple":
     case "Atom_emptyTuple":
       return { n: "Tuple", c: kids };

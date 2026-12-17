@@ -23,7 +23,7 @@ Spore 当前采用非累积类型宇宙，且层级多态仅在声明级泛化�
 ## 模块封装、不透明定义与原生接口
 
 - [S-visibility](semantics.md#s-visibility) 规定公开类型引用的透明定义跨模块保持定义归约，但语言目前没有区分“导出可调用接口”与“导出可归约实现”的机制（如 `opaque` / `abstract`）。修改任意 `pub fn` 内部实现都可能破坏下游类型检查和独立编译边界，需设计显式的不透明边界。
-- [S-primitive](semantics.md#s-primitive) 将 `primitive` 限制在标准库 `builtin` 模块内，但 [os.sp](stdlib/os.sp) 的 `encode_utf8` 仍缺少合法声明方式，且 `Str` 仅有 `same`。需要定义 Platform／Host 装配契约，规范标准库与第三方包如何保持纯度或安全接入外部能力。
+- [Platform](semantics.md#s-definition-completeness) 已负责标准库纯编码和运行时任务执行。待确定外部契约的声明语法、包清单与版本选择、第三方扩展权限，以及如何独立核验纯实现与逻辑规约一致。
 
 ## 异步任务抽象与资源清理
 
@@ -60,7 +60,7 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 
 ## 模式、条件与覆盖
 
-- 普通 `let` 解构如何复用逐处绑定与精化模式？重复绑定、已有值比较和字段简写分别应如何检查？[G-patterns](syntax.md#g-patterns)、[S-refinement-pattern](semantics.md#s-refinement-pattern)
+- 普通 `let` 已采用[单臂覆盖](semantics.md#s-match)。重复绑定、已有值比较和字段简写分别应如何检查？[G-patterns](syntax.md#g-patterns)、[S-refinement-pattern](semantics.md#s-refinement-pattern)
 - 带臂匹配是否接受附加条件，条件失败后怎样继续匹配，又如何判定覆盖或诊断完全不可达的臂？既有的源码顺序和穷尽要求见 [S-match](semantics.md#s-match)。
 
 ## 循环与提前退出

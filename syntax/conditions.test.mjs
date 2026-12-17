@@ -6,6 +6,7 @@ import { recordRules } from "./records.mjs";
 import { lowerInterpretation } from "./interpretations.mjs";
 import {
   defaultMatch,
+  matchComponents,
   specializeDefaultMatches,
   lowerConditional,
   lowerConditionType,
@@ -40,6 +41,45 @@ const builtinType = (name) =>
     find(item, "TypeBinder").children.some((part) => part.kind === "ident" && part.text === name),
   );
 const bool = builtinType("Bool");
+
+test("direct tuple matches stop at failure and share one fallback across nested products", () => {
+  for (const guard of ["(a, (b, c))", "a, b, c", "(0, (1, 2)) = (a, (b, c))"]) {
+    const source = "fn f() { if " + guard + " { 1 } else { 0 } }";
+    const node = find(parse(source).sourceTree(), "IfExpr");
+    const facts = new Map();
+    for (const component of matchComponents(node)) {
+      if (component.kind === "Condition_default") facts.set(component.children[0], { type: bool });
+    }
+    const first = lowerConditional(node, facts);
+    const second = first.arms[0].body;
+    const last = second.arms[0].body;
+    assert.deepEqual(
+      [first, second, last].map((term) => textOf(source, term.subject)),
+      ["a", "b", "c"],
+    );
+    assert.equal(first.arms[1].body, last.arms[1].body);
+    assert.equal(second.arms[1].body, last.arms[1].body);
+  }
+});
+
+test("a saved product uses each component's own default pattern", () => {
+  const status = find(
+    parse("type Status { field code: Int; match Status { code: 0 }; }").sourceTree(),
+    "TypeDecl",
+  );
+  const node = find(parse("fn f() { if pair { 1 } else { 0 } }").sourceTree(), "IfExpr");
+  const [subject] = find(node, "Condition_default").children;
+  const check = (items) =>
+    lowerConditional(node, new Map([[subject, { type: { kind: "TupleType", items } }]]));
+  const result = check([bool, status]);
+  assert.equal(result.subject, subject);
+  assert.deepEqual(result.arms[0].pattern.children, [
+    defaultMatch(bool).pattern,
+    defaultMatch(status).pattern,
+  ]);
+  assert.throws(() => check([bool, builtinType("Int")]), { code: "E_MATCH_MISSING" });
+  assert.equal(check([]).body, node.children.at(-3));
+});
 
 function refinedType(base, family = {}) {
   const fields = new Map([
@@ -341,9 +381,7 @@ test("an ungrouped initial pattern keeps the remaining named conditions and thei
       parse("static x = if h: " + pattern + " = pair, b { 1 } else { 0 };").sourceTree(),
       "IfExpr",
     );
-    const [first, second] = find(node, "NamedCondition").children.filter((part) =>
-      part.kind.startsWith("Condition_"),
-    );
+    const [first, second] = matchComponents(node);
     const r = { kind: "Reference", binder: { name: "R" } };
     const s = { kind: "Reference", binder: { name: "S" } };
     const facts = new Map([
@@ -368,9 +406,7 @@ test("a named condition passes ordinary proof terms along each reached path", ()
   const node = find(parse(source).sourceTree(), "IfExpr");
   const named = find(node, "NamedCondition");
   const name = named.children[0];
-  const tests = find(named, "GroupedConditions").children.filter(
-    (part) => part.kind === "Condition_match",
-  );
+  const tests = Array.from(matchComponents(named));
   const [firstInput, later] = tests.map((condition) => condition.children.at(-1));
   const resultType = { kind: "Builtin", name: "Int" };
   const facts = new Map([[node, { resultType }]]);

@@ -1,0 +1,4 @@
+id = "syntax-tuple-match"
+sources = ["tuple-match-direct.sp", "tuple-match-open.sp"]
+same = true
+rules = ["G-if-match-subject", "G-tuples"]
