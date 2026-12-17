@@ -45,7 +45,7 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 对[解释声明](../semantics.md#s-interpretation)，声明头检查器按 `type`、`fn` 关键字查重，核对显式注解或简单投影可推断的结果类别。若可判定定义体和注解的类别不符，报告 `E_AS_BODY`。这项检查不比较完整的函数签名或宇宙层级。透明别名等仍需归约的目标报告 `unknown`。例如 `spore-spec check-headers spec/conformance/cases/static/reject/interpretation-value-target.sp` 会拒绝 `as type: Int = 42;`。给定归约后的目标和接收者判断时，可用[解释展开](../../syntax/README.md#隐式解释展开)核对使用位置及转换冲突。
 
-精化条件列表的模式绑定、具名证据和 `_` 的使用以静态案例登记。条件展开测试会对已给定的纯性、终止性和静态类型判断生成匹配及具名证据项。完整的作用域、证据项类型及投影关系须由实现检查。
+精化中元组匹配的模式绑定、具名证据和 `_` 的使用以静态案例登记。条件展开测试会对已给定的纯性、终止性和静态类型判断生成匹配及具名证据项。完整的作用域、证据项类型及投影关系须由实现检查。
 
 `ok` 只表示通过上述检查。检查器不推断省略的实参，不验证函数体、初值、证明或完整的宇宙形成条件。外部目标、需要计算的索引和无法判定的关系会报告 `unknown`。诊断中的 `[start, end)` 为从零开始的 UTF-8 字节区间。退出码 `0` 表示通过，`1` 表示语法或声明头被拒绝，`2` 表示参数或工具错误，`3` 表示 `unknown`。
 
