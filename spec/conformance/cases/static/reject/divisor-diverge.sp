@@ -1,1 +1,1 @@
-fn bad(x: Int, y: Int) -[Diverge]-> Int { x / y }
+fn bad(x: Int, y: Int) ~> Int { x / y }

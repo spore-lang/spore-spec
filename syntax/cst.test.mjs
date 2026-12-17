@@ -162,6 +162,10 @@ test("builtin owns the standard library primitives and exports identity and path
       "Path",
       "Path.inductor",
       "Path.inductor_refl",
+      "Ref",
+      "Ref.get",
+      "Ref.new",
+      "Ref.set",
       "Str",
       "Str.same",
       "path_transport",
@@ -219,6 +223,10 @@ test("builtin owns the standard library primitives and exports identity and path
       "Bool.inductor",
       "false",
       "true",
+      "Ref",
+      "Ref.new",
+      "Ref.get",
+      "Ref.set",
       "Nat",
       "Nat.inductor",
       "Nat.plus",
@@ -580,7 +588,7 @@ test("list literals retain empty, singleton, and nested element boundaries", () 
 
 test("an entire bracket group before either arrow is reserved for implicit binders", () => {
   const parser = createParser(grammar);
-  for (const arrow of ["->", "-[]->", "-[IO]->"]) {
+  for (const arrow of ["->", "~>", "-[Runtime]->"]) {
     for (const entry of ["Expr", "HeaderExpr", "HeaderTargetExpr"]) {
       for (const head of ["[A]", "[A, B]", "[A: Type]", "[T <: Base]", "[erased A: Type]"]) {
         const match = parser.match(head + " " + arrow + " R", entry);
@@ -1481,56 +1489,39 @@ test("endpoint token boundaries do not consume following whitespace or keywords"
   }
 });
 
-const effectType = (type) => value(`static F = ${type};`);
-const handledRequest = (arm) =>
-  shape(`fn run() -> Int {
-    handle io.Ask[Int].get() {
-      let x => x, io.Ask[Int].get() ${arm}
-    }
-  }`);
+const purityType = (type) => value(`static F = ${type};`);
 
-test("effect rows stay with their arrow and leave subtraction and dimensions intact", () => {
-  assert.deepEqual(effectType("A -[E]-> B -[F]-> C"), effectType("(A) -[E]-> (B -[F]-> C)"));
-  assert.notDeepEqual(effectType("A -[E]-> B -> C"), effectType("A -> B -[E]-> C"));
-  assert.notDeepEqual(effectType("[A] -[E]-> A"), effectType("[A] -> A"));
-  assert.notDeepEqual(effectType("(x: A) -[E]-> B(x)"), effectType("(x: A) -[F]-> B(x)"));
-  assert.deepEqual(effectType("x-[a]"), effectType("x - [a]"));
-  assert.deepEqual(effectType("A -[E]-> T when c"), effectType("A -[E]-> (T when c)"));
-  assert.notDeepEqual(effectType("A -[E]-> T when c"), effectType("(A -[E]-> T) when c"));
-  assert.deepEqual(effectType("A when c -[E]-> T"), effectType("(A when c) -[E]-> T"));
-  assert.equal(recognize("fn f(n: Nat) -[E]-> Int decreases n = x => 0;").accepted, false);
-  assert.equal(recognize("static F = @i -[E]-> A;").accepted, false);
-  assert.equal(recognize("fn f() -[E]-> Int decreases 0;").accepted, false);
+test("purity arrows stay with their arrow and leave subtraction and dimensions intact", () => {
+  assert.deepEqual(purityType("A -[p]-> B -[q]-> C"), purityType("(A) -[p]-> (B -[q]-> C)"));
+  assert.deepEqual(purityType("A ~> B ~> C"), purityType("(A) ~> (B ~> C)"));
+  assert.deepEqual(purityType("A -[(p \\/ q)]-> B"), purityType("A -[p \\/ q]-> B"));
+  assert.notDeepEqual(purityType("A -[p]-> B -> C"), purityType("A -> B -[p]-> C"));
+  assert.notDeepEqual(purityType("A ~> B"), purityType("A -> B"));
+  assert.notDeepEqual(purityType("A -[Runtime]-> B"), purityType("A -> B"));
+  assert.notDeepEqual(purityType("[A] -[p]-> A"), purityType("[A] -> A"));
+  assert.notDeepEqual(purityType("[A] ~> A"), purityType("[A] -> A"));
+  assert.notDeepEqual(purityType("(x: A) -[p]-> B(x)"), purityType("(x: A) -[q]-> B(x)"));
+  assert.deepEqual(purityType("x-[a]"), purityType("x - [a]"));
+  assert.deepEqual(purityType("A ~> T when c"), purityType("A ~> (T when c)"));
+  assert.notDeepEqual(purityType("A ~> T when c"), purityType("(A ~> T) when c"));
+  assert.deepEqual(purityType("A when c ~> T"), purityType("(A when c) ~> T"));
+  assert.equal(recognize("fn f(n: Nat) -[p]-> Int decreases n = x => 0;").accepted, false);
+  assert.equal(recognize("static F = @i ~> A;").accepted, false);
+  assert.equal(recognize("static F = @i -[p]-> A;").accepted, false);
+  assert.equal(recognize("fn f() ~> Int decreases 0;").accepted, false);
 });
 
-test("only operation patterns have an explicit resumption binder", () => {
-  assert.notDeepEqual(handledRequest("=> k => k(5)"), handledRequest("=> _ => 5"));
-  const tree = nodes(handledRequest("=> k => k(5)"));
-  for (const kind of ["OperationRef", "Resumption", "MatchArm", "HandlerArm_operation"])
-    assert.equal(tree.filter((n) => n.n === kind).length, 1, kind);
-  assert.equal(tree.filter((n) => n.n === "StructuralTrailer_call").length, 2);
-  assert.equal(
-    tree.some((n) => n.n === "Lambda"),
-    false,
-  );
-  const reply = "handle { Factory.create()(41) } { Factory.create() => k => k(x => x + 1) }";
-  assert.equal(nodes(value("static x = " + reply + ";")).filter((n) => n.n === "Lambda").length, 1);
-  assert.ok(recognize("fn f() { handle run() { 0 => y => y, let x => y => x } }").accepted);
-  assert.ok(recognize("fn perform(with: Int, on: Int, resume: Int, return: Int) { on }").accepted);
-});
-
-test("reject implicit replies, invalid binders and retired request and handler forms", () => {
-  assert.equal(recognize("effect Ask { fn get() -> Int { 0 } }").accepted, false);
-  for (const expr of [
-    "perform Ask.get()",
-    "handle run() { Ask.get() => 42 }",
-    "handle run() { Factory.create() => (x => x + 1) }",
-    "handle run() { Ask.get() => let k => k(42) }",
-    "handle run() { Ask.get() => (k, next) => k(42) }",
-    "handle run() { Ask.get() resume k => k(42) }",
-    "handle run() { on Ask.get() => _ => 42 }",
-    "handle run() { return(let x) => x }",
-    "handle { run() } with { let x => x }",
+test("reject retired algebraic effect declarations, handlers, and set syntax", () => {
+  for (const source of [
+    "effect Ask { fn get() -> Int; }",
+    "fn f() -[]-> Int { 0 }",
+    "fn f[p: Purity, q: Purity]() -[p, q]-> Int { 0 }",
+    "fn f() -> Int { handle 1 { let x => x } }",
+    "fn f() -> Int { handle read() { Ask.get() => k => k(1) } }",
+    "fn f() -> Int { perform Ask.get() }",
   ])
-    assert.equal(recognize("fn f() { " + expr + " }").accepted, false, expr);
+    assert.equal(recognize(source).accepted, false, source);
+  assert.ok(
+    recognize("fn perform(effect: Int, handle: Int, resume: Int) -> Int { effect }").accepted,
+  );
 });

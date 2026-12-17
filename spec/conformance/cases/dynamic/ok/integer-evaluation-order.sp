@@ -1,16 +1,21 @@
 import os;
 
-effect Read {
-    fn left() -> Int;
-    fn right() -> Int;
-    fn byte() -> os.Byte;
+fn record(log: Ref[Int], digit: Int, value: Int) ~> Int {
+    Ref.set(log, 10 * Ref.get(log) + digit);
+    value
 }
 
-fn compare() -[Read]-> Int {
-    if Read.left() > Read.right() { 1 } else { 0 }
+fn read_byte(count: Ref[Int]) ~> os.Byte {
+    Ref.set(count, Ref.get(count) + 1);
+    254
 }
-fn advance() -[Read]-> os.Byte {
-    let x = Read.byte();
+
+fn compare(log: Ref[Int]) ~> Int {
+    if record(log, 1, 4) > record(log, 2, 2) { 1 } else { 0 }
+}
+
+fn advance(count: Ref[Int]) ~> os.Byte {
+    let x = read_byte(count);
     if h: x.value < 255 {
         let lo = Int.succ_nonneg(x.value, _);
         let hi = Int.succ_lt_succ(x.value, 255, h);
@@ -18,13 +23,14 @@ fn advance() -[Read]-> os.Byte {
     } else { x }
 }
 
-static order: Int = handle compare() {
-    Read.left() => k => 10 * k(4) + 1,
-    Read.right() => k => 10 * k(2) + 2,
-    Read.byte() => _ => 0
-};
-static once: Int = handle advance().value {
-    Read.left() => _ => 0,
-    Read.right() => _ => 0,
-    Read.byte() => k => 1000 + k(254)
-};
+fn order() ~> Int {
+    let log = Ref.new(0);
+    let result = compare(log);
+    10 * Ref.get(log) + result
+}
+
+fn once() ~> Int {
+    let count = Ref.new(0);
+    let value = advance(count).value;
+    1000 * Ref.get(count) + value
+}

@@ -56,6 +56,10 @@
 
 `Refined[A, P]` 通过 `value` 和擦除字段 `erased field valid` 分别保存基础值与类型为 `P(value)` 的证据。`valid` 在运行时不保留载荷，只能用于类型、静态证明、擦除位置和空类型消去；需要携带运行时可读数据时，使用依赖元组或不含 `erased` 的普通记录。`as super = value;` 提供基础投影和基础模式，`from value;` 在期望该记录时生成 `valid: _`。两者都遵守[普通记录规则](../semantics.md#s-record-projection)。[精化与引入](../semantics.md#s-refinement)
 
+## 运行时可变单元
+
+`Ref[A]` 是 `Type@<u>`（其中 `A : Type@<u>`）上的原语可变单元类型。`Ref.new(initial)` 分配独立的新单元，`Ref.get(cell)` 读取当前值，`Ref.set(cell, value)` 原地更新单元内容并返回 `()`。三个原语均标为 `~>`，只能在运行时上下文中调用；复制 `Ref[A]` 值共享同一单元身份。详见 [D-ref](../semantics.md#d-ref) 与[可变单元示例](../conformance/cases/dynamic/ok/ref-basic.sp)。
+
 ## 同一类型与相等
 
 `a ~= b` 形成 `builtin.Id[A, a, b]`。这个原语类型族具备 Kan 结构，允许沿路径运输同一证明。`Id.refl(a)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。[同一类型](../semantics.md#s-id)

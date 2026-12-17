@@ -1,37 +1,36 @@
-effect Step {
-    fn pick() -> Unit;
-    fn left() -> Int;
-    fn right() -> Int;
-    fn unused() -> Unit;
+fn push(log: Ref[Int], digit: Int) ~> Unit {
+    Ref.set(log, 10 * Ref.get(log) + digit)
 }
 
-fn choose() -[Step]-> (Int, Int) -> Int {
-    Step.pick();
+fn choose(log: Ref[Int]) ~> ((Int, Int) -> Int) {
+    push(log, 1);
     Int.subtract
 }
-fn alternative() -[Step]-> (Nat, Nat) -> Nat {
-    Step.unused();
+fn alternative(log: Ref[Int]) ~> ((Nat, Nat) -> Nat) {
+    push(log, 9);
     Nat.plus
 }
 
-overload apply { choose(); alternative(); }
-fn direct() -[Step]-> Int { apply(Step.left(), Step.right()) }
-
-fn run() -[Step]-> Int {
-    infixl:60 "++" = apply;
-    Step.left() ++ Step.right()
+fn left(log: Ref[Int]) ~> Int {
+    push(log, 2);
+    8
+}
+fn right(log: Ref[Int]) ~> Int {
+    push(log, 3);
+    3
 }
 
-static order = handle run() {
-    Step.pick() => k => 10 * k(()) + 1,
-    Step.left() => k => 10 * k(8) + 2,
-    Step.right() => k => 10 * k(3) + 3,
-    Step.unused() => _ => -1
-};
+fn run(use_operator: Bool) ~> Int {
+    let log = Ref.new(0);
+    overload apply { choose(log); alternative(log); }
+    infixl:60 "++" = apply;
+    let result = if use_operator {
+        left(log) ++ right(log)
+    } else {
+        apply(left(log), right(log))
+    };
+    10 * Ref.get(log) + result
+}
 
-static direct_order = handle direct() {
-    Step.pick() => k => 10 * k(()) + 1,
-    Step.left() => k => 10 * k(8) + 2,
-    Step.right() => k => 10 * k(3) + 3,
-    Step.unused() => _ => -1
-};
+fn order() ~> Int { run(true) }
+fn direct_order() ~> Int { run(false) }

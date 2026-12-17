@@ -1,14 +1,24 @@
-effect Ask { fn get() -> Int; }
-fn delayed(unused: Int) -[Ask]-> Int { Ask.get() }
+fn mark(log: Ref[Int]) ~> Int {
+    Ref.set(log, 7);
+    7
+}
+
+fn delayed(log: Ref[Int], unused: Int) ~> Int { mark(log) }
 fn capture(n: Int, extra: Int) -> (() -> Int) { () => n }
 
-static result: Int = handle {
-    let f = delayed;
+fn result() ~> Int {
+    let log = Ref.new(0);
+    let f = (unused: Int) => delayed(log, unused);
     let g = capture(42, 0);
-    f(g())
-} { Ask.get() => k => k(7) };
+    let value = f(g());
+    10 * Ref.get(log) + value
+}
+
 static captured: Int = capture(42, 0)();
-static dormant: Int = handle {
-    let f = delayed;
-    if false { f(0) } else { 42 }
-} { Ask.get() => _ => 7 };
+
+fn dormant() ~> Int {
+    let log = Ref.new(0);
+    let f = (unused: Int) => delayed(log, unused);
+    let value = if false { f(0) } else { 42 };
+    value + Ref.get(log)
+}

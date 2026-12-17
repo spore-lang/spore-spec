@@ -1,5 +1,4 @@
-import { checkEffectHeader } from "./effect-levels.mjs";
-import { checkResumption } from "./handlers.mjs";
+import { checkPurityHeader, isValidPurityArg } from "./purity.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
 import { conditionsOf, indexDefaultMatches, patternBinders, patternHeads } from "./conditions.mjs";
@@ -234,8 +233,7 @@ function collect(root, reject) {
             item.kind === "StaticDecl" && child(tail, "Initializer")
               ? { name, type: tail.children[1], instances: new WeakMap() }
               : undefined;
-          if (item.kind === "EffectDecl") scope.set(name, { effect: item, scope });
-          else if (item.kind === "FnDecl") scope.set(name, { fn: item, scope });
+          if (item.kind === "FnDecl") scope.set(name, { fn: item, scope });
           else scope.set(name, value ? { value, scope } : undefined);
         }
       }
@@ -273,7 +271,7 @@ function collect(root, reject) {
       }
       heads = familyHeads(items, heads, local);
       if (node.kind === "ScopeBody" && enclosing) enclosing.inferenceHeads = heads;
-      checkEffectHeader(node, scope, reject);
+      checkPurityHeader(node, scope, reject);
       for (const item of items) {
         if (item.kind === "TypeDecl" || item.kind === "CaseDecl") {
           const owner = local.get(signature(item).name);
@@ -291,11 +289,11 @@ function collect(root, reject) {
               part.kind.startsWith("ParamConstraint"),
             );
             if (constraint) owner.paramScopes.set(constraint, new Map(owner.env));
-            const effectSet =
+            const purity =
               constraint?.kind === "ParamConstraint_membership" &&
-              !owner.env.has("EffectSet") &&
-              nameOf(constraint.children[1]) === "EffectSet";
-            owner.env.set(name, { ...symbol(name), parameter: true, effectSet });
+              !owner.env.has("Purity") &&
+              nameOf(constraint.children[1]) === "Purity";
+            owner.env.set(name, { ...symbol(name), parameter: true, purity });
           }
           const nested = shadow(heads, owner.formals);
           for (const part of item.children) visit(part, owner.env, owner, nested);
@@ -338,17 +336,14 @@ function collect(root, reject) {
       visit(node.children.at(-1), hideBindings(env, evidence), enclosing, shadow(heads, evidence));
       return;
     }
-    if (node.kind === "MatchArm" || node.kind === "HandlerArm_operation") {
-      if (node.kind === "HandlerArm_operation") checkResumption(node, reject);
+    if (node.kind === "MatchArm") {
       const bound = [];
       for (const part of node.children.slice(0, -1)) {
         visit(part, env, enclosing, heads);
         for (const id of patternBinders(part)) bound.push(id.text);
-        if (part.kind === "Resumption" && part.children[0].kind === "ident")
-          bound.push(part.children[0].text);
       }
       const inner = hideBindings(env, bound);
-      checkEffectHeader(node, inner, reject);
+      checkPurityHeader(node, inner, reject);
       visit(node.children.at(-1), inner, enclosing, shadow(heads, bound));
       return;
     }
@@ -360,15 +355,15 @@ function collect(root, reject) {
       for (const param of children(child(binder ?? node, "GenericParams"), "GenericParam")) {
         const name = child(param, "ident").text;
         const annotation = child(param, "ParamConstraint_membership")?.children[1];
-        if (
-          parameterQuantity(param) === 0 &&
-          (node.kind === "EffectDecl" ||
-            (annotation && !env.has("EffectSet") && nameOf(annotation) === "EffectSet"))
-        )
+        const purity = annotation && !env.has("Purity") && nameOf(annotation) === "Purity";
+        if (parameterQuantity(param) === 0 && purity)
           reject(param, "E_ERASED_PARAMETER", "only callable term inputs can be marked erased");
         // Keep B distinct from an outer declaration in Box[B]. A value
         // parameter needs elaboration before it can stand for a type.
-        if (annotation && (nameOf(annotation) !== "Type" || env.has("Type"))) bindValue(env, param);
+        if (purity)
+          env.set(name, { ...symbol(name), parameter: true, localParameter: true, purity });
+        else if (annotation && (nameOf(annotation) !== "Type" || env.has("Type")))
+          bindValue(env, param);
         else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
       }
       let inputs = children(child(node, "TypedParams"), "DeclaredParam");
@@ -381,7 +376,7 @@ function collect(root, reject) {
         heads = shadow(heads, [name]);
       }
     }
-    checkEffectHeader(node, env, reject);
+    checkPurityHeader(node, env, reject);
     if (child(node, "StructuralTrailer_generic")) {
       uses.push({ node, env });
     }
@@ -408,6 +403,35 @@ function nameOf(expr) {
   const head = ungroup(expr);
   if (head.kind === "ident") return head.text;
   if (head.kind === "NameReference") return child(head, "ident").text;
+}
+
+const PURITY_VALUES = new Map();
+
+function purityText(expr) {
+  const node = ungroup(expr);
+  if (node.kind === "ident") return node.text;
+  if (node.kind === "NameReference") return child(node, "ident").text;
+  if (node.kind === "PurityAtom_group" || node.kind === "PurityJoinExpr_group") {
+    const inner = node.children.find((part) => part.kind !== "token");
+    return inner ? purityText(inner) : "";
+  }
+  if (node.kind === "PurityJoinExpr_join" || node.kind === "PurityJoin") {
+    return node.children
+      .filter((part) => part.kind !== "token")
+      .map(purityText)
+      .join(" \\/ ");
+  }
+  return "";
+}
+
+function purityAtom(expr) {
+  const key = purityText(expr);
+  let value = PURITY_VALUES.get(key);
+  if (!value) {
+    value = { name: key, purity: true };
+    PURITY_VALUES.set(key, value);
+  }
+  return value;
 }
 
 // Intern applications per declaration. Container[T] and Container[U] are
@@ -487,7 +511,7 @@ function resolve(expr, env, onApplication, allowValue = false) {
   const path = ["TrailedExpr", "RestrictedTrailedExpr"].includes(node.kind);
   const [head, ...trailers] = path ? node.children : [node];
   let type = env.get(nameOf(head));
-  if (type?.effect || type?.effectSet || type?.fn) return;
+  if (type?.purity || type?.fn) return;
   if (type?.value) {
     if (allowValue && !path) return declaredValue(type.value, type.scope);
     return;
@@ -507,7 +531,15 @@ function resolve(expr, env, onApplication, allowValue = false) {
     } else if (trailer.kind === "StructuralTrailer_generic") {
       if (!type?.node || type.origin) return;
       const args = argumentsOf(trailer);
-      const actuals = args.map((arg) => resolve(arg, env, undefined, true));
+      const actuals = args.map((arg, i) => {
+        const formal = type.formals?.[i];
+        if (formal && type.env.get(formal)?.purity && isValidPurityArg(arg, env)) {
+          const id = nameOf(arg);
+          if (id && env.get(id)?.purity) return env.get(id);
+          return purityAtom(arg);
+        }
+        return resolve(arg, env, undefined, true);
+      });
       const instance = apply(type, actuals);
       onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer });
       type = instance;
@@ -647,7 +679,7 @@ function link(types, report) {
       const parameter = subject !== owner.name;
       const source = parameter ? owner.env.get(subject) : owner;
       const scope = owner.paramScopes.get(clause) ?? owner.env;
-      if (source.effectSet && owner.paramScopes.has(clause)) continue;
+      if (source.purity && owner.paramScopes.has(clause)) continue;
       if (op === ":" && isUniverse(target, scope)) {
         checkUniverse(owner, source, judgment, report);
         if (parameter) owner.bounds.push({ ...judgment, universe: true });
@@ -887,8 +919,8 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     return;
   }
   for (const [i, formal] of owner.formals.entries()) {
-    if (owner.env.get(formal)?.effectSet && actuals[i])
-      report(args[i], "E_EFFECT_SORT", "an ordinary type or term cannot instantiate an effect set");
+    if (owner.env.get(formal)?.purity && !actuals[i]?.purity)
+      report(args[i], "E_PURITY_SORT", "an ordinary type or term cannot instantiate Purity");
   }
   if (!owner.bounds.length) return;
   for (const { subject, op, dest, universe } of owner.bounds) {

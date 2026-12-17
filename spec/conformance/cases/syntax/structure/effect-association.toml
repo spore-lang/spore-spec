@@ -1,5 +1,0 @@
-id = "syntax-effect-association"
-left = "effect-association-left.sp"
-right = "effect-association-right.sp"
-same = true
-rules = ["G-effects", "G-lambda-arrow"]

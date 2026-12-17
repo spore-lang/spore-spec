@@ -16,19 +16,20 @@
 
 此外，现行规则拒绝带未定隐式参数的泛型候选（如 `List.same`、`Vec.add`），且选择阶段不触发 `from` 精化（一旦 `/` 扩展为多候选重载，`6 / 2` 会失去 `Int.NonZero` 构造）。同时跨模块组合自定义数值类型的同名运算符目前只能整块重绑。待评估是否引入**两阶段无回溯分发**（阶段 1 剥离 `as super`／`from` 精化层并允许刚性名义构造头的互不重叠泛型候选，锁定唯一目标后再在阶段 2 执行 `S-app` 与精化证据检查），以及如何权衡最特化优先与跨模块扩展，避免按顺序回溯导致的证据敏感分发、错误遮蔽和指数级回溯。[S-overload](semantics.md#s-overload)、[S-operator](semantics.md#s-operator)
 
-## 宇宙层级与作用宇宙的可用性
+## 宇宙层级的可用性
 
-Spore 当前采用非累积类型宇宙与分层作用宇宙，且层级多态仅在声明级泛化、未解层级不默认为 `0`。作为通用语言，仍需评估这组选择对日常工程代码的负担：[S-universe-cumulativity](semantics.md#s-universe-cumulativity) 导致跨层容器和一等结构值（如 `Option.monad`、`Functor`）出现显式 `Lift` 或多层级参数膨胀；[S-effect-universe](semantics.md#s-effect-universe) 使带类型参数的作用（如依赖注入、反射或日志）将普通业务箭头抬升到更高层级，且禁止操作独立量化层级（`E_EFFECT_UNBOUNDED`）会导致同一作用按层级分裂为互不兼容的标签。需要确定是否引入受限累积性、默认层级规则或更轻量的作用层级策略。
+Spore 当前采用非累积类型宇宙，且层级多态仅在声明级泛化、未解层级不默认为 `0`。作为通用语言，仍需评估这组选择对日常工程代码的负担：[S-universe-cumulativity](semantics.md#s-universe-cumulativity) 导致跨层容器和一等结构值（如 `Option.monad`、`Functor`）出现显式 `Lift` 或多层级参数膨胀。需要确定是否引入受限累积性或默认层级规则。
 
 ## 模块封装、不透明定义与原生接口
 
 - [S-visibility](semantics.md#s-visibility) 规定公开类型引用的透明定义跨模块保持定义归约，但语言目前没有区分“导出可调用接口”与“导出可归约实现”的机制（如 `opaque` / `abstract`）。修改任意 `pub fn` 内部实现都可能破坏下游类型检查和独立编译边界，需设计显式的不透明边界。
-- [S-primitive](semantics.md#s-primitive) 将 `primitive` 限制在标准库 `builtin` 模块内，但 [os.sp](stdlib/os.sp) 的 `encode_utf8` 仍缺少合法声明方式，且 `Str` 仅有 `same`。需要定义非 `builtin` 标准库与第三方包接入纯原生函数、外部 FFI 及宿主能力的安全契约。
+- [S-primitive](semantics.md#s-primitive) 将 `primitive` 限制在标准库 `builtin` 模块内，但 [os.sp](stdlib/os.sp) 的 `encode_utf8` 仍缺少合法声明方式，且 `Str` 仅有 `same`。需要定义 Platform／Host 装配契约，规范标准库与第三方包如何保持纯度或安全接入外部能力。
 
-## 代数作用的隔离与资源清理
+## 异步任务抽象与资源清理
 
-- 扁平去重作用集合与最近处理器动态派发会导致参数性破坏：高阶函数 `fn lib[E](cb: () -[E]-> R) -[E]-> R` 若在内部处理某个作用（如 `State[Int]`），当调用者传入的 `E` 也包含该作用时，内部处理器会静默截获外部请求。需选择隔离机制（如 `mask`／行缺席约束，或词法能力／具名处理器实例）。[S-handler](semantics.md#s-handler)
-- 处理臂允许通过 `E.op() => _ => e` 或不调用续延来中止并丢弃剩余计算，且不撤销副作用。作为通用语言，打开文件、锁等资源后若途经可中止请求，需确定清理机制（如 `finally`、作用域清理或线性／仿射资源协议）。[D-handler](semantics.md#d-handler)
+- 核心语言已移除内建代数作用与处理器，改为 `->`／`~>` 二分与 [S-purity](semantics.md#s-purity)。后续需设计库层依赖签名的自由单子 `Task[Req, Reply: Req -> Type, A]`、表层语法糖（如 `task { ... }` 与 `await`）以及用户态自定义调度器协议（含 Platform 侧的 `submit`／`wait_any`／`cancel`）。
+- 良基归纳 `Task` 不能表达无限运行的交互程序（如常驻服务器），需明确有限任务与长期状态机（`Machine`）及运行时驱动的分工。
+- 任务取消、并发 `race` 与外部句柄释放（如打开文件与登记清理之间的取消窗口）仍需确定结构化资源作用域协议（如 `Task.with_resource`）及一次性执行凭证边界。
 
 ## 示例的模块依赖
 
@@ -40,7 +41,7 @@ Spore 当前采用非累积类型宇宙与分层作用宇宙，且层级多态�
 
 ## 完整立方计算
 
-Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、**作用箭头 `A -[E]-> B`**、名义记录、归纳类型、`W`、`Id`、`Path` 与 `Type@<u>` 上还需逐项给出计算规则。其中作用箭头进入 `Path` 或依赖族时的 `coe` 与 `hcom`（例如沿类型路径运输带 `State[A(i)]` 的计算）如何与处理器语义协调，以及在不引入单价性与高阶归纳类型的前提下保留双相等（`Id` 与 `Path`）还是收束到观察相等／XTT，都需在核心形式化中确定。`builtin.path_to_id` 要求能沿路径运输 `Id` 族，同时保持 `Id.inductor` 的反身定义归约。是否引入满足 η 的原语提升 `ap_id`，让 `Id` 变型具有定义级复合，仍待决定。已有的端点与代入方程见[结构维度](dimensions.md#d-dimension)，保赋型与 Canonicity 的验证义务见[证明系统目标](proof-goals.md#结构维度的后续验证)。
+Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录、归纳类型、`W`、`Id`、`Path` 与 `Type@<u>` 上还需逐项给出计算规则。运行时箭头 `A ~> B` 当前不参与立方 `Path` 的 `hcom`，未来若允许 `~>` 进入路径运输需单独给出纯语义模型。在不引入单价性与高阶归纳类型的前提下保留双相等（`Id` 与 `Path`）还是收束到观察相等／XTT，都需在核心形式化中确定。`builtin.path_to_id` 要求能沿路径运输 `Id` 族，同时保持 `Id.inductor` 的反身定义归约。是否引入满足 η 的原语提升 `ap_id`，让 `Id` 变型具有定义级复合，仍待决定。已有的端点与代入方程见[结构维度](dimensions.md#d-dimension)，保赋型与 Canonicity 的验证义务见[证明系统目标](proof-goals.md#结构维度的后续验证)。
 
 ## 子类型核心表示与接收者作用域
 
@@ -52,7 +53,7 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、**作用箭�
 
 - `when (C)` 位于 `Type@<0>` 且没有定义级证明无关，导致中性主语下作用域内出现两份同条件证据时 `_` 与 `from` 报歧义，基础值相同的精化记录也不能直接用 `refl` 判等；同时依靠局部未使用 `let` 绑定隐式喂给 `from` 证据搜索易与死代码检查冲突。需评估是否引入严格命题（`SProp`）或显式证据传递语法。[S-condition-evidence](semantics.md#s-condition-evidence)、[S-refinement](semantics.md#s-refinement)
 - [builtin.sp](stdlib/builtin.sp) 中的 `Int.divide` 与 `Int.remainder` 目前缺少商余方程与余数界限等原语规约引理，算术精化也缺少线性算术等自动化支持。
-- [S-safety](semantics.md#s-safety) 全局禁止运行时失败；作为通用语言，开发期断言或不可达分支是否通过类似 `Diverge` 的显式内建作用（如 `Panic`／`Abort`）提供可控出口，同时保持纯箭头 `A -> B` 的全安全性，仍待决定。
+- [S-safety](semantics.md#s-safety) 全局禁止运行时失败；作为通用语言，开发期断言或不可达分支是否在运行时箭头 `~>` 中通过显式原语提供可控出口，同时保持纯箭头 `A -> B` 的全安全性，仍待决定。
 
 ## 字面量扩展与解码
 

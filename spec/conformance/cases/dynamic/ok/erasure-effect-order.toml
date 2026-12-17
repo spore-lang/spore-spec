@@ -1,11 +1,6 @@
-rules = ["S-erasure", "D-erasure", "S-effects", "S-handler", "D-app", "D-handler"]
-
-[[binding]]
-name = "aborted"
-type = "Int"
-value = "7"
+rules = ["S-erasure", "D-erasure", "S-purity", "D-app", "D-ref"]
 
 [[binding]]
 name = "order"
-type = "Int"
-value = "21"
+type = "() ~> Int"
+value = "12"

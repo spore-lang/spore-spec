@@ -1,5 +1,17 @@
-effect Ask { fn get() -> Int; }
-fn via(f: (erased x: Int) -> Int) -[Ask]-> Int { f(Ask.get()) }
+fn bump(log: Ref[Int]) ~> Int {
+    let next = Ref.get(log) + 1;
+    Ref.set(log, next);
+    next
+}
+
+fn via(log: Ref[Int], f: (erased x: Int) -> Int) ~> Int {
+    f(bump(log))
+}
+
 fn ignore(erased x: Int) -> Int { 42 }
-static aborted = handle { via(ignore) } { Ask.get() => _ => 7 };
-static resumed = handle { via(ignore) } { Ask.get() => k => k(1) + 1 };
+
+fn observed() ~> Int {
+    let log = Ref.new(0);
+    let value = via(log, ignore);
+    value + Ref.get(log)
+}

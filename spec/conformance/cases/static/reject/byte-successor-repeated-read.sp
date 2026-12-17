@@ -1,10 +1,9 @@
 import os;
 
-effect Read { fn byte() -> os.Byte; }
-fn unsafe() -[Read]-> os.Byte {
-    let x = Read.byte();
+fn unsafe(cell: Ref[os.Byte]) ~> os.Byte {
+    let x = Ref.get(cell);
     if h: x.value < 255 {
-        let y = Read.byte();
+        let y = Ref.get(cell);
         let lo = Int.succ_nonneg(y.value, _);
         let hi = Int.succ_lt_succ(x.value, 255, h);
         y.value + 1

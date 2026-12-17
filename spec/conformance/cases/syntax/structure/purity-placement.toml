@@ -1,0 +1,4 @@
+id = "syntax-purity-placement"
+sources = ["purity-placement-left.sp", "purity-placement-right.sp"]
+same = false
+rules = ["G-purity"]
