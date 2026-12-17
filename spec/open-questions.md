@@ -28,6 +28,8 @@ Spore 当前采用非累积类型宇宙，且层级多态仅在声明级泛化�
 ## 异步任务抽象与资源清理
 
 - 库层已确立 [task 模块](stdlib/task.md)（良基结构化 `Task`、不可中断 `Cleanup`、纯状态机 `Machine`、平台异步 `Driver` 与 `CancelOutcome`）及表层 [`task { ... }`／`await`](semantics.md#s-task) 语法糖。
+- `Completed.reply` 的类型依赖它自己携带的 `ticket.request`。若 `Reply(true) = Int`、`Reply(false) = Bool`，两个编号都为 7 的凭证可以各自良型，但把后者的应答交给前者会破坏类型保持。即使比较请求值也无法区分对同一请求的两次提交。待决定由平台签发不透明凭证、由公开驱动携带来源证明，还是把唯一性、不重放与应答对应列为可信实现义务。还需明确跨 `run` 的隔离和违反协议时的处理。[D-task](semantics.md#d-task)
+- [`Task.bind`](stdlib/task.sp) 的输入结果 `X` 与输出结果 `Y` 共用层级 `k`。把 `Task[Req, Reply, Int]` 接到返回 `Task[Req, Reply, Type@<0>]` 的续接上，需要跨层。构造子里还有与结果同层的 `Inner`、`Branch` 和 `Item`，只拆开函数的两个层级参数不足以保留这些字段。待决定维持同层组合、增加显式提升，或将树内存放类型的层级与外部结果层级分开。
 - 后续仍需明确：用户态可插拔调度器扩展协议（如公平调度、限流、工作窃取与超时组合子）、`Task` 在多协议组合（请求和类型自动提升）时的工程化封装，以及一次性运行时凭证／线性资源句柄是否需要所有权检查以静态排除重复消费或句柄逃逸。
 
 ## 示例的模块依赖
@@ -71,6 +73,6 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 
 ## 状态、字段默认值与计算属性
 
-- 语言如何区分不可变值、局部受控状态和共享可变引用？涉及依赖字段时，更新须说明别名与证据的有效期。
+- `Ref` 已支持运行时共享引用。是否提供可局部封闭的状态计算？若引入依赖字段原地更新，须说明别名与证据的有效期。
 - 依赖字段类型下，默认项及其证据在哪个环境中检查？默认计算的纯性、顺序、次数和共享如何规定？现有字段初始化约束见 [S-member-defaults](semantics.md#s-member-defaults)。
 - 一般良基关系与递减证据如何显式传入？跨模块的递归组如何复用已核验证据？[S-termination](semantics.md#s-termination)、[S-member-specialization](semantics.md#s-member-specialization)、[D-record](semantics.md#d-record)

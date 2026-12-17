@@ -1,4 +1,5 @@
 import task;
+import task.Task;
 
 type Ping {
     cases {
@@ -22,7 +23,7 @@ fn ready() -> task.Task[Ping, PingReply, Bool] {
     task.Task.request[Ping, PingReply](Ping.Ready {})
 }
 
-fn nested(task: Int) -> task.Task[Ping, PingReply, Int] {
+fn nested(task: Int) -> Task[Ping, PingReply, Int] {
     task {
         let inner = task {
             let n = await ask();

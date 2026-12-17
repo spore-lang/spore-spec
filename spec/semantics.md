@@ -173,7 +173,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 - **纯逻辑与立方隔离边界。** 为保持纯核心逻辑自洽，运行时箭头 `A ~> B`（以及未确定为 `Pure` 的 `A -[p]-> B`）虽然位于 `Type@<u \/ v>` 中（允许放入 `List`、`Option`、`os.Result` 和能力记录等容器），但遵守四条硬性隔离规则：
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
-  2. `builtin.funext` 与函数 η 归约仅适用于纯箭头 `A -> B`，不适用于 `A ~> B`。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
+  2. `builtin.funext` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
   4. `A ~> B`（及未确定为 `Pure` 的 `A -[p]-> B`）不参与立方 `Path` 的 `hcom` 运算。
 - **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。[标准库原语 `builtin.Ref`](stdlib/builtin.sp) 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；外部 OS／FFI 能力（如 [os.FileRead](stdlib/os.sp)）由平台宿主在入口以普通记录或函数能力提供。
@@ -195,8 +195,8 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 - **从左到右展开。** 通过边界检查后，按同一期望协议 `(Req, Reply)` 将 `task { ... }` 内的表达式从左到右展开为普通 `task.Task.bind` 与 `task.Task.done` 调用（类似 ANF 提升）：
   - `let x = await t; rest` 展开为 `task.Task.bind(t, x => <rest>)`；`await t; rest` 展开为 `task.Task.bind(t, _ => <rest>)`。
   - 复合表达式中的多个 `await`（如 `await a + await b`、`f(await a, await b)`）按源码从左到右依次绑定新鲜局部变量后再求值原表达式。
-  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。直接元组匹配中的 `await` 同样留在抵达相应分量的路径上。
-- **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（位于 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
+  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。[直接元组匹配中的 `await`](conformance/cases/dynamic/ok/task-tuple-order.sp) 同样留在抵达相应分量的路径上。
+- **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（[层级](conformance/cases/static/accept/runtime-universes.sp)为 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
 - **结构化清理与并发契约。** `task.Cleanup[Req, Reply]` 与 `task.Task` 在类型层分离，仅包含 `Done` 与 `Step`，不允许并发竞争或取消。`Task.Bracket` 将原子获取请求 `acquire`、使用体 `use`、不可中断清理 `release` 与外层续接 `next` 打包为单个构造节点；`Task.bind` 只延展 `Bracket`、`Race` 与 `All` 的 `next` 字段，静态保证清理与败者取消作用域不会被后续 `bind` 延后。参见[基础任务组合](conformance/cases/static/accept/task-basic.sp)。
 
 #### S-interpretation
@@ -924,11 +924,11 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 纯任务构造与组合子（`Task.done`、`Task.request`、`Task.bind`、`Task.map`、`Task.with_resource`、`Task.race`、`Task.all`、`Task.sequence`、`Cleanup.then`）均按普通纯函数求值，不触发任何宿主操作。见[纯组合子案例](conformance/cases/dynamic/ok/task-pure-combinators.sp)。
 
-`task.run(driver, entry)` 在 `~>` 运行时边界按以下契约驱动一棵良基 `Task` 树：
+`task.run(driver, entry)` 在 `~>` 运行时边界驱动一棵良基 `Task` 树。下述契约以驱动履行[凭证与应答约定](stdlib/task.md#状态机与平台异步驱动)为前提。每次提交须保留原请求，活跃编号不冲突，完成通知须对应同一次提交且只消费一次。等待其他清理时收到的应答仍属于原分支，取消时须按已完成处理。
 
 1. **`Done { value }`** 直接向当前外层作用域交付 `value`。
 2. **`Suspend { request, next }`** 通过 `driver.submit(request)` 非阻塞提交请求；取得匹配凭证的应答后调用 `next(reply)` 继续推进。若外层取消该分支，调用 `driver.cancel(ticket)` 并按逆序展开已登记的清理栈。
-3. **`Bracket { acquire, use, release, next }`** 通过 `driver.submit(acquire)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`；随后运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
+3. **`Bracket { acquire, use, release, next }`** 通过 `driver.submit(acquire)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`。若该分支已被取消，直接清理，跳过 `use` 和 `next`。否则运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
 4. **`Race { left, right, next }`** 并发启动两路分支并各自提交待决请求；任一路率先完成时，立即取消败者分支，等待败者全部活跃凭证取消及其 `Cleanup` 栈完整执行完毕后，再以胜出结果调用 `next(winner)`。
 5. **`All { items, next }`** 并发提交列表中全部子任务，通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
 6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup` 提交，平台宿主不得取消清理请求且必须给出应答。可执行参考调度与取消竞争轨迹见[任务参考模型](../syntax/task.mjs)。

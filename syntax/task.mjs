@@ -3,6 +3,7 @@
 // and platform `Driver` execution (`submit` / `poll` / `wait_any` / `cancel`).
 
 import { matchComponents, splitTuple } from "./conditions.mjs";
+import { ungroup } from "./source-tree.mjs";
 
 const RESET_BOUNDARIES = new Set([
   "Lambda",
@@ -136,6 +137,29 @@ export function desugarTaskBlock(taskExpr) {
     );
   }
 
+  // A direct product is a tree of component computations. The matcher
+  // executes a component on first demand and shares it across the arms.
+  function lowerSubject(expr) {
+    const core = ungroup(expr);
+    if (core.kind === "Atom_tuple") {
+      const items = core.children.filter((part) => part.kind !== "token").map(lowerSubject);
+      return { op: "tuple", items };
+    }
+    const binds = [];
+    const value = liftExpr(expr, binds);
+    return wrapBinds(binds, { op: "value", value });
+  }
+
+  function lowerMatch(node) {
+    const arms = node.children
+      .filter((part) => part.kind === "MatchArm")
+      .map((arm) => ({
+        pattern: renderText(arm.children[0]),
+        body: lowerTailExpr(arm.children.at(-1)),
+      }));
+    return { op: "match", subject: lowerSubject(node.children[1]), arms };
+  }
+
   function liftExpr(node, binds) {
     if (!node || typeof node !== "object") return { op: "raw", text: "" };
     if (node.kind === "AwaitExpr" || node.kind === "RestrictedAwaitExpr") {
@@ -149,6 +173,11 @@ export function desugarTaskBlock(taskExpr) {
     }
     if (node.kind === "TaskExpr") {
       return { op: "task", body: desugarTaskBlock(node) };
+    }
+    if (node.kind === "MatchExpr") {
+      const name = fresh();
+      binds.push({ name, task: lowerMatch(node) });
+      return { op: "var", name };
     }
     if (node.kind === "IfExpr") {
       const name = fresh();
@@ -182,6 +211,7 @@ export function desugarTaskBlock(taskExpr) {
       const lowered = liftExpr(operand, binds);
       return wrapBinds(binds, lowered);
     }
+    if (core.kind === "MatchExpr") return lowerMatch(core);
     if (core.kind === "IfExpr") return lowerIf(core);
     if (core.kind === "BlockExpr") return lowerBlock(core);
     const binds = [];
@@ -358,44 +388,54 @@ function collectWaiters(fiber, map) {
   }
 }
 
-function runCleanupSync(driver, cleanup, pending) {
-  let current = cleanup;
-  while (current.tag !== "CleanupDone") {
-    const ticket = driver.submit(current.request, { cleanup: true });
-    let reply;
-    let answered = false;
-    while (!answered) {
-      const doneItem = driver.waitAny();
-      if (doneItem.ticket.id === ticket.id) {
-        reply = doneItem.reply;
-        answered = true;
-      } else {
-        pending.set(doneItem.ticket.id, doneItem.reply);
-      }
-    }
-    current = current.next(reply);
-  }
-}
-
 export function runTask(driver, rootTask) {
   const pending = new Map();
+  const active = new Map();
+
+  // The reference driver keeps the submitted request itself. Checking
+  // just the id cannot establish the index of a dependent reply.
+  function submit(request, cleanup) {
+    const ticket = driver.submit(request, { cleanup });
+    if (!Object.is(ticket.request, request)) throw new Error("ticket changed the original request");
+    if (active.has(ticket.id)) throw new Error("reused live ticket");
+    active.set(ticket.id, request);
+    return ticket;
+  }
+
+  function receive({ ticket, reply }) {
+    const { id } = ticket;
+    if (!active.has(id) || pending.has(id)) throw new Error("unknown or repeated completion");
+    if (!Object.is(active.get(id), ticket.request))
+      throw new Error("mismatched request in completion");
+    pending.set(id, reply);
+  }
+
+  // A completion buffered during cleanup must not be cancelled again.
+  function consume(id) {
+    const reply = pending.get(id);
+    pending.delete(id);
+    active.delete(id);
+    return reply;
+  }
+
+  function runCleanupSync(cleanup) {
+    let current = cleanup;
+    while (current.tag !== "CleanupDone") {
+      const { id } = submit(current.request, true);
+      while (!pending.has(id)) receive(driver.waitAny());
+      current = current.next(consume(id));
+    }
+  }
 
   function waitFor(waiters) {
-    for (const [id, waiter] of waiters) {
-      if (pending.has(id)) {
-        const reply = pending.get(id);
-        pending.delete(id);
-        return { waiter, reply };
-      }
-    }
-    while (true) {
+    if (pending.size === 0) {
       const polled = driver.poll();
-      const item = polled.ready ? polled : driver.waitAny();
-      if (waiters.has(item.ticket.id)) {
-        return { waiter: waiters.get(item.ticket.id), reply: item.reply };
-      }
-      pending.set(item.ticket.id, item.reply);
+      receive(polled.ready ? polled : driver.waitAny());
     }
+    const id = pending.keys().next().value;
+    const waiter = waiters.get(id);
+    if (!waiter) throw new Error("completion has no waiting task");
+    return { waiter, reply: consume(id) };
   }
 
   // Build an incremental stepper machine for one task fiber with its own LIFO cleanup stack.
@@ -419,7 +459,8 @@ export function runTask(driver, rootTask) {
     if (fiber.state === "cancelled" || fiber.state === "done") return;
     // Cancel active suspend ticket.
     if (fiber.ticket) {
-      driver.cancel(fiber.ticket);
+      if (!pending.has(fiber.ticket.id)) driver.cancel(fiber.ticket);
+      consume(fiber.ticket.id);
       fiber.ticket = null;
     }
     // Atomic Bracket acquisition: if OS already completed acquire before cancel took effect,
@@ -428,13 +469,12 @@ export function runTask(driver, rootTask) {
       const { ticket, release } = fiber.acquireWait;
       fiber.acquireWait = null;
       if (pending.has(ticket.id)) {
-        const reply = pending.get(ticket.id);
-        pending.delete(ticket.id);
-        runCleanupSync(driver, release(reply), pending);
+        runCleanupSync(release(consume(ticket.id)));
       } else {
         const outcome = driver.cancel(ticket);
+        active.delete(ticket.id);
         if (!outcome.cancelled) {
-          runCleanupSync(driver, release(outcome.reply), pending);
+          runCleanupSync(release(outcome.reply));
         }
       }
     }
@@ -449,7 +489,7 @@ export function runTask(driver, rootTask) {
     // Unwind acquired Bracket scopes in strict LIFO order (uninterruptible).
     while (fiber.frames.length > 0) {
       const frame = fiber.frames.pop();
-      runCleanupSync(driver, frame.cleanup, pending);
+      runCleanupSync(frame.cleanup);
     }
     fiber.state = "cancelled";
   }
@@ -468,7 +508,7 @@ export function runTask(driver, rootTask) {
           return;
         }
         const frame = fiber.frames.pop();
-        runCleanupSync(driver, frame.cleanup, pending);
+        runCleanupSync(frame.cleanup);
         if (fiber.signal.cancelled) {
           unwindFiber(fiber);
           return;
@@ -477,12 +517,12 @@ export function runTask(driver, rootTask) {
         continue;
       }
       if (node.tag === "Suspend") {
-        fiber.ticket = driver.submit(node.request, { cleanup: false });
+        fiber.ticket = submit(node.request, false);
         fiber.state = "waiting";
         return;
       }
       if (node.tag === "Bracket") {
-        const ticket = driver.submit(node.acquire, { cleanup: false });
+        const ticket = submit(node.acquire, false);
         fiber.acquireWait = {
           ticket,
           release: node.release,

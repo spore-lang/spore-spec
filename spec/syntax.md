@@ -10,7 +10,7 @@
 
 注释从 `#` 到行末，视同空白。行结束包括 LF、CRLF、CR、U+2028、U+2029；CRLF 是一次换行。字符串内的空白、换行和 `#` 都是内容。
 
-硬关键字为 `type module cases case let static fn field method property axiom primitive pub when if else match import where as prefix infix infixl infixr`。`sealed`、`inductive`、`law`、`def`、`impl`、`self`、`Self`、`Type`、`max`、`true`、`false` 是普通名字，绑定与上下文角色由后续检查决定。`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
+硬关键字为 `type module cases case let static fn field method property axiom primitive pub when if else match import where as prefix infix infixl infixr await`。`sealed`、`inductive`、`law`、`def`、`impl`、`self`、`Self`、`Type`、`max`、`true`、`false` 是普通名字，绑定与上下文角色由后续检查决定。`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
 
 隐式 Self 不具备构造和静态成员能力，static/fn 不沿子类型关系继承，成员查找也不能更换接收者回退；这些约束见 [成员与类型项](semantics.md#成员与类型项)。识别 `Self { ... }` 或 `Child.member` 的表达式结构不表示通过这些静态检查。
 

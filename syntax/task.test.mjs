@@ -80,6 +80,44 @@ function makeDriver(handler) {
   };
 }
 
+test("a completion must have both the live id and its submitted request", () => {
+  const job = requestTask({ op: "number" });
+  const driver = makeDriver({
+    pick: ([ticket]) => ({ ticket: { ...ticket, request: { op: "flag" } }, reply: false }),
+  });
+  assert.throws(() => runTask(driver, job), /mismatched request/u);
+  const bad = makeDriver({});
+  bad.submit = () => ({ id: 1, request: { op: "flag" } });
+  assert.throws(() => runTask(bad, job), /original request/u);
+  bad.submit = (request) => ({ id: 1, request });
+  assert.throws(() => runTask(bad, all([job, job])), /reused live ticket/u);
+});
+
+const bracket = (op) => withResource({ op }, done, () => cleanupRequest({ op: `release-${op}` }));
+
+test("cleanup buffers another completed acquisition and releases it exactly once", () => {
+  const order = ["outer", "loser", "release-outer", "release-loser"];
+  const driver = makeDriver({
+    pick(tickets) {
+      const op = order.shift();
+      return { ticket: tickets.find((t) => t.request.op === op), reply: op };
+    },
+  });
+  assert.deepEqual(runTask(driver, race(bracket("outer"), bracket("loser"))), {
+    tag: "Left",
+    value: "outer",
+  });
+  assert.deepEqual(order, []);
+  assert.deepEqual(
+    driver.log.filter((entry) => entry.startsWith("cleanup:")),
+    ["cleanup:release-outer()", "cleanup:release-loser()"],
+  );
+  assert.equal(
+    driver.log.some((entry) => entry.startsWith("cancel:")),
+    false,
+  );
+});
+
 test("task blocks and prefix await parse cleanly without reserving task as a hard keyword", () => {
   for (const source of [
     "fn ok() -> Int { let task = 1; task + 2 }",
@@ -176,6 +214,28 @@ test("an await in the suffix of a product match stays on the success path", () =
     assert.equal(lowered.whenTrue.next.whenFalse, lowered.whenFalse);
     assert.equal(lowered.whenFalse.op, "done");
   }
+});
+
+test("a task match keeps each suspension inside its component or arm", () => {
+  const source = `fn f() {
+    task { match (await first(), (await second(), await third())) {
+      (0, _) => await hit(), _ => await miss()
+    } }
+  }`;
+  const lowered = desugarTaskBlock(findTask(parser.match(source).sourceTree()));
+  assert.equal(lowered.op, "match");
+  assert.equal(lowered.subject.op, "tuple");
+  const [first, rest] = lowered.subject.items;
+  assert.equal(first.task.text, "first ( )");
+  assert.equal(first.next.op, "value");
+  assert.deepEqual(
+    rest.items.map((item) => item.task.text),
+    ["second ( )", "third ( )"],
+  );
+  assert.deepEqual(
+    lowered.arms.map((arm) => arm.body.text),
+    ["hit ( )", "miss ( )"],
+  );
 });
 
 test("withResource releases before bind continuation and preserves LIFO nesting", () => {

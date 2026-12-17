@@ -198,6 +198,19 @@ test("local shadowing changes direct calls but leaves operator targets at the de
   assert.equal(shadowed.calls.size, 1);
 });
 
+test("a tuple pattern hides an overload only in the matched suffix", () => {
+  for (const subject of [
+    "(let add = f, add(2))",
+    "h: (let add = f, (add(2), true))",
+    "(let add, Bool.True {}) = (f, add(2))",
+  ]) {
+    const bindings = parse(`fn use(f: Int -> Bool) -> Int {
+      if ${subject} { if add(3) { 0 } else { 1 } } else { add(4, 5) }
+    }`).operatorBindings();
+    assert.equal(bindings.calls.size, 1, subject);
+  }
+});
+
 test("parameters hide earlier overloads in subsequent dependent annotations", () => {
   const bindings = parse(`
     fn identity(add: Type, x: add) -> add { x }
