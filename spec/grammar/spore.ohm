@@ -56,6 +56,7 @@ Spore {
   levelOpen = "@<"
   levelJoinOp = "\\/"
   arrow = "->" ~opChar
+  runtimeArrow = "~>" ~opChar
   lambdaArrow = "=>" ~opChar
   defineSign = "=" ~opChar
   colon = ":" ~opChar
@@ -65,7 +66,7 @@ Spore {
   relationOp = subtype
   reservedQuestion = "?" ~opChar
 
-  reservedOp = arrow | lambdaArrow | defineSign | colon
+  reservedOp = arrow | runtimeArrow | lambdaArrow | defineSign | colon
              | equivalence | subtype | reservedReverseRelation | reservedQuestion
   builtinInfixOp = equivalence | relationOp
   customOp = ~reservedOp opChar+
@@ -179,11 +180,8 @@ Spore {
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
   TypeItem = FromFieldDecl | DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
-  BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt | DeferStmt
+  BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt
   ExprStmt = Expr ";"
-  // An ordinary call such as defer(x); retains its existing parse.
-  DeferStmt = deferKw Expr ";"
-  deferKw = "defer" keywordBoundary
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
   ModuleDoc = moduleDocHead "(" (attributeText | blockString) ")"
@@ -195,7 +193,7 @@ Spore {
   attributeChar = "\\" ("\\" | "\"") --escape
                 | ~("\"" | "\\" | lineEnd) any --plain
   ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
-                | FnDecl | ModifiedDecl | OperatorDecl | OverloadDecl | MembershipDecl | EffectDecl
+                | FnDecl | ModifiedDecl | OperatorDecl | OverloadDecl | MembershipDecl
   TypeMember = InstanceField | PropertyDecl | MethodDecl | ContainerDecl
   ScopeBody<item> = "{" item* "}"
   Visibility = pubKw ("(" ScopePath ")")?
@@ -216,7 +214,7 @@ Spore {
                    | relationOp HeaderTargetExpr --relation
   WhereClause = whereKw NonemptyTrailingList<WhereJudgment>
   WhereJudgment = WhereSubject TypeHeaderClause
-  WhereSubject = NameReference ("[" NonemptyTrailingList<Expr> "]")?
+  WhereSubject = NameReference ("[" NonemptyTrailingList<(PurityJoinExpr | Expr)> "]")?
   // A semicolon supplies an empty body; it is not a forward declaration.
   // cases is a transparent group of branch declarations, not another scope.
   // Presence of one cases block selects the inductive form, including cases {}.
@@ -252,15 +250,16 @@ Spore {
   Initializer = defineSign Expr
   // Keep complete alternatives: let R[A] { value: let x } = r; is a pattern binding.
 
-  // Nominal effects. Only operation signatures appear inside this interface.
-  effectKw = "effect" keywordBoundary
+  // Static purity annotations and termination metrics.
   decreasesKw = "decreases" keywordBoundary
-  handleKw = "handle" keywordBoundary
-  EffectDecl = effectKw NameBinder "{" EffectOperation+ "}"
-  EffectOperation = fnKw NameBinder TypedParams arrow Expr ";"
-  effectClose = "]->" ~opChar
-  EffectArrow = "-[" TrailingList<EffectRef> effectClose
-  EffectRef = ScopePath LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
+  purityClose = "]->" ~opChar
+  PurityArrow = "-[" PurityExpr purityClose
+  PurityExpr = PurityJoin
+  PurityJoin = PurityAtom (levelJoinOp PurityAtom)*
+  PurityAtom = ident --variable
+             | "(" PurityExpr ")" --group
+  PurityJoinExpr = PurityAtom (levelJoinOp PurityAtom)+ --join
+                 | "(" PurityJoinExpr ")" --group
   Decreases = decreasesKw HeaderExpr
 
   // 11. Callable bindings, independent fields and derived members.
@@ -269,7 +268,7 @@ Spore {
          | ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
   MethodDecl = methodKw NameBinder TypedParams MethodTail
   MethodTail = ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
-  ResultAnnotation<result> = (arrow | EffectArrow) result
+  ResultAnnotation<result> = (arrow | runtimeArrow | PurityArrow) result
   InstanceField = Erased? fieldKw ValueBinder colon Expr Initializer? ";"
   PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
   // Only field admits an optional default. A method defines a function-valued property.
@@ -309,11 +308,11 @@ Spore {
   // A boundary belongs to this binder, never to an arbitrary trailing value.
   // Nested boundary clauses require grouping before the outer clause.
   Lambda<chain> = LambdaBind lambdaArrow Expression<chain>
-  FunctionType<chain> = ArrowParams (arrow | EffectArrow) Expression<chain> --parameterList
-                     | GenericParams (arrow | EffectArrow) Expression<chain> --implicitList
+  FunctionType<chain> = ArrowParams (arrow | runtimeArrow | PurityArrow) Expression<chain> --parameterList
+                     | GenericParams (arrow | runtimeArrow | PurityArrow) Expression<chain> --implicitList
                      // Only an entire bracket group before the arrow is a parameter list.
                      // [] in [] ~= xs is just an operand of the domain expression.
-                     | ~(ListLiteral (arrow | EffectArrow)) (RefinedOperand<chain> | chain) (arrow | EffectArrow) Expression<chain> --domainExpr
+                     | ~(ListLiteral (arrow | runtimeArrow | PurityArrow)) (RefinedOperand<chain> | chain) (arrow | runtimeArrow | PurityArrow) Expression<chain> --domainExpr
 
   // Preserve source-level parameter-list structure before removing grouping.
   // A bare (A, B) is a tuple expression; in (A, B) -> C it is a parameter list.
@@ -329,8 +328,8 @@ Spore {
   // 14. Unresolved operator chains. These are not final precedence trees.
   OperatorChain<atom, op> = PrefixOperand<atom> InfixStep<atom, op>*
   PrefixOperand<atom> = prefixOp* atom
-  // A complete effect arrow wins over subtraction of a list literal.
-  InfixStep<atom, op> = ~EffectArrow op PrefixOperand<atom>
+  // A complete purity arrow wins over subtraction of a list literal.
+  InfixStep<atom, op> = ~PurityArrow op PrefixOperand<atom>
   // Expecting an operand: prefix. After an operand: infix. No postfix role exists.
   // A later resolver flattens the chain and applies prefix/infix binding powers.
   // PrefixOperand does not force all prefixes to bind tighter than every infix.
@@ -341,7 +340,7 @@ Spore {
   TrailedExpr = PrimaryExpr (StructuralTrailer | CtorBody)*
   PrimaryExpr = IfExpr | MatchExpr | BlockExpr | Atom
   StructuralTrailer = "(" TrailingList<Expr> ")" --call
-                    | "[" NonemptyTrailingList<Expr> "]" --generic
+                    | "[" NonemptyTrailingList<(PurityJoinExpr | Expr)> "]" --generic
                     | DimProjection --dim
                     | "." MemberSelector --member
   MemberSelector = ident LevelArgs? --named
@@ -372,20 +371,8 @@ Spore {
             | BlockItem+ --statements
   // Final else remains required. A nonempty statement-only block returns unit.
 
-  // Requests use ordinary calls. Only operation patterns need a separate path.
-  // Leave the final selector for the operation, even when both names have arguments.
-  OperationRef = ident ("." ident ~OperationEnd)*
-                 LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
-                 "." ident LevelArgs? ("[" NonemptyTrailingList<Expr> "]")?
-  OperationEnd = LevelArgs? ("[" NonemptyTrailingList<Expr> "]")? ~"."
-  HandleExpr = handleKw (BlockExpr | ControlExpr) "{" NonemptyTrailingList<HandlerArm> "}"
-  HandlerArm = OperationRef "(" TrailingList<Pattern> ")" lambdaArrow Resumption lambdaArrow Expr --operation
-             | MatchArm
-  Resumption = paramIdent
-
   // 17. Atomic expressions.
-  Atom = HandleExpr
-       | explicitHole --explicitHole
+  Atom = explicitHole --explicitHole
        | underscore --hole
        | numberLiteral --number
        | (blockString | stringLiteral) --string

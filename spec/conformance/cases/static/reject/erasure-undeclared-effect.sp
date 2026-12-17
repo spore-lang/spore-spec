@@ -1,3 +1,2 @@
-effect Ask { fn get() -> Int; }
 fn ignore(x: Int) -> Int { 0 }
-fn hidden() -> Int { ignore(Ask.get()) }
+fn hidden(cell: Ref[Int]) -> Int { ignore(Ref.get(cell)) }

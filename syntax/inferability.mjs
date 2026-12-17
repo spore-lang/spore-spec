@@ -41,10 +41,7 @@ export function familyHeads(items, outer, local) {
     if (item.kind === "FnDecl" && !child(child(item, "NameBinder"), "GenericParams")) {
       const tail = item.children.at(-1);
       const block = tail.kind === "BlockExpr" ? tail : child(tail, "BlockExpr");
-      if (
-        block?.children.length === 3 &&
-        !["ExprStmt", "DeferStmt"].includes(block.children[1].kind)
-      )
+      if (block?.children.length === 3 && block.children[1].kind !== "ExprStmt")
         heads.set(name, {
           family: { group: child(item, "TypedParams"), body: block.children[1], heads },
         });
@@ -312,13 +309,12 @@ function sourceIn(expr, target, heads, position = "type") {
     }
     return signatureSource(inputs, effect, result, target, heads);
   }
-  if (node.kind === "EffectArrow") {
-    const refs = node.children.filter((part) => part.kind === "EffectRef");
-    if (
-      refs.some(
-        (ref) => ref.children.length === 1 && heads.get(nameOf(ref))?.param === target.param,
-      )
-    )
+  if (node.kind === "PurityArrow") {
+    let inner = node.children.find((part) => part.kind !== "token");
+    while (inner?.kind === "PurityJoin" && inner.children.length === 1) inner = inner.children[0];
+    while (inner?.kind === "PurityAtom_group") inner = inner.children[1];
+    while (inner?.kind === "PurityJoin" && inner.children.length === 1) inner = inner.children[0];
+    if (inner?.kind === "ident" && heads.get(inner.text)?.param === target.param)
       return RECOVERABLE;
   }
   if (node.kind === "TrailedExpr" || node.kind === "RestrictedTrailedExpr") {
@@ -392,9 +388,6 @@ export function collectSignature(node, heads, signatures, initializers) {
     result = node.children[2];
   } else if (node.kind === "DeclaredParam") {
     result = domain(node);
-  } else if (node.kind === "EffectOperation") {
-    result = node.children.at(-2);
-    inputs = child(node, "TypedParams").children.filter((p) => p.kind === "DeclaredParam");
   } else if (["FnDecl", "MethodDecl", "AxiomDecl", "PrimitiveDecl"].includes(node.kind)) {
     const signature =
       child(node, "AxiomSignature_function") ?? child(node, "PrimitiveSignature_function") ?? node;

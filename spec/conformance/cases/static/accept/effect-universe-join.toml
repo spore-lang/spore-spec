@@ -1,9 +1,0 @@
-rules = ["S-effect-universe", "S-effects", "S-universe"]
-
-[[binding]]
-name = "inferred"
-type = "Type@<1>"
-
-[[binding]]
-name = "joined"
-type = "Type@<1>"

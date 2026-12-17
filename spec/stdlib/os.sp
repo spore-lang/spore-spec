@@ -99,7 +99,7 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#mapped")
     @doc.example("os-result-branches#mapped_error")
-    pub method map[Next: Type, E: EffectSet](transform: Value -[E]-> Next) -[E]-> Result[Next] {
+    pub method map[Next: Type, p: Purity](transform: Value -[p]-> Next) -[p]-> Result[Next] {
         match self {
             Result[Value].Ok { value: let value } => Result[Next].Ok { value: transform(value) },
             Result[Value].Err { error: let error } => Result[Next].Err { error: error }
@@ -112,7 +112,7 @@ pub type Result[Value: Type] {
     """)
     @doc.example("os-result-branches#chained")
     @doc.example("os-result-branches#chained_error")
-    pub method and_then[Next: Type, E: EffectSet](next: Value -[E]-> Result[Next]) -[E]-> Result[Next] {
+    pub method and_then[Next: Type, p: Purity](next: Value -[p]-> Result[Next]) -[p]-> Result[Next] {
         match self {
             Result[Value].Ok { value: let value } => next(value),
             Result[Value].Err { error: let error } => Result[Next].Err { error: error }
@@ -121,10 +121,10 @@ pub type Result[Value: Type] {
 }
 
 @doc("""
-Requests the process's current working directory through `FileRead`.
+Reads the process's current working directory through the `fs` capability.
 Returns an absolute byte path on success or `Err` on failure.
 """)
-pub fn current_dir() -[FileRead]-> Result[Path] { FileRead.current_dir() }
+pub fn current_dir(fs: FileRead) ~> Result[Path] { fs.current_dir() }
 
 ## Records a single observation of a path. A type parameter ties the observation to that path.
 pub type PathInfo[path: Path] {
@@ -142,13 +142,16 @@ pub type PathInfo[path: Path] {
 }
 
 @doc("""
-Requests the current directory, resolves a path, or inspects a resolved target.
-The reply to `inspect_path` is indexed by that target. A handler supplies the observations.
+Read-only file system capability provided by the host platform.
+Each field is a runtime operation; `inspect_path` returns an observation indexed by its target path.
 """)
-pub effect FileRead {
-    fn current_dir() -> Result[Path];
-    fn canonicalize(path: Path) -> Result[Path];
-    fn inspect_path(target: Path) -> Result[PathInfo[target]];
+pub type FileRead {
+    ## Reads the process's current working directory.
+    pub field current_dir: () ~> Result[Path];
+    ## Resolves relative paths and follows symbolic links to a canonical absolute path.
+    pub field canonicalize: Path ~> Result[Path];
+    ## Inspects a resolved path and returns an observation indexed by `target`.
+    pub field inspect_path: (target: Path) ~> Result[PathInfo[target]];
 }
 
 ## Stores a directory path that passed the read and search checks. Later access can still fail.
@@ -157,12 +160,12 @@ pub type Directory {
     pub field path: Path;
 
     @doc("""
-    Resolves relative paths and follows symbolic links, then checks that the target is a readable, searchable directory.
+    Resolves relative paths and follows symbolic links through `fs`, then checks that the target is a readable, searchable directory.
     Returns the directory on success or `Err` if resolution or a check fails.
     """)
-    pub fn open(path: Path) -[FileRead]-> Result[Directory] {
-        FileRead.canonicalize(path).and_then(target => {
-            FileRead.inspect_path(target).and_then(info => match info {
+    pub fn open(fs: FileRead, path: Path) ~> Result[Directory] {
+        fs.canonicalize(path).and_then(target => {
+            fs.inspect_path(target).and_then(info => match info {
                 PathInfo[target].Directory { readable: let readable, searchable: let searchable } =>
                     if readable, searchable {
                         Result[Directory].Ok { value: Directory { path: target } }
@@ -176,10 +179,10 @@ pub type Directory {
     }
 }
 
-fn open_text(text: Str) -[FileRead]-> Result[Directory] {
-    Directory.open(Path.from_text(text))
+fn open_text(fs: FileRead, text: Str) ~> Result[Directory] {
+    Directory.open(fs, Path.from_text(text))
 }
 
-## Opens a directory given a byte path or a string. Only the string is encoded as UTF-8.
+## Opens a directory through `fs` given a byte path or a string. Only the string is encoded as UTF-8.
 @doc.example("overload-directory")
 pub overload open_dir { Directory.open; open_text; }

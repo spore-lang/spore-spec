@@ -1,0 +1,4 @@
+id = "syntax-purity-association"
+sources = ["purity-association-left.sp", "purity-association-right.sp"]
+same = true
+rules = ["G-purity"]

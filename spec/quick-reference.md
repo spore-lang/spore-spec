@@ -18,12 +18,11 @@
 | `type Empty { cases {} }` | 没有分支的无值类型，不等于空记录 |
 | `case C { cases { case Leaf; } }` | cases 中的嵌套分支 |
 | `static x: T = value;` | 容器侧绑定，类型可推断 |
-| `A -> B` | 普通数学函数保证纯且终止。可能发散须标注 `Diverge` |
+| `A -> B` | 普通数学函数，保证纯且终止。运行时副作用或可能发散使用 `~>` |
 | `fn f(x: A) -> B { body }` | 块体绑定 x，末尾表达式给出调用结果 |
 | `static f: (x: A) -> B = g;` | 直接绑定函数值 g |
 | `type T { pub fn f(x: T) -> R { body } }` | 在类型声明体内定义关联函数，通过 `T.f(x)` 调用 |
 | `let x: T = value;` | 函数体或结果块中的局部绑定 |
-| `defer Lock.release();` | [登记清理](syntax.md#g-defer)，离开当前块时[逆序执行](semantics.md#d-defer) |
 | `axiom static p: P;` / `pub axiom fn p(x: A) -> P;` | 显式假设，没有计算规则 |
 | `primitive type T { ... }` / `primitive fn f(x: A) -> B;` / `primitive static t: T;` | 仅在标准库 `builtin` 模块中声明，将签名绑定到理论原语 |
 | `pub` / `pub(package.internal)` | 公开／限定公开；声明默认私有 |
@@ -52,23 +51,21 @@
 
 预设比较都非结合。连续比较写 `if (x < y, y < z) { true } else { false }`。局部登记遮蔽同一符号同一角色的整条外层登记。[分组](syntax.md#g-precedence)与[候选选择](semantics.md#s-overload)先后进行。
 
-### 作用与终止
+### 纯度与终止
 
 | 写法 | 读法 |
 | --- | --- |
-| `A -> B`、`A -[]-> B` | 纯全函数 |
-| `A -[E]-> B -[F]-> C` | 第一次调用允许 E，第二次允许 F |
-| `fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }` | 传播回调作用，E 携带的请求[穿透局部同名处理器](semantics.md#s-handler) |
-| `effect Ask { fn get() -> Int; }` | 声明请求与应答类型 |
-| `io.Ask@<0>[Int].get()` | 先定接口层级与参数，再选择操作 |
-| `handle read() { Ask.get() => k => k(42) }` | 用 42 恢复，正常完成时原样返回 |
-| `handle { read() + 1 } { Ask.get() => _ => 0, let n => n }` | 请求时跳过加法，直接得到 0。正常结果用普通模式匹配 |
-| `decreases n`、`decreases (m, n)` | 在定义体前给出下降度量 |
-| `A -[Diverge]-> B` | 调用可能发散，普通处理器无法消除 |
+| `A -> B`、`A -[Pure]-> B` | 纯全函数，可进入类型、精化与证明 |
+| `A ~> B`、`A -[Runtime]-> B` | 运行时函数，允许宿主能力、`Ref` 与可能发散 |
+| `A -[p]-> B -[q]-> C` | 第一次调用纯度为 `p`，第二次为 `q` |
+| `A -[p \/ q]-> B` | 合并两个纯度（`Pure \/ Runtime = Runtime`） |
+| `fn apply[p: Purity](f: () -[p]-> Int) -[p]-> Int { f() }` | 用 1-bit 纯度多态传播回调纯度 |
+| `Ref.new(0)`、`Ref.get(r)`、`Ref.set(r, 1)` | 运行时可变单元原语（需在 `~>` 中调用） |
+| `decreases n`、`decreases (m, n)` | 在纯函数定义体前给出下降度量 |
 
 所有箭头都禁止运行时失败。整数 `/`、`%` 要求 `Int.NonZero`，可在 `if Int.is_nonzero(y)` 的成功分支使用 y。余数非负。见[整数除法](semantics.md#s-integer-division)。
 
-缺少必要作用时报错。有体 `fn`、`method` 自己的显式作用多余时报告 `unused_effect` 警告。[语法](syntax.md#g-effects)与[判断规则](semantics.md#s-effects)
+在要求 `Pure` 的位置调用 `~>` 或未证终止递归时静态报错。[语法](syntax.md#g-purity)与[判断规则](semantics.md#s-purity)
 
 ## 2. 实例成员
 
@@ -113,7 +110,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `[A: Type] -> B` / `[A] => e` | 一等隐式函数类型与隐式 lambda（`static`／`let` 不在名字后附带 `[...]`） |
 | `fn@<u> f` / `f@<u>` | 声明层级参数／引用处实例化 |
 | `Type@<u>` | 普通类型的分层宇宙，省略层级时推断 |
-| `EffectSet@<e>` | [作用集合的分层宇宙](semantics.md#s-effect-universe)，省略层级时推断 |
+| `[p: Purity]` | [静态二值纯度参数](semantics.md#s-purity)（`Pure`／`Runtime`），无宇宙层级 |
 
 `fn id[A: Type](x: A) -> A { x }` 的 A 是隐式参数，x 是显式参数。`id(42)` 由实参的类型推断 A，`id[Int](42)` 直接给出 A，`id[_](42)` 在该位置请求推断。[声明处](semantics.md#s-implicit-parameter)确定没有推断来源时只警告，无法判断时暂不警告。`[X: Type] -> Type` 合法，能否推断 X 取决于展开后的约束。`combine[m: Monoid](x: m, y: m) -> m` 只暴露载体时可用 `combine[addition](6, 7)` 指定结构，也可以将 `m` 声明为普通参数。`Element[m]` 则能从索引确定整份结构。省略实参或写 `_` 时必须有唯一解。见 [S-generic-inference](semantics.md#s-generic-inference)。
 
@@ -139,7 +136,7 @@ field 可以承载数据、函数、类型和证明，不规定物理存储。�
 | `Point { x: 1, y: 2 }` | 构造成员，逗号分隔 |
 | `Option[Int].Some { value: 1 }` | 构造一个已声明分支 |
 | `[]` / `[x]` / `[x, y,]` | 标准 List 字面量，允许尾逗号 |
-| `[A] -> R` / `[A] -[E]-> R` | 箭头前的独立方括号组只接受非空隐式参数组 |
+| `[A] -> R` / `[A] -[p]-> R` | 箭头前的独立方括号组只接受非空隐式参数组 |
 | `xs[i]` | 补传隐式参数 i。索引访问使用容器提供的方法 |
 | `obj.member` / `f(x)` | 选择成员／调用函数 |
 | `(x)` / `()` / `(x,)` / `(x, y)` | 分组／零元组／单元素元组／二元组 |

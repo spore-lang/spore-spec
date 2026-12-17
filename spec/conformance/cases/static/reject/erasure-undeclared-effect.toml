@@ -1,1 +1,1 @@
-rules = ["S-erasure", "S-effects"]
+rules = ["S-erasure", "S-purity"]

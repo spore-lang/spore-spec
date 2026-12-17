@@ -1,6 +1,0 @@
-rules = ["S-defer", "S-effects", "S-unused-effect", "S-handler"]
-
-[[binding]]
-name = "work"
-type = "() -[Lock]-> Int"
-unused_effects = []

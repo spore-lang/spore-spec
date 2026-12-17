@@ -1,11 +1,11 @@
-rules = ["S-integer-model", "S-effects", "S-handler", "S-condition-evidence", "S-refinement-intro", "D-app", "D-handler", "D-if", "D-lit"]
+rules = ["S-integer-model", "S-purity", "S-condition-evidence", "S-refinement-intro", "D-app", "D-ref", "D-if", "D-lit"]
 
 [[binding]]
 name = "order"
-type = "Int"
+type = "() ~> Int"
 value = "121"
 
 [[binding]]
 name = "once"
-type = "Int"
+type = "() ~> Int"
 value = "1255"

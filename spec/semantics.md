@@ -8,7 +8,7 @@
 
 当前基础子集覆盖整数、布尔和字符串类型、绑定、函数与应用、记录、归纳分支、成员字段选择、模式匹配，以及基于 Nat 的结构递归。这里给出了这些构造的静态规则、动态规则和跨层要求。
 
-基础子集的文件级具名值使用 `static` 绑定，函数体和表达式块中的局部值使用 `let`。该子集不含作用处理器、一般良基递归、宇宙多态、`Self` / `property` / `method`、默认解释、证明成员 / `axiom`、`~=` / `~~`、精化、泛型索引或嵌套模块系统。与其中部分构造相关的静态规则已作为 `documented` 登记，并在下文按概念归类；实现可以报告 `unknown`，不能将其判为符合或拒绝。
+基础子集的文件级具名值使用 `static` 绑定，函数体和表达式块中的局部值使用 `let`。该子集不含运行时计算（`~>`）、一般良基递归、宇宙多态、`Self` / `property` / `method`、默认解释、证明成员 / `axiom`、`~=` / `~~`、精化、泛型索引或嵌套模块系统。与其中部分构造相关的静态规则已作为 `documented` 登记，并在下文按概念归类；实现可以报告 `unknown`，不能将其判为符合或拒绝。
 
 基础子集与已登记规则之外的构造，Ohm 只判定语法，语义覆盖由实现观察；[规则状态](README.md#规则状态与验证边界)不等于形式化程度，不划分新的语言 profile。
 
@@ -82,7 +82,7 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-app
 
-普通数学函数 `A -> B` 对每个合法输入都必须纯、终止并返回 B 的值。具名函数、lambda、函数 field 和绑定接收者的方法都遵守同一约定，包括它们调用的回调。递归须有良基依据。无法保证终止的调用必须在函数契约中标注 `Diverge`，不能隐式当作普通箭头使用，也不能进入类型、证明或定义归约。所有箭头都须满足 [S-safety](#s-safety)。
+普通数学函数 `A -> B` 对每个合法输入都必须纯、终止并返回 B 的值。具名函数、lambda、函数 field 和绑定接收者的方法都遵守同一约定，包括它们调用的回调。递归须有良基依据。无法保证终止或执行运行时可变与宿主操作的调用必须使用运行时箭头 `~>`（或满足约束的 `-[p]->`，见 [S-purity](#s-purity)），不能隐式当作纯箭头使用，也不能进入类型、证明或定义归约。所有箭头都须满足 [S-safety](#s-safety)。
 
 被调用者是[具名重载集](#s-overload)时，先选定唯一目标。普通应用 `f(a1, ..., an)` 先取得 f 的函数类型，再检查参数组、实参个数和依赖类型。若 f 本身不可调用，按 [S-interpretation](#s-interpretation) 检查被调用位置。将 `Int`、`Bool` 或 `Str` 当作函数调用属于类型错误。
 
@@ -94,7 +94,7 @@ fn no_arguments() -> List[Str] { [] }
 
 集合名仅可直接接显式实参组，或作为[运算符登记](#s-operator)的完整目标。分组括号透明。集合本身没有函数值、主类型、层级或隐式参数，不能[赋给带注解的绑定](conformance/cases/static/reject/overload-expected-function.sp)、[传作回调](conformance/cases/static/reject/overload-as-callback.sp)、用作 `as fn` 的定义或直接[嵌套为候选](conformance/cases/static/reject/overload-nested.sp)。可用 `text => open_dir(text)` 包装调用，也可直接传入具体函数。
 
-即使没有使用点，也须在声明处检查每个候选可调用，并确定一组有序的显式输入类型。允许引用外层参数或[显式实例化](conformance/cases/static/accept/overload-explicit.sp)，如 `keep[A]`。若仍需本次调用才能[推断输入](conformance/cases/static/reject/overload-unfixed.sp)，或组内[后项输入依赖前项实参](conformance/cases/static/reject/overload-dependent-input.sp)，拒绝登记。[结果依赖实参](conformance/cases/static/accept/overload-dependent-result.sp)合法。按定义相等比较，含[透明别名](conformance/cases/static/reject/overload-alias-duplicate.sp)在内的相同输入组不得重复。返回类型、作用、擦除标记和源码顺序均不能区分这些项。
+即使没有使用点，也须在声明处检查每个候选可调用，并确定一组有序的显式输入类型。允许引用外层参数或[显式实例化](conformance/cases/static/accept/overload-explicit.sp)，如 `keep[A]`。若仍需本次调用才能[推断输入](conformance/cases/static/reject/overload-unfixed.sp)，或组内[后项输入依赖前项实参](conformance/cases/static/reject/overload-dependent-input.sp)，拒绝登记。[结果依赖实参](conformance/cases/static/accept/overload-dependent-result.sp)合法。按定义相等比较，含[透明别名](conformance/cases/static/reject/overload-alias-duplicate.sp)在内的相同输入组不得重复。返回类型、纯度、擦除标记和源码顺序均不能区分这些项。
 
 选取依赖外层参数的成员时，先按 [S-associated-function](#s-associated-function) 确定容器实参并代入，再检查输入组唯一性。例如候选输入分别为 `A` 和 `Int` 时，[`Box[Str].classify`](conformance/cases/dynamic/ok/overload-container.sp) 可用，[`Box[Int].classify`](conformance/cases/static/reject/overload-container-collision.sp) 因输入重合而拒绝。
 
@@ -103,11 +103,11 @@ fn no_arguments() -> List[Str] { [] }
 1. 先保留显式实参数量相同的项。[`calc()`、`calc(())`、`calc((7, 3))`、`calc(7, 3)`](conformance/cases/dynamic/ok/overload-arity.sp) 分别提供零、一、一、两个实参。元组不拆包。
 2. 独立取得每个实参的[静态主类型](#s-principal-type)，保留分支、精化和参数身份。类型不确定时须补注解或直接调用具体函数，不能从候选签名或[期望结果](conformance/cases/static/reject/overload-no-result-search.sp)反推。
 3. 若有各位置都定义相等的输入组，立即选定。否则只保留各位置都定义相等或有已核验 `<:` 上行转换的项，此时须恰有一项。[没有匹配](conformance/cases/static/reject/overload-unbounded.sp)或[多个可行项](conformance/cases/static/reject/overload-ambiguous.sp)均为静态错误。不比较转换次数或路径长短。
-4. 选择不求值，不搜索同名成员、`as type`、`as fn`、`from`、精化构造或证明，也不以期望类型、作用和源码顺序消歧。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、证据、作用和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。
+4. 选择不求值，不搜索同名成员、`as type`、`as fn`、`from`、精化构造或证明，也不以期望类型、纯度和源码顺序消歧。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、证据、纯度和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。
 
 只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 不能接受 [`divide(6, 2)`](conformance/cases/static/reject/overload-no-refinement.sp)，因为 `2` 的主类型是 `Int`。直接调用 `Int.divide(6, 2)` 时，已知形参类型允许按 [S-refinement-intro](#s-refinement-intro) 检查非零证据。
 
-在[泛型正文](conformance/cases/dynamic/ok/overload-definition-site.sp)中，按定义处的约束完成选择。`T <: Int` 只支持将 `T` 上行到 `Int`。此后即使代入 `Int.NonZero`，也只代入已选定的应用，不重新选择。展开结果参与普通的依赖、[终止性](#s-termination)、[作用](#s-effects)、[擦除](#s-erasure)、定义相等和[动态求值](#d-app)检查。内核无需候选集合或运行时派发。
+在[泛型正文](conformance/cases/dynamic/ok/overload-definition-site.sp)中，按定义处的约束完成选择。`T <: Int` 只支持将 `T` 上行到 `Int`。此后即使代入 `Int.NonZero`，也只代入已选定的应用，不重新选择。展开结果参与普通的依赖、[终止性](#s-termination)、[纯度](#s-purity)、[擦除](#s-erasure)、定义相等和[动态求值](#d-app)检查。内核无需候选集合或运行时派发。
 
 #### S-operator
 
@@ -119,13 +119,13 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-safety
 
-语言不允许运行时失败。每个原语都必须在声明的输入域内给出契约规定的行为。调用方须在静态检查时满足其前置条件，不能将未证义务推迟为运行时断言、陷阱或异常。此规则同样约束有作用的箭头、回调、默认值和类型中的计算。`Diverge` 只允许发散。可预期的错误可以作为普通返回值表示，例如 `Either[Error, A]`。需要按下标访问时，须有合法下标的证据，或检查范围并在越界时返回约定的值。
+语言不允许运行时失败。每个原语都必须在声明的输入域内给出契约规定的行为。调用方须在静态检查时满足其前置条件，不能将未证义务推迟为运行时断言、陷阱或异常。此规则同样约束运行时箭头 `~>`、回调、默认值和类型中的计算。`Runtime` 允许外部副作用、运行时可变状态与发散，但不允许未定义行为或运行时崩溃。可预期的错误可以作为普通返回值表示，例如 `Either[Error, A]` 或 `os.Result[A]`。需要按下标访问时，须有合法下标的证据，或检查范围并在越界时返回约定的值。
 
 先检查完整程序，再做擦除、常量折叠和死代码消除。即使结果未使用、实参标有 `erased` 或分支不会执行，其中的表达式仍须在相应局部环境中通过检查。缺少证据即静态拒绝。不得通过先执行未满足前置条件的原语来决定类型或完成证明。
 
 生成可执行入口和导出时，沿调用、捕获、记录、类型转换和证明依赖核实所有安全前提，包括排除不可达分支的依据。函数可使用签名中的前提，实际调用须逐项兑现。即使证据会擦除，也不能用未经证明的 [公设](#s-axiom) 或未解洞为可执行计算担保。与这些义务无关的纯逻辑公设仍可擦除。
 
-请求必须由处理器或入口声明的宿主接口承接。缺少所需接口时拒绝生成该入口。处理器可以放弃恢复并产生约定类型的结果。宿主传入的实参和应答也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
+物理副作用与原生接口由平台宿主在入口注入能力对象（如 `os.FileRead`）承接。宿主传入的实参和返回值也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
 
 #### S-integer-model
 
@@ -157,81 +157,35 @@ fn no_arguments() -> List[Str] { [] }
 
 `1 / 0`、`1 % 0` 和无法证明除数非零的调用在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。已满足前提但操作数尚未确定的项可保持中性。闭整数的计算见 [D-lit](#d-lit)。
 
-#### S-effect-universe
+#### S-purity
 
-`EffectSet@<e>` 分类静态作用集合，`Type@<u>` 分类普通类型。两者共用 [Level](#s-universe) 的层级表达式、代入、合层和相等判断。`E: EffectSet@<e>` 是单独的形成判断。它不给 E 普通项类型，也不引入 `EffectSet@<e> : Type@<v>` 或 `EffectSet@<e> : EffectSet@<e + 1>`。层级、[维度和面条件](dimensions.md#s-dimension-context维度只作结构参数)各有自己的判断。每个名字按绑定身份在相应位置检查，代入须保持类别、作用域和已核验的层级等式。
+Spore 不内建代数作用声明、处理器或通用续延机制，而是用单一的二值静态类别 `Purity` 严格区分纯全计算与一般运行时计算。`Purity` 与 [Level](#s-universe) 类似，属于独立的静态判断类别，不是类型宇宙，也不带宇宙层级。
 
-- `[E: EffectSet@<e>]` 在隐式参数组中引入集合变量。可在作用箭头和要求作用集合的静态实参位置使用。不能构造、匹配、存储、返回 E，不能写 `let x = E`、`static ES = EffectSet`、`field row: EffectSet` 或 `(row: EffectSet)`。`type Box[E: EffectSet] { field run: () -[E]-> Int; }` 可以保存函数，`field row: E` 则不合法。集合抽象及代入在静态检查时完成，保留实际请求和处理器需要的运行时信息。
-- 每个具体接口实例表示单元素集合。`-[E, Console]->` 中的 E 表示整个作用集合，与 `Console` 表示的单元素集合取并。空集与内建 `Diverge` 的主层级均为 0。并集按各项主层级合层，交换、结合、去重和去掉空集都不改变结果。若 E 的主层级为 e，则 `E: EffectSet@<v>` 要求 e 与 v 相等。作用包含允许扩大函数的调用上界，不给同一个集合增加另一层归属。
-- 先实例化接口的层级和形成参数，再逐项求每个操作的隐式输入、显式输入和依赖应答的类型所在层级，取它们的合层。已固定的接口形成参数不再作为请求输入计入。普通类型参数 `A: Type@<u>` 若是操作自身的输入，计入 `u + 1`。静态集合参数按其集合层级计入。先按完整签名计算，运行时布局和擦除优化不参与。
-- 接口层级须能用声明环境中的层级表达式给出。操作单独绑定的层级对每次请求独立实例化。若合层仍依赖这样的任意层级，拒绝该接口（`E_EFFECT_UNBOUNDED`），可将参数上移到接口。相互依赖的签名同时求满足形成方程的最小有限层级，无法确定时拒绝。良基检查另见 [S-handler](#s-handler)。
-
-在 `A: Type@<u>`、`x: A` 下 `B(x): Type@<v>` 且调用集合 `E: EffectSet@<e>` 时，形成以下类型。多输入依次扩展上下文，对各输入层级合层。空参数组贡献 0。纯箭头取空集，恢复普通依赖函数的形成规则。
+- **原子与格结构。** `Purity` 只有两个常量原子 `Pure` 与 `Runtime`，满足 `Pure ≤ Runtime`。合并运算 `p \/ q` 构成交换、结合、幂等的二元并半格：`Pure \/ p = p`，`Runtime \/ p = Runtime`。
+- **静态类别限制。** `[p: Purity]` 在隐式参数组中引入纯度变量，不得附加 `@<...>` 层级实参，也不得标记 `erased`。`Purity`、`Pure`、`Runtime` 和纯度变量只能在纯度箭头 `-[...]->` 和对应的显式泛型实参位置使用；不能构造、匹配、存储、返回或作普通类型／项别名（如 `static P = Purity;`、`let x = Pure;`、`field p: Purity;`、`fn f(p: Purity)` 或向 `[p: Purity]` 传入 `Int` 均静态拒绝）。
+- **箭头形成与协变。** 在 `A: Type@<u>`、`x: A` 下 `B(x): Type@<v>` 且 `p` 为合法纯度表达式时，形成以下函数类型，`p` 不贡献额外的宇宙层级：
 
 ```text
-((x: A) -[E]-> B(x)) : Type@<u \/ v \/ e>
+((x: A) -[p]-> B(x)) : Type@<u \/ v>
 ```
 
-例如只读写 S 的 `State@<u>[S]` 位于 `EffectSet@<u>`。`SendType.send(T: Type@<0>) -> Unit` 直接传递类型，故 `SendType: EffectSet@<1>`。即使输入和结果都是 Unit，`Unit -[SendType]-> Unit` 仍在第 1 层。[合层案例](conformance/cases/static/accept/effect-universe-join.sp)和[过低注解](conformance/cases/static/reject/effect-universe-small-arrow.sp)分别展示这两点。
+`A -> B` 定义等价于 `A -[Pure]-> B`，`A ~> B` 定义等价于 `A -[Runtime]-> B`。函数参数逆变、结果协变，调用纯度按 `p₁ ≤ p₂` 协变（因此 `A -> B <: A ~> B`，纯函数可直接传入期望 `~>` 回调的位置）。省略结果注解时，由定义体推断类型与最小纯度；显式书写即约束定义体。构造闭包或取得绑定方法不执行函数体。求值被调用者、从左到右求值各实参、执行函数体三者的纯度取 `\/` 并；分支取所有静态可能分支的 `\/` 并。`[p: Purity]` 在调用处求解满足约束的唯一最小解（全纯为 `Pure`，含任一运行时调用为 `Runtime`），无约束时要求显式提供，不静默假设为 `Pure`。见[纯度多态](conformance/cases/static/accept/purity-polymorphism.sp)。
 
-**省略与泛化。** 在具名声明的形参约束中，每个省略层级的 `Type` 或 `EffectSet` 引入新鲜层级未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值、且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。等价的显式签名可直接写出所有层级。例如 `effect Ask[A: Type] { fn get() -> A; }` 泛化接口层级，允许写 `Ask@<0>[Int]`。若将 A 改由操作自身量化，且没有约束固定其层级，则操作需要支持任意高层，违反接口的有限层级要求。作用集合抽象按静态参数检查每个合法实例，后续函数类型按代入后的集合计算层级。作为一等隐式箭头时，集合输入贡献其固定的分类层级 e，函数形成仍计入该箭头自己的调用作用。层级多态的声明用作一等值前先实例化层级。
-
-`fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int` 等价于独立量化 e 并写 `[E: EffectSet@<e>]`。使用时对每次引用新鲜实例化，联合求解回调的最小作用集合与层级等式。显式层级、按位置补传的集合和实际回调都必须满足同一组约束。已知期待集合时可补传单个接口实例或外围集合变量，如 `apply[Ask[Int]](f)`、`apply[E](f)`。未解层级不能取 0，也不能通过猜测更大的作用集合凑足层级。[声明与实例化](conformance/cases/static/accept/effect-level-generalization.sp)
-
-#### S-effects
-
-[作用箭头](syntax.md#g-effects) 给出**调用该层函数**的计算上界。项判断同时记录结果类型与向外传播的作用集合。纯全箭头 `A -> B` 等价于 `A -[]-> B`。显式书写即约束定义体，省略整个结果注解时可推断类型和作用。构造闭包或取得绑定方法不调用函数体。求值被调用者、从左到右求值各实参、执行函数体三者的作用取并集。分支取所有静态可能分支的并集。作用声明与成员签名均使用定义处绑定身份。
-
-- `effect` 引入名义接口，操作继承接口可见性，接口内同名操作拒绝。标签由声明、接口层级实参和形成实参组成，分别按层级等式和静态定义相等比较。操作自身的实参不改变接口标签。不同模块的同名声明、不同实参的实例均不可混用。
-- 对 `E.op(args)` 先在词法作用域内解析 E。若 E 指向具体作用接口实例，op 必须是该接口声明的操作，且必须直接调用。不能将 `E.op` 单独取作函数值。检查实参和依赖代入后，得到实例化的应答类型，并在实参作用之外引入 E。操作名后可依次给出自己的层级和隐式实参，省略时从请求参数和期望应答求解。集合变量即使有确定层级，也不能用来选择操作。同名局部值遮蔽接口时，按普通成员调用检查。
-- 集合是有限并集，顺序和重复不改变语义。`E: EffectSet` 按 [S-effect-universe](#s-effect-universe) 绑定集合变量。用实际回调的调用作用约束同一 E，在调用处选择满足包含约束的最小解。不存在唯一最小解时需补充信息，不能将未知量当成空集。函数参数逆变、结果协变，调用作用按集合包含协变。依赖结果先对齐参数及相关证据。
-- 检查声明时须对所有合法实例成立。定义体的必要作用必须包含在声明上界中，缺少标签为 `undeclared_effect` 错误。调用方按公开上界检查，不能根据某个实现体缩窄。把有作用的函数作为数据传递时保留该层上界。
-- 类型计算、定义相等和证明只使用纯且可证全定义的计算。空集合仍须排除未解洞和未经核验的宿主计算。含作用的实参或请求结果只求值一次，以稳定的局部变量进入后续依赖类型。禁止展开原调用或让局部索引逸出作用域。需要返回索引时同时返回索引与依赖它的值。见 [S-eq-refl](#s-eq-refl) 和 [S-condition-evidence](#s-condition-evidence)。
+- **纯逻辑与立方隔离边界。** 为保持纯核心逻辑自洽，运行时箭头 `A ~> B`（以及未确定为 `Pure` 的 `A -[p]-> B`）虽然位于 `Type@<u \/ v>` 中（允许放入 `List`、`Option`、`os.Result` 和能力记录等容器），但遵守四条硬性隔离规则：
+  1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
+  2. `builtin.funext` 与函数 η 归约仅适用于纯箭头 `A -> B`，不适用于 `A ~> B`。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
+  3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
+  4. `A ~> B`（及未确定为 `Pure` 的 `A -[p]-> B`）不参与立方 `Path` 的 `hcom` 运算。
+- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。[标准库原语 `builtin.Ref`](stdlib/builtin.sp) 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；外部 OS／FFI 能力（如 [os.FileRead](stdlib/os.sp)）由平台宿主在入口以普通记录或函数能力提供。
 
 #### S-termination
 
-`Diverge` 是内建的可能发散标记，可以随作用变量传播，没有操作，不能由操作请求引入或由处理器消去。它表示没有终止保证。仅含外部请求的程序保证自身计算良基，宿主是否应答由宿主契约决定。发散不允许用陷阱、异常或任意结果代替。
+纯全箭头 `A -> B`（`Pure`）必须可证终止。`Runtime`（`~>`）允许未证终止的递归、宿主副作用与运行时可变状态，但仍须遵守 [S-safety](#s-safety)，不能用陷阱、异常或任意结果代替发散。
 
 1. 展开默认解释、方法、属性、视图转换和隐式调用，按实际调用依赖划分相互递归组。取得闭包与调用分开计算。函数参数和外部调用使用已知契约，组内递归边不能以自身声明为终止证据。
 2. 对归纳数据跟踪严格子结构与非增关系。例如匹配 `Nat.Succ` 后的 `previous`、列表尾部、良基树的直接子树。组合递归边上的关系，每条无限调用路径都须有无限严格下降的参数链。可用大小变化分析检查闭包中每个幂等自环具有严格下降的对角项。仅在环上某处找到一次减小不足以通过。
-3. 自动检查不足时，`decreases m` 给出纯全度量，默认采用自然数的严格小于及元组的字典序。对每条组内调用，在该分支的上下文中证明新度量严格小于原度量。一般关系还须提供良基证据。显式度量无法验证时报错，不能用声明的标记代替证明。证明搜索超时不构成证据。
-4. 未获证的递归、可能发散的被调函数和不满足 [S-handler](#s-handler) 良基要求的计算引入 `Diverge`。组合调用作用时不能因本地递归已通过而删除外部的标记。无许可时拒绝，允许推断时保守保留。运行步数、一次实际执行结果和尾递归优化均不能改变判断。
-
-#### S-handler
-
-设正文返回 A，整个处理器返回 B。正常结果臂与操作臂可以交错书写，分开检查。正常结果臂按 [S-match](#s-match) 匹配 A，必须穷尽，每臂结果都检查为 B。全部省略时使用恒等映射，要求 A 与 B 定义相等。每个显式处理的接口实例必须覆盖全部操作，每个操作恰有一臂，参数模式须覆盖该操作的所有输入。其他接口的请求转给外层。
-
-处理臂的接口实参确定被处理的实例。操作自己的多态参数在臂中全称量化。`Echo.echo[A](let x) => k => k(x)` 中的 A 绑定请求携带的任意类型，操作名后的 `@<v>` 同样绑定新鲜层级。省略这两组时引入相应的新鲜绑定。写出时须为与声明等长的、组内互异的绑定名，不得按某个具体层级或类型只覆盖部分请求。见[多态应答](conformance/cases/dynamic/ok/effect-operation-arguments.sp)。
-
-应答类型 Q 按操作参数实例化。设处理后的剩余作用为 F。在 `E.op(patterns) => k => e` 中，参数模式和深续延 k 的绑定只在 e 内有效。调用 k 的类型为 `Q -[F]-> B`。k 仅可在本臂内直接调用，任一路径至多一次。不得存储、返回、传参、在可重复调用的闭包中捕获或跨越作用域。`E.op(patterns) => _ => e` 不引入可调用的绑定。两种写法都要求 e 的类型为 B。
-
-从正文作用去掉完整处理的显式标签，再并入各操作臂和正常结果臂自身的作用。即使某次实例化能确定集合变量的内容，也须保留从它传播的作用。例如从 `-[Ask, E]->` 处理 Ask 后剩 E。若随后代入 `E = Ask`，结果仍含 Ask。不能先代入去重再删除。见[剩余作用](conformance/cases/static/accept/effect-tunnel-residual.sp)和[错误的纯签名](conformance/cases/static/reject/effect-tunnel-hidden.sp)。续延调用引用整个结果作用，用单调包含约束的最小不动点求解。当前臂发出的同名请求向外传播。[运行规则](#d-handler)只在恢复时重新安装本处理器。
-
-**抽象作用穿透。** 展开调用时，同时记录作用上界和每个请求的来源。上界仍是[有限集合](#s-effects)。来源由定义处的绑定和调用处的参数对应关系确定，不参与集合相等。
-
-1. 直接请求以及按具体标签调用的计算使用当前环境。对于形如 `cb: () -[E]-> R` 的参数，通过 E 传入的请求使用调用者为这一层箭头提供的处理环境。即使 E 恰好实例化为局部处理的标签，函数体内安装的同名处理器也不能截获它。
-2. 对混合上界，先保留已知来源。首次将具体回调传给形如 `-[Ask, E]->` 的参数时，显式匹配的 Ask 走具体标签，其余由对应的集合参数传入。转交抽象回调时，代入来源随原绑定传递。仅扩大调用上界不能改变已有来源。若同一请求同时匹配多个不同的集合参数且没有已知来源，须补充约束，不能按集合顺序选择。重复列出同一参数只算一个来源。
-3. 按每次实际调用传入环境。闭包可以保存来源间的对应关系，但不能保存已退出的处理器。将回调作为数据返回、存入字段或延迟调用时，在执行相应箭头时供应其向外作用。实现可专门化、内联或擦除静态集合，必须保持这些来源及[派发结果](#d-handler)。
-
-要取得无 `Diverge` 的结果，输入计算、各臂及其相互调用必须可证良基。可用 `W` 对请求树建模，每个请求节点的直接子树由应答索引，恢复对应子树上的归纳假设。检查操作输入、应答和潜在箭头的依赖，展开别名及实例化后仍须满足严格正性。不能建立良基解释时，处理结果保留 `Diverge`。例如 [Next.get](conformance/cases/static/reject/effect-higher-order-loop.sp) 返回一个可再请求 Next 的函数，处理器反复交回同一个函数，每轮只恢复一次仍会发散。
-
-#### S-defer
-
-[清理语句](syntax.md#g-defer) `defer e;` 在注册点的词法环境下检查 e，要求结果为 `Unit`。e 的作用并入所在块的作用，按 [S-effects](#s-effects) 传播并参与 [unused_effect](#s-unused-effect) 判断。即使正文在注册后中止，也不能[隐去清理的作用](conformance/cases/static/reject/defer-undeclared.sp)。e 不得捕获[外围续延](conformance/cases/static/reject/defer-resumption.sp)或读取[已擦除的载荷](conformance/cases/static/reject/defer-erased.sp)。e 内部处理器自己绑定的续延仍按 [S-handler](#s-handler) 使用。
-
-**完成条件。** e 必须可证终止且能完成，不能含 [Diverge](conformance/cases/static/reject/defer-diverge.sp)。每个从 e 向外发出的请求都附有必须应答的义务。按原请求来源将义务传过调用、回调、作用代入和转发，直至对应处理器或宿主。普通调用上界仍是集合，不能据此推断清理一定完成。须按来源分别核验，再对调用上界去重。即使同名的局部臂一定恢复，它也不能替[穿透它的清理请求](conformance/cases/static/reject/defer-cleanup-tunnel.sp)履行应答义务。
-
-- 接收清理请求的操作臂必须在每条可能路径上恰好恢复一次，恢复前的计算须可证终止并满足同样的应答条件。不能[丢弃](conformance/cases/static/reject/defer-cleanup-abort.sp)清理续延，也不能在恢复前通过[其他请求](conformance/cases/static/reject/defer-cleanup-indirect.sp)逃出。恢复交还控制权后，原计算中随后的普通请求仍可中止。
-- 若应答者本身可能位于正被丢弃的区段，须在尾位置恢复，不得依赖[已不存在的正常结果](conformance/cases/static/reject/defer-cleanup-result.sp)。判定可能丢弃的区段时，也须计入穿透本处理器的请求在外层中止的路径。尾位置要求恢复后直接交还控制权，没有后续运算、结果匹配或[待执行的臂内清理](conformance/cases/static/reject/defer-cleanup-tail.sp)。仍在区段外的处理器按原结果类型继续执行。宿主必须保证按契约完成释放并应答。
-- 局部检查可保留待供给的清理义务。分离编译必须传递这些义务或保守覆盖可能的请求，不能依赖某个未公开的实现体。生成封闭入口前须核验全部义务，缺少证据时拒绝。该条件不证明用户选择了正确的释放动作，也不证明资源具有唯一所有者。
-
-#### S-unused-effect
-
-默认开启的 `unused_effect` 是警告。仅检查有定义的 `fn` 或 `method` 自己显式标出的调用箭头。按块体检查调用时执行的代码。跳过无体声明、操作签名、公设、原语、推断箭头、独立 lambda、字段、类型别名、回调与返回类型内的箭头。警告不影响静态接受、函数类型或调用者看到的上界。
-
-独立推断定义体的向外作用，完成处理器消去和终止检查，再与声明比较。组内调用以递归组的必要作用求最小不动点，组外调用仍按签名传播。闭合集合对每个多余标签按源码顺序报告一次，位置为首次显式列出的标签。同一标签的重复拼写不能互相证明多余。开放集合只有在删除该项后对所有实例仍能满足约束、且可证该项没有被使用时才报告。证据不全、未知调用或洞均不得作为未使用的依据。
-
-只有证明当前调用终止且没有其他来源的发散标记时才能警告 `Diverge`。已在内部完整处理的请求可以触发警告。向外转发、调用带作用回调或处理臂重新引入相同作用时仍需要该标签。[警告观察](conformance/protocol.md#观察-json)按定义核对。
+3. 自动检查不足时，`decreases m` 给出纯全度量，默认采用自然数的严格小于及元组的字典序。对每条组内调用，在该分支的上下文中证明新度量严格小于原度量。一般关系还须提供良基证据。显式度量无法验证时报错，不能用 `~>` 绕过显式 `decreases` 检验。证明搜索超时不构成证据。
+4. 未获证的递归或调用 `~>` 函数均引入 `Runtime` 纯度。组合调用纯度时不能因本地递归已通过而消去外围的 `Runtime`。在要求 `Pure` 的上下文中拒绝，允许推断时保守保留 `Runtime`。运行步数、一次实际执行结果和尾递归优化均不能改变判断。
 
 #### S-interpretation
 
@@ -493,7 +447,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供 [builtin](stdlib/builtin.md) 和 [os](stdlib/os.md) 两个模块。
 
-每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建的 `Type`、`EffectSet`。除了 `Int`、`Str`、`List` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 再导出 `Id.refl`，因此预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明。常值路径写作 `Path.refl(a)`。
+每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 再导出 `Id.refl`，因此预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明。常值路径写作 `Path.refl(a)`。
 
 [运算符登记](#s-operator)按词法嵌套继承。一般的 `import` 和再导出不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
@@ -507,7 +461,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 `field`、`property`、`method` 只能直接位于类型或分支，不能直接位于模块或结果块。嵌套容器按自身类别检查，外围类型不会赋予内部模块实例能力，外围函数也不会使内部模块允许 `let`；成员函数体或初值中的结果块则重新允许局部 `let`。
 
-`fn` 在容器侧定义函数值，`method` 在实例侧定义函数值。两者按下表展开，保留层级、参数分组、依赖结果、作用箭头、可见性与递归绑定。
+`fn` 在容器侧定义函数值，`method` 在实例侧定义函数值。两者按下表展开，保留层级、参数分组、依赖结果、纯度箭头、可见性与递归绑定。
 
 | 源声明 | 展开 |
 | --- | --- |
@@ -658,7 +612,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-implicit-parameter
 
-`[]` 允许调用者省略实参并请求推断。声明处逐一检查隐式参数的推断来源，检查结果只影响诊断。函数、方法、作用操作、一等隐式函数类型和参数自带的隐式参数组遵循同一规则。隐式 lambda 按已确定的函数类型检查。省略返回注解时使用推断得到的签名。名义类型、分支和作用接口仍按各自的形成规则检查。构造时可以从字段和期望的家族实例取得约束。
+`[]` 允许调用者省略实参并请求推断。声明处逐一检查隐式参数的推断来源，检查结果只影响诊断。函数、方法、一等隐式函数类型和参数自带的隐式参数组遵循同一规则。隐式 lambda 按已确定的函数类型检查。省略返回注解时使用推断得到的签名。名义类型和分支仍按各自的形成规则检查。构造时可以从字段和期望的家族实例取得约束。
 
 - 找到推断来源时不警告。某次调用能否省略该实参还取决于当时的约束。
 - 确定没有来源时，在该绑定处报告 `W_IMPLICIT_UNINFERABLE`，保留声明。无论是否已有调用、是否每次都补传该实参，诊断相同。
@@ -666,7 +620,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 推断来源按以下方式判断。
 
-1. 从显式输入的类型、接收者的静态类型和可能的期望结果类型开始。按定义相等展开透明别名和已知计算。可从类型本身、同一名义类型的参数和索引、函数的输入和结果、依赖对的分量或相等的载体和端点取得约束。作用集合参数按 [S-effects](#s-effects) 从回调契约取得约束。
+1. 从显式输入的类型、接收者的静态类型和可能的期望结果类型开始。按定义相等展开透明别名和已知计算。可从类型本身、同一名义类型的参数和索引、函数的输入和结果、依赖对的分量或相等的载体和端点取得约束。纯度参数按 [S-purity](#s-purity) 从回调契约取得约束。
 2. 一个隐式输入可以确定后，它的类型也能为更早的参数提供约束。例如从 `p: a ~= b` 确定两个端点，也可确定端点的类型。按绑定身份追踪，嵌套作用域的同名参数不能提供外层约束。仅有隐式参数间的依赖而没有起点时不能推断。
 3. 只采用局部约束允许的求解途径。例如 `(x: A) -> B(x)` 可将对不同绑定变量的模式应用与期望函数类型对齐，抽象出族 B。若传入的显式族 F 可实例化为 `x => Tagged[x]`，则 `F(b)` 可展开到能确定 b 的索引。若 F 已固定为常值族，展开后 b 消失，该位置不提供约束。不得假设任意函数或投影可逆，也不得使用函数体中的分支、参数名、默认猜测或运行时需求作为来源。
 
@@ -702,7 +656,9 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as type = carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
 
-普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。形参约束的层级泛化与分层作用宇宙见 [S-effect-universe](#s-effect-universe)。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
+普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
+
+**省略与泛化。** 在具名声明的形参约束中，每个省略层级的 `Type` 引入新鲜层级未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值、且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。等价的显式签名可直接写出所有层级。层级多态的声明用作一等值前先实例化层级。
 
 `x: A` 的 A 必须本身具有适当的宇宙归属。A 可以是类型声明、别名、函数结果或字段投影。仅有 `A: C` 且 C 属于宇宙不足以推出 A 本身属于宇宙。类型形成时根据参数、独立 field 和分支等推断层级。派生定义的签名及定义体须各自良构，不作为额外的独立 field 抬高记录的层级。`type A: Type@<u>` 与 `type A where A: Type@<u>` 都要求该层级与 u 相等。省略宇宙归属时仍须解出形成约束。`Type@<u> : Type@<u + 1>`，不能从源码拼写推出自包含或宇宙缩小。层级的源码拼写见 [G-level](syntax.md#g-level)。
 
@@ -725,7 +681,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-universe-cumulativity
 
-类型宇宙和作用宇宙都非累积。已确定的归属不能隐式提升或降低到另一层。
+类型宇宙非累积。已确定的归属不能隐式提升或降低到另一层。
 
 #### S-builtin-mltt
 
@@ -837,7 +793,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 1. 核验使用处的构造权限。把 t 填入 f，其他独立字段有默认值就选用默认值，余下每项各生成一个新鲜的 [`_`](#s-holes)。派生成员和容器侧成员不产生构造参数。默认值选定后不能为了通过检查而改选其他值。
 2. 对整条构造建立普通等式约束。输入的类型可以确定先前的洞，例如 [Packed](conformance/cases/static/accept/record-dependent-input.sp) 中的 `carrier`。只有已有输入的 f 可以在其期望确定后递归构造。不得为其他洞枚举记录、函数或同类型的局部数据。
-3. 按依赖关系代入已知项，剩余目标使用 [S-condition-evidence](#s-condition-evidence)。未解字段不能充当证据。每项须有唯一解。缺解、歧义或循环时指出字段和目标，调用方可显式构造指定证据。最后以完整字段复核类型、作用和求值要求。
+3. 按依赖关系代入已知项，剩余目标使用 [S-condition-evidence](#s-condition-evidence)。未解字段不能充当证据。每项须有唯一解。缺解、歧义或循环时指出字段和目标，调用方可显式构造指定证据。最后以完整字段复核类型、纯度和求值要求。
 
 例如 [Digit](conformance/cases/dynamic/ok/record-projections.sp) 的 `from n;` 将 x 展开为 `Digit { n: x, lower: _, upper: _ }`，省略的进制取 10。对 `Refined[A, P]` 则得到 `Refined { value: t, valid: _ }`。
 
@@ -861,22 +817,22 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### S-erased-parameter
 
-`erased` 在可调用签名与实例字段中承诺该参数或字段的运行时数量为 0。普通参数与普通字段没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[声明处的推断警告](#s-implicit-parameter)同样适用于 `erased` 参数。调用和构造处仍须[给出](conformance/cases/static/accept/erased-not-inferable.sp)或推断出完整实参。标记可以用于函数、方法、函数类型、lambda、作用操作的项参数以及实例 `field`（写作 `erased field` 或 `pub erased field`）。接口形成参数、独立归属判断的量词、静态作用集合参数、`property`、`method`、`fn`、`static` 与名义类型参数不接受该标记。
+`erased` 在可调用签名与实例字段中承诺该参数或字段的运行时数量为 0。普通参数与普通字段没有这项承诺。显式与隐式分组决定怎样提供实参，和这项承诺相互独立。[声明处的推断警告](#s-implicit-parameter)同样适用于 `erased` 参数。调用和构造处仍须[给出](conformance/cases/static/accept/erased-not-inferable.sp)或推断出完整实参。标记可以用于函数、方法、函数类型、lambda 的项参数以及实例 `field`（写作 `erased field` 或 `pub erased field`）。独立归属判断的量词、静态纯度参数、`property`、`method`、`fn`、`static` 与名义类型参数不接受该标记。
 
-完成[完整项检查](#s-erasure)后，按绑定身份检查每个定义、每个分支、每个记录构造与投影和每个处理臂，包括没有调用者的定义。检查在可达性分析、特化和自动擦除之前进行。不能证明以下限制成立时拒绝定义。
+完成[完整项检查](#s-erasure)后，按绑定身份检查每个定义、每个分支与每个记录构造与投影，包括没有调用者的定义。检查在可达性分析、特化和自动擦除之前进行。不能证明以下限制成立时拒绝定义。
 
-- 可在类型、索引、定义相等和纯静态证明中引用已擦除绑定，也可以直接转发到另一个有 `erased` 承诺的参数或 `erased field`（例如将 `erased ok: when (Int.is_nonzero(y))` 填入 `Int.NonZero` 的 `Refined.valid`）。位于显式 `erased` 实参或 `erased field` 初值位置且已证纯、全定义的计算不产生运行时求值，允许在其内部调用普通纯全函数转换擦除证据（如 `symm(c.eq)`）。带作用或可能发散的实参和字段初值须按 [D-erasure](#d-erasure) 在运行时求值，其执行过程不得读取擦除绑定。
+- 可在类型、索引、定义相等和纯静态证明中引用已擦除绑定，也可以直接转发到另一个有 `erased` 承诺的参数或 `erased field`（例如将 `erased ok: when (Int.is_nonzero(y))` 填入 `Int.NonZero` 的 `Refined.valid`）。位于显式 `erased` 实参或 `erased field` 初值位置且已证纯、全定义的计算不产生运行时求值，允许在其内部调用普通纯全函数转换擦除证据（如 `symm(c.eq)`）。运行时的实参和字段初值须按 [D-erasure](#d-erasure) 在运行时求值，其执行过程不得读取擦除绑定。
 - 在满足 [S-safety](#s-safety) 的程序中，允许对类型为 `builtin.Empty` 的擦除绑定执行零分支空消去 `match bad {}`（包括 [S-refinement-coverage](#s-refinement-coverage) 从 `erased field` 补出的不可达臂）。
 - 投影 `r.f` 或模式绑定 `R { f: let h, ... }` 读取 `erased field` 时，所得结果和模式绑定自动继承 `erased` 约束。禁止返回擦除值的运行时结果、用它做带臂分支选择、存入普通（非擦除）字段、捕获为运行时环境、作为函数调用，或传给[没有承诺的回调](conformance/cases/static/reject/erased-ordinary-callback.sp)。即使已知某个实现没有读取普通参数或字段，也不能依赖优化结果通过检查。需要运行时输入的消去和运输同样受限。
-- 操作的承诺对每个处理器都有效。对应的操作参数模式只能忽略或绑定整个输入，绑定继承同一限制，不能[读出请求参数](conformance/cases/static/reject/erased-handler-read.sp)。原语或外部实现须满足公开的承诺。
+- 原语或外部实现须满足公开的擦除承诺。
 
-逐层比较函数类型时，每组参数的标记按位置一致，之后再检查参数和结果的变型、依赖代入与调用作用。该规则同样适用于[成员特化](conformance/cases/static/accept/erased-method.sp)、回调和逃逸闭包。按期望函数类型检查 lambda 时可继承未写出的标记，仍须检查主体。不能凭实现推断出的数量将[已有普通函数值](conformance/cases/static/reject/erased-callback-mismatch.sp)改作带承诺的回调。实例字段的继承与特化遵守 [S-member-specialization](#s-member-specialization)：普通父字段不得由 `erased field` 满足。标记不改变逻辑实参、字段相等或定义归约。
+逐层比较函数类型时，每组参数的标记按位置一致，之后再检查参数和结果的变型、依赖代入与调用纯度。该规则同样适用于[成员特化](conformance/cases/static/accept/erased-method.sp)、回调和逃逸闭包。按期望函数类型检查 lambda 时可继承未写出的标记，仍须检查主体。不能凭实现推断出的数量将[已有普通函数值](conformance/cases/static/reject/erased-callback-mismatch.sp)改作带承诺的回调。实例字段的继承与特化遵守 [S-member-specialization](#s-member-specialization)：普通父字段不得由 `erased field` 满足。标记不改变逻辑实参、字段相等或定义归约。
 
 ### S-erasure
 
 [显式承诺](#s-erased-parameter)检查通过后，自动擦除按具体实现分析未标注的输入、字段和捕获。对同一份已检查的程序，调用者能否省略实参由 [S-generic-inference](#s-generic-inference) 决定，实参的求值由 [D-erasure](#d-erasure) 约束。
 
-先完成名字解析、隐式实参补全、证据合成和展开，按完整项检查类型、作用、终止性及所有证明义务。分析对象包含默认值、接收者、派生成员、解释、父视图转换和依赖匹配引入的项。不能借擦除接受[未解洞](conformance/cases/static/reject/erasure-hole.sp)、[缺失的证据](conformance/cases/static/reject/erasure-missing-evidence.sp)、[未声明的作用](conformance/cases/static/reject/erasure-undeclared-effect.sp)或[可能发散的纯函数](conformance/cases/static/reject/erasure-diverge.sp)。
+先完成名字解析、隐式实参补全、证据合成和展开，按完整项检查类型、纯度、终止性及所有证明义务。分析对象包含默认值、接收者、派生成员、解释、父视图转换和依赖匹配引入的项。不能借擦除接受[未解洞](conformance/cases/static/reject/erasure-hole.sp)、[缺失的证据](conformance/cases/static/reject/erasure-missing-evidence.sp)、[未声明的运行时调用](conformance/cases/static/reject/erasure-undeclared-effect.sp)或[可能发散的纯函数](conformance/cases/static/reject/erasure-diverge.sp)。
 
 #### 运行时需求
 
@@ -892,7 +848,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 | 执行分支选择或匹配 | 判别所需的主语、标签和模式数据。向可能到达的分支传播执行与结果需求 |
 | 保留闭包 | 可被调用的函数体和体内有运行时需求的捕获。构造时不执行函数体 |
 | 读取字段或匹配其内容 | 接收者及相应布局的字段。保留该布局的构造时也保留此字段的初值 |
-| 执行请求、未知回调或未给出更精确契约的原语 | 保留无擦除承诺的输入及恢复计算所需的值。已核验的 `erased` 位置不产生载荷需求 |
+| 执行运行时调用、未知回调或未给出更精确契约的原语 | 保留无擦除承诺的输入及执行所需的值。已核验的 `erased` 位置不产生载荷需求 |
 
 按绑定身份求 `0 < ω` 上满足这些约束的最小不动点。已知调用边只在调用需要执行时传播形参需求。例如 [forward](conformance/cases/dynamic/ok/erasure-forwarding.sp) 把 y 传给 first 的 b，b 无运行时读取，因此 y 和 b 都可擦除。递归组内只相互转发而没有其他读取的环也不会自行产生需求。可以用工作队列实现，同一位置至多从 0 提升到 ω 一次。
 
@@ -905,7 +861,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ## 动态语义
 
-求值以通过静态检查为前提。请求与处理见 [D-handler](#d-handler)。求值环境绑定已求值的闭项。结果块按源码顺序执行。`let` 求值初值后扩展环境，`e;` 求值一次并丢弃结果，`defer e;` 登记退出动作。最后求值块末尾的结果表达式，没有末尾表达式时取 `()`，按 [D-defer](#d-defer) 清理后返回。块外不能按名字引用这些局部绑定。`static` 表示容器侧声明，单凭这个关键字不要求初值在编译期求值。
+求值以通过静态检查为前提。可变单元见 [D-ref](#d-ref)。求值环境绑定已求值的闭项。执行结果块时，按顺序求值局部 `let` 的初值并扩展当前环境，遇到 `e;` 则求值一次并丢弃其结果。最后求值块末尾的结果表达式，没有末尾表达式时返回 `()`。块外不能按名字引用这些局部绑定。`static` 表示容器侧纯声明，单凭这个关键字不要求初值在编译期求值。
 
 ### D-builtin-mltt
 
@@ -917,7 +873,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 的三个目标分别对相应的 `same` 结果取布尔反。
 
-闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的作用调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
+闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的运行时调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
 
 对通过 [S-integer-division](#s-integer-division) 的调用，按 [D-app](#d-app) 从左到右各求值一次。令 x 为被除数、y 为除数的基础整数。取唯一满足 `x = y * q + r` 且 `0 ≤ r < abs(y)` 的整数对。`Int.divide` 返回 q，`Int.remainder` 返回 r。定义归约与运行时使用同一规则。例如 [负数与大整数](conformance/cases/dynamic/ok/integer-division.sp) 中，`-7 / 3` 得到 `-3`，`-7 % 3` 得到 `2`，`7 / (-3)` 得到 `-2`。除数为零没有归约规则。
 
@@ -932,41 +888,25 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 递归展开尾部，保持元素在结果中的次序，每个元素表达式恰出现一次。展开后使用普通构造项的检查、求值与归约规则，字面量不另设计算公理。空列表没有元素求值；`[f(x)]` 的展开只包含一次 `f(x)`，不能因语法糖额外调用它。运行层的效果约束仍由相应规则负责，字面量不授予在纯证明求值中执行宿主操作的能力。
 
-### D-handler
+### D-ref
 
-请求 `E.op(args)` 先从左到右对各实参求值一次，再按 [S-handler](#s-handler) 确定的来源，在对应环境中选取最近匹配的处理器。每次进入 `handle`，为正文中显式处理的接口实例建立新绑定，原有的抽象来源仍指向传入的环境。回调自身仍可为自己的具体请求安装更内层的处理器。没有匹配处理器时，沿该来源转给宿主。封闭入口必须提供所需的处理器或宿主能力。
+`Ref.new(initial)` 先求值 `initial` 一次，在运行时存储中分配一个独立的可变单元，写入该值并返回指向该单元的句柄。不同次 `Ref.new` 分配的单元彼此独立，修改其中一个不影响另一个。
 
-请求暂停时捕获从请求点到所选边界的全部剩余计算，包括穿过的处理器及其派发环境。穿透本身不退出这些作用域，也不执行其臂。[外层恢复](conformance/cases/dynamic/ok/effect-tunnel-abort.sp)时恢复经过的每层上下文，外层中止则丢弃整段剩余计算，其中各个已退出的操作臂所持的续延同时失效。见[同名回调](conformance/cases/dynamic/ok/effect-tunnel.sp)、[转交和上界扩大](conformance/cases/dynamic/ok/effect-tunnel-relay.sp)与[延迟调用](conformance/cases/dynamic/ok/effect-tunnel-return.sp)。
-
-正文正常完成时，按源码顺序选择首个匹配的正常结果臂，在处理器外执行。没有正常结果臂就直接交回正文的值。收到请求时，按接口实例和操作选择操作臂，匹配参数并在处理器外执行臂体。调用 `k(reply)` 时在原暂停点填入应答，重新安装处理器和途经的内层上下文，完成后把处理结果交给调用 k 的位置。臂的结果直接成为本次处理的结果，不再交给同一处理器的正常结果臂。
-
-操作臂不会自动恢复。`E.op() => _ => e` 或绑定 k 后未调用它的路径会丢弃剩余计算，交回操作臂的结果。中止不撤销此前已发生的作用。丢弃时须按 [D-defer](#d-defer) 清理每个退出的块。参见[两次恢复](conformance/cases/dynamic/ok/effect-deep.sp)、[中止](conformance/cases/dynamic/ok/effect-abort.sp)和[同名转发](conformance/cases/dynamic/ok/effect-forward.sp)。
-
-### D-defer
-
-每次进入结果块都建立一份空的清理栈。执行到 `defer e;` 时压入 e 及其词法绑定和派发环境，连被调用者和实参也留到退出时求值。跳过的语句不注册。离开块时先从栈中取走最近注册的动作，再执行它，逐个逆序排空。嵌套块先内后外。清理表达式本身进入的新块同样遵守此规则。见[求值顺序](conformance/cases/dynamic/ok/defer-order.sp)。
-
-- **正常结束。** 先求出块的结果（语句块为 `()`），再执行清理，最后交回保存的结果。若这是处理器正文，清理先于正常结果臂。
-- **挂起与恢复。** 请求、向外转发和[穿透](conformance/cases/dynamic/ok/defer-tunnel.sp)只挂起经过的块。对应清理栈随剩余计算转移给续延。[恢复](conformance/cases/dynamic/ok/defer-resume.sp)把同一份栈移回原位置，不执行、复制或重新注册动作。
-- **丢弃。** 明写 `E.op() => _ => e` 时，在进入 e 前展开被丢弃的区段。绑定 k 后未调用它时，在臂体退出、其自身清理完成后，交回臂结果前展开。即使能提前看出 k 未用，也不能[挪动清理时机](conformance/cases/dynamic/ok/defer-abort.sp)。若臂体又被外层丢弃，依次清理臂内的块、它仍持有的续延，再继续向外展开。见[深层中止](conformance/cases/dynamic/ok/defer-deep.sp)。
-- **恢复后再次中止。** 调用 k 将挂起的区段放回调用点之上。若此时有请求穿透到外层，外层丢弃时须先展开已恢复的计算，再清理仍在等待 k 返回的臂。原臂不再持有另一份续延。例如[恢复后穿透](conformance/cases/dynamic/ok/defer-tunnel-resume.sp)依次清理回调、正文和操作臂，记录 3、1、2。
-- **清理期间的请求。** 保留各块注册时的派发环境，直到它所服务的清理全部结束。即使正在展开穿过的处理器，[来自回调的抽象请求](conformance/cases/dynamic/ok/defer-tunnel-source.sp)仍穿透，来自该处理器正文的具体请求仍由它应答。按 [S-defer](#s-defer) 应答，在被丢弃的区段内，尾恢复只接着完成清理。越过该处理器边界时继续向外展开，不产生正文结果，不执行正常结果臂，也不继续原暂停点后的代码。见[释放操作](conformance/cases/dynamic/ok/defer-release.sp)。
-
-在满足完成条件的程序中，每个已退出块里实际注册的动作恰好执行一次。无限运行而从未退出的块、进程被终止或宿主违约不在此保证内。[擦除](#d-erasure)必须保持注册条件、执行次数、请求顺序和处理器身份。
+`Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
 
 ### D-app
 
-lambda 捕获词法绑定和[作用来源](#s-handler)之间的对应关系。调用时由本次调用者提供向外派发的环境。即使创建时的处理器仍然活跃，返回的回调也不能沿用创建者的处理器身份。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[重载调用](#s-overload)和[运算符展开](#s-operator)遵守相同顺序。声明和筛选均不求值。每次执行展开后的调用都求值一次选定的目标表达式，未选目标不求值。[带作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，`apply` 与 `++` 都依次请求 `pick`、`left`、`right`。调用 `Int.subtract(8, 3)` 得到 5，处理臂按恢复的逆序分别追加 3、2、1，结果为 5321。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归。
+lambda 捕获当前词法环境成为闭包。按 [S-container-scope](#s-container-scope) 展开后，块体在调用时执行。直接绑定的函数值按 `static` 的初始化或 `property` 的选择规则求得，调用已取得的函数不重复求其初值。对普通应用先求值被调用者，按源码顺序从左到右各求值一次到达的实参，再代入并求值函数体。[重载调用](#s-overload)和[运算符展开](#s-operator)遵守相同顺序。声明和筛选均不求值。每次执行展开后的调用都求值一次选定的目标表达式，未选目标不求值。[带运行时副作用的目标](conformance/cases/dynamic/ok/operator-evaluation.sp)中，`apply` 与 `++` 都依次记录 `pick`（1）、`left`（2）、`right`（3），再计算 `Int.subtract(8, 3)` 得到 5，最终组合结果为 1235。短路条件仍使用 [D-if](#d-if)。具名函数绑定的环境包含自身，以允许结构递归或 `~>` 下的常规递归。
 
 ### D-erasure
 
-以完整程序的严格求值为准。[显式承诺](#s-erased-parameter)和[自动擦除](#s-erasure)都只允许省去数量为 0 的值传递、存储和捕获。即使回调的形参或记录的字段标记为 `erased`，实参和字段初值中的[请求及中止](conformance/cases/dynamic/ok/erased-callback-request.sp)仍须按原顺序保留。完整项先通过 [S-safety](#s-safety)，之后只有结果无需求且已确认纯、终止的计算才可随之省略。缺少任一保证时，仍须在原控制流和处理器边界内按原顺序执行，丢弃不需要的结果。
+以完整程序的严格求值为准。[显式承诺](#s-erased-parameter)和[自动擦除](#s-erasure)都只允许省去数量为 0 的值传递、存储和捕获。即使回调的形参或记录的字段标记为 `erased`，实参和字段初值中的[运行时副作用](conformance/cases/dynamic/ok/erased-callback-request.sp)仍须按原顺序保留。完整项先通过 [S-safety](#s-safety)，之后只有结果无需求且已确认纯、终止的计算才可随之省略。缺少任一保证时，仍须在原控制流内按原顺序执行，丢弃不需要的结果。
 
-1. 先求被调用者，再从左到右求到达的实参，最后调用。保留求值次数和共享关系。不得把请求复制到依赖它的索引、证据或多次投影处。字段初值、默认值和闭包捕获来源同样适用。
-2. 保留分支选择、短路、请求次序、应答、转发、恢复与中止，未进入的路径不执行。擦除不能把调用提前到[闭包的构造](conformance/cases/dynamic/ok/erasure-closure.sp)，也不能使发散变成成功返回。
+1. 先求被调用者，再从左到右求到达的实参，最后调用。保留求值次数和共享关系。不得把运行时调用复制到依赖它的索引、证据或多次投影处。字段初值、默认值和闭包捕获来源同样适用。
+2. 保留分支选择、短路与运行时副作用次序，未进入的路径不执行。擦除不能把调用提前到[闭包的构造](conformance/cases/dynamic/ok/erasure-closure.sp)，也不能使发散变成成功返回。
 3. 运行时保留所有需要的值，包括通过[实参类型推断的动态索引](conformance/cases/dynamic/ok/erasure-inferred-index.sp)。调用点可以传入已经求得的局部值，无须重新计算索引或从记录布局反射类型。
 
-在[两个请求](conformance/cases/dynamic/ok/erasure-effect-order.sp)中，ignore 的两个形参都可擦除。第一个请求中止时结果为 7，第二个请求和函数体都不执行。两个处理臂都恢复时，先恢复的计算包含后一个请求，最终结果为 `10 * (10 * 0 + 2) + 1 = 21`。
+在[两个运行时实参](conformance/cases/dynamic/ok/erasure-effect-order.sp)中，`ignore` 的两个形参都可擦除，但两个实参分别向 `Ref` 依次追加 1 和 2；完整执行后返回 12。
 
 ### D-interpretation
 
@@ -990,6 +930,6 @@ lambda 捕获词法绑定和[作用来源](#s-handler)之间的对应关系。�
 
 ## 跨层性质
 
-基础子集中，静态接受的闭项必须求值得到具有该类型的值。对一般程序，在满足 [S-safety](#s-safety) 的环境中，每一步保持类型。合法计算可以返回值、发出契约内的请求，或在允许 `Diverge` 时发散。运行时失败在任何作用集合下都不合法。
+基础子集中，静态接受的闭项必须求值得到具有该类型的值。对一般程序，在满足 [S-safety](#s-safety) 的环境中，每一步保持类型。纯全计算必然返回值，运行时计算（`~>`）可以返回值、执行宿主／`Ref` 操作或发散。运行时失败在任何纯度下都不合法。
 
 静态判断与动态结果必须分开记录。不能把二者合成一个 `success`。跨层性质是规范自身的要求，不是符合性案例层。

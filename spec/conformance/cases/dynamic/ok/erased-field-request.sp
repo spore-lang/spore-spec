@@ -1,10 +1,20 @@
-effect Ask { fn get() -> Int; }
+fn bump(log: Ref[Int]) ~> Int {
+    let next = Ref.get(log) + 1;
+    Ref.set(log, next);
+    next
+}
+
 type Witnessed {
     pub field value: Int;
     pub erased field note: Int;
 }
-fn build() -[Ask]-> Witnessed {
-    Witnessed { value: 42, note: Ask.get() }
+
+fn build(log: Ref[Int]) ~> Witnessed {
+    Witnessed { value: 42, note: bump(log) }
 }
-static aborted = handle { build().value } { Ask.get() => _ => 7 };
-static resumed = handle { build().value } { Ask.get() => k => k(1) + 1 };
+
+fn observed() ~> Int {
+    let log = Ref.new(0);
+    let value = build(log).value;
+    value + Ref.get(log)
+}
