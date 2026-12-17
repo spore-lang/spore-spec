@@ -22,7 +22,8 @@ identity 有宇宙层级参数 u、隐式类型参数 A 和显式输入 value。
 | --- | --- | --- |
 | `x: A` | x 具有类型 A | `answer: Int` |
 | `A -> B` | 输入 A，返回 B 的纯全函数 | `Int -> Int` |
-| `A -[E]-> B` | 调用时允许作用 E | `() -[Ask]-> Int` |
+| `A ~> B` | 输入 A，返回 B 的运行时函数 | `() ~> Int` |
+| `A -[p]-> B` | 纯度参数化的函数箭头 | `() -[p]-> Int` |
 | `x => body` | 接收 x、计算 body 的函数值 | `x => x` |
 | `=` | 定义或填入值 | `static answer = 42;` |
 
@@ -226,18 +227,18 @@ static also_ok = same(natural, one + one);
 
 ### 怎样把重载调用传给回调
 
-[`os.open_dir`](stdlib/os.md#宿主操作与待补定义) 同时接受路径和字符串。直接传 `open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `open_dir(text)`。
+[`os.open_dir`](stdlib/os.md#宿主操作与待补定义) 同时接受路径和字符串。直接传 `open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `open_dir(fs, text)`。
 
 ```spore
 import os;
 import os.open_dir;
 
-fn configured(result: os.Result[Str]) -[os.FileRead]-> os.Result[os.Directory] {
-    result.and_then(text => open_dir(text))
+fn configured(fs: os.FileRead, result: os.Result[Str]) ~> os.Result[os.Directory] {
+    result.and_then(text => open_dir(fs, text))
 }
 ```
 
-若已有 `os.Result[os.Path]`，可以直接把具体函数 `os.Directory.open` 传给 `and_then`。即使写明函数类型，也不能把整个重载集赋给变量。
+若已有 `os.Result[os.Path]`，同样可以写 `path => os.Directory.open(fs, path)` 传给 `and_then`。即使写明函数类型，也不能把整个重载集赋给变量。
 
 ### 泛型代码怎样指定比较方式
 
@@ -320,86 +321,56 @@ static answer = via(known);
 
 检查 via 时只知道 f 的类型。它的第二个参数有 [`erased` 承诺](semantics.md#s-erased-parameter)，所以可以在逻辑项中传入 assumed，无须在运行时取得公设的值。结果是 42。若把 known 改成读取 h 的实现，定义本身就会被拒绝。若只去掉 known 的标记，即使函数体仍然只返回 x，传给 via 时也会因签名不匹配而被拒绝。记录字段同样支持 `erased field`；标准库 `Refined` 的 `valid` 声明为 `pub erased field`，因此 `safe_div` 可以把擦除的 `ok` 直接填入 `Int.NonZero` 并用于 `x / y`，同时在独立编译下也省去证明载荷。
 
-### 调用在哪一步发出请求
+### 纯函数、运行时计算与纯度多态
 
 ```spore
-effect Ask { fn get() -> Int; }
+fn inc(x: Int) -> Int { x + 1 }
 
-fn read() -[Ask]-> Int { Ask.get() }
+fn bump(counter: Ref[Int]) ~> Int {
+    let next = Ref.get(counter) + 1;
+    Ref.set(counter, next);
+    next
+}
 
-fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }
+fn apply[p: Purity](f: () -[p]-> Int) -[p]-> Int { f() }
 
-fn run() -> Int {
-    handle { apply(read) + 1 } {
-        Ask.get() => k => k(41)
-    }
+fn compose[p: Purity, q: Purity](
+    f: Int -[p]-> Int,
+    g: Int -[q]-> Int,
+) -> (Int -[p \/ q]-> Int) {
+    x => g(f(x))
+}
+
+static pure_answer: Int = apply(() => inc(41));
+
+fn run() ~> Int {
+    let counter = Ref.new(40);
+    let step = compose(inc, _ => bump(counter));
+    apply(() => step(0))
 }
 ```
 
-传递 `read` 时没有发出请求。`apply` 调用它，E 取为只含 Ask 的集合。处理臂用 41 恢复计算，`run()` 得到 42。改成 `Ask.get() => _ => 41` 会跳过加法，直接得到 41。
+`->` 表示纯且可证终止的数学函数，可安全进入类型、精化条件与证明。`~>` 表示运行时计算，允许使用 `Ref`、宿主能力与一般递归，但不能在纯函数或类型中被调用。`apply` 用静态类别 `[p: Purity]` 连接回调与自身纯度：`pure_answer` 推断 `p = Pure`，结果仍是纯的；`run` 中 `compose` 用 `p \/ q` 合并纯度，得到运行时箭头 `Int ~> Int`。见[纯度规则](semantics.md#s-purity)。
 
-如果把 `run` 的箭头写成 `-[Ask, Diverge]->`，检查器应报告两条 `unused_effect`。Ask 已被处理，整个定义也可证明终止。警告不会替调用者改写声明。回调类型中的 E 描述允许的调用，只有定义本身显式声明的作用才会受检查。见[静态规则](semantics.md#s-unused-effect)。
-
-### 回调里的同名请求由谁处理
+### 宿主能力按普通记录传递
 
 ```spore
-effect Ask { fn get() -> Int; }
-fn read() -[Ask]-> Int { Ask.get() }
+import os;
 
-fn lib[E: EffectSet](cb: () -[E]-> Int) -[E]-> Int {
-    handle { Ask.get() + cb() } {
-        Ask.get() => k => k(1)
-    }
+fn open_default(fs: os.FileRead) ~> os.Result[os.Directory] {
+    os.current_dir(fs).and_then(base => os.open_dir(fs, base))
 }
-
-fn local(cb: () -[Ask]-> Int) -> Int {
-    handle { Ask.get() + cb() } {
-        Ask.get() => k => k(1)
-    }
-}
-
-static tunneled = handle lib(read) { Ask.get() => k => k(40) };
-static concrete = local(read);
 ```
 
-`lib` 只知道回调会用到 E。它自己的 `Ask.get()` 得到 1，`cb()` 的请求穿过内层处理器，由调用者回答 40，所以 `tunneled` 是 41。换成 `local`，回调签名直接写明 Ask，两次请求都在本地得到 1，`concrete` 是 2。即使写成 `lib[Ask](read)`，处理器的选择也不变。见[抽象作用穿透](semantics.md#s-handler)。
-
-### 应答本身是函数时
-
-```spore
-effect Factory { fn create() -> (Int -> Int); }
-
-static answer: Int = handle Factory.create()(41) {
-    Factory.create() => k => k(x => x + 1),
-    0 => 100,
-    let n => n,
-};
-```
-
-操作臂的第一个 `=>` 后绑定续延 k。`k(x => x + 1)` 把一个函数交回请求点，正文用 41 调用它，得到 42。随后按 `match` 的顺序尝试正常结果臂。0 没匹配上，`let n` 接住 42。若省略全部正常结果臂，正文的值会原样返回。
-
-每条路径最多直接调用一次 k。写 `Factory.create() => x => x + 1` 时，x 绑定的是续延，不能把它当作整数相加。
-
-### 作用签名也有层级
-
-```spore
-effect@<u> Ask[A: Type@<u>] { fn get() -> A; }
-effect SendType { fn send(T: Type@<0>) -> Unit; }
-
-fn read() -[Ask@<0>[Int]]-> Int { Ask@<0>[Int].get() }
-static answer = handle read() { Ask@<0>[Int].get() => k => k(42) };
-static Callback: Type@<1> = () -[SendType]-> Unit;
-```
-
-`Ask[Int]` 的应答是整数，层级为 0。`SendType` 的输入本身是一个类型，层级为 1。处理器可以取出传来的类型，所以即使 Callback 只返回 Unit，形成它时也要计入这一层。前面的 apply 可接收不同层级的作用，因为 `[E: EffectSet]` 省去了一个可泛化的层级。见[作用宇宙](semantics.md#s-effect-universe)。
+外部文件系统等物理副作用集中在平台宿主边界，通过普通能力记录（如 `os.FileRead`）传入运行时函数。`os.Result.and_then` 使用 `[p: Purity]`，同一份方法既能串接纯转换，也能串接 `os.open_dir` 这样的运行时调用。测试时直接构造内存中的 `os.FileRead` 记录即可替换宿主实现，不依赖动态处理器。
 
 ## 5. 参数的类别与推断
 
 | 类别 | 声明或绑定 | 使用 | 放的内容 |
 | --- | --- | --- | --- |
 | 宇宙层级 | `fn@<u> f` | `f@<u>` | 层级大小，不是普通整数值 |
+| 纯度 | `[p: Purity]` | `-[p]->`、`->`、`~>` | 二值静态纯度标记（`Pure`／`Runtime`），无层级 |
 | 普通类型／项参数 | `[A: Type@<u>, n: Nat]`、`(x: A)` | `f[A, n](x)` | 类型、值索引、普通输入 |
-| 作用集合 | `[E: EffectSet@<e>]` | `-[E]->` | 静态调用上界 |
 | 结构维度 | `@i => body` | `p@i`、`p@(i, j)` | 维度名字与端点 |
 
 `[]` 绑定隐式参数，允许省略实参并请求推断。`()` 绑定显式参数，调用者须提供实参。两组都能传类型和值。
@@ -431,7 +402,7 @@ static one: K[Bool] = 1;
 
 `F[_]` 展开后是 `List[_]`，从 `xs` 的类型可以读出 `X = Int`。`K[_]` 展开后只剩 `Int`，因此 `K` 的声明会收到警告，使用时写 `K[Bool]` 就能确定 X。只有 `[X: Type] -> Type` 这个签名时，检查器还不能判断 X 是否会保留，暂不警告。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
-类型宇宙 `Type@<u>` 和作用宇宙 `EffectSet@<e>` 共用层级，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
+类型宇宙 `Type@<u>` 使用层级表达式，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
 
 维度只属于结构环境，不能写成普通 `let i = ...` 的值，也不能传给 `f(i)` 或 `f[i]`。路径本身则是普通值，可以存入字段、返回或绑定。
 

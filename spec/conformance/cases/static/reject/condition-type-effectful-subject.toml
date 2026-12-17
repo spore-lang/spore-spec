@@ -1,1 +1,1 @@
-rules = ["S-condition-evidence", "S-refinement"]
+rules = ["S-condition-evidence", "S-refinement", "S-purity"]

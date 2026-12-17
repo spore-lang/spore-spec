@@ -1,6 +1,6 @@
 # 结构维度、边界与多维应用
 
-本文规定 Spore 的维度与边界。`a ~~ b` 对应带两个端点边界的 `builtin.Path[A, a, b]`。`a ~= b` 对应 [`builtin.Id`](semantics.md#s-id)。语法由 `G-dimension` 覆盖。以下静态与计算规则处于 `documented`，符合性案例规定预期，完整的 CuTT 检查仍待实现。层级、维度、面条件、[作用集合](semantics.md#s-effect-universe)与普通项各有独立的判断。`B-Paren` 不作为规范术语。
+本文规定 Spore 的维度与边界。`a ~~ b` 对应带两个端点边界的 `builtin.Path[A, a, b]`。`a ~= b` 对应 [`builtin.Id`](semantics.md#s-id)。语法由 `G-dimension` 覆盖。以下静态与计算规则处于 `documented`，符合性案例规定预期，完整的 CuTT 检查仍待实现。层级、维度、面条件、[纯度](semantics.md#s-purity)与普通项各有独立的判断。`B-Paren` 不作为规范术语。
 
 ## 表面形式与结构归属
 

@@ -55,16 +55,6 @@ export function checkReceiverScope(owner, members, report) {
   return references;
 }
 
-// Use the same lexical rules for handler continuations and instance members.
-export function freeReferences(body, name) {
-  const uses = new Set();
-  const visit = scopeVisitor((node) => {
-    if (node.text === name) uses.add(node);
-  });
-  visit(body, new Set(), false);
-  return uses;
-}
-
 function scopeVisitor(reference, reserved) {
   function bind(node, scope) {
     if (!node) return;
@@ -153,26 +143,6 @@ function scopeVisitor(reference, reserved) {
           failure.add(name.text);
         } else visit(part, part === children.at(-1) ? failure : success, instance);
       }
-      return;
-    }
-    if (kind === "OperationRef") {
-      // Only the first path component is a bare reference. The selector
-      // names the operation, and its explicit parameters are binders.
-      const dot = children.findLastIndex((part) => part.text === ".");
-      for (const part of children.slice(0, dot))
-        if (part === children[0] || part.kind === "OperatorChain") visit(part, scope, instance);
-      return;
-    }
-    if (kind === "HandlerArm_operation") {
-      const inner = new Set(scope);
-      for (const part of children.slice(0, -1)) {
-        if (part.kind === "Resumption") bind(ident(part), inner);
-        else {
-          visit(part, scope, instance);
-          patternBindings(part, inner);
-        }
-      }
-      visit(children.at(-1), inner, instance);
       return;
     }
     if (kind === "Condition_match" || kind === "MatchArm") {

@@ -162,14 +162,14 @@ test("re-export and qualification keep the original identity and do not merge se
   assert.equal(root.exports.get("open_dir"), set);
   assert.ok(!os.exports.has("open_text"));
   assert.deepEqual([...root.calls.values()], [set, set, set]);
-  const facts = signatures(set, ["Path"], ["Str"]);
+  const facts = signatures(set, ["FileRead", "Path"], ["FileRead", "Str"]);
   const lower = checkCalls(root, facts);
   const calls = [...root.calls.keys()];
   for (const [i, type] of ["Path", "Str", "Str"].entries()) {
-    annotate(facts, calls[i], type);
+    annotate(facts, calls[i], "FileRead", type);
     assert.equal(lower(calls[i]).callee, candidates(set)[i === 0 ? 0 : 1]);
   }
-  const client = parse("import api; static x = api.open_dir(path);").operatorBindings(
+  const client = parse("import api; static x = api.open_dir(fs, path);").operatorBindings(
     new Map([["api", root.exports]]),
   );
   assert.equal([...client.calls.values()][0], set);
@@ -192,8 +192,6 @@ test("local shadowing changes direct calls but leaves operator targets at the de
     fn second() -> Int { let add = Int.negate; add(3) }
     static third: Int -> Int = add => add;
     fn fourth(x: Int) -> Int { match x { let add => add } }
-    fn handled() -> Int { handle read() { Ask.get() => add => add(1), let add => add } }
-    fn argument() -> Int { handle read() { Ask.put(let add) => k => k(add) } }
     type Offset { pub property add: Int = 3; pub property other: Int = add; }
     static outside = (add)(1, 2);
   `).operatorBindings();

@@ -56,18 +56,10 @@ def _pipeline(spec: CaseSpec, observation: Observation) -> Verdict:
         if observation.status == "rejected":
             return _fail(spec, observation, observation.detail or "expected static acceptance")
         binding = _binding(spec, observation)
-        if binding is None and any(item.unused_effects is not None for item in spec.bindings):
-            return _fail(spec, observation, "missing static binding for unused_effects")
         if binding is not None and binding.type_name is not None:
             actual = observation.observed.get("type")
             if actual != binding.type_name:
                 return _fail(spec, observation, f"{binding.name}: {actual} != {binding.type_name}")
-            if binding.unused_effects is not None:
-                unused = observation.observed.get("unused_effects")
-                if unused != list(binding.unused_effects):
-                    return _fail(
-                        spec, observation, f"{binding.name}: unexpected unused_effects {unused!r}"
-                    )
         return _pass(spec, observation)
     if observation.layer == "dynamic":
         if spec.stop != "dynamic/ok" or observation.status != "ok":

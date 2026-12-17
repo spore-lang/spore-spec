@@ -1,0 +1,11 @@
+rules = ["S-purity", "D-ref", "D-app"]
+
+[[binding]]
+name = "isolated"
+type = "() ~> Int"
+value = "1520"
+
+[[binding]]
+name = "alias"
+type = "() ~> Int"
+value = "57"

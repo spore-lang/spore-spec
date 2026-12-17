@@ -1,13 +1,12 @@
-effect Ask { fn first() -> Int; fn second() -> Int; }
+fn push(log: Ref[Int], digit: Int) ~> Int {
+    Ref.set(log, 10 * Ref.get(log) + digit);
+    digit
+}
 
 fn ignore(x: Int, y: Int) -> Int { 0 }
-fn ask() -[Ask]-> Int { ignore(Ask.first(), Ask.second()) }
 
-static aborted: Int = handle ask() {
-    Ask.first() => _ => 7,
-    Ask.second() => _ => 8
-};
-static order: Int = handle ask() {
-    Ask.first() => k => 10 * k(1) + 1,
-    Ask.second() => k => 10 * k(2) + 2
-};
+fn order() ~> Int {
+    let log = Ref.new(0);
+    let _ = ignore(push(log, 1), push(log, 2));
+    Ref.get(log)
+}

@@ -459,11 +459,11 @@ test("an implicit input without a source warns even when supplied", () => {
   warns("fn select[A, chosen: A](fallback: A) -> A { chosen }");
   accepts("fn choose(flag: Bool, x: Int, y: Int) -> Int { if flag { x } else { y } }");
   accepts("fn empty[A]() -> List[A] { [] }");
-  accepts("fn apply[E: EffectSet](f: () -[E]-> Int) -[E]-> Int { f() }");
+  accepts("fn apply[p: Purity](f: () -[p]-> Int) -[p]-> Int { f() }");
   accepts("type Tagged[b: Bool]; fn get[b: Bool](x: Tagged[b]) -> Bool { b }");
   accepts("fn f[A, a: A](x: Id[A, a, a]) -> A { a }");
   accepts("fn reverse[A, a: A, b: A](p: a ~= b) -> (b ~= a) { symm(p) }");
-  warns("fn unused[E: EffectSet]() -[E]-> Int { 0 }");
+  warns("fn unused[p: Purity]() -[p]-> Int { 0 }");
   const blocked = check("fn disconnected[A, n: A](x: Int) -> Int { x }");
   assert.equal(blocked.status, "ok");
   assert.deepEqual(
@@ -477,7 +477,6 @@ test("method, implicit arrow, operation and parameter telescopes follow the same
     "type T { method choose[b: Bool](x: Int) -> Int { x } }",
     "type T { field f: [b: Bool] -> Int -> Int; }",
     "type T { property f: [b: Bool] -> Int -> Int = x => x; }",
-    "effect E { fn get[b: Bool]() -> Int; }",
     "axiom fn get[b: Bool]() -> Int;",
     "fn check(f[b: Bool]: Int -> Int) -> Int { f[true](0) }",
     "fn shadow[A](f: [A] -> A -> A) -> Int { 0 }",
@@ -575,7 +574,6 @@ test("a carrier projection cannot recover the structure, even with an explicit c
     "type T { method f[m: Monoid](x: m) -> m { x } }",
     "type T { field f: [m: Monoid] -> m -> m; }",
     "fn run(f[m: Monoid]: m -> m) -> Int { 0 }",
-    "effect E { fn read[m: Monoid]() -> m; }",
     "axiom fn read[m: Monoid]() -> m;",
   ])
     warns(monoid + signature);
@@ -787,10 +785,8 @@ test("a nominal type slot demands the carrier, even when nested", () => {
 });
 
 test("erased only marks term inputs of callable signatures", () => {
-  rejects("effect Test[erased A: Type] { fn get() -> A; }", "E_ERASED_PARAMETER");
   rejects("[erased T: Type] t: T;", "E_ERASED_PARAMETER");
-  rejects("fn f[erased E: EffectSet](g: () -[E]-> Int) -[E]-> Int { g() }", "E_ERASED_PARAMETER");
-  accepts("effect Test { fn notify(erased x: Int) -> Unit; }");
+  rejects("fn f[erased p: Purity](g: () -[p]-> Int) -[p]-> Int { g() }", "E_ERASED_PARAMETER");
   accepts("fn f[erased A: Type](x: A) -> A { x }");
 });
 

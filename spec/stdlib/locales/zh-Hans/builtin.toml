@@ -256,6 +256,30 @@ text = "`Bool.True {}` 的预加载值。"
 
 [[entry]]
 kind = "type"
+name = "builtin.Ref"
+based_on = "v1:sha256:b79d4cfce2230766e387b516209cde8e5bd5867e5f5b6f69b005b5058e1521ee"
+text = "保存单个类型 `A` 的值的运行时可变单元。对 `Ref` 的操作要求运行时箭头 `~>`。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Ref.new"
+based_on = "v1:sha256:2c94580ed8f932d1d5f0027c59aac64ee8fd128c16896698b3105531a5095c54"
+text = "分配一个新的可变单元，并以 `initial` 初始化。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Ref.get"
+based_on = "v1:sha256:2962e931c43bdeecb9c26f5b25f86face64923f13ff584540a7aa33fb1886ee2"
+text = "读取 `cell` 中当前保存的值。"
+
+[[entry]]
+kind = "fn"
+name = "builtin.Ref.set"
+based_on = "v1:sha256:ff928b6a5178c84016ebce9d9074740239c65d2fd62496049c717c510f71e047"
+text = "将 `cell` 中保存的值替换为 `value`。"
+
+[[entry]]
+kind = "type"
 name = "builtin.Nat"
 based_on = "v1:sha256:ba8413bf03d6db7ee72c9f8b26666e7b7541cd9911ac4b3409070ad67144cf05"
 text = "由零和后继生成的自然数。"

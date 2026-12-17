@@ -1,11 +1,6 @@
-rules = ["S-erased-parameter", "D-erasure", "D-handler"]
+rules = ["S-erased-parameter", "S-purity", "D-erasure", "D-ref"]
 
 [[binding]]
-name = "aborted"
-type = "Int"
-value = "7"
-
-[[binding]]
-name = "resumed"
-type = "Int"
+name = "observed"
+type = "() ~> Int"
 value = "43"
