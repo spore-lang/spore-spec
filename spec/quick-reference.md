@@ -61,6 +61,10 @@
 | `A -[p \/ q]-> B` | 合并两个纯度（`Pure \/ Runtime = Runtime`） |
 | `fn apply[p: Purity](f: () -[p]-> Int) -[p]-> Int { f() }` | 用 1-bit 纯度多态传播回调纯度 |
 | `Ref.new(0)`、`Ref.get(r)`、`Ref.set(r, 1)` | 运行时可变单元原语（需在 `~>` 中调用） |
+| `task { let x = await f(); x }` | [纯异步任务块](syntax.md#g-task)，按从左到右展开为 `task.Task.bind`／`done` |
+| `task.Task.with_resource(acq, use, rel)` | 原子获取资源并保证执行不可中断 `task.Cleanup` |
+| `task.Task.race(a, b)` / `task.Task.all(xs)` | 结构化并发竞争与有序收集，取消败者并完成清理 |
+| `task.Machine { initial, update }` | 长期无界交互程序的纯状态机，配合 `task.run_machine` 驱动 |
 | `decreases n`、`decreases (m, n)` | 在纯函数定义体前给出下降度量 |
 
 所有箭头都禁止运行时失败。整数 `/`、`%` 要求 `Int.NonZero`，可在 `if Int.is_nonzero(y)` 的成功分支使用 y。余数非负。见[整数除法](semantics.md#s-integer-division)。
@@ -195,6 +199,6 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 
 `when` 中的计算须纯且可证明终止。匹配成功给出 `Unit`，失败给出 `Empty`。检查精化和证据实参 `_` 时可复用局部绑定、分支事实与目标实际引用的记录投影所携带的条件证据。观察 `b: Byte` 时，`47` 匹配基础整数，`let x` 保留整个 `Byte`。在期望 `Int` 的位置传 b 会插入 `.value` 投影。[精化规则](semantics.md#s-refinement)
 
-`(x: Int, erased h: Int) -> Int` 与 `pub erased field valid: P(value);` 要求实现[不在运行时读取相应参数或字段](semantics.md#s-erased-parameter)，并支持在 `Empty` 上做零分支空消去 `match h {}`。该承诺也适用于未知回调与独立编译布局。未标注的参数和字段由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数或字段被擦除，`ignore(Ask.get())` 及字段初值仍须按[原顺序](semantics.md#d-erasure)发出请求。
+`(x: Int, erased h: Int) -> Int` 与 `pub erased field valid: P(value);` 要求实现[不在运行时读取相应参数或字段](semantics.md#s-erased-parameter)，并支持在 `Empty` 上做零分支空消去 `match h {}`。该承诺也适用于未知回调与独立编译布局。未标注的参数和字段由[自动擦除](semantics.md#s-erasure)分析，未知用途保守保留。参数分组仍决定调用写法。即便 `ignore` 不读取参数或字段被擦除，`ignore(Ref.get(cell))` 及字段初值仍须按[原顺序](semantics.md#d-erasure)执行。
 
 维度不是普通值。`@<u>` 指定层级，`@i` 投射维度，`X@<0>@1` 先实例化再投射；边界属于维度 binder。完整维度规则见[结构维度](dimensions.md)，剩余内核工作见[证明系统目标](proof-goals.md)。

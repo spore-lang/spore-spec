@@ -41,3 +41,15 @@ members = ["os.Error", "os.Result"]
 [groups.directories]
 title = "Directory access"
 members = ["os.FileRead", "os.current_dir", "os.PathInfo", "os.Directory", "os.open_dir"]
+
+[groups.tasks]
+title = "Structured tasks and cleanup"
+members = ["task.Cleanup", "task.Task"]
+
+[groups.machines]
+title = "Pure state machines"
+members = ["task.Machine", "task.run_machine"]
+
+[groups.runtime_driver]
+title = "Platform async driver"
+members = ["task.Ticket", "task.Completed", "task.Poll", "task.CancelOutcome", "task.Driver", "task.run"]

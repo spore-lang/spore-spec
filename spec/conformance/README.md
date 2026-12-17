@@ -15,7 +15,7 @@
 
 ## 声明头检查
 
-`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where)、[S-purity](../semantics.md#s-purity)、[S-implicit-parameter](../semantics.md#s-implicit-parameter) 或 [S-type-item-membership](../semantics.md#s-type-item-membership) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
+`spore-spec check` 的 `headers` 组检查标记 [S-where](../semantics.md#s-where)、[S-purity](../semantics.md#s-purity)、[S-task](../semantics.md#s-task)、[S-implicit-parameter](../semantics.md#s-implicit-parameter) 或 [S-type-item-membership](../semantics.md#s-type-item-membership) 的静态案例。正例须返回 `ok`，反例须先通过语法识别再返回 `rejected`。`unknown` 不满足任一预期。检查结果只用于仓库内部回归，不写入实现观察。
 
 可以单独检查一个模块。
 
@@ -31,7 +31,9 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 检查器按词法作用域解析 `type` 和 `case` 的简写及 `where` 判断，检查主语、自身参数顺序、显式层级冲突和本地类型的显式泛型应用。当前类型或分支的 `:` 只能约束宇宙。已知的非宇宙目标报 `E_TYPE_UNIVERSE`，即使正文提供了全部同名成员。参数仍能引用结构类型，子类型关系仍需核验实例字段。对有显式名义类型标注的本地静态值，检查器可以核验结构实参和独立断言。`F[Int].label` 与 `F[Str].label` 分别代入自己的参数，同一类型下的不同结构值也保留各自的身份。
 
-[纯度类别检查](../../syntax/purity.mjs)检查 `Purity` 静态类别位置、禁止给 `Purity` 附加层级实参、禁止把 `Pure`／`Runtime` 或纯度变量用作普通项、禁止将普通类型或项传给 `[p: Purity]`，并验证 `-[...]->` 中只出现 `Pure`、`Runtime` 或作用域内的纯度参数。[纯度箭头](../semantics.md#s-purity)的语法、优先级及右结合性另有文法和结构案例。文法识别和声明头检查不证明终止性或完整的纯度传播。
+[纯度类别检查](../../syntax/purity.mjs)检查 `Purity` 静态类别位置、`Pure`／`Runtime` 原子及 `-[...]->` 中的合法纯度表达式，拒绝将纯度记号用作普通项或传入类型参数。[纯度箭头](../semantics.md#s-purity)的语法、优先级及右结合性另有文法和结构案例。文法识别和声明头检查不证明终止性或完整的纯度传播。
+
+[任务语法检查](../../syntax/task.mjs)核对 `await` 仅直接出现在 `task { ... }` 块内、禁止跨越闭包／嵌套声明／类型／精化／具名条件边界，并提供 ANF 展开及 `Bracket`／`Race`／`All`／`Cleanup`／`Machine` 的可执行参考模型。运行 `node --test syntax/task.test.mjs` 可核对执行轨迹与取消竞争行为。
 
 对[成员特化](../semantics.md#s-member-specialization)，检查器区分独立 field 和固定的 property、method。它检查本地重复声明、固定成员的重定义、公开要求变为非公开，以及可直接比较的具名类型、函数元数、[参数擦除标记](../semantics.md#s-erased-parameter)、输入与结果。不同继承路径上独立给出的固定实现需要额外的一致性证据。检查器不验证构造实参、成员定义体、依赖代入、纯性或终止性。示例见[再次特化](cases/static/reject/reopen-fixed-property.sp)和[擦除契约不匹配](cases/static/reject/erased-method-mismatch.sp)。
 

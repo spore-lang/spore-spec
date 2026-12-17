@@ -352,6 +352,19 @@ static value = -a ** b; # 即 -(a ** b)
 
 有定义体的 `fn` 或 `method` 可在参数和可选结果注解后写 `decreases m`。m 使用声明头表达式，多个度量写作 `(m, n)`。签名声明不能附带度量。`decreases` 为上下文关键字。
 
+### G-task
+
+`task { ... }` 在普通表达式位置构造纯异步任务块。`task` 为上下文关键字，仅当其后紧跟结果块 `{ ... }` 时解析为 `TaskExpr`；用作模块名、变量名或限定路径（如 `import task;`、`let task = 1;`、`task.Task`）时仍按普通标识符处理。
+
+`await` 为硬关键字，构成前缀表达式 `await expr`，不能用作标识符。`await` 的结合优先级高于全部二元运算符，并覆盖其后的单个带尾随表达式：
+
+- `await Http.get(url)` 等价于 `await (Http.get(url))`，整个成员选择、泛型应用与调用链留在操作数内。
+- `await a + await b` 与 `(await a) + (await b)` [结构相同](conformance/cases/syntax/structure/task-await-precedence.toml)。
+- 先等待结果再取字段或调用方法须加括号，`(await f()).x` 与 `await f().x` [结构不同](conformance/cases/syntax/structure/task-await-chain.toml)。
+- `if await ready() { ... } else { ... }` 与 `match await tag() { ... }` 允许在控制条件和主语位置使用 `await`，不在模式或声明头中接受 `await`。
+
+`task { ... }` 块与前缀 `await` 在 CST 和结构比较中保留独立节点 `TaskExpr` 与 `AwaitExpr`。详见[任务块语法案例](conformance/cases/syntax/accept/task-block.sp)与 [S-task](semantics.md#s-task)。
+
 ### G-interpretation
 
 在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。

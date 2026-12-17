@@ -175,7 +175,7 @@ test("builtin owns the standard library primitives and exports identity and path
   const files = readdirSync(stdlib, { recursive: true })
     .filter((name) => name.endsWith(".sp"))
     .map((name) => name.replaceAll("\\", "/"));
-  assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp"]);
+  assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp", "task.sp"]);
   for (const file of files) {
     const tree = readModule(file, parser);
     const { declarations } = moduleBindings(tree);

@@ -364,6 +364,67 @@ fn open_default(fs: os.FileRead) ~> os.Result[os.Directory] {
 
 外部文件系统等物理副作用集中在平台宿主边界，通过普通能力记录（如 `os.FileRead`）传入运行时函数。`os.Result.and_then` 使用 `[p: Purity]`，同一份方法既能串接纯转换，也能串接 `os.open_dir` 这样的运行时调用。测试时直接构造内存中的 `os.FileRead` 记录即可替换宿主实现，不依赖动态处理器。
 
+### 用纯 `Task`、结构化清理与 `Machine` 组织异步程序
+
+```spore
+import task;
+
+type AppReq {
+    cases {
+        case Fetch { pub field url: Str; }
+        case Open { pub field path: Str; }
+        case Read { pub field fd: Int; }
+        case Close { pub field fd: Int; }
+        case Sleep { pub field ms: Int; }
+    }
+}
+
+fn AppReply(req: AppReq) -> Type {
+    match req {
+        AppReq.Fetch { ... } => Str,
+        AppReq.Open { ... } => Int,
+        AppReq.Read { ... } => Str,
+        AppReq.Close { ... } => Unit,
+        AppReq.Sleep { ... } => Unit,
+    }
+}
+
+fn fetch(url: Str) -> task.Task[AppReq, AppReply, Str] {
+    task.Task.request[AppReq, AppReply](AppReq.Fetch { url: url })
+}
+
+fn read_scoped(path: Str) -> task.Task[AppReq, AppReply, Str] {
+    task.Task.with_resource[AppReq, AppReply, Str](
+        AppReq.Open { path: path },
+        fd => task.Task.request[AppReq, AppReply](AppReq.Read { fd: fd }),
+        fd => task.Cleanup.request[AppReq, AppReply](AppReq.Close { fd: fd }),
+    )
+}
+
+fn load_pair(url: Str, path: Str) -> task.Task[AppReq, AppReply, (: Str, : Str)] {
+    task {
+        let remote = await fetch(url);
+        let local = await read_scoped(path);
+        (remote, local)
+    }
+}
+
+static worker: task.Machine[Int, Str, task.Task[AppReq, AppReply, Unit]] =
+    task.Machine[Int, Str, task.Task[AppReq, AppReply, Unit]] {
+        initial: 0,
+        update: (count, url) => (
+            count + 1,
+            [task.Task.map[AppReq, AppReply, Str, Unit](fetch(url), _ => ())],
+        ),
+    };
+
+fn main(driver: task.Driver[AppReq, AppReply]) ~> (: Str, : Str) {
+    task.run[AppReq, AppReply, (: Str, : Str)](driver, load_pair("https://example", "/etc/hosts"))
+}
+```
+
+`task { ... }` 与前缀 `await` 仅是展开为 `task.Task.bind`／`task.Task.done` 的纯语法糖：`load_pair` 与 `read_scoped` 都是纯函数 `->`。`Task.with_resource` 把原子获取、使用体与不可中断 `Cleanup` 绑定在同一个 `Bracket` 节点中，即使被外层 `Task.race` 取消也不会遗漏 `Close`。无界循环则放在 `task.Machine`（纯状态转移）与 `task.run_machine`（`~>` 驱动）中。详见 [task 模块](stdlib/task.md)与[任务规则](semantics.md#s-task)。
+
 ## 5. 参数的类别与推断
 
 | 类别 | 声明或绑定 | 使用 | 放的内容 |

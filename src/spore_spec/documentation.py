@@ -105,7 +105,7 @@ class Reference:
 
 def stdlib_files(root: Path) -> list[Path]:
     folder = root / "spec/stdlib"
-    required = {folder / name for name in ("builtin.sp", "os.sp")}
+    required = {folder / name for name in ("builtin.sp", "os.sp", "task.sp")}
     return sorted(
         required.union(
             path for path in folder.rglob("*.sp") if folder / "locales" not in path.parents
