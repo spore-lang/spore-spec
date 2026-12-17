@@ -1,0 +1,16 @@
+rules = ["S-if", "S-integer-division", "S-condition-evidence", "D-if"]
+
+[[binding]]
+name = "zero"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "factor"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "other"
+type = "Bool"
+value = "false"

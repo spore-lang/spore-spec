@@ -62,6 +62,7 @@ const SOURCE_NODES = new Set([
   "FunctionType",
   "ResultAnnotation",
   "Pattern_binding",
+  "TupleMatch",
   "Condition_match",
   "Condition_default",
 ]);

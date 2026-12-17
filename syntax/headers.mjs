@@ -2,7 +2,12 @@ import { checkPurityHeader, isValidPurityArg } from "./purity.mjs";
 import { checkTaskSyntax } from "./task.mjs";
 import { checkReceiverScope } from "./receivers.mjs";
 import { decreases, recordRules } from "./records.mjs";
-import { conditionsOf, indexDefaultMatches, patternBinders, patternHeads } from "./conditions.mjs";
+import {
+  matchComponents,
+  indexDefaultMatches,
+  patternBinders,
+  patternHeads,
+} from "./conditions.mjs";
 import { checkParameterSources, collectSignature, familyHeads, shadow } from "./inferability.mjs";
 import { indexInterpretations } from "./interpretations.mjs";
 import { parameterQuantity, ungroup } from "./source-tree.mjs";
@@ -320,7 +325,7 @@ function collect(root, reject) {
     if (node.kind === "IfExpr") {
       let success = env;
       let nested = heads;
-      for (const condition of conditionsOf(node)) {
+      for (const condition of matchComponents(node)) {
         visit(condition, success, enclosing, nested);
         if (condition.kind !== "Condition_match") continue;
         const bound = Array.from(patternBinders(condition.children[0]), (id) => id.text);

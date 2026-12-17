@@ -1,4 +1,4 @@
 id = "syntax-refinement-group"
-sources = ["refinement-group-list.sp", "refinement-group-tuple.sp"]
-same = false
+sources = ["refinement-group-direct.sp", "refinement-group-tuple.sp"]
+same = true
 rules = ["G-refinement-condition", "G-tuples"]

@@ -165,6 +165,19 @@ test("desugarTaskBlock lowers await strictly left-to-right and preserves tail aw
   assert.equal(tailLowered.text, "last ( )");
 });
 
+test("an await in the suffix of a product match stays on the success path", () => {
+  for (const guard of ["(a, await b())", "a, await b()", "(0, 1) = (a, await b())"]) {
+    const source = "fn f() { task { if " + guard + " { 1 } else { 0 } } }";
+    const lowered = desugarTaskBlock(findTask(parser.match(source).sourceTree()));
+    assert.equal(lowered.op, "if");
+    assert.equal(lowered.whenTrue.op, "bind");
+    assert.equal(lowered.whenTrue.task.text, "b ( )");
+    assert.equal(lowered.whenTrue.next.op, "if");
+    assert.equal(lowered.whenTrue.next.whenFalse, lowered.whenFalse);
+    assert.equal(lowered.whenFalse.op, "done");
+  }
+});
+
 test("withResource releases before bind continuation and preserves LIFO nesting", () => {
   const driver = makeDriver({
     pick: (tickets) => ({ ticket: tickets[0], reply: tickets[0].request.arg ?? "ok" }),

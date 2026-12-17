@@ -2,6 +2,8 @@
 // reference model for structured `Task`, uninterruptible `Cleanup`, `Machine`,
 // and platform `Driver` execution (`submit` / `poll` / `wait_any` / `cancel`).
 
+import { matchComponents, splitTuple } from "./conditions.mjs";
+
 const RESET_BOUNDARIES = new Set([
   "Lambda",
   "FnDecl",
@@ -102,6 +104,38 @@ export function desugarTaskBlock(taskExpr) {
   let tempId = 0;
   const fresh = () => `$t${++tempId}`;
 
+  function lowerIf(node) {
+    const failure = node.children.at(-1);
+    const whenFalse = failure.kind === "BlockExpr" ? lowerBlock(failure) : lowerIf(failure);
+    const success = lowerBlock(node.children.at(-3));
+    const named = node.children.find((part) => part.kind === "NamedCondition");
+    if (named)
+      return {
+        op: "if",
+        cond: { op: "raw", text: renderText(named) },
+        whenTrue: success,
+        whenFalse,
+      };
+    // Place each bind at the point the product matcher reaches it. In
+    // particular a later await belongs inside the previous success arm.
+    const tests = [];
+    for (const component of matchComponents(node)) {
+      const pattern = component.kind === "Condition_match" ? component.children[0] : undefined;
+      for (const part of splitTuple(pattern, component.children.at(-1))) {
+        const binds = [];
+        const subject = liftExpr(part.subject, binds);
+        const cond = part.pattern
+          ? { op: "test", pattern: renderText(part.pattern), subject }
+          : subject;
+        tests.push({ binds, cond });
+      }
+    }
+    return tests.reduceRight(
+      (whenTrue, { binds, cond }) => wrapBinds(binds, { op: "if", cond, whenTrue, whenFalse }),
+      success,
+    );
+  }
+
   function liftExpr(node, binds) {
     if (!node || typeof node !== "object") return { op: "raw", text: "" };
     if (node.kind === "AwaitExpr" || node.kind === "RestrictedAwaitExpr") {
@@ -117,20 +151,8 @@ export function desugarTaskBlock(taskExpr) {
       return { op: "task", body: desugarTaskBlock(node) };
     }
     if (node.kind === "IfExpr") {
-      const [ifTok, cond, thenBlock, , elseBranch] = node.children;
-      void ifTok;
-      const loweredCond = liftExpr(cond, binds);
       const name = fresh();
-      binds.push({
-        name,
-        task: {
-          op: "if",
-          cond: loweredCond,
-          whenTrue: lowerBlock(thenBlock),
-          whenFalse:
-            elseBranch.kind === "BlockExpr" ? lowerBlock(elseBranch) : lowerTailExpr(elseBranch),
-        },
-      });
+      binds.push({ name, task: lowerIf(node) });
       return { op: "var", name };
     }
     if (node.kind === "BlockExpr") {
@@ -160,18 +182,7 @@ export function desugarTaskBlock(taskExpr) {
       const lowered = liftExpr(operand, binds);
       return wrapBinds(binds, lowered);
     }
-    if (core.kind === "IfExpr") {
-      const [, cond, thenBlock, , elseBranch] = core.children;
-      const binds = [];
-      const loweredCond = liftExpr(cond, binds);
-      return wrapBinds(binds, {
-        op: "if",
-        cond: loweredCond,
-        whenTrue: lowerBlock(thenBlock),
-        whenFalse:
-          elseBranch.kind === "BlockExpr" ? lowerBlock(elseBranch) : lowerTailExpr(elseBranch),
-      });
-    }
+    if (core.kind === "IfExpr") return lowerIf(core);
     if (core.kind === "BlockExpr") return lowerBlock(core);
     const binds = [];
     const value = liftExpr(expr, binds);

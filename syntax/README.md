@@ -40,7 +40,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 检查归纳家族时，在 `facts` 中为根模式的记录节点提供已解析的 `head`，再调用 `specializeDefaultMatches(root, facts)`。该函数以声明身份定位构造分支，将有效测试写入每个适用分支声明的 `defaultMatch` 判断。调用方须先按 [S-safety](../spec/semantics.md#s-safety) 检查两臂。已确定的成败展开为绑定一次主语后选择相应结果，未确定的字段测试保留原模式。测试手工提供解析后的构造声明与静态类型，完整的别名解析、索引一致性和依赖消去检查仍由调用方负责。用 `node --test syntax/conditions.test.mjs` 单独检查。
 
-[条件测试](conditions.test.mjs)使用 `lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。普通与具名 `if` 都可在每个条件节点上提供 `resultFamily`，即针对该步实际匹配主语、在此前成功分支中已检查的结果族。具名形式为这个动机添加证据转换，仍在新主语处应用原结果族。若某步结果不依赖主语，具名形式可用 `if` 节点的常量 `resultType`。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
+[条件测试](conditions.test.mjs)对元组的各分量依序匹配。已保存元组的静态类型由 `kind: "TupleType"` 与各分量的 `items` 给出，默认模式逐层组合。`lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。普通与具名 `if` 都可在每个条件节点上提供 `resultFamily`，即针对该步实际匹配主语、在此前成功分支中已检查的结果族。具名形式为这个动机添加证据转换，仍在新主语处应用原结果族。若某步结果不依赖主语，具名形式可用 `if` 节点的常量 `resultType`。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
 
 [记录规则](records.mjs)用 `recordRules(declaration, fields)` 读取当前声明。fields 是按依赖顺序排列、已特化的字段 Map。只有 `method` 引入当前实例的 `self`。[作用域检查](receivers.mjs)按源码节点记录裸名绑定，先处理局部遮蔽，字段默认值不能访问当前实例。声明头检查可以核对本地名义目标、上界和投影字段的保持。外部类型、一般等式与程序的全定义性仍交给展开器。
 

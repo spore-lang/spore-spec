@@ -1,0 +1,21 @@
+rules = ["S-if", "S-default-match", "D-if"]
+
+[[binding]]
+name = "yes"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "no"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "empty"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "single"
+type = "Int"
+value = "0"

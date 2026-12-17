@@ -149,31 +149,34 @@ export function specializeDefaultMatches(root, facts) {
   }
 }
 
-export function conditionsOf(node) {
-  const group = node.children.find((part) =>
-    ["GroupedConditions", "RefinementMatch", "NamedCondition"].includes(part.kind),
-  );
-  return group
-    ? conditionsOf(group)
-    : node.children.filter((part) => part.kind.startsWith("Condition_"));
+// Traverse the product in pattern order. Do not descend into a subject
+// expression (it may itself contain an unrelated if or when).
+export function* matchComponents(node) {
+  for (const part of node.children) {
+    if (part.kind.startsWith("Condition_")) yield part;
+    else if (["NamedCondition", "MatchGroup", "TupleMatch", "OpenTupleMatch"].includes(part.kind))
+      yield* matchComponents(part);
+  }
 }
 
-// The subject has a canonical static type, with aliases already unfolded.
-function expand(condition, facts) {
-  if (condition.kind === "Condition_match") {
-    const [pattern, , subject] = condition.children;
-    return { subject, pattern };
-  }
-  const [subject] = condition.children;
-  const type = facts.get(subject)?.type;
+// A stored product is a single observation. Resolve every component even
+// when a preceding tag is known to fail, before simplifying the pattern.
+function resolveDefault(type, subject, facts) {
   if (!type) fail(subject, "E_MATCH_TYPE", "cannot determine the static condition type");
+  if (type.kind === "TupleType") {
+    const fields = type.items.map((item) => resolveDefault(item, subject, facts));
+    if (fields.some((field) => field.outcome === false)) return { outcome: false };
+    if (fields.every((field) => field.outcome === true)) return { outcome: true };
+    const children = fields.map(({ pattern }) => pattern ?? { kind: "Pattern_wildcard" });
+    return { pattern: { kind: "Pattern_tuple", children } };
+  }
   const declaration = type.declaration ?? type;
   const rule =
     declaration.kind === "CaseDecl"
       ? facts.get(declaration)?.defaultMatch
       : defaultMatch(declaration);
   if (!rule) fail(subject, "E_MATCH_MISSING", "type has no default match");
-  return { subject, ...rule, owner: type };
+  return rule;
 }
 
 // Expected types are canonical. A projection names a stored field, and
@@ -277,20 +280,41 @@ function binaryMatch({ subject, pattern, owner, outcome }, success, failure, fac
 const unitType = { kind: "Builtin", name: "Unit" };
 const emptyType = { kind: "Builtin", name: "Empty" };
 
-function checkedStep(condition, facts, typeSubject, typePattern = typeSubject) {
-  if (typeSubject) requireTotal(condition.children.at(-1), facts, "E_REFINEMENT_TOTAL");
-  if (typePattern && condition.kind === "Condition_match")
-    checkPatternHeads(condition.children[0], facts, "E_REFINEMENT_TOTAL");
-  return expand(condition, facts);
+export function* splitTuple(pattern, subject) {
+  const tuple = ungroup(subject);
+  while (pattern?.kind === "Pattern_group") pattern = pattern.children[1];
+  if (pattern?.kind === "Pattern_tuple" && tuple.kind === "Atom_tuple") {
+    const fields = pattern.children.filter((part) => part.kind !== "token");
+    const values = tuple.children.filter((part) => part.kind !== "token");
+    if (fields.length !== values.length)
+      fail(subject, "E_MATCH_TYPE", "tuple arity does not match pattern");
+    for (const [i, component] of values.entries()) yield* splitTuple(fields[i], component);
+  } else yield { subject, pattern };
+}
+
+function checkedSteps(node, facts, inType, named = false) {
+  const steps = [];
+  for (const component of matchComponents(node)) {
+    const explicit = component.kind === "Condition_match" ? component.children[0] : undefined;
+    if (explicit && (inType || named)) checkPatternHeads(explicit, facts, "E_REFINEMENT_TOTAL");
+    for (const { subject, pattern } of splitTuple(explicit, component.children.at(-1))) {
+      if (inType || (named && steps.length > 0)) requireTotal(subject, facts, "E_REFINEMENT_TOTAL");
+      const type = facts.get(subject)?.type;
+      const test = pattern ? { pattern } : { ...resolveDefault(type, subject, facts), owner: type };
+      const resultFamily =
+        facts.get(pattern ?? component)?.resultFamily ?? facts.get(component)?.resultFamily;
+      steps.push({ ...test, subject, resultFamily });
+    }
+  }
+  return steps;
 }
 
 // The pattern bindings scope over the suffix inside the success arm.
 export function lowerConditionType(node, facts) {
   if (!["ConditionType", "Refinement"].includes(node.kind))
     throw new TypeError("expected a condition type or refinement");
-  return conditionsOf(node).reduceRight(
-    (suffix, condition) =>
-      binaryMatch(checkedStep(condition, facts, true), suffix, emptyType, facts),
+  return checkedSteps(node, facts, true).reduceRight(
+    (suffix, step) => binaryMatch(step, suffix, emptyType, facts),
     unitType,
   );
 }
@@ -371,10 +395,7 @@ function lowerNamed(steps, binder, success, failure, resultType, facts) {
 export function lowerConditional(node, facts) {
   if (node.kind !== "IfExpr") throw new TypeError("expected an if");
   const named = node.children.find((part) => part.kind === "NamedCondition");
-  const steps = conditionsOf(node).map((condition, i) => ({
-    ...checkedStep(condition, facts, !!named && i > 0, !!named),
-    resultFamily: facts.get(condition)?.resultFamily,
-  }));
+  const steps = checkedSteps(node, facts, false, !!named);
   const fallback = node.children.at(-1);
   const failure = fallback.kind === "IfExpr" ? lowerConditional(fallback, facts) : fallback;
   const success = node.children.at(-3);
