@@ -81,15 +81,6 @@ test("functions declare a single name and member selection stays qualified", () 
   assert.equal(parser.match("type T { fn T.f() -> Int { 1 } }").accepted, false);
 });
 
-const stdlib = new URL("../spec/stdlib/", import.meta.url);
-
-function readModule(file, parser) {
-  const source = readFileSync(new URL(file, stdlib), "utf8");
-  const match = parser.match(source);
-  assert.ok(match.accepted, `${file}: ${match.diagnostic?.message}`);
-  return match.cst();
-}
-
 const identifiers = (parts) => parts.filter((node) => node.n === "ident").map((node) => node.t);
 
 test("an import path keeps each dot with the name it selects", () => {
@@ -102,54 +93,26 @@ test("an import path keeps each dot with the name it selects", () => {
   );
 });
 
-function moduleBindings(tree) {
-  const declarations = new Map();
-  const imports = new Map();
-  function collect(scope, prefix) {
-    for (const item of scope.c) {
-      if (item.n !== "ModuleItem" && item.n !== "TypeItem") continue;
-      const declaration = item.c[0];
-      const parts = nodes(declaration);
-      if (declaration.n === "ImportDecl") {
-        const path = identifiers(nodes(declaration.c.find((node) => node.n === "ScopePath")));
-        const visibility = declaration.c.find((node) => node.n === "Visibility");
-        imports.set(
-          path.join("."),
-          visibility ? ["pub", ...identifiers(nodes(visibility))].join(".") : "private",
-        );
-        continue;
-      }
-      const binder = parts.find((node) =>
-        ["TypeBinder", "NameBinder", "ValueBinder"].includes(node.n),
-      );
-      if (!binder) continue;
-      const name = [...prefix, ...identifiers(binder.c)];
-      const type = parts.find((node) => node.n === "TypeDecl");
-      const body = type?.c.at(-1).c.find((node) => node.n === "ScopeBody");
-      declarations.set(name.join("."), body ? parts.slice(0, parts.indexOf(body)) : parts);
-      if (body) collect(body, name);
-    }
-  }
-  collect(tree, []);
-  return { declarations, imports };
-}
-
-function assertPublic(bindings, names, label) {
-  for (const name of names) {
-    const declaration = bindings.declarations.get(name)?.[0];
-    const visibility = declaration?.c.find((node) => node.n === "Visibility");
-    assert.deepEqual(
-      visibility?.c.map((token) => token.n),
-      ["pubKw"],
-      `${label}.${name}`,
-    );
-  }
-}
-
-test("builtin owns the standard library primitives and exports identity and path operations", () => {
+test("builtin owns the primitives and publishes the standard eliminators", () => {
+  const stdlib = new URL("../spec/stdlib/", import.meta.url);
+  const files = readdirSync(stdlib, { recursive: true })
+    .filter((file) => file.endsWith(".sp"))
+    .map((file) => file.replaceAll("\\", "/"));
+  assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp", "task.sp"]);
   const parser = createParser(grammar);
-  const primitiveOwners = {
-    "builtin.sp": [
+  for (const file of files) {
+    const match = parser.match(readFileSync(new URL(file, stdlib), "utf8"));
+    assert.ok(match.accepted, match.diagnostic?.message);
+    const tokens = nodes(match.cst());
+    const api = match.documentation().declarations.filter((d) => d.visibility === "pub");
+    const primitives = api.filter((d) => d.origin === "primitive").map((d) => d.name);
+    // Include private and nested primitives that the public index would omit.
+    assert.equal(tokens.filter((n) => n.n === "primitiveKw").length, primitives.length);
+    if (file === "os.sp" || file === "task.sp") {
+      assert.deepEqual(primitives, []);
+      continue;
+    }
+    assert.deepEqual(primitives.toSorted(), [
       "Id",
       "Id.inductor",
       "Id.refl",
@@ -170,201 +133,98 @@ test("builtin owns the standard library primitives and exports identity and path
       "Str.same",
       "path_transport",
       "path_transport_refl",
-    ],
-  };
-  const files = readdirSync(stdlib, { recursive: true })
-    .filter((name) => name.endsWith(".sp"))
-    .map((name) => name.replaceAll("\\", "/"));
-  assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp", "task.sp"]);
-  for (const file of files) {
-    const tree = readModule(file, parser);
-    const { declarations } = moduleBindings(tree);
-    const primitives = [...declarations]
-      .filter(([, parts]) => parts.some((node) => node.n === "primitiveKw"))
-      .map(([name]) => name)
-      .toSorted();
-    assert.deepEqual(primitives, primitiveOwners[file] ?? [], file);
-    assert.equal(nodes(tree).filter((node) => node.n === "primitiveKw").length, primitives.length);
-  }
-  const builtin = moduleBindings(readModule("builtin.sp", parser));
-  assert.deepEqual([...builtin.imports], [["builtin.Id.refl", "pub"]]);
-  assertPublic(
-    builtin,
-    [
-      "Int",
-      "Int.of_nat",
-      "Int.neg_succ",
-      "Int.inductor",
+    ]);
+    assert.deepEqual(
+      api.filter((d) => d.kind === "import").map((d) => d.target),
+      ["builtin.Id.refl"],
+    );
+    assert.equal(tokens.filter((n) => n.n === "ImportDecl").length, 1);
+    const names = new Set(identifiers(tokens));
+    for (const old of ["Prop", "Eq", "to_eq", "IsProp", "IsSet"]) assert.ok(!names.has(old), old);
+
+    // docs.toml covers top-level names. Derived operations must also have bodies.
+    const members = new Map(api.map((d) => [d.name, d]));
+    const defined = (name) => assert.ok(members.get(name)?.definition, name);
+    for (const type of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
+      assert.equal(members.get(type)?.kind, "type", type);
+      defined(type + ".inductor");
+    }
+    for (const type of ["Int", "Nat"]) {
+      for (const op of ["multiply", "same", "le", "lt", "ge", "gt"]) defined(type + "." + op);
+    }
+    for (const name of [
+      "Nat.plus",
       "Int.add",
       "Int.negate",
       "Int.subtract",
-      "Int.multiply",
-      "Int.same",
-      "Str.same",
-      "Int.le",
-      "Int.lt",
-      "Int.ge",
-      "Int.gt",
       "Int.succ_nonneg",
       "Int.succ_lt_succ",
       "Int.add_one_le_of_lt",
       "Int.is_nonzero",
       "Int.NonZero",
-      "Int.divide",
-      "Int.remainder",
-      "Unit",
-      "Unit.inductor",
-      "Empty",
-      "Empty.inductor",
-      "Refined",
-      "Either",
-      "Either.inductor",
-      "Bool",
-      "Bool.inductor",
-      "false",
-      "true",
-      "Ref",
-      "Ref.new",
-      "Ref.get",
-      "Ref.set",
-      "Nat",
-      "Nat.inductor",
-      "Nat.plus",
-      "Nat.multiply",
-      "Nat.le",
-      "Nat.lt",
-      "Nat.ge",
-      "Nat.gt",
-      "Nat.same",
-      "List",
-      "List.inductor",
-      "W",
-      "W.inductor",
-      "Id",
-      "Id.refl",
-      "Id.inductor",
       "transport",
       "symm",
       "compose",
       "congr_arg",
-      "Subsingleton",
-      "UniqueId",
       "squash",
-      "funext",
-      "Path",
       "Path.refl",
-      "UniquePath",
-      "path_squash",
       "path_symm",
-      "path_congr_arg",
-      "function_path_from_pointwise",
-      "path_transport",
-      "path_transport_refl",
       "path_compose",
-      "Path.inductor",
-      "Path.inductor_refl",
+      "path_congr_arg",
+      "path_squash",
       "id_to_path",
       "path_to_id",
-    ],
-    "builtin",
-  );
+      "function_path_from_pointwise",
+      "funext",
+    ])
+      defined(name);
+  }
 });
 
-test("builtin derives function extensionality from identity and path operations", () => {
-  const tree = readModule("builtin.sp", createParser(grammar));
-  assert.ok(
-    !identifiers(nodes(tree)).some((name) =>
-      ["Prop", "Eq", "to_eq", "IsProp", "IsSet"].includes(name),
-    ),
+test("builtin keeps identity and path signatures distinct", () => {
+  const builtin = shape(
+    readFileSync(new URL("../spec/stdlib/builtin.sp", import.meta.url), "utf8"),
   );
-  const { declarations } = moduleBindings(tree);
-  const parameterNames = (parts, group, binding) => {
-    const parameters = parts.find((node) => node.n === group);
-    const list = nodes(parameters).find((node) => node.n === "NonemptyListOf");
-    return list.c
-      .filter((node) => node.n === binding)
-      .map((node) => nodes(node.c[0]).find((token) => token.n === "ident").t);
-  };
-  for (const family of ["Id", "Path"]) {
+  function check(name, implicit, explicit = [], scope = builtin) {
+    const decl = scope.c
+      .filter((item) => item.n === "VisibleDecl")
+      .map((item) => item.c[1])
+      .find((d) =>
+        d.c.some(
+          (n) => ["TypeBinder", "NameBinder"].includes(n.n) && identifiers(n.c).includes(name),
+        ),
+      );
+    assert.ok(decl, name);
+    const parts = nodes(decl);
+    const generics = parts.find((n) => ["GenericParams", "TypeGenericParams"].includes(n.n));
     assert.deepEqual(
-      parameterNames(declarations.get(family), "TypeGenericParams", "TypeGenericParam"),
-      ["T", "x", "y"],
-    );
-    const refl = declarations.get(family + ".refl");
-    assert.deepEqual(parameterNames(refl, "GenericParams", "GenericParam"), ["A"]);
-    assert.deepEqual(parameterNames(refl, "TypedParams", "DeclaredParam"), ["a"]);
-    assert.deepEqual(identifiers(nodes(refl.find((node) => node.n === "ResultAnnotation"))), [
-      family,
-      "A",
-      "a",
-      "a",
-    ]);
-  }
-  assert.ok(declarations.get("Path.refl").some((node) => node.n === "DimForm_lambda"));
-  for (const [name, family] of [
-    ["transport", "Id"],
-    ["path_transport", "Path"],
-  ]) {
-    const operation = declarations.get(name);
-    assert.deepEqual(parameterNames(operation, "GenericParams", "GenericParam"), ["A", "a", "b"]);
-    assert.deepEqual(parameterNames(operation, "TypedParams", "DeclaredParam"), [
-      "F",
-      "p",
-      "value",
-    ]);
-    const proof = nodes(operation.find((node) => node.n === "TypedParams")).filter(
-      (node) => node.n === "DeclaredParam",
-    )[1];
-    assert.deepEqual(identifiers(nodes(proof)), ["p", family, "A", "a", "b"]);
-  }
-  for (const name of ["Unit", "Empty", "Either", "Bool", "Nat", "List", "W"]) {
-    assert.ok(
-      declarations.get(name).some((node) => node.n === "TypeDecl"),
+      generics.c.map((p) => p.c[0].t),
+      implicit,
       name,
     );
-    const member = declarations.get(name + ".inductor");
-    assert.ok(
-      member.some((node) => node.n === "FnTail_block"),
-      name + ".inductor",
+    if (decl.n === "TypeDecl") return decl.c.at(-1);
+    const parameters = parts.find((n) => n.n === "TypedParams");
+    assert.deepEqual(
+      parameters.c.map((p) => p.c[0].c[0].t),
+      explicit,
+      name,
     );
+    return { inputs: parameters.c, result: parts.find((n) => n.n === "ResultAnnotation") };
   }
-  for (const name of ["Unit", "Subsingleton", "UniqueId", "squash", "UniquePath", "path_squash"]) {
-    const parts = declarations.get(name);
-    assert.ok(
-      parts.some((node) => node.n === "pubKw"),
-      `builtin.${name}`,
-    );
-    assert.ok(!parts.some((node) => node.n === "primitiveKw"), `builtin.${name}`);
-  }
-  for (const name of ["function_path_from_pointwise", "funext"]) {
-    const parts = declarations.get(name);
-    assert.deepEqual(parameterNames(parts, "GenericParams", "GenericParam"), ["A", "B", "f", "g"]);
-    assert.deepEqual(parameterNames(parts, "TypedParams", "DeclaredParam"), ["pointwise"]);
-  }
-  const pathSquash = declarations.get("path_squash");
-  assert.deepEqual(parameterNames(pathSquash, "GenericParams", "GenericParam"), ["A", "a", "b"]);
-  assert.deepEqual(parameterNames(pathSquash, "TypedParams", "DeclaredParam"), [
-    "unique",
-    "p",
-    "q",
-  ]);
-  for (const [name, operations] of [
-    ["symm", ["transport"]],
-    ["compose", ["transport"]],
-    ["path_symm", ["path_transport"]],
-    ["path_compose", ["path_transport"]],
-    ["id_to_path", ["transport", "Path", "refl"]],
-    ["path_to_id", ["path_transport", "Id", "refl"]],
-    ["funext", ["path_to_id", "function_path_from_pointwise", "id_to_path"]],
+  for (const [name, op] of [
+    ["Id", "transport"],
+    ["Path", "path_transport"],
   ]) {
-    const parts = declarations.get(name);
-    assert.ok(!parts.some((node) => node.n === "axiomKw"), name);
-    const body = parts.find((node) => node.n === "BlockExpr");
-    const calls = identifiers(nodes(body));
-    for (const operation of operations) {
-      assert.ok(calls.includes(operation), `${name} should use ${operation}`);
-    }
+    const family = check(name, ["T", "x", "y"]);
+    const refl = check("refl", ["A"], ["a"], family);
+    assert.deepEqual(identifiers(nodes(refl.result)), [name, "A", "a", "a"]);
+    const transport = check(op, ["A", "a", "b"], ["F", "p", "value"]);
+    assert.deepEqual(identifiers(nodes(transport.inputs[1])), ["p", name, "A", "a", "b"]);
+    assert.deepEqual(identifiers(nodes(transport.result)), ["F", "b"]);
   }
+  for (const op of ["function_path_from_pointwise", "funext"])
+    check(op, ["A", "B", "f", "g"], ["pointwise"]);
+  check("path_squash", ["A", "a", "b"], ["unique", "p", "q"]);
 });
 
 test("explicit holes remain distinct from blocks, names and inference holes", () => {

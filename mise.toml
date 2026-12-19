@@ -67,9 +67,15 @@ depends = ["setup:syntax"]
 usage = 'flag "-h --help" help="Show help"'
 run = "npm test"
 
+[tasks."test:proofs"]
+description = "Check the core calculus and its consistency proof with Agda"
+tools = { "github:agda/agda" = "2.9.0" }
+usage = 'flag "-h --help" help="Show help"'
+run = "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda"
+
 [tasks.test]
-description = "Run all language, conformance suite, and CST tests"
-depends = ["test:python", "test:spec", "test:syntax"]
+description = "Run language, conformance, CST, and proof checks"
+depends = ["test:python", "test:spec", "test:syntax", "test:proofs"]
 usage = 'flag "-h --help" help="Show help"'
 
 [tasks.coverage]
