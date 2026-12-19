@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import fc from "fast-check";
-import { parse } from "./cst.mjs";
+import { createParser, parse } from "./cst.mjs";
 
 const grammar = readFileSync(new URL("../spec/grammar/spore.ohm", import.meta.url), "utf8");
+const parser = createParser(grammar);
 
 test("spacing preserves the shape of integer addition", () => {
   fc.assert(
@@ -13,17 +14,13 @@ test("spacing preserves the shape of integer addition", () => {
       fc.integer({ min: 0, max: 100000 }),
       fc.constantFrom(" ", "  ", "\t"),
       (left, right, space) => {
-        const compact = parse(`static answer = ${left} + ${right};`, grammar, "Spore", true);
-        const spaced = parse(
+        const compact = parser.match(`static answer = ${left} + ${right};`);
+        const spaced = parser.match(
           `static${space}answer${space}=${space}${left}${space}+${space}${right};`,
-          grammar,
-          "Spore",
-          true,
         );
         assert.equal(compact.accepted, true);
         assert.equal(spaced.accepted, true);
-        assert.equal(spaced.message, "");
-        assert.deepEqual(spaced.tree, compact.tree);
+        assert.deepEqual(spaced.shape(), compact.shape());
       },
     ),
     { numRuns: 25 },
@@ -33,10 +30,9 @@ test("spacing preserves the shape of integer addition", () => {
 test("malformed declarations never produce an accepted CST", () => {
   fc.assert(
     fc.property(fc.integer({ min: 0, max: 10000 }), (value) => {
-      const result = parse(`static = ${value};`, grammar);
+      const result = parser.match(`static = ${value};`);
       assert.equal(result.accepted, false);
-      assert.equal(result.tree, null);
-      assert.match(result.message, /Line/);
+      assert.match(result.diagnostic.message, /Line/);
     }),
     { numRuns: 20 },
   );

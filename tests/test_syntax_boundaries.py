@@ -24,29 +24,44 @@ def test_batch_keeps_order_and_separates_recognition_from_shape(tmp_path: Path) 
         parse_batch([(source, "recognize"), ("static x = a ++ b;", "shape")])
 
 
-@pytest.mark.parametrize("line_end", ["\n", "\r\n", "\r", "\u2028", "\u2029"])
-def test_comments_keep_the_following_declaration(tmp_path: Path, line_end: str) -> None:
-    source = tmp_path / "comment.sp"
-    source.write_bytes(f"# comment{line_end}static value = 1;{line_end}".encode())
-    result = parse_file(source, shape=True)
-    assert result.accepted, result.stderr
-    declarations = result.tree["c"]
-    assert len(declarations) == 1
-    assert declarations[0]["n"] == "StaticDecl"
+def test_comments_keep_the_following_declaration(tmp_path: Path) -> None:
+    line_ends = ["\n", "\r\n", "\r", "\u2028", "\u2029"]
+    files = []
+    for index, line_end in enumerate(line_ends):
+        source = tmp_path / f"comment-{index}.sp"
+        source.write_bytes(f"# comment{line_end}static value = 1;{line_end}".encode())
+        files.append(source)
+    results = parse_batch((path, "shape") for path in files)
+    for line_end, result in zip(line_ends, results, strict=True):
+        assert result.accepted, f"{line_end!r}: {result.stderr}"
+        declarations = result.tree["c"]
+        assert len(declarations) == 1
+        assert declarations[0]["n"] == "StaticDecl"
 
 
-@pytest.mark.parametrize("line_end", ["\n", "\r\n", "\r", "\u2028", "\u2029"])
-@pytest.mark.parametrize("escaped", [False, True])
-def test_string_line_endings(tmp_path: Path, line_end: str, escaped: bool) -> None:
-    source = tmp_path / "string.sp"
-    continuation = ("\\" if escaped else "") + line_end
-    source.write_bytes(f'static value = "a{continuation}b";'.encode())
-    assert parse_file(source).accepted
+def test_string_line_endings(tmp_path: Path) -> None:
+    line_ends = ["\n", "\r\n", "\r", "\u2028", "\u2029"]
+    files = []
+    labels = []
+    for index, line_end in enumerate(line_ends):
+        for escaped in (False, True):
+            source = tmp_path / f"string-{index}-{int(escaped)}.sp"
+            continuation = ("\\" if escaped else "") + line_end
+            source.write_bytes(f'static value = "a{continuation}b";'.encode())
+            files.append(source)
+            labels.append((escaped, line_end))
+    results = parse_batch((path, "recognize") for path in files)
+    for label, result in zip(labels, results, strict=True):
+        assert result.accepted, f"{label!r}: {result.stderr}"
 
 
-@pytest.mark.parametrize("escape", ["q", "z", "n", "\\", '"'])
-def test_strings_preserve_arbitrary_escapes(tmp_path: Path, escape: str) -> None:
-    source = tmp_path / "escape.sp"
-    source.write_text(f'static value = "a\\{escape}b";', encoding="utf-8")
-    result = parse_file(source)
-    assert result.accepted, result.stderr
+def test_strings_preserve_arbitrary_escapes(tmp_path: Path) -> None:
+    escapes = ["q", "z", "n", "\\", '"']
+    files = []
+    for index, escape in enumerate(escapes):
+        source = tmp_path / f"escape-{index}.sp"
+        source.write_text(f'static value = "a\\{escape}b";', encoding="utf-8")
+        files.append(source)
+    results = parse_batch((path, "cst") for path in files)
+    for escape, result in zip(escapes, results, strict=True):
+        assert result.accepted, f"{escape!r}: {result.stderr}"

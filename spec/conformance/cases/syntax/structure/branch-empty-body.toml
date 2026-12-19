@@ -2,3 +2,4 @@ id = "syntax-branch-empty-body"
 left = "branch-empty-body-left.sp"
 right = "branch-empty-body-right.sp"
 same = true
+rules = ["G-scope-declarations"]

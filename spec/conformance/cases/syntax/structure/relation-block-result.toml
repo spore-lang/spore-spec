@@ -1,4 +1,5 @@
 id = "syntax-relation-block-result"
-sources = ["relation-block-result-left.sp", "relation-block-result-right.sp"]
+left = "relation-block-result-left.sp"
+right = "relation-block-result-right.sp"
 same = true
 rules = ["G-relations"]

@@ -1,4 +1,5 @@
 id = "syntax-overload-call"
-sources = ["overload-direct.sp", "overload-grouped.sp"]
+left = "overload-direct.sp"
+right = "overload-grouped.sp"
 same = true
 rules = ["G-overload", "G-postfix"]

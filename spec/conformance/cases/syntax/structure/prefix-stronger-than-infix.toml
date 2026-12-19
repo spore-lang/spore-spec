@@ -1,4 +1,5 @@
 id = "syntax-prefix-stronger-than-infix"
-sources = ["prefix-stronger-than-infix-left.sp", "prefix-stronger-than-infix-right.sp"]
+left = "prefix-stronger-than-infix-left.sp"
+right = "prefix-stronger-than-infix-right.sp"
 same = true
 rules = ["G-precedence"]

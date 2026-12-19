@@ -1,4 +1,5 @@
 id = "syntax-source-modifier"
-sources = ["source-modifier-a.sp", "source-modifier-b.sp"]
+left = "source-modifier-a.sp"
+right = "source-modifier-b.sp"
 same = false
 rules = ["G-axiom", "G-primitive"]

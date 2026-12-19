@@ -1,4 +1,5 @@
 id = "syntax-bound-parameter-vs-proposition"
-sources = ["bound-parameter-vs-proposition-left.sp", "bound-parameter-vs-proposition-right.sp"]
+left = "bound-parameter-vs-proposition-left.sp"
+right = "bound-parameter-vs-proposition-right.sp"
 same = false
 rules = ["G-parameter-constraints"]

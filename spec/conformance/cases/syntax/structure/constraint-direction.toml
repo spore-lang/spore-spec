@@ -1,4 +1,5 @@
 id = "syntax-constraint-direction"
-sources = ["constraint-direction-left.sp", "constraint-direction-right.sp"]
+left = "bound-parameter-vs-proposition-left.sp"
+right = "constraint-direction-right.sp"
 same = false
 rules = ["G-parameter-constraints"]

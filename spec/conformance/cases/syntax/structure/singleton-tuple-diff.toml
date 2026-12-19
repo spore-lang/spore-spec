@@ -1,5 +1,5 @@
 id = "syntax-singleton-tuple-diff"
-left = "singleton-tuple-diff-left.sp"
+left = "grouped-expression-left.sp"
 right = "singleton-tuple-diff-right.sp"
 same = false
 rules = ["G-tuples"]

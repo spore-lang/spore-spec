@@ -1,4 +1,5 @@
 id = "syntax-refinement-condition"
-sources = ["refinement-default.sp", "refinement-explicit.sp"]
+left = "refinement-default.sp"
+right = "refinement-explicit.sp"
 same = false
 rules = ["G-refinement-condition"]

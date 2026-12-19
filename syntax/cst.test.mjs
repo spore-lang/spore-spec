@@ -4,8 +4,9 @@ import { test } from "node:test";
 import { createParser, parse } from "./cst.mjs";
 
 const grammar = readFileSync(new URL("../spec/grammar/spore.ohm", import.meta.url), "utf8");
+const sharedParser = createParser(grammar);
 test("source budgets are per projection and diagnostics use UTF-8 byte offsets", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   const source = 'static 名 = "🌿";';
   const match = parser.match(source, "Module");
   assert.ok(match.accepted);
@@ -21,11 +22,16 @@ test("source budgets are per projection and diagnostics use UTF-8 byte offsets",
   assert.equal(failure.diagnostic.end, failure.diagnostic.start);
 });
 
-const recognize = (source) => parse(source, grammar);
+const recognize = (source) => {
+  const match = sharedParser.match(source);
+  return match.accepted
+    ? { accepted: true, message: "", tree: match.cst() }
+    : { accepted: false, message: match.diagnostic.message, tree: null };
+};
 const shape = (source) => {
-  const parsed = parse(source, grammar, "Spore", true);
-  assert.ok(parsed.accepted, parsed.message);
-  return parsed.tree;
+  const match = sharedParser.match(source);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  return match.shape();
 };
 function nodes(node) {
   return typeof node === "object" && node !== null ? [node, ...(node.c ?? []).flatMap(nodes)] : [];
@@ -35,7 +41,7 @@ const value = (source) => nodes(shape(source)).find((node) => node.n === "Initia
 test("a property binds levels on its name and implicit parameters in its type", () => {
   const declaration = "property@<u> keep: [A: Type@<u>] -> A -> A = a => a;";
   const source = `type 枝 { cases { case Tip { pub ${declaration} } } }`;
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   const match = parser.match(source);
   assert.ok(match.accepted, match.diagnostic?.message);
   const property = nodes(match.shape()).find((node) => node.n === "PropertyDecl");
@@ -61,7 +67,7 @@ test("a property binds levels on its name and implicit parameters in its type", 
 });
 
 test("functions declare a single name and member selection stays qualified", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   const signature = "@<u> keep[A: Type@<u>](p: A) -> A";
   const source = "type Example { pub fn" + signature + " { p } } static one = Example.keep(1);";
   const match = parser.match(source);
@@ -99,7 +105,7 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
     .filter((file) => file.endsWith(".sp"))
     .map((file) => file.replaceAll("\\", "/"));
   assert.deepEqual(files.toSorted(), ["builtin.sp", "os.sp", "task.sp"]);
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   for (const file of files) {
     const match = parser.match(readFileSync(new URL(file, stdlib), "utf8"));
     assert.ok(match.accepted, match.diagnostic?.message);
@@ -263,7 +269,7 @@ test("where keeps each subject and judgment separate from the shorthand and body
   const source = `type@<u> Box[T]: Type@<u>
     where T: Type@<u>, T <: Base, Box[T]: Named, Box[T] <: View[T],
     { field value: T; }`;
-  const match = createParser(grammar).match(source);
+  const match = sharedParser.match(source);
   assert.ok(match.accepted, match.diagnostic?.message);
   const box = match.shape().c[0];
   assert.deepEqual(
@@ -446,7 +452,7 @@ test("list literals retain empty, singleton, and nested element boundaries", () 
 });
 
 test("an entire bracket group before either arrow is reserved for implicit binders", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   for (const arrow of ["->", "~>", "-[Runtime]->"]) {
     for (const entry of ["Expr", "HeaderExpr", "HeaderTargetExpr"]) {
       for (const head of ["[A]", "[A, B]", "[A: Type]", "[T <: Base]", "[erased A: Type]"]) {
@@ -637,7 +643,7 @@ test("fn definitions require result blocks and declarations retain their annotat
 });
 
 test("primitive types retain an ordinary type header and member body in the source tree", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   const declaration =
     "type@<u> F[T: Type@<u>] where F[T]: Type@<u> {" +
     " pub primitive fn f[A: Type](a: A) -> A; pub fn g[A: Type](a: A) -> A { a } }";
@@ -656,7 +662,7 @@ test("primitive types retain an ordinary type header and member body in the sour
 });
 
 test("source modifiers retain the declaration kind, signature and visibility", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   for (const source of ["axiom", "primitive"]) {
     for (const visibility of ["", "pub ", "pub(package.internal) "]) {
       for (const [kind, signature] of [
@@ -697,7 +703,7 @@ test("source modifiers retain the declaration kind, signature and visibility", (
 });
 
 test("axiom and primitive value bindings require one complete signature", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   for (const source of ["axiom", "primitive"]) {
     for (const tail of [
       "p: P;",
@@ -753,7 +759,7 @@ test("refinement expressions preserve grouping, precedence and declaration bound
 });
 
 test("when binds on both sides of arrows without swallowing the next binder", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   const readShape = (source) => {
     const m = parser.match(source);
     assert.ok(m.accepted, m.diagnostic?.message);
@@ -1044,7 +1050,7 @@ test("unary minus is preloaded, separate from subtraction and locally replaceabl
 });
 
 test("successful programs must resolve operator chains and named overload references", () => {
-  const parser = createParser(grammar);
+  const parser = sharedParser;
   for (const dir of ["static/accept", "dynamic/ok"]) {
     const folder = new URL("../spec/conformance/cases/" + dir + "/", import.meta.url);
     for (const name of readdirSync(folder).filter((file) => file.endsWith(".sp"))) {

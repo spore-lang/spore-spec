@@ -1,4 +1,5 @@
 id = "syntax-prefix-group-boundary"
-sources = ["prefix-group-boundary-left.sp", "prefix-group-boundary-right.sp"]
+left = "prefix-group-boundary-left.sp"
+right = "prefix-group-boundary-right.sp"
 same = false
 rules = ["G-precedence"]

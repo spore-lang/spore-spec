@@ -1,4 +1,5 @@
 id = "syntax-task-await-precedence"
-sources = ["task-await-precedence-left.sp", "task-await-precedence-right.sp"]
+left = "task-await-precedence-left.sp"
+right = "task-await-precedence-right.sp"
 same = true
 rules = ["G-task"]
