@@ -52,7 +52,7 @@ usage = 'flag "-h --help" help="Show help"'
 run = "uv run --frozen pytest"
 
 [tasks."test:spec"]
-description = "Verify specification cases, CST goldens, guide modules, and conformance evidence"
+description = "Verify specification cases, CST goldens, headers, bindings, and conformance evidence"
 depends = ["setup:python", "setup:syntax"]
 usage = 'flag "-h --help" help="Show help"'
 run = [

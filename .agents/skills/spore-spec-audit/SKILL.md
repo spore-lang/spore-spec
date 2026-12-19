@@ -9,13 +9,13 @@ description: 对 spore-spec 仓库进行全仓非形式化质量与一致性审�
 
 ## 建立基线与边界
 
-开工前固定当前分支、commit、工作区脏状态与审查范围。本流程默认排除 `proofs/` 下 Agda 证明本身的正确性审查，但仍需检查规范正文对 `proof-goals.md` 等边界声明的引用是否一致。
+开工前固定当前分支、commit、工作区脏状态与审查范围。本流程默认排除 `proofs/` 下 Agda 证明本身的正确性审查，但仍需检查规范正文与证明入口边界声明的一致性。
 
 先按权威层级阅读入口文档，确立契约而非凭印象臆断：
 
-- 权威范围与规则状态：[规范入口](../../../spec/README.md) 与 [规则登记表](../../../spec/rules.toml)
+- 权威范围与规则状态：[README.md](../../../README.md) 与 [规则登记表](../../../spec/rules.toml)
 - 套件约定与校验命令：[贡献指南](../../../CONTRIBUTING.md) 与 [mise.toml](../../../mise.toml)
-- 案例格式与接入边界：[符合性套件指南](../../../spec/conformance/README.md) 与 [接入协议](../../../spec/conformance/protocol.md)
+- 案例格式与接入协议：[符合性套件与协议](../../../spec/conformance/README.md) 与 [Schema](../../../spec/conformance/schema/)
 
 基线检查一律通过 `mise run` 执行，禁止只跑裸 `uv run pytest`（`syntax/node_modules` 未装配时 Python↔Node 桥接会批量误报 `ohm-js not found`）。使用非写入命令（禁止 `spore-spec check --write` 或 `mise run format`）：运行 `mise run test:syntax`、`mise run test:spec`、`mise run test:python`、`mise run check` 及覆盖率命令，记录实际执行的命令、通过/失败结果、耗时异常项与未运行项。
 
@@ -23,10 +23,9 @@ description: 对 spore-spec 仓库进行全仓非形式化质量与一致性审�
 
 沿权威表逐层交叉核对，重点排查大重构后遗留的语义/语法漂移与“共享文法规则过宽”问题：
 
-- **文法与正文对齐（须用实测探针验证）**：对照 [spore.ohm](../../../spec/grammar/spore.ohm) 与 [syntax.md](../../../spec/syntax.md)，用脚本比对 `keyword`、`reservedOp` 等词法集合与正文枚举，并对 `VisibleDecl<ContainerDecl>`、`BlockItem`、`GenericParams`、`ModifiedDecl` 等复用规则做定向 Ohm 探针，检查是否误放行非法修饰（如 `pub`/`@doc` 附着在 `cases`/运算符/归属断言上、块内 `pub`、`MembershipDecl` 带 `erased`、`axiom` 带 `~>` 等）。同时对非 `guide.md` 的所有 `spec/**/*.md` 内 `spore` 代码块做语法解析核验。
+- **文法与正文对齐（须用实测探针验证）**：对照 [spore.ohm](../../../spec/grammar/spore.ohm) 与 [syntax.md](../../../spec/syntax.md)，用脚本比对 `keyword`、`reservedOp` 等词法集合与正文枚举，并对 `VisibleDecl<ContainerDecl>`、`BlockItem`、`GenericParams`、`ModifiedDecl` 等复用规则做定向 Ohm 探针，检查是否误放行非法修饰（如 `pub`/`@doc` 附着在 `cases`/运算符/归属断言上、块内 `pub`、`MembershipDecl` 带 `erased`、`axiom` 带 `~>` 等）。同时对所有 `spec/**/*.md` 内 `spore` 代码块做语法解析核验。
 - **规则登记表与正文对齐**：双向核对 [rules.toml](../../../spec/rules.toml) 与 `spec/**/*.md` 标题，检查 `checked`/`documented` 状态是否与 [semantics.md](../../../spec/semantics.md)「覆盖范围」及仓库本地检查器范围一致。
-- **文法预设与跨文档权威对齐**：核对 [spec/README.md](../../../spec/README.md)、[semantics.md](../../../spec/semantics.md) 与 [prelude.sp](../../../spec/grammar/prelude.sp) 在预设运算符/重载表、核心语言契约与旧范式术语残留（如已移除的代数作用/效果措辞）上是否一致。
-- **悬决问题与规范闭环**：同步比对 [open-questions.md](../../../spec/open-questions.md)、[proof-goals.md](../../../spec/proof-goals.md) 与 [semantics.md](../../../spec/semantics.md)，确保悬决边界与当前语言规则一致。
+- **文法预设与跨文档权威对齐**：核对 [README.md](../../../README.md)、[semantics.md](../../../spec/semantics.md) 与 [prelude.sp](../../../spec/grammar/prelude.sp) 在预设运算符/重载表、核心语言契约与旧范式术语残留（如已移除的代数作用/效果措辞）上是否一致。
 
 区分“明确冲突（正文自相矛盾或与文法/标准库不符）”与“待维护者拍板的设计取舍”，后者不得包装为代码 bug。
 
@@ -49,13 +48,13 @@ description: 对 spore-spec 仓库进行全仓非形式化质量与一致性审�
   - 核对 `run_spec_check` 的 `headers` 规则白名单与 `headers.mjs` 实际能力及 [conformance/README.md](../../../spec/conformance/README.md) 承诺的覆盖范围（实测对未纳入的 `static/reject`、`static/accept`、`dynamic/ok` 跑 `headers` 批处理）。
   - 核查 `catalog.py` 对 `requirement` 枚举、`[[binding]]` 与 `.sp` 顶层绑定存在性（可对照 `cst.mjs` 的 `bindings` 模式）、`rules` 非空与去重、`static/reject` 非法 `binding`、`sources` 类型以及 `consistency` 字段的校验缺口。
 - **符合性判定与证据记录漏洞**：精读 [verdict.py](../../../src/spore_spec/conformance/verdict.py)、[evidence.py](../../../src/spore_spec/conformance/evidence.py) 与 [progress.py](../../../src/spore_spec/conformance/progress.py)，用反例输入直接验证：跨层观察（如向 `syntax/*` 提交 `static` 或向 `syntax/structure` 提交 `dynamic`）、非法 `status` 字符串、`syntax` 层 `observed.accepted` 与 `status` 不一致、多绑定案例缺失或错填 `binding` 名、`record_observation` 序列化丢失 `claim.binding`/`claim.kind` 或误把同案兄弟绑定标为 `stale`，以及外部 JSON 路径字段（`checker.name`/`case_id`/`layer`）的信任边界。
-- **孤立检查器与门禁退化**：核查 [syntax/](../../../syntax/) 中各模块是否真正接入 `cst.mjs`/`headers.mjs`（警惕 [knip.json](../../../syntax/knip.json) 将 `*.test.mjs` 设为入口导致纯测试玩具模块免于检出）；核对 [prek.toml](../../../prek.toml)、[.github/workflows](../../../.github/workflows/)、[.config](../../../.config/) 与 [pyproject.toml](../../../pyproject.toml) 中的动作版本一致率、覆盖率是否设阈值、`stryker.config.mjs` 动态行区间切片是否因重构塌缩、`mutmut`/`import-linter`/`ast-grep`/`vale` 作用域是否过窄，以及 `spore-conform check` 是否因 `evidence/` 为空而长期收集 0 项。
+- **孤立检查器与门禁退化**：核查 [syntax/](../../../syntax/) 中各模块是否真正接入 `cst.mjs`/`headers.mjs`（警惕 [knip.json](../../../syntax/knip.json) 将 `*.test.mjs` 设为入口导致纯测试玩具模块免于检出）；核对 [prek.toml](../../../prek.toml)、[.github/workflows](../../../.github/workflows/)、[.config](../../../.config/) 与 [pyproject.toml](../../../pyproject.toml) 中的动作版本一致率、覆盖率是否设阈值、`stryker.config.mjs` 动态行区间切片是否因重构塌缩，以及 `mutmut`/`import-linter`/`ast-grep`/`vale` 作用域是否过窄。
 
 ## 维度四：工程架构、文档同步与仓库卫生
 
 - **代码结构与跨语言边界**：用复杂度工具（如 `uv run --frozen --group quality radon cc -s -a src/spore_spec`）与模块规模统计识别高复杂度热点函数（如 `inspect_cases`、`syntax/headers.mjs`）；核查 Python ↔ Node 桥接（[ohm.py](../../../src/spore_spec/ohm.py)、[cst.mjs](../../../syntax/cst.mjs)）的错误边界。
-- **协议与生态闭环**：核对 [protocol.md](../../../spec/conformance/protocol.md) 与 `spore-conform list --json` 是否完整机器可读（排查只能靠 prose 约定而在外部实现适配器中按案例 ID 硬编码的上下文，如 `primitive-*`），以及 `evidence/`、`implementations/`、`progress/` 长期为空对回归验证的影响。
-- **打包完整性与文档同步**：用临时目录执行 `uv build --out-dir <tmp>` 校验 wheel/sdist 内容是否与 [paths.py](../../../src/spore_spec/paths.py) 的资源定位一致（避免非 editable 安装即崩溃且不污染 `dist/`）；核查 [README.md](../../../README.md)、[CONTRIBUTING.md](../../../CONTRIBUTING.md)、[spec/README.md](../../../spec/README.md)、[guide.md](../../../spec/guide.md)、[quick-reference.md](../../../spec/quick-reference.md) 的同步状态。
+- **协议与生态闭环**：核对 [spec/conformance/schema/](../../../spec/conformance/schema/) 与 `spore-conform list --json` 是否完整机器可读（排查只能靠 prose 约定而在外部实现适配器中按案例 ID 硬编码的上下文，如 `primitive-*`）。
+- **打包完整性与文档同步**：用临时目录执行 `uv build --out-dir <tmp>` 校验 wheel/sdist 内容是否与 [paths.py](../../../src/spore_spec/paths.py) 的资源定位一致（避免非 editable 安装即崩溃且不污染 `dist/`）；核查 [README.md](../../../README.md)、[CONTRIBUTING.md](../../../CONTRIBUTING.md)、[spec/conformance/README.md](../../../spec/conformance/README.md) 的同步状态。
 - **仓库卫生与 Git 边界**：区分受跟踪膨胀（如 `syntax/accept/*.cst.json` 总体积与单文件峰值）与本地残留产物（已删模块遗留的 `.pyc`、体量过大的 `.agents/` 工作树缓存、`mutants/`、`.artifacts/`）；检查 `.gitignore` 规则（如整目录忽略 `.agents/` 会导致仓库级 `.agents/skills/` 无法入库）。
 
 ## 核实与交付

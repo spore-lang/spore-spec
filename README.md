@@ -1,24 +1,26 @@
 # Spore Spec
 
-本仓库定义 Spore 的具体语法、静态与动态语义、形式化证明与符合性要求，并维护对应的案例套件与实现中立的检查工具（`spore-spec` 与 `spore-conform`）。主要读者是语言实现者与规范维护者。
+本仓库只维护 **Spore 语言标准本身**（具体语法、结构维度、静态与动态语义、Agda 形式化证明、符合性案例与数据 Schema）以及实现中立的检查工具（`spore-spec`、`spore-conform`）。不绑定特定编译器实现、运行时或标准库分发仓。
 
-本仓库专注语言标准本身与校验工具，不绑定特定编译器实现、运行时或标准库分发仓。
+## 规范入口与权威范围
 
-## 从哪里开始
-
-| 任务 | 入口 |
+| 来源 | 权威范围 |
 | --- | --- |
-| 从零读懂语言与核心演算 | [语言与演算导览](spec/guide.md) |
-| 快速理解关键语法及分类 | [语法速览](spec/quick-reference.md) |
-| 阅读语言定义，确认规则的权威与覆盖范围 | [规范入口](spec/README.md) |
-| 查看语法预设运算符与重载表 | [文法预设](spec/grammar/prelude.sp) |
-| 让任意实现运行案例并提交观察 | [符合性套件](spec/conformance/README.md)与[接入协议](spec/conformance/protocol.md) |
-| 复查核心演算、纯度、任务清理与擦除的证明 | [Agda 证明与验证边界](proofs/README.md) |
-| 修改规范、维护案例或检查工具 | [贡献指南](CONTRIBUTING.md) |
+| [具体语法](spec/syntax.md) | 词法、句法说明与跨实现结构解释 |
+| [Ohm 文法](spec/grammar/spore.ohm) | 源码接受与拒绝；文法名 `Spore`，入口 `Module` |
+| [文法预设](spec/grammar/prelude.sp) | 预加载重载（`add`/`multiply`/`same`）与预设运算符结合性 |
+| [结构维度](spec/dimensions.md) | 维度表达式、边界绑定与部分应用契约 |
+| [语义](spec/semantics.md) | 静态合法性（`S-*`）、动态行为（`D-*`）与跨层性质 |
+| [规则登记表](spec/rules.toml) | 稳定规则 ID（`G-*`/`S-*`/`D-*`/`C-*`）、所属层与状态（`checked`/`documented`） |
+| [符合性套件](spec/conformance/README.md) | 案例套件、观察比较规则、Schema 与 `spore-conform` 协议 |
+| [Agda 证明](proofs/README.md) | 纯核心一致性、纯度隔离、任务清理与立方模型证明 |
+| [语法桥接器](syntax/README.md) | Ohm CST 投影、声明头检查与结构/展开预言机 |
 
-## 在本地运行检查
+发现正文、案例与实现观察不一致时按[分诊流程](spec/conformance/README.md#证据分诊与特殊上下文)处理；`checked` 表示已有案例可核验，`documented` 表示实现可报告 `unknown`。
 
-在仓库根目录使用 Python 3.12+、uv、mise 和随 Node.js 提供的 npm 运行以下命令。工具从同一份 checkout 读取文法、预设记号表与符合性案例。
+## 本地检查
+
+需要 Python 3.12+、uv、mise 和 Node.js：
 
 ```bash
 mise install
@@ -27,4 +29,4 @@ mise run test
 mise run check
 ```
 
-`mise run test` 校验文法、CST 金树、声明头检查、案例套件、实现观察及 Agda 证明；`mise run check` 运行只读静态检查门禁。实现观察的格式与提交方式见[符合性套件指南](spec/conformance/README.md)。
+修改流程与提交流程见[贡献指南](CONTRIBUTING.md)。

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/spore-lang/spore-spec/blob/main/spec/conformance/schema/observations.schema.json",
+  "title": "Spore Conformance Observations",
+  "description": "Input and recorded evidence format consumed by `spore-conform check` and `spore-conform record`.",
+  "type": "object",
+  "required": ["observations"],
+  "additionalProperties": false,
+  "properties": {
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["subject", "claim", "result", "checker"],
+        "properties": {
+          "subject": {
+            "type": "object",
+            "required": ["case", "source_sha256", "grammar_sha256"],
+            "properties": {
+              "case": { "type": "string", "minLength": 1 },
+              "source_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "grammar_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          },
+          "claim": {
+            "type": "object",
+            "required": ["layer"],
+            "properties": {
+              "layer": { "enum": ["syntax", "static", "dynamic", "contract"] },
+              "kind": { "enum": ["accept", "structure", "type", "value", "choice", null] },
+              "binding": { "type": ["string", "null"] }
+            }
+          },
+          "result": {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+              "status": { "enum": ["ok", "rejected", "unknown", "crashed"] },
+              "observed": { "type": "object" },
+              "rules": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          },
+          "checker": {
+            "type": "object",
+            "required": ["name", "revision"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "revision": { "type": "string", "minLength": 1 }
+            }
+          },
+          "confirmed_revisions": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "stale": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/spore-lang/spore-spec/blob/main/spec/conformance/schema/case-list.schema.json",
+  "title": "Spore Conformance Case Catalog",
+  "description": "Output format of `spore-conform list --json`.",
+  "type": "object",
+  "required": ["grammar_sha256", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "grammar_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "stop",
+          "layer",
+          "sources",
+          "claims",
+          "source_sha256",
+          "grammar_sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "stop": {
+            "enum": [
+              "syntax/reject",
+              "syntax/accept",
+              "syntax/structure",
+              "static/reject",
+              "static/accept",
+              "dynamic/ok"
+            ]
+          },
+          "layer": { "enum": ["syntax", "static", "dynamic"] },
+          "sources": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "minItems": 1
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["layer", "kind"],
+              "properties": {
+                "layer": { "enum": ["syntax", "static", "dynamic", "contract"] },
+                "kind": { "enum": ["accept", "structure", "type", "value", "choice"] },
+                "expect": {},
+                "binding": { "type": "string" },
+                "choice": { "type": "string" }
+              }
+            }
+          },
+          "context": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "standard_module": { "type": "string", "minLength": 1 },
+              "user_module": { "type": "string", "minLength": 1 }
+            }
+          },
+          "source_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "grammar_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}
