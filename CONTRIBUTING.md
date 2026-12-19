@@ -18,7 +18,9 @@ mise run test
 mise run check
 ```
 
-`mise run test` 与 CI 运行 CST／运算符测试、pytest、`spore-spec check` 和 `spore-conform check`。`mise run check` 校验 mise 任务定义并运行只读 prek hooks（Ruff、ty、deptry、Import Linter、Tombi、Oxlint、Oxfmt、Knip、rumdl、Vale、Lychee、typos、ast-grep、Semgrep、jactionlint、zizmor、Gitleaks）；格式修正显式执行 `mise run format`。
+`mise run test` 与 CI 运行 CST／运算符测试、pytest、`spore-spec check`、`spore-conform check` 和 [Agda 证明](proofs/README.md)。单独运行 `mise run test:proofs` 时，mise 会按任务配置准备 Agda。
+
+`mise run check` 校验 mise 任务定义并运行只读 prek hooks（Ruff、ty、deptry、Import Linter、Tombi、Oxlint、Oxfmt、Knip、rumdl、Vale、Lychee、typos、ast-grep、Semgrep、jactionlint、zizmor、Gitleaks）；格式修正显式执行 `mise run format`。
 
 ## 标准库文档
 

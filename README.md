@@ -11,6 +11,8 @@
 | 阅读语言定义，确认规则的权威与覆盖范围 | [规范入口](spec/README.md) |
 | 查找标准库模块及源码 | [标准库规约](spec/stdlib/README.md) |
 | 让实现运行案例并提交观察 | [符合性套件](spec/conformance/README.md)与[接入协议](spec/conformance/protocol.md) |
+| 复查核心演算、纯度、任务清理与擦除的证明 | [Agda 证明与验证边界](proofs/README.md) |
+| 对照 Rust 原型或复现待决问题 | [观察与复核](proofs/Observations.md)与[设计分歧](proofs/DesignReview.md) |
 | 修改规范、维护案例或验证工具 | [贡献指南](CONTRIBUTING.md) |
 
 ## 查阅标准库
@@ -31,7 +33,7 @@ uv run --frozen spore-spec docs --format html -o stdlib.html
 
 | 仓库 | 角色 |
 | --- | --- |
-| **spore-spec**（本仓库） | 语言规范、符合性案例、观察证据与套件 |
+| **spore-spec**（本仓库） | 语言规范、规范证明、符合性案例、观察证据与套件 |
 | **spore-evolution** | 提案与设计历史（SEP） |
 | **spore-lab** | 设计示例、演算、语言工具链与程序归约研究；按明确子集验证实现 |
 | **spore** | 语言实现（Rust 编译器 / 解释器） |

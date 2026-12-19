@@ -1,0 +1,102 @@
+{-# OPTIONS --safe --without-K --two-level #-}
+
+module Everything where
+
+import CartesianFaces
+import Consistency
+import Examples
+import Foundation
+import Model
+import PathRules
+import Paths
+import Replay
+import Syntax
+
+import Arithmetic.Euclidean
+import Arithmetic.Integer
+import Arithmetic.Kernel
+import Arithmetic.Natural
+import Arithmetic.Primitive
+
+import Cartesian.Checking
+import Cartesian.Cover
+import Cartesian.Extension
+import Cartesian.Faces
+import Cartesian.Substitution
+
+import Data.CheckClosure
+import Data.Decision
+import Data.Dickson
+import Data.FinitePowers
+import Data.Indices
+import Data.Induction
+import Data.Kernel
+import Data.Matrix
+import Data.Measures
+import Data.Mutual
+import Data.Positivity
+import Data.SizeChange
+import Data.WellFounded
+
+import Erasure.Calling
+import Erasure.Cleanup
+import Erasure.Closure
+import Erasure.Constraints
+import Erasure.Demand
+import Erasure.Layout
+import Erasure.Partial
+import Erasure.Saturation
+
+import Evidence.Completion
+import Evidence.Convoy
+import Evidence.Coverage
+import Evidence.Decision
+import Evidence.Matrix
+import Evidence.Ordered
+import Evidence.Tuple
+
+import Inference.Diagnostic
+import Inference.Evaluation
+import Inference.Grouping
+import Inference.Interpretation
+import Inference.Overload
+import Inference.Principal
+import Inference.Substitution
+import Inference.Unique
+
+import Kernel.Boundary
+import Kernel.Carrier
+import Kernel.Certificate
+import Kernel.Dependencies
+
+import Levels.Decision
+import Levels.Formation
+import Levels.Instantiation
+import Levels.NoResizing
+import Levels.Order
+
+import Platform.Contract
+import Platform.Encoding
+import Platform.Instances
+import Purity.Lattice
+import Purity.Partial
+import Purity.Reference
+import Purity.Symbolic
+
+import Task.Cancellation
+import Task.Desugar
+import Task.Machine
+import Task.Race
+import Task.Release
+import Task.Resumption
+import Task.Structured
+import Task.Ticket
+import Task.Tree
+
+import Views.Endomorphisms
+import Views.Families
+import Views.Polarity
+import Views.Recursive
+import Views.Specialization
+import Views.Structure
+import Views.Variance
