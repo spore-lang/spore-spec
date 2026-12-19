@@ -257,3 +257,87 @@ module TupleReplay where
            in (snd outcome ≡ hit n) →
               (fst outcome ++ (n ∷ []) ≡ observed) → Verified rows observed
   verify rows {n = n} result trace = n , trace , result , shared id 1 rows sources
+
+-- Mirror the dependent stream fixture. One pull issues one read in
+-- this particular source. The general stream theorem counts pulls.
+module StreamReplay where
+  import Task.Stream as Stream
+  import Task.Structured as T
+  import Task.Race as Race
+  import Task.Resumption as Resume
+
+  data Request : Set where
+    acquire close : Request
+    read : ℕ → Request
+
+  Reply : Request → Set
+  Reply acquire = ℕ
+  Reply close = ⊤
+  Reply (read _) = Stream.Step ℕ ℕ
+
+  protocol = signature Request Reply
+
+  respond : (q : Request) → Reply q
+  respond acquire = 2
+  respond close = tt
+  respond (read 4) = Stream.end
+  respond (read n) = Stream.yield n (suc n)
+
+  source : Stream.Stream protocol ℕ ℕ
+  source = Stream.source (respond acquire) λ s → T.task-request protocol (read s)
+
+  module Plan = Stream.Prefix source
+  module Check = Plan.Observe respond
+
+  digit : Request → ℕ
+  digit acquire = 1
+  digit (read n) = n
+  digit close = 9
+
+  encode : ℕ → List ℕ → ℕ
+  encode n [] = n
+  encode n (x ∷ xs) = encode (n * 10 + x) xs
+
+  pack : List ℕ → ℕ
+  pack [] = 0
+  pack (x ∷ xs) = x + 10 * pack xs
+
+  bracket : List ℕ → List ℕ
+  bracket steps = digit acquire ∷ steps ++ map digit (T.run-cleanup respond (cleanup-request protocol close))
+
+  actions : ℕ → List ℕ
+  actions n = bracket (Check.states (Check.observe n (respond acquire)))
+
+  Verified : ℕ → ℕ → ℕ → Set
+  Verified n result log = (pack (T.sequential respond (Plan.take n)) ≡ result) ×
+                          (encode 0 (actions n) ≡ log)
+
+  verify : ∀ n {result log} → pack (Check.values (Check.observe n 2)) ≡ result →
+           encode 0 (actions n) ≡ log → Verified n result log
+  verify n eq log = trans (cong pack (Check.ordered n)) eq , log
+
+  repeated : ℕ
+  repeated = encode 0 (actions 1 ++ actions 1)
+
+  module F = Race.Frontier protocol ℕ
+  open F using (submit; cleanup; wait; cancel; either)
+
+  -- Only the first suspension is reached before the right branch wins.
+  first-pull : Σ (Reply (read 2) → Task protocol (List ℕ))
+                 (λ k → Plan.take 2 ≡ suspend (read 2) k)
+  first-pull = _ , refl
+
+  drive : Resume.Handler F.Driver (List ℕ)
+  drive (submit q) log = tt , log ++ (digit q ∷ [])
+  drive (cleanup q) log = tt , log ++ (digit q ∷ [])
+  drive (wait q) log = respond q , log
+  drive (either q p) log = inl (respond q) , log
+  drive (cancel q) log = cancelled , log ++ (8 ∷ [])
+
+  module Run = Resume.Execution F.Driver (List ℕ) ℕ drive
+  pending = F.pending (read 2) (λ _ → 1) (λ _ → T.noop)
+  race = Run.blocking (F.start (F.waiting pending) (F.ready 0)) []
+
+  Cancelled : ℕ → ℕ → Set
+  Cancelled result log = (Run.value race ≡ result) ×
+                         (encode 0 (bracket (Run.final race)) ≡ log)

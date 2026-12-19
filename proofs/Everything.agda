@@ -76,9 +76,11 @@ import Levels.NoResizing
 import Levels.Order
 
 import Platform.Bytes
+import Platform.Capture
 import Platform.Contract
 import Platform.Encoding
 import Platform.Instances
+import Platform.Process
 import Platform.Resources
 import Platform.Services
 import Purity.Lattice
@@ -89,9 +91,11 @@ import Purity.Symbolic
 import Task.Cancellation
 import Task.Desugar
 import Task.Machine
+import Task.Ownership
 import Task.Race
 import Task.Release
 import Task.Resumption
+import Task.Stream
 import Task.Structured
 import Task.Submission
 import Task.Ticket

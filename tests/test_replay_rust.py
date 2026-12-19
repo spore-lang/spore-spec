@@ -94,6 +94,17 @@ def test_service_journal_admits_only_named_events_and_octets():
             services(bad)
 
 
+def test_report_only_supplies_an_observed_number_to_the_proof():
+    # Even an incorrect result reaches Agda, which owns the comparison.
+    assert replay_rust.report("31\n") == (
+        "Process.Report.Verified 31",
+        "Process.Report.verify refl",
+    )
+    for invalid in ("", "3 0", "30\n\n", "30\npostulate", "\uff13", "0;"):
+        with pytest.raises(ValueError):
+            replay_rust.report(invalid)
+
+
 def test_scalar_sweep_covers_exactly_the_unicode_scalars():
     endpoint = 0
     for batch in replay_rust.scalar_batches():

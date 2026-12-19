@@ -1,0 +1,26 @@
+rules = ["S-task", "S-purity", "D-task", "D-ref"]
+
+[[binding]]
+name = "none"
+type = "() ~> (: Int, : Int)"
+value = "(0, 19)"
+
+[[binding]]
+name = "limited"
+type = "() ~> (: Int, : Int)"
+value = "(32, 1239)"
+
+[[binding]]
+name = "ended"
+type = "() ~> (: Int, : Int)"
+value = "(32, 12349)"
+
+[[binding]]
+name = "cancelled"
+type = "() ~> (: Int, : Int)"
+value = "(0, 1289)"
+
+[[binding]]
+name = "repeated"
+type = "() ~> Int"
+value = "129129"
