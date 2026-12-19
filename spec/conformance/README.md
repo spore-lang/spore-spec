@@ -53,7 +53,7 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 ## 接入一个实现
 
-检出明确版本的 spore-spec，并在该 checkout 内运行工具。环境准备见[贡献指南](../../CONTRIBUTING.md#准备-checkout)。Rust 编译器尚未实现本规范，当前没有已录入的实现声明或观察证据。
+检出明确版本的 spore-spec，并在该 checkout 内运行工具。环境准备见[贡献指南](../../CONTRIBUTING.md#准备-checkout)。本地运行不等于录入证据，已登记的实现与观察分别以 [implementations/](implementations/) 和 [evidence/](evidence/) 为准。
 
 1. 在 `implementations/<name>.toml` 声明实现名字、版本和每个 `C-*` 选择。
 2. 运行 `uv run --frozen spore-conform list --json`，按输出清单运行实现。`sources` 相对 spore-spec 仓库根目录解析，源码读取与哈希计算必须使用清单对应的版本。

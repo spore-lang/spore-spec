@@ -110,7 +110,7 @@ checker.revision          产生观察的实现版本
 
 ## 示例进度报告
 
-编译器对显式指定的示例目录中全部 `*.sp` 给出报告。Spore 设计示例由相邻 Lab 的 `examples/` 保存：
+实现对 `--examples` 指定目录下的全部 `*.sp` 给出报告，格式如下：
 
 ```text
 checker.name / checker.revision

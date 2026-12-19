@@ -161,7 +161,7 @@ module MemoryClock where
   race-read : (h : Handle) → Task Services.U (ℕ ⊎ HandleResult (List Byte))
   race-read h = Services.Pair.competition tt (read h)
 
-  -- A fixed schedule for the Rust example. The scheduler chooses the
+  -- In this example the scheduler chooses the
   -- right stale read before the losing tick, then commits the All pair
   -- in reverse order. Events below are host calls, not submissions.
   module Example where

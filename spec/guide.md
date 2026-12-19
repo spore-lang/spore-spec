@@ -1,8 +1,8 @@
 # 读懂与使用 Spore：语言和演算导览
 
-Spore Lang 用来写程序、类型和性质；Spore Calculus 用来把“这个项为什么有这个类型”“这两个项为什么算作相同”写成明确的判断。Spore Lab 是运行演算实验、查看推导和复核产物的工具。
+Spore Lang 用来写程序、类型和性质；Spore Calculus 用来把“这个项为什么有这个类型”“这两个项为什么算作相同”写成明确的判断。
 
-导览依据当前已确定的表面设计，按程序、演算和实际运行的顺序展开。语言的语法与语义以 [Spec](README.md) 为准。文中的 `.sp` 程序按规范文法识别，演算实验按所选 Lab 配置执行。
+导览先读程序，再用演算解释类型和计算。标为 `spore` 的代码块是完整模块，由 `spore-spec check` 检查语法。语言的语法与语义以[规范正文](README.md)为准。
 
 ## 1. 先读一个小程序
 
@@ -464,7 +464,7 @@ static one: K[Bool] = 1;
 
 `F[_]` 展开后是 `List[_]`，从 `xs` 的类型可以读出 `X = Int`。`K[_]` 展开后只剩 `Int`，因此 `K` 的声明会收到警告，使用时写 `K[Bool]` 就能确定 X。只有 `[X: Type] -> Type` 这个签名时，检查器还不能判断 X 是否会保留，暂不警告。见[声明规则](semantics.md#s-implicit-parameter)与[调用规则](semantics.md#s-generic-inference)。
 
-类型宇宙 `Type@<u>` 使用层级表达式，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。下文实验演算的 `Type<0>` 是其独立输入格式，不能直接视作当前源码宇宙。
+类型宇宙 `Type@<u>` 使用层级表达式，省略时推断。命题与数据同属 `Type`。层级可用 `u + 1` 取后继、`u \/ v` 合层。
 
 维度只属于结构环境，不能写成普通 `let i = ...` 的值，也不能传给 `f(i)` 或 `f[i]`。路径本身则是普通值，可以存入字段、返回或绑定。
 
@@ -685,7 +685,7 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 Γ ⊢ t: A
 ```
 
-读作“在上下文 Γ 下，项 t 具有类型 A”。Γ 是按顺序列出的名字与类型，例如 `A: Type<0>, a: A`；`⊢` 叫判断符。它不属于 Spore 程序的源码文法。
+读作“在上下文 Γ 下，项 t 具有类型 A”。Γ 是按顺序列出的名字与类型，例如 `A: Type@<0>, a: A`；`⊢` 叫判断符。它不属于 Spore 程序的源码文法。
 
 | 演算记号 | 读法 |
 | --- | --- |
@@ -711,16 +711,16 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 
 ## 9. 核心演算中的定义等价与规约规则
 
-下面是一个最小定义等价实验输入的概念示例：在上下文中声明类型 `A`、元素 `a` 以及透明恒等函数 `id`，比较 `id(a)` 与 `a` 在类型 `A` 下的定义相等。
+为什么 `refl(a)` 可以证明 `id(a) ~= a`？
 
-```text
+```spore
 axiom static A: Type@<0>;
 axiom static a: A;
 static id: A -> A = x => x;
-# 目标：比较 id(a) 与 a : A
+static same_value: id(a) ~= a = refl(a);
 ```
 
-这里 `axiom` 明确表示实验前提，并没有凭空证明 `A` 有元素。验证器先检查上下文和两端类型，再展开 `id` 并应用函数，判定两端在对应规则集合下定义相等。
+两条 `axiom` 声明给出前提：有一个类型 `A` 和它的元素 `a`。`refl(a)` 的类型是 `a ~= a`。检查 `same_value` 时，展开透明定义 `id`，再把实参 `a` 代入函数体，`id(a)` 就归约为 `a`。两边的类型因此[定义相等](semantics.md#s-id)。
 
 运算名称与实际发生的事：
 
@@ -729,29 +729,19 @@ static id: A -> A = x => x;
 | β | `(λ(x: A). x)(a) ↦ a` | 应用函数，代入实参 |
 | δ | `id(a) ↦ (λ(x: A). x)(a)` | 展开已检查的透明定义 |
 | ζ | `let x = a; x ↦ a` | 消去局部定义 |
-| Π-η | `f ≡ λ(x: A). f(x): A -> B` | 在 x 新鲜且两端有类型时比较函数 |
+| Π-η | `f ≡ λ(x: A). f(x): A -> B` | 在 x 新鲜且两端具有同一纯函数类型时比较函数 |
 | Σ / 元组 η | `p ≡ (p.0, p.1)` | 在同一个二元组类型下保留所有字段 |
 
-`Type@<0>: Type@<1>`，并且 `a: Type@<0>` 不自动得到 `a: Type@<1>`（非累积宇宙，见 [S-universe](semantics.md#s-universe)）。
+`Type@<0>: Type@<1>`，并且 `a: Type@<0>` 不自动得到 `a: Type@<1>`（见[宇宙非累积](semantics.md#s-universe-cumulativity)）。
 
 ## 10. 三个关键规则对比
 
-1. **依赖对 η**：在上下文 `axiom static p: (A: Type@<0>, : A);` 下，比较 `p` 与 `(p.0, p.1)`。第一个字段本身是类型，第二个字段的类型取决于它；启用元组 η 时两端定义相等。
-2. **关闭函数 η**：比较 `f` 与 `x => f(x)`。规则选择会影响定义相等，但“不定义相等”不等于得到 `f ~= g` 的否定证明。
-3. **洞与精化**：只有上下文 `axiom static A: Type@<0>;` 时，洞 `@{}` 即使已知期望类型为 `A` 也仍停留在未解状态，不会成为公设或成功证书；而在有上下文约束的调用（如对 `poly_id: [X: Type@<0>] -> X -> X` 传入 `poly_id[_](a)` 且期望类型为 `A`）中，省略的类型洞可由 `a: A` 唯一解出为 `A`。
-
-| 判定结果 | 应该怎样理解 |
-| --- | --- |
-| equal / elaborated / checked | 对应入口在所列规则与前提下成功 |
-| not_equal | 该规则集下不定义相等，不是路径不等的证明 |
-| pending | 仍有未解洞或待满足约束 |
-| unsupported | 构造不在该实现的支持范围 |
-| invalid | 输入格式、作用域或已支持的类型规则不成立 |
-| undetermined | 预算等限制使检查未完成 |
-| 原子 complete / not_derivable | 有限闭包已完成 / 目标不在该闭包内，不是全理论的不可证结论 |
+1. **元组 η**：给定 `p: (A: Type@<0>, : A)`，第一项是类型，第二项 `p.1` 的类型是 `p.0`。在这个已知的元组类型下，`p` 与 `(p.0, p.1)` [定义相等](semantics.md#d-builtin-mltt)。
+2. **函数 η 与纯度**：`f` 与 `x => f(x)` 在[纯函数类型](conformance/cases/static/accept/purity-eta.sp)下满足 η。[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)和[纯度未定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)不能使用这条规则。见 [S-purity](semantics.md#s-purity)。
+3. **显式洞与推断占位**：第一节的 `identity[_](42)` 从实参推断出 `Int`。写成 `identity[@{}](42)` 时，即使有相同的上下文，`@{}` 仍然表示待完成的义务。见 [S-holes](semantics.md#s-holes)。
 
 ## 11. 继续阅读
 
 - 查语法拼写用[语法速览](quick-reference.md)，查类型和求值规则用[规范入口](README.md)。
 - 在 Spec 根目录运行 `uv run --frozen spore-spec check` 可检查本导览的完整源码块。实现的类型、求值与证明观察见[符合性套件指南](conformance/README.md)。
-- 在相邻 Lab 根目录运行 `just guide-check` 可重放本导览的五个实验，`just common-check` 可复核共享证书。更多实验及其运行命令见该仓库的 `examples/README.md`。
+- 复核演算模型与证明覆盖范围，见 [Agda 证明与验证边界](../proofs/README.md)。
