@@ -49,7 +49,7 @@ const SOURCE_NODES = new Set([
   "AwaitExpr",
   "RestrictedAwaitExpr",
   "AsDecl",
-  "FromFieldDecl",
+  "RefinesDecl",
   "DefaultMatchDecl",
   "Visibility",
   "OperatorDecl",

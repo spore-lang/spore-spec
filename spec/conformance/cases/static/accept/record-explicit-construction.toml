@@ -1,0 +1,1 @@
+rules = ["S-case-ctor", "S-member-defaults", "S-associated-function", "S-refinement-intro", "S-eq-refl"]

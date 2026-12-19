@@ -14,7 +14,7 @@
 
 [封闭重载集](semantics.md#s-overload)已支持直接调用和运算符目标。是否允许显式选出某项作为函数值，以及选出时何时求值带作用的目标表达式，仍需决定。支持同一显式参数组内的依赖输入、将重载集用于 `as fn` 也需要各自的检查规则。当前通过具体函数或 lambda 传递回调。
 
-此外，现行规则拒绝带未定隐式参数的泛型候选（如 `List.same`、`Vec.add`），且选择阶段不触发 `from` 精化（一旦 `/` 扩展为多候选重载，`6 / 2` 会失去 `Int.NonZero` 构造）。同时跨模块组合自定义数值类型的同名运算符目前只能整块重绑。待评估是否引入**两阶段无回溯分发**（阶段 1 剥离 `as super`／`from` 精化层并允许刚性名义构造头的互不重叠泛型候选，锁定唯一目标后再在阶段 2 执行 `S-app` 与精化证据检查），以及如何权衡最特化优先与跨模块扩展，避免按顺序回溯导致的证据敏感分发、错误遮蔽和指数级回溯。[S-overload](semantics.md#s-overload)、[S-operator](semantics.md#s-operator)
+此外，现行规则拒绝带未定隐式参数的泛型候选（如 `List.same`、`Vec.add`），且选择阶段不尝试精化引入（一旦 `/` 扩展为多候选重载，`6 / 2` 会失去 `Int.NonZero` 构造）。同时跨模块组合自定义数值类型的同名运算符目前只能整块重绑。待评估是否引入**两阶段无回溯分发**（阶段 1 剥离 `as super`／`refines` 指定的投影层并允许刚性名义构造头的互不重叠泛型候选，锁定唯一目标后再在阶段 2 执行 `S-app` 与精化证据检查），以及如何权衡最特化优先与跨模块扩展，避免按顺序回溯导致的证据敏感分发、错误遮蔽和指数级回溯。[S-overload](semantics.md#s-overload)、[S-operator](semantics.md#s-operator)
 
 ## 宇宙层级的可用性
 
@@ -45,12 +45,13 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 ## 子类型核心表示与接收者作用域
 
 - 内核不保留原生子类型，泛型上界 `[T <: Base]` 在核心演算中的展开（隐式转换函数字典、多上界菱形相干性证明、对 `funext` 相等和擦除的影响）以及带 `+A` 归纳容器转换的隐式 `O(n)` 拷贝成本尚待明确。[S-relation-completeness](semantics.md#s-relation-completeness)、[S-variance](semantics.md#s-variance)
-- 依赖函数变型要求域转换满足定义级复合，而 `List[+A]` 与 `Id` 仅具命题级复合，需明确该边界下的传递性规则。同时 `as super = f;` 登记 `R <: A` 却不继承 `A` 的成员，与 `type Child <: A` 的点号查找存在差异，需决定是否统一或保持区分。[S-record-projection](semantics.md#s-record-projection)
+- 依赖函数变型要求域转换满足定义级复合，而 `List[+A]` 与 `Id` 仅具命题级复合，需明确该边界下的传递性规则。[S-variance](semantics.md#s-variance)
+- `refines` 只允许基础字段和擦除见证。是否还需要由统一唯一确定的其他非擦除独立字段？扩展不能让投影目标依赖当前实例，也不能隐式选择业务默认值。[S-record-projection](semantics.md#s-record-projection)
 - [S-receiver-scope](semantics.md#s-receiver-scope) 仅在 `method` 中绑定 `self`，导致归纳类型上无法编写需要匹配自身的 `property`，也无法在 `property`／`as type`／`as fn` 中传递完整接收者；且裸名优先查实例成员可能被父类新增字段遮蔽。需重新评估 `self` 绑定与后缀 `when` 名字冲突的解法。
 
 ## 精化证据、算术规约与可控失败
 
-- `when (C)` 位于 `Type@<0>` 且没有定义级证明无关，导致中性主语下作用域内出现两份同条件证据时 `_` 与 `from` 报歧义，基础值相同的精化记录也不能直接用 `refl` 判等；同时依靠局部未使用 `let` 绑定隐式喂给 `from` 证据搜索易与死代码检查冲突。需评估是否引入严格命题（`SProp`）或显式证据传递语法。[S-condition-evidence](semantics.md#s-condition-evidence)、[S-refinement](semantics.md#s-refinement)
+- `when (C)` 位于 `Type@<0>` 且没有定义级证明无关，导致中性主语下作用域内出现两份同条件证据时 `_` 与精化引入报歧义，基础值相同的精化记录也不能直接用 `refl` 判等；同时仅供证据搜索使用的局部 `let` 绑定易与死代码检查冲突。需评估是否引入严格命题（`SProp`）或显式证据传递语法。[S-condition-evidence](semantics.md#s-condition-evidence)、[S-refinement](semantics.md#s-refinement)
 - [builtin.sp](stdlib/builtin.sp) 中的 `Int.divide` 与 `Int.remainder` 目前缺少商余方程与余数界限等原语规约引理，算术精化也缺少线性算术等自动化支持。
 - [S-safety](semantics.md#s-safety) 全局禁止运行时失败；作为通用语言，开发期断言或不可达分支是否在运行时箭头 `~>` 中通过显式原语提供可控出口，同时保持纯箭头 `A -> B` 的全安全性，仍待决定。
 
