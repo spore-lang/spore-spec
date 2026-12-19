@@ -12,12 +12,13 @@ from spore_spec.catalog import load_cases
 from spore_spec.display import Reporter
 from spore_spec.documentation import attach_evidence, language_tag, read_reference, stdlib_files
 from spore_spec.localization import Library
-from spore_spec.models import CaseLoadError
+from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.ohm import OhmError
 from spore_spec.paths import ROOT, example_files
 from spore_spec.reference import render_html, render_text
 from spore_spec.syntax import (
     guide_sources,
+    iter_binding_items,
     iter_case_items,
     iter_guide_items,
     iter_header_items,
@@ -31,6 +32,52 @@ from . import usage_error
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_enable=False)
 
 _DETAIL_LIMIT = 12
+_STRICT_HEADER_RULES = {
+    "S-where",
+    "S-record-projection",
+    "S-receiver-scope",
+    "S-type-item-membership",
+    "S-implicit-parameter",
+    "S-field-unique",
+}
+
+
+def _header_checks(specs: list[CaseSpec], stdlib: list[Path]) -> list[tuple[Path, str]]:
+    checks: list[tuple[Path, str]] = []
+    seen: set[Path] = set()
+    for spec in specs:
+        if spec.layer == "static":
+            rules = set(spec.rules)
+            strict = bool(
+                _STRICT_HEADER_RULES.intersection(rules)
+                or (
+                    "S-purity" in rules
+                    and (
+                        spec.stop == "static/accept" or rules <= {"S-purity", "S-erased-parameter"}
+                    )
+                )
+                or ("S-task" in rules and (spec.stop == "static/accept" or rules <= {"S-task"}))
+                or (
+                    "S-default-match" in rules
+                    and spec.stop == "static/reject"
+                    and rules <= {"S-default-match"}
+                )
+            )
+            if strict:
+                expected = "rejected" if spec.stop == "static/reject" else "ok"
+                checks.append((spec.sources[0], expected))
+                seen.add(spec.sources[0])
+            elif spec.stop == "static/accept" and spec.sources[0] not in seen:
+                checks.append((spec.sources[0], "not_rejected"))
+                seen.add(spec.sources[0])
+        elif spec.stop == "dynamic/ok" and spec.sources[0] not in seen:
+            checks.append((spec.sources[0], "not_rejected"))
+            seen.add(spec.sources[0])
+    for path in stdlib:
+        if path not in seen:
+            checks.append((path, "not_rejected"))
+            seen.add(path)
+    return checks
 
 
 @app.callback()
@@ -41,35 +88,20 @@ def _root() -> None:
 def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     started = time.perf_counter()
     shape, specs = iter_shape_items()
-    headers = [
-        (spec.sources[0], "rejected" if spec.stop == "static/reject" else "ok")
-        for spec in specs
-        if spec.layer == "static"
-        and (
-            {
-                "S-where",
-                "S-record-projection",
-                "S-receiver-scope",
-                "S-type-item-membership",
-                "S-implicit-parameter",
-            }.intersection(spec.rules)
-            or (
-                "S-purity" in spec.rules
-                and (
-                    spec.stop == "static/accept"
-                    or set(spec.rules) <= {"S-purity", "S-erased-parameter"}
-                )
-            )
-            or (
-                "S-task" in spec.rules
-                and (spec.stop == "static/accept" or set(spec.rules) <= {"S-task"})
-            )
-        )
-    ]
     stdlib = stdlib_files(ROOT)
+    headers = _header_checks(specs, stdlib)
+    bindings_count = sum(1 for spec in specs if spec.bindings)
     sources = example_files(examples) if examples is not None else []
     guide = guide_sources(ROOT / "spec/guide.md")
-    total = len(shape) + len(specs) + len(headers) + len(stdlib) + len(sources) + len(guide)
+    total = (
+        len(shape)
+        + len(specs)
+        + len(headers)
+        + bindings_count
+        + len(stdlib)
+        + len(sources)
+        + len(guide)
+    )
     reporter = Reporter("spec session starts", total)
     try:
         if shape:
@@ -91,15 +123,16 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
                 detail=item.detail,
                 word=item.word,
             )
-        for group, items in (
-            ("headers", iter_header_items(headers)),
-            ("stdlib", iter_stdlib_items(stdlib, specs)),
-            ("examples", iter_module_items(sources)),
-            ("guide", iter_guide_items(guide)),
+        for group, items, group_size in (
+            ("headers", iter_header_items(headers), len(headers)),
+            ("bindings", iter_binding_items(specs), bindings_count),
+            ("stdlib", iter_stdlib_items(stdlib, specs), len(stdlib)),
+            ("examples", iter_module_items(sources), len(sources)),
+            ("guide", iter_guide_items(guide), len(guide)),
         ):
             for index, item in enumerate(items):
                 if index == 0:
-                    reporter.start_group(group, detail=True)
+                    reporter.start_group(group, detail=group_size <= _DETAIL_LIMIT)
                 reporter.current(item.name)
                 reporter.outcome(
                     item.status,

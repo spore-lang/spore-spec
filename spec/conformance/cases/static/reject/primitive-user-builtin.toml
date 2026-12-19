@@ -1,1 +1,4 @@
 rules = ["S-primitive"]
+
+[context]
+user_module = "builtin"

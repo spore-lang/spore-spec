@@ -821,3 +821,17 @@ test("erased fields cannot fulfill ordinary fields or serve as projection bases"
   rejects("type Bad { pub erased field value: Int; as super = value; }", "E_RECORD_FIELD");
   rejects("type Bad { pub erased field value: Int; refines value; }", "E_RECORD_FIELD");
 });
+
+test("cases ownership, uniqueness, and visibility targets are rejected by headers", () => {
+  rejects("type T { pub cases { case A; } }", "E_VISIBILITY_TARGET");
+  rejects("cases { case A; }", "E_CASES_OWNER");
+  rejects("module M { cases { case A; } }", "E_CASES_OWNER");
+  rejects("static x = { cases { case A; } 1 };", "E_CASES_OWNER");
+  rejects("type T { cases { case A; } cases { case B; } }", "E_CASES_DUPLICATE");
+  rejects("type T { cases {} cases {} }", "E_CASES_DUPLICATE");
+  rejects('pub infixl:60 "+" = f;', "E_VISIBILITY_TARGET");
+  rejects("type C; type F { pub static v: C = C {}; } pub F.v: C;", "E_VISIBILITY_TARGET");
+  rejects("fn f() -> Int { pub static x = 1; x }", "E_VISIBILITY_SCOPE");
+  rejects("fn f() -> Unit { pub type Local; }", "E_VISIBILITY_SCOPE");
+  accepts("type T { cases { case A { cases { case B; } } } }");
+});

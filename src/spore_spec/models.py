@@ -16,8 +16,12 @@ type Stop = Literal[
 type Requirement = Literal["must", "may", "implementation-defined"]
 type VerdictStatus = Literal["pass", "fail", "uncovered"]
 type ObservationStatus = Literal["ok", "rejected", "unknown", "crashed"]
+type ClaimKind = Literal["accept", "structure", "type", "value", "choice"]
 type RuleStatus = Literal["checked", "documented"]
 LAYERS: tuple[Layer, ...] = ("syntax", "static", "dynamic", "contract")
+OBSERVATION_STATUSES: tuple[ObservationStatus, ...] = ("ok", "rejected", "unknown", "crashed")
+CLAIM_KINDS: tuple[ClaimKind, ...] = ("accept", "structure", "type", "value", "choice")
+REQUIREMENTS: tuple[Requirement, ...] = ("must", "may", "implementation-defined")
 
 
 class CaseLoadError(Exception):
@@ -50,6 +54,7 @@ class CaseSpec:
     allowed: tuple[str, ...] = ()
     choice: str | None = None
     consistency: str | None = None
+    context: tuple[tuple[str, str], ...] = ()
 
     @property
     def layer(self) -> Layer:
@@ -82,9 +87,13 @@ class Observation:
     checker_revision: str
     rules: tuple[str, ...] = ()
     detail: str = ""
+    kind: ClaimKind | None = None
+    binding: str | None = None
 
     @property
-    def claim_kind(self) -> str:
+    def claim_kind(self) -> ClaimKind:
+        if self.kind is not None:
+            return self.kind
         if "choice" in self.observed:
             return "choice"
         if "same" in self.observed:
@@ -94,6 +103,13 @@ class Observation:
         if "value" in self.observed:
             return "value"
         return "accept"
+
+    @property
+    def binding_name(self) -> str | None:
+        if self.binding is not None:
+            return self.binding
+        name = self.observed.get("binding")
+        return name if isinstance(name, str) else None
 
 
 @dataclass(frozen=True, slots=True)

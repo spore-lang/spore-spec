@@ -1,1 +1,4 @@
 rules = ["S-primitive"]
+
+[context]
+standard_module = "os"

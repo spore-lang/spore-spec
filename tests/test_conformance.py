@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -41,6 +42,7 @@ def _obs(
     source_sha256: str = "aa",
     grammar_sha256: str = "bb",
     checker_revision: str = "0.1.0",
+    binding: str | None = None,
 ) -> Observation:
     return Observation(
         case_id=case_id,
@@ -51,6 +53,7 @@ def _obs(
         grammar_sha256=grammar_sha256,
         checker_name="reference",
         checker_revision=checker_revision,
+        binding=binding,
     )
 
 
@@ -206,3 +209,109 @@ def test_implementation_cannot_select_runtime_division_failure(tmp_path: Path) -
     )
     with pytest.raises(CaseLoadError, match="unknown implementation choice"):
         load_implementation("old", tmp_path)
+
+
+def test_judge_rejects_cross_layer_inconsistent_and_bogus_observations() -> None:
+    impl = _impl()
+    syntax_reject = CaseSpec("bad", "syntax/reject", ())
+    syntax_accept = CaseSpec("ok", "syntax/accept", ())
+    structure = CaseSpec("eq", "syntax/structure", (), same=True)
+    multi = CaseSpec(
+        "multi",
+        "static/accept",
+        (),
+        bindings=(Binding("a", type_name="Int"), Binding("b", type_name="Str")),
+    )
+    assert judge(syntax_reject, _obs(layer="static", status="ok"), impl).status == "fail"
+    assert (
+        judge(
+            syntax_accept, _obs(layer="syntax", status="ok", observed={"accepted": False}), impl
+        ).status
+        == "fail"
+    )
+    assert (
+        judge(structure, _obs(layer="dynamic", status="ok", observed={"same": True}), impl).status
+        == "fail"
+    )
+    assert judge(syntax_accept, _obs(layer="contract", status="ok"), impl).status == "fail"
+    assert (
+        judge(
+            multi,
+            _obs(layer="static", status="ok", observed={"binding": "missing", "type": "Bool"}),
+            impl,
+        ).status
+        == "fail"
+    )
+    assert judge(multi, _obs(layer="static", status="ok", observed={}), impl).status == "fail"
+    bogus = cast(ObservationStatus, "bogus")
+    assert judge(syntax_reject, _obs(layer="syntax", status=bogus), impl).status == "fail"
+    assert (
+        judge(
+            CaseSpec("plain", "static/accept", ()), _obs(layer="static", status=bogus), impl
+        ).status
+        == "fail"
+    )
+
+
+def test_record_observation_keeps_sibling_bindings_fresh_and_preserves_claim_binding(
+    tmp_path: Path,
+) -> None:
+    first = _obs(case_id="pair", layer="dynamic", observed={"value": "1"}, binding="yes")
+    second = _obs(case_id="pair", layer="dynamic", observed={"value": "0"}, binding="no")
+    assert record_observation(first, tmp_path) == "new"
+    assert record_observation(second, tmp_path) == "new"
+    path = tmp_path / "dynamic" / "pair" / "reference.json"
+    records = json.loads(path.read_text(encoding="utf-8"))["observations"]
+    assert [
+        (item["claim"]["binding"], item["claim"]["kind"], item["stale"]) for item in records
+    ] == [
+        ("yes", "value", False),
+        ("no", "value", False),
+    ]
+    assert all("binding" not in item["result"]["observed"] for item in records)
+    updated_first = replace(first, source_sha256="cc", checker_revision="0.1.1")
+    assert record_observation(updated_first, tmp_path) == "new"
+    records = json.loads(path.read_text(encoding="utf-8"))["observations"]
+    assert [
+        (item["claim"]["binding"], item["subject"]["source_sha256"], item["stale"])
+        for item in records
+    ] == [
+        ("yes", "aa", True),
+        ("no", "aa", False),
+        ("yes", "cc", False),
+    ]
+
+
+def test_evidence_rejects_invalid_status_layer_and_path_traversal(tmp_path: Path) -> None:
+    with pytest.raises(CaseLoadError, match="invalid implementation name"):
+        load_implementation("../escape", tmp_path)
+    bad = tmp_path / "bad.json"
+    bad.write_text(
+        json.dumps(
+            {
+                "observations": [
+                    {
+                        "subject": {
+                            "case": "../evil",
+                            "source_sha256": "aa",
+                            "grammar_sha256": "bb",
+                        },
+                        "claim": {"layer": "syntax", "kind": "accept", "binding": None},
+                        "result": {"status": "ok", "observed": {"accepted": True}},
+                        "checker": {"name": "reference", "revision": "1"},
+                    },
+                    {
+                        "subject": {"case": "demo", "source_sha256": "aa", "grammar_sha256": "bb"},
+                        "claim": {"layer": "syntax", "kind": "accept", "binding": None},
+                        "result": {"status": "bogus", "observed": {}},
+                        "checker": {"name": "reference", "revision": "1"},
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    verdicts = check_evidence_files([bad], cases=[], implementations_root=tmp_path)
+    assert [v.status for v in verdicts] == ["fail", "fail"]
+    assert "invalid case id" in verdicts[0].detail
+    assert "unknown result status" in verdicts[1].detail

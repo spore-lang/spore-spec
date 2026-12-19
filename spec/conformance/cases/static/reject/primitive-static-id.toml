@@ -1,1 +1,4 @@
 rules = ["S-primitive", "S-id"]
+
+[context]
+standard_module = "builtin"
