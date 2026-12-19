@@ -43,6 +43,57 @@ module Program {spec host : Interface} (linkage : Link spec host)
     consume : Input → State → State
     consume c s = Run.final {c} (execute c s)
 
+  -- Two calls into the same image may be waiting at the same time.
+  -- Events are routed to the intended instance. Each Step checks that
+  -- invocation's current key. Providers and state types can differ.
+  module Concurrent {S T : Set}
+                    (first : Handler (protocol (operations host)) S)
+                    (second : Handler (protocol (operations host)) T)
+                    (x y : Input) where
+    module P = Bound first
+    module Q = Bound second
+    module L = P.Run x
+    module R = Q.Run y
+
+    data Together : L.Cursor → R.Cursor → L.Outcome → R.Outcome → Set where
+      returned : ∀ {i j a b s t} →
+                 Together (L.active i (done a) s) (R.active j (done b) t)
+                          (L.outcome [] a s) (R.outcome [] b t)
+      on-left : ∀ {u u′ v a p q} (e : L.Step u a u′) → Together u′ v p q →
+                Together u v (L.record-step e p) q
+      on-right : ∀ {u v v′ b p q} (e : R.Step v b v′) → Together u v′ p q →
+                 Together u v p (R.record-step e q)
+
+    -- Project away exactly the other instance's steps. This retains
+    -- the trace, typed return and final device state on each side.
+    project : ∀ {u v p q} → Together u v p q → L.Finishes u p × R.Finishes v q
+    project returned = L.finish , R.finish
+    project (on-left e rest) with project rest
+    ... | l , r = L.advance e l , r
+    project (on-right e rest) with project rest
+    ... | l , r = l , R.advance e r
+
+    independent : ∀ {i j s t p q} →
+                  Together (L.active i (code x) s) (R.active j (code y) t) p q →
+                  (P.execute x s ≡ p) × (Q.execute y t ≡ q)
+    independent run with project run
+    ... | l , r = L.sound l , R.sound r
+
+    -- A concrete scheduling witness. While both sides have work, give
+    -- each one step, including any pauses. Then drain the remaining side.
+    alternate : ∀ {u v p q} → L.Finishes u p → R.Finishes v q → Together u v p q
+    alternate L.finish R.finish = returned
+    alternate L.finish (R.advance e r) = on-right e (alternate L.finish r)
+    alternate (L.advance e l) R.finish = on-left e (alternate l R.finish)
+    alternate (L.advance e l) (R.advance f r) = on-left e (on-right f (alternate l r))
+
+    interleave : (s : S) (t : T) (i : L.Key) (j : R.Key) →
+              (L.Key → ℕ) → (R.Key → ℕ) →
+              Together (L.active i (code x) s) (R.active j (code y) t)
+                       (P.execute x s) (Q.execute y t)
+    interleave s t i j left-delay right-delay =
+      alternate (P.resumable x s left-delay i) (Q.resumable y t right-delay j)
+
 -- Projection of *any* interleaving of two local state machines. State
 -- can include the continuation of a pending call as well as its device.
 module Interleaving {A B X Y : Set} (left : X → A → A) (right : Y → B → B) where
@@ -114,6 +165,17 @@ module Console where
 
   split-output : Both.play schedule ([] , []) ≡ (("1" ∷ "3" ∷ []) , ("2" ∷ []))
   split-output = Both.isolated schedule [] []
+
+  -- In the event host both exports suspend before the first reply is
+  -- consumed. After any interleaving of those calls, A sends again.
+  module Pair = Image.Concurrent output output (message "1") (message "2")
+
+  suspended-output : ∀ {i j p q} →
+    Pair.Together (Pair.L.active i (Image.code (message "1")) [])
+                  (Pair.R.active j (Image.code (message "2")) []) p q →
+    (VM.consume (message "3") (Pair.L.final p) , Pair.R.final q) ≡ Both.play schedule ([] , [])
+  suspended-output run with Pair.independent run
+  ... | refl , refl = refl
 
   -- Giving the callback a different implementation of the right type
   -- cannot by itself guarantee that this implementation writes anything.

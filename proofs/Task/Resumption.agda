@@ -3,6 +3,7 @@
 module Task.Resumption where
 
 open import Foundation
+open import Arithmetic.Natural using (_≤_; ≤-refl; ≤-step; ≤-trans; strict)
 open import Task.Tree using (Signature; Command; Reply; Tree; done; ask)
 
 -- A fixed input stream, queued early replies and mutable devices can all
@@ -70,20 +71,24 @@ module Execution (S : Signature) (State A : Set) (handle : Handler S State) wher
                     ¬ Step (waiting i q k s) (wake j) u
   no-foreign-wake neq action = neq (cong Key.instance-id (routed action))
 
-  no-replay : ∀ {i q k s u v j} → Step (waiting i q k s) (wake j) u → ¬ Step u (wake j) v
-  no-replay (resume eq) ()
+  -- A reply stays consumed across an arbitrary finite prefix of the
+  -- remaining invocation, even after further calls to the same operation.
+  data Steps : Cursor → Cursor → Set where
+    stay : ∀ {u} → Steps u u
+    more : ∀ {u v w a} → Step u a v → Steps v w → Steps u w
 
-  private
-    later : (n : ℕ) → ¬ (suc n ≡ n)
-    later zero ()
-    later (suc n) p = later n (cong pred p)
-      where
-        pred : ℕ → ℕ
-        pred zero = zero
-        pred (suc k) = k
+  generation : Cursor → ℕ
+  generation (active i _ _) = Key.generation i
+  generation (waiting i _ _ _) = Key.generation i
 
-  stale : ∀ {i q k s u} → ¬ Step (waiting (next i) q k s) (wake i) u
-  stale {i} action = later (Key.generation i) (cong Key.generation (routed action))
+  monotone : ∀ {u v} → Steps u v → generation u ≤ generation v
+  monotone stay = ≤-refl _
+  monotone (more submit rest) = monotone rest
+  monotone (more pause rest) = monotone rest
+  monotone (more (resume eq) rest) = ≤-trans (≤-step (≤-refl _)) (monotone rest)
+
+  no-replay : ∀ {u v w z i} → Step u (wake i) v → Steps v w → ¬ Step w (wake i) z
+  no-replay (resume eq) rest (resume eq′) = strict (monotone rest)
 
   -- Inspect the transition to record exactly what a host could observe.
   record-step : ∀ {u action v} → Step u action v → Outcome → Outcome

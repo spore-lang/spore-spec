@@ -53,7 +53,7 @@ mise exec github:agda/agda@2.9.0 -- uv run --frozen python \
 | 5 | 读取内容、返回句柄、闭包携带句柄、顺序请求和返回任务 | [ScopeReplay](Replay.agda) 核验串行轨迹与最终值，并证明这些轨迹产生的结果与 `Task.Structured.sequential` 一致。 |
 | 4 | 嵌套正常退出、嵌套取消、取消时获取已完成或尚未完成 | 实测日志与[清理转换](Task/Cancellation.agda)逐项相等。已完成的获取有对应释放，外层恢复的时机正确。 |
 | 6 | [竞争案例](https://github.com/spore-lang/spore-spec/blob/13240ba14b10aae9fa9dd6a8099093483d637508/spec/conformance/cases/dynamic/ok/task-race-order.sp)中的六个入口 | [ToolTimer](Task/Race.agda)独立计算提交、清理、取消确认和最终胜者，依次得到 1、291、1271、12791、1292、12872。 |
-| 1 | 事件宿主交错发送三条消息 | [实例投影](Platform/Instances.agda)给出 A 的消息为 `["1","3"]`，B 的消息为 `["2"]`。 |
+| 1 | 事件宿主交错发送三条消息 | [实例投影](Platform/Instances.agda)给出 A 的消息为 `["1","3"]`，B 的消息为 `["2"]`。`suspended-output` 证明前两次调用在恢复过程中任意交错，完成后 A 再写入第三条，仍得到同一对缓冲区。 |
 
 只传 `--observer` 可回放基础的 99 组。加上 `--spec` 和 `--platform-events` 共 106 组。竞争轨迹中，1 与 2 表示工具与计时器的提交，7 表示释放，9 表示取消成功，8 表示取消时发现获取已经完成。末位单独表示胜者。比如 12872 要在收到已获取的确认后释放工具资源，才向外返回计时器的结果 2。
 
