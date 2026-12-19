@@ -7,6 +7,8 @@ open import Agda.Builtin.String using (String)
 open import Agda.Builtin.Int using (Int)
 open import Task.Tree using (Signature; signature; Tree; ∅; done; ask; run; run-pure)
 open import Task.Resumption using (Handler)
+open import Platform.Bytes using (Buffer)
+open import Platform.Resources using (Handle; HandleResult)
 
 -- Names denote resolved identities. A source includes its selected version.
 -- Two packages may use the same module name without sharing an identity.
@@ -44,7 +46,7 @@ one-platform x y = trans (sym (fst (same-owner x))) (fst (same-owner y))
 -- The finite external data fragment. No function or reference crosses
 -- this boundary. The application type below is independent of this code.
 data Code : Set where
-  unit boolean integer string strings : Code
+  unit boolean integer string strings bytes resource : Code
 
 Value : Code → Set
 Value unit = ⊤
@@ -52,6 +54,24 @@ Value boolean = Bool
 Value integer = Int
 Value string = String
 Value strings = List String
+Value bytes = Buffer
+Value resource = Handle
+
+-- The checked result form is available only in the return position.
+data Result : Set where
+  plain access : Code → Result
+
+Output : Result → Set
+Output (plain a) = Value a
+Output (access a) = HandleResult (Value a)
+
+-- Distinct byte, text and handle codes prevent a linker from silently
+-- substituting a string decoder or an integer resource descriptor.
+raw-not-text : ¬ (bytes ≡ string)
+raw-not-text ()
+
+handle-not-number : ¬ (resource ≡ integer)
+handle-not-number ()
 
 Inputs : List Code → Set
 Inputs [] = ⊤
@@ -62,7 +82,7 @@ record Port : Set where
   field
     name : ℕ
     arguments : List Code
-    result : Code
+    result : Result
     runtime : Bool
 open Port public
 
@@ -94,6 +114,8 @@ record Link (spec implementation : Interface) : Set where
     native : Exact (operations spec) (operations implementation)
     entries : Exact (exports spec) (exports implementation)
     effectful : ∀ {p} → At p (operations spec) → runtime p ≡ true
+    supports-stale : ∀ {p} → At p (operations spec) → At resource (arguments p) →
+                     Σ Code (λ a → result p ≡ access a)
 open Link public
 
 reject-origin : ∀ {s h} → ¬ (owner s ≡ owner h) → ¬ Link s h
@@ -108,6 +130,12 @@ reject-extra slot extra l = extra (declared (native l) slot)
 reject-pure : ∀ {s h p} → At p (operations h) → runtime p ≡ false → ¬ Link s h
 reject-pure slot eq l with trans (sym (effectful l (declared (native l) slot))) eq
 ... | ()
+
+reject-unchecked : ∀ {s h p a} → At p (operations h) → At resource (arguments p) →
+                   result p ≡ plain a → ¬ Link s h
+reject-unchecked slot input raw l with supports-stale l (declared (native l) slot) input
+... | code , checked with trans (sym checked) raw
+...   | ()
 
 reject-duplicate : ∀ {p q ps} → name p ≡ name q → ¬ Unique (p ∷ q ∷ ps)
 reject-duplicate {q = q} {ps} eq (fresh absent rest) =
@@ -124,7 +152,7 @@ record Call (table : List Port) : Set where
 open Call public
 
 Response : ∀ {table} → Call table → Set
-Response c = Value (result (operation c))
+Response c = Output (result (operation c))
 
 protocol : List Port → Signature
 protocol table = signature (Call table) Response

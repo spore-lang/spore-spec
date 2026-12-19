@@ -2,26 +2,22 @@ import task;
 
 fn Reply(n: Int) -> Type { Int }
 fn ask(n: Int) -> task.Task[Int, Reply, Int] { task.Task.request[Int, Reply](n) }
-fn ticket(n: Int) -> task.Ticket[Int, Reply] {
-    task.Ticket[Int, Reply] { request: n, id: n }
-}
 
 # Each task below has at most one outstanding request.
 fn trace(job: task.Task[Int, Reply, Int]) ~> Int {
     let log = Ref.new(0);
-    let current = Ref.new(0);
+    let pending = Ref.new[task.Poll[Int, Reply]](task.Poll[Int, Reply].Pending {});
+    let send = (t: task.Ticket[Int, Reply]) => {
+        Ref.set(log, Ref.get(log) * 10 + t.request);
+        Ref.set(pending, task.Poll[Int, Reply].Ready {
+            completed: task.Completed[Int, Reply] { ticket: t, reply: t.request },
+        })
+    };
     let driver = task.Driver[Int, Reply] {
-        submit: n => {
-            Ref.set(log, Ref.get(log) * 10 + n);
-            Ref.set(current, n);
-            ticket(n)
-        },
-        submit_cleanup: ticket,
-        poll: () => task.Poll[Int, Reply].Pending {},
-        wait_any: () => {
-            let n = Ref.get(current);
-            task.Completed[Int, Reply] { ticket: ticket(n), reply: n }
-        },
+        submit: send,
+        submit_cleanup: send,
+        poll: () => Ref.get(pending),
+        wait_any: () => Ref.get(pending),
         cancel: t => task.CancelOutcome[Int, Reply, t.request].Cancelled {},
     };
     let _ = task.run(driver, job);

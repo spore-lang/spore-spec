@@ -198,6 +198,9 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。[直接元组匹配中的 `await`](conformance/cases/dynamic/ok/task-tuple-order.sp) 同样留在抵达相应分量的路径上。
 - **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（[层级](conformance/cases/static/accept/runtime-universes.sp)为 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
 - **结构化清理与并发契约。** `task.Cleanup[Req, Reply]` 与 `task.Task` 在类型层分离，仅包含 `Done` 与 `Step`，不允许并发竞争或取消。`Task.Bracket` 将原子获取请求 `acquire`、使用体 `use`、不可中断清理 `release` 与外层续接 `next` 打包为单个构造节点；`Task.bind` 只延展 `Bracket`、`Race` 与 `All` 的 `next` 字段，静态保证清理与败者取消作用域不会被后续 `bind` 延后。参见[基础任务组合](conformance/cases/static/accept/task-basic.sp)。
+- **同一任务树使用一个协议。** 在同一平台内，将要组合的各项服务表示为共同请求类型 `Req` 的不同分支，由 `Reply(q)` 选择各自的应答类型。使用同一对 `(Req, Reply)` 才能直接 `bind`、`race` 或 `all`。`race` 的结果可区分两种类型，`all` 还要求各项产生相同的结果类型。见[共用协议](conformance/cases/dynamic/ok/task-shared-protocol.sp)与[混合协议拒绝](conformance/cases/static/reject/task-mixed-protocols.sp)。
+- **单请求续接。** `Task.request_then[R, P, X](q, k)` 直接构造 `Suspend`，其中 `k: P(q) -> Task[R, P, X]`。应答与结果的宇宙层级彼此独立。`Task.request` 用 `Task.done` 作续接。`bind`、`map` 及按 `bind` 展开的 `await` 仍要求输入与输出的结果类型同层。见[返回高一层的计划](conformance/cases/dynamic/ok/task-request-then.sp)和[普通跨层组合拒绝](conformance/cases/static/reject/task-cross-bind.sp)。
+- **凭证与应答。** `task.Ticket` 公开原请求和 `same`，身份字段私有。用户代码不能[从整数构造凭证](conformance/cases/static/reject/task-forged-ticket.sp)。`task.Completed.reply` 必须具有 `Reply(ticket.request)` 类型。[错误应答](conformance/cases/static/reject/task-wrong-index.sp)在提交前就会被拒绝。
 
 #### S-interpretation
 
@@ -535,7 +538,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
-标准库只为登记的外部定义提供实现。装配按可信标准库来源、模块、声明身份、可见性和完整签名核对，缺失、重复或不匹配均拒绝。[os.encode_utf8](stdlib/os.md) 须独立满足固定的纯全 UTF-8 契约。[task.run](stdlib/task.md) 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。第三方平台的[私有宿主模块](#s-platform)不能替换这两项。外部实现本身不提供定义归约方程或证明，不能替代 [S-primitive](#s-primitive) 的内核登记。
+标准库按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。[task.run](stdlib/task.md) 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。私有的 [os.encode_utf8](stdlib/os.md) 由普通纯函数定义，须检查函数体、终止性与字节精化。它依赖 [Str.scalars](#d-lit) 的原语方程。第三方平台的[私有宿主模块](#s-platform)无权替换这三项。外部实现本身不提供定义归约方程或证明。
 
 未完成的普通定义总是提示补函数体或初值。只有原位置允许给 `fn`／`static` 加修饰符，且能确认该绑定的所有用途都会擦除时，才可建议在原关键字前添加 `axiom`。公开接口的调用方式未知时，只提示补定义。
 
@@ -547,6 +550,8 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
 3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
 4. **检查宿主操作。** 只有选定宿主模块中的公开运行时函数签名可由所选目标提供函数体。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
+5. **检查数据通道。** 宿主声明模块可用 `import os;` 引用标准的 `os.Byte`。`List[os.Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、任务凭证、闭包与宿主环境不得借此跨越接口。
+6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
 
 清单编码、目标支持的外部类型与原生表示由工具链说明。上述检查不要求新增源码声明形式。静态可见、实例授权与一次操作能否成功分别判断。实例上的调用见 [D-platform](#d-platform)。
 
@@ -912,6 +917,8 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 的三个目标分别对相应的 `same` 结果取布尔反。
 
+纯全原语 `Str.scalars(text: Str) -> List[Int]` 按原顺序给出每个 Unicode 标量的整数值。范围为 0 至 0x10FFFF，排除 0xD800 至 0xDFFF。空串得到 `[]`，NUL 得到 `0`，不做规范化。闭字符串按相同方程定义归约，中性输入保留原语应用。例如 `"中"` 的结果是 `[20013]`，标准库将它编码为 `[228, 184, 173]`。见[标量与字节案例](conformance/cases/dynamic/ok/scalar-utf8.sp)。
+
 闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的运行时调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
 
 对通过 [S-integer-division](#s-integer-division) 的调用，按 [D-app](#d-app) 从左到右各求值一次。令 x 为被除数、y 为除数的基础整数。取唯一满足 `x = y * q + r` 且 `0 ≤ r < abs(y)` 的整数对。`Int.divide` 返回 q，`Int.remainder` 返回 r。定义归约与运行时使用同一规则。例如 [负数与大整数](conformance/cases/dynamic/ok/integer-division.sp) 中，`-7 / 3` 得到 `-3`，`-7 % 3` 得到 `2`，`7 / (-3)` 得到 `-2`。除数为零没有归约规则。
@@ -939,22 +946,30 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 平台控制本实例的启动、事件与退出。每次调用平台公开模块，含闭包、续接和恢复后的间接调用，都解析到该实例绑定的操作。多个实例可以共享已检查的代码。若写出服务各自保存独立的缓冲区，依次让 A 写入 `1`、B 写入 `2`、A 写入 `3`，两份结果应为 `13` 和 `2`。授权由本次操作对应的宿主核对。即使有写出权限，也仍可能遇到管道关闭等失败，由接口约定如何报告。
 
+字节通道逐字节保持长度和顺序。`[0, 255, 65]` 经过实参、暂停、恢复和返回后仍为同一序列。不得按 NUL 截断、自动添加终止符或尝试文本解码。宿主绑定和恢复应答都要核对通道。实现可以复制或共享不可变缓冲区，必须保持普通列表的观察结果。
+
+每次使用资源时，宿主在同一个同步步骤中核对实例、授权的资源表、槽位、代次与存活状态，并取得本次操作的使用权。未通过则返回 `StaleHandle`，不触碰资源。使用权覆盖暂停期间，直到操作完成或确认停止。关闭开始时先禁止新使用，已有使用权全归还后才能释放资源。再次分配前必须换代，代次耗尽时须停用该身份。关闭后的回调、其他实例交来的句柄和旧的关闭请求均不可操作复用后的资源。`Bracket` 负责安排释放，宿主负责上述检查，两项义务同时成立。
+
 共用执行器负责 [D-task](#d-task) 的续接、启动顺序、胜负、取消和清理。平台负责实际 I/O、事件源、停止动作与唤醒。宿主调用可以立即返回，也可以交还控制权并在有应答时恢复。暂停保存当前调用、续接、活跃凭证、已暂存应答与全部清理义务。恢复只能消费对应调用的一份应答，不得重跑前缀、再次提交或跨实例唤醒。若应答在交还控制权前就绪，适配层须保留它或立即交付一次。
 
-固定输入和同一串驱动应答时，阻塞等待和分步恢复具有相同的提交、取消、释放与结果顺序。实际应答到达顺序可因平台而异。取消请求发出后须等待宿主确认。完成关闭前须结束所承担的清理。宿主未作出约定应答时，不能把等待解释为成功或已取消。宿主适配层的一次唤醒与[驱动凭证的来源问题](open-questions.md#d1-这份结果属于哪一次提交)分属两层。
+固定输入和同一串驱动应答时，阻塞等待和分步恢复具有相同的提交、取消、释放与结果顺序。实际应答到达顺序可因平台而异。取消请求发出后须等待宿主确认。完成关闭前须结束所承担的清理。宿主未作出约定应答时，不能把等待解释为成功或已取消。唤醒定位一次暂停的宿主调用，[凭证](#d-task)定位一次任务提交，资源句柄可跨多次操作使用，三者不能互相替代。
 
 ### D-task
 
-纯任务构造与组合子（`Task.done`、`Task.request`、`Task.bind`、`Task.map`、`Task.with_resource`、`Task.race`、`Task.all`、`Task.sequence`、`Cleanup.then`）均按普通纯函数求值，不触发任何宿主操作。见[纯组合子案例](conformance/cases/dynamic/ok/task-pure-combinators.sp)。
+纯任务构造与组合子（`Task.done`、`Task.request`、`Task.request_then`、`Task.bind`、`Task.map`、`Task.with_resource`、`Task.race`、`Task.all`、`Task.sequence`、`Cleanup.then`）均按普通纯函数求值，不触发任何宿主操作。见[纯组合子案例](conformance/cases/dynamic/ok/task-pure-combinators.sp)。
 
-`task.run(driver, entry)` 在 `~>` 运行时边界驱动一棵良基 `Task` 树。下述契约以驱动履行[凭证与应答约定](stdlib/task.md#状态机与平台异步驱动)为前提。每次提交须保留原请求，活跃编号不冲突，完成通知须对应同一次提交且只消费一次。等待其他清理时收到的应答仍属于原分支，取消时须按已完成处理。
+`task.run(driver, entry)` 在 `~>` 运行时边界驱动一棵良基 `Task` 树。共用执行器为每次普通提交、获取和清理签发全新的 `Ticket`。先登记原始请求和所属等待位置，再把凭证交给驱动。不同实例或不同运行之间的凭证不能互用。`Ticket.same` 比较提交身份，与请求内容、复制次数和当前存活状态无关。
+
+驱动保存原票。`poll()` 可立即返回 `Pending`，`wait_any()` 可以暂停，但返回时必须是携带原票及依赖应答的 `Ready`。执行器按身份同时校验和取走一次完成权，清理期间暂存应答时也立即取走。取消须先取得同一份权利再调用 `cancel(ticket)`，等待 `Cancelled` 或 `AlreadyCompleted`。已暂存的应答直接消费，不能再次取消。失效、跨运行或重复的凭证，以及从 `wait_any` 返回的 `Pending`，均属驱动错误，不得拿它们恢复续接。见[两次提交相同请求](conformance/cases/dynamic/ok/task-fresh-ticket.sp)。
+
+凭证只约束提交归属。将旧内容贴在合法新票上仍可能通过检查，实际应答内容须由驱动与宿主保证。
 
 1. **`Done { value }`** 直接向当前外层作用域交付 `value`。
-2. **`Suspend { request, next }`** 通过 `driver.submit(request)` 非阻塞提交请求；取得匹配凭证的应答后调用 `next(reply)` 继续推进。若外层取消该分支，调用 `driver.cancel(ticket)` 并按逆序展开已登记的清理栈。
-3. **`Bracket { acquire, use, release, next }`** 通过 `driver.submit(acquire)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`。若该分支已被取消，直接清理，跳过 `use` 和 `next`。否则运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
+2. **`Suspend { request, next }`** 通过 `driver.submit(ticket)` 非阻塞提交请求。取得匹配凭证的应答后调用 `next(reply)` 继续推进。若外层取消该分支，调用 `driver.cancel(ticket)` 并按逆序展开已登记的清理栈。
+3. **`Bracket { acquire, use, release, next }`** 为 `acquire` 签发凭证，通过 `driver.submit(ticket)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`。若该分支已被取消，直接清理，跳过 `use` 和 `next`。否则运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
 4. **`Race { left, right, next }`** 先推进左侧到完成或等待。若左侧立即完成，右侧不提交。否则推进右侧。两路均有待决请求时可以并发等待。分支完成须包含它已进入的资源作用域的清理。首个完成的分支胜出，执行器停止败者，等取消确认和全部必要清理结束后才调用 `next(winner)`。例如 `race(done(1), request(2))` 无提交，交换两侧则先提交 2 再取消它。
 5. **`All { items, next }`** 按输入顺序推进各子任务到完成或等待，先提交所有初始待决请求再接收应答。通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
-6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup` 提交，平台宿主不得取消清理请求且必须给出应答。等待期间若收到同一任务树中其他分支的应答，先按活跃凭证与原请求校验并按到达顺序暂存。当前清理完成前不推进那些分支。若随后取消已有应答的分支，只消费其暂存结果，不重复请求取消。已完成获取的败者仍须释放。其他实例可以继续处理事件。
+6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup(ticket)` 提交，平台宿主不得取消清理请求且必须给出应答。等待期间若收到同一任务树中其他分支的应答，先按活跃凭证与原请求校验并按到达顺序暂存。当前清理完成前不推进那些分支。若随后取消已有应答的分支，只消费其暂存结果，不重复请求取消。已完成获取的败者仍须释放。其他实例可以继续处理事件。
 
 [竞争顺序案例](conformance/cases/dynamic/ok/task-race-order.sp)中，工具先取得资源并开始释放，计时器在释放期间到达，工具清理结束后先完成。若计时器在工具获取前先完成，则由计时器胜出，仍须等待获取的取消确认或已取得资源的释放。[参考执行器](../syntax/task.mjs)和[分步验证](../syntax/executor.test.mjs)覆盖这两条路径。
 

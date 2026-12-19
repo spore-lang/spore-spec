@@ -3,16 +3,24 @@ import task;
 fn Reply(n: Int) -> Type { Int }
 static Job = task.Task[Int, Reply, Int];
 
-fn ticket(n: Int) -> task.Ticket[Int, Reply] {
-    task.Ticket[Int, Reply] { request: n, id: n }
+static Ticket = task.Ticket[Int, Reply];
+# The script assigns distinct numbers to operations. Only the original
+# tickets can be returned, even if the same request is issued again.
+fn find(ts: List[Ticket], n: Int) -> task.Poll[Int, Reply] {
+    List.inductor[Ticket](_ => task.Poll[Int, Reply], task.Poll[Int, Reply].Pending {},
+        (t, _, rest) => if t.request == n {
+            task.Poll[Int, Reply].Ready {
+                completed: task.Completed[Int, Reply] { ticket: t, reply: n },
+            }
+        } else { rest }, ts)
 }
 
-fn completed(ready: Ref[List[Int]]) ~> task.Completed[Int, Reply] {
+fn completed(ready: Ref[List[Int]], issued: Ref[List[Ticket]]) ~> task.Poll[Int, Reply] {
     let n = match Ref.get(ready) {
         List.Empty {} => 0,
         List.Item { value: let x, rest: let tail } => { Ref.set(ready, tail); x },
     };
-    task.Completed[Int, Reply] { ticket: ticket(n), reply: n }
+    find(Ref.get(issued), n)
 }
 
 # Digits are submissions (1, 2), release (7), the outcome of a cancel
@@ -20,12 +28,16 @@ fn completed(ready: Ref[List[Int]]) ~> task.Completed[Int, Reply] {
 fn observe(left: Job, right: Job, replies: List[Int], acquired: Bool) ~> Int {
     let log = Ref.new(0);
     let ready = Ref.new(replies);
-    let send = (n: Int) => { Ref.set(log, Ref.get(log) * 10 + n); ticket(n) };
+    let issued = Ref.new[List[Ticket]]([]);
+    let send = (t: Ticket) => {
+        Ref.set(log, Ref.get(log) * 10 + t.request);
+        Ref.set(issued, List[Ticket].Item { value: t, rest: Ref.get(issued) })
+    };
     let driver = task.Driver[Int, Reply] {
         submit: send,
         submit_cleanup: send,
         poll: () => task.Poll[Int, Reply].Pending {},
-        wait_any: () => completed(ready),
+        wait_any: () => completed(ready, issued),
         cancel: t => {
             if acquired {
                 Ref.set(log, Ref.get(log) * 10 + 8);

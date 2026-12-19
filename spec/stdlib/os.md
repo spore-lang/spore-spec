@@ -12,9 +12,13 @@
 
 `Ok(value).map(f)` 调用一次 `f(value)` 并把结果包装为 `Ok`。`Ok(value).and_then(f)` 也调用一次回调，直接返回其 `Result`。两者对 `Err` 都原样传递错误，跳过回调。回调的静态纯度传播到调用者。[结果分支案例](../conformance/cases/dynamic/ok/os-result-branches.sp)
 
-## 宿主操作与待补定义
+## 从文本到字节
 
-`os.Path.from_text(text)` 以 UTF-8 编码 Unicode 标量，保留顺序、空串和 NUL。
+`os.Path.from_text(text)` 调用本模块的纯函数 `encode_utf8`。它取得 [Str.scalars](builtin.md#文本与宿主资源) 的结果，按原顺序把每个标量编码为一至四个字节。取余只保留各段载荷位，加入相应前缀后核对 `Byte` 精化。空串、内嵌 NUL 和组合字符的顺序都保留。比如 `"中"` 对应单个标量 20013，编码为 `[228, 184, 173]`。这段算法随普通库源码检查，不索取 `FileRead`，也不向平台请求编码。
+
+[平台字节通道](../semantics.md#s-platform)直接传递 `List[os.Byte]`。例如 `[0, 255, 65]` 含 NUL 和无效 UTF-8 字节，传输后仍可按普通列表匹配和读取。详见[标量与字节案例](../conformance/cases/dynamic/ok/scalar-utf8.sp)。
+
+## 目录访问
 
 [`os.open_dir`](../conformance/cases/static/accept/overload-directory.sp) 提供两个公开的调用形式，两者都通过 `fs: os.FileRead` 在运行时箭头 `~>` 下返回 `Result[Directory]`。
 
@@ -29,4 +33,4 @@
 
 `current_dir` 读取失败时返回 `Err`。`Directory.open` 遇到空路径、NUL、缺失目标、循环链接、非目录、不可搜索的父目录、权限或读取失败时返回 `Err`。它按字节解析给定路径，跳过 shell 展开，整个过程只读文件系统。非 UTF-8 字节是合法的 Unix 路径数据。目录变化和权限变化须在真实宿主上验证。
 
-`os.FileRead` 是宿主平台传入的只读能力记录，包含三个运行时函数字段：`current_dir`、`canonicalize` 与 `inspect_path`。`os.current_dir(fs)` 调用 `fs.current_dir()`；`Directory.open(fs, path)` 依次调用 `fs.canonicalize(path)` 与 `fs.inspect_path(target)`，前者失败就跳过后者。成功时 `fs.inspect_path(target)` 返回的 `PathInfo[target]` 以同一次观察的目标为索引。`map` 和 `and_then` 用同一 `p: Purity` 连接回调与方法的调用纯度，即使某次收到 `Err` 也保留静态上界。标准库按固定声明身份登记私有的 `encode_utf8`。选择第三方平台不会更换编码器。结果须逐字节等于输入标量的 UTF-8 编码，仅证明每项都在 `Byte` 范围内还不够。此纯函数不索取 `FileRead`。[纯度规则](../semantics.md#s-purity)、[声明完整性](../semantics.md#s-definition-completeness)
+`os.FileRead` 是宿主平台传入的只读能力记录，包含三个运行时函数字段：`current_dir`、`canonicalize` 与 `inspect_path`。`os.current_dir(fs)` 调用 `fs.current_dir()`；`Directory.open(fs, path)` 依次调用 `fs.canonicalize(path)` 与 `fs.inspect_path(target)`，前者失败就跳过后者。成功时 `fs.inspect_path(target)` 返回的 `PathInfo[target]` 以同一次观察的目标为索引。`map` 和 `and_then` 用同一 `p: Purity` 连接回调与方法的调用纯度，即使某次收到 `Err` 也保留静态上界。

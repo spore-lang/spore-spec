@@ -5,8 +5,8 @@ module Task.Ticket where
 open import Foundation
 open import Task.Tree using (Signature; signature; Command; Reply)
 
--- Restrict the numeric id to naturals. The impossibility results already
--- hold in this subset of the Int ids available to a driver.
+-- Countermodel for the former driver-minted ticket. These public numeric
+-- fields cannot establish freshness. Task.Submission models the new issuer.
 record Ticket (S : Signature) : Set where
   constructor ticket
   field

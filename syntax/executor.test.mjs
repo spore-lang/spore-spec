@@ -8,6 +8,7 @@ import {
   done,
   race,
   requestTask as ask,
+  requestThen,
   runTask,
   runTaskAsync,
   withResource,
@@ -21,11 +22,10 @@ function script(replies) {
   const live = new Map();
   return {
     log,
-    submit(request, { cleanup }) {
+    submit(ticket, { cleanup }) {
+      const { request } = ticket;
       log.push([cleanup ? "release" : "send", request]);
-      const ticket = { id: request, request };
       live.set(request, ticket);
-      return ticket;
     },
     poll() {
       log.push(["poll"]);
@@ -37,13 +37,13 @@ function script(replies) {
       assert.ok(ticket, `unexpected completion ${reply}`);
       live.delete(reply);
       log.push(["reply", reply]);
-      return { ticket, reply };
+      return { ready: true, ticket, reply };
     },
     cancel(ticket) {
       const reply = events.shift();
-      assert.ok(live.delete(ticket.id));
-      assert.ok(reply === 0 || reply === ticket.id);
-      log.push(["cancel", ticket.id, reply]);
+      assert.ok(live.delete(ticket.request));
+      assert.ok(reply === 0 || reply === ticket.request);
+      log.push(["cancel", ticket.request, reply]);
       return reply === 0 ? { cancelled: true } : { cancelled: false, reply };
     },
     finish() {
@@ -180,9 +180,11 @@ test("an early reply is not a second submission or a wake for a different execut
     [a, first],
     [b, second],
   ]) {
-    assert.deepEqual(step.operation, { kind: "submit", request: 5, cleanup: false });
-    const ticket = { id: 7, request: 5 };
-    const poll = executor.resume(step.wake, ticket);
+    const { ticket } = step.operation;
+    assert.deepEqual(step.operation, { kind: "submit", ticket: { request: 5 }, cleanup: false });
+    assert.ok(Object.isFrozen(ticket));
+    assert.notEqual(first.operation.ticket, second.operation.ticket);
+    const poll = executor.resume(step.wake);
     assert.equal(poll.operation.kind, "poll");
     assert.throws(() => executor.resume(step.wake, ticket), /invalid wake/u);
     assert.deepEqual(executor.resume(poll.wake, { ready: true, ticket, reply: 42 }), {
@@ -240,4 +242,99 @@ test("the executor rejects a missing acknowledgement", () => {
     () => runTask(host, race(ask(1), done(2))),
     /missing cancellation acknowledgement/u,
   );
+});
+
+test("identical requests receive independent one-shot tickets, even across runs", () => {
+  const job = ask(1);
+  const submitted = [];
+  let order;
+  const host = {
+    submit(ticket) {
+      submitted.push(ticket);
+    },
+    poll() {
+      const index = order.shift();
+      return { ready: true, ticket: submitted[index], reply: 10 * (index + 1) };
+    },
+  };
+  order = [1, 0];
+  assert.deepEqual(runTask(host, all([job, job])), [10, 20]);
+  assert.notEqual(submitted[0], submitted[1]);
+  order = [0];
+  assert.throws(() => runTask(host, job), /stale, foreign or repeated/u);
+  order = [3, 3];
+  assert.throws(
+    () =>
+      runTask(
+        host,
+        bind(job, () => job),
+      ),
+    /stale, foreign or repeated/u,
+  );
+});
+
+test("a current wake cannot revive a consumed or foreign ticket", () => {
+  const a = createTaskExecutor(ask(1));
+  const b = createTaskExecutor(ask(1));
+  const first = a.start();
+  const second = b.start();
+  const poll = a.resume(first.wake);
+  assert.throws(
+    () => a.resume(poll.wake, { ready: true, ticket: second.operation.ticket, reply: 10 }),
+    /stale, foreign or repeated/u,
+  );
+  const good = b.resume(second.wake);
+  assert.equal(
+    b.resume(good.wake, { ready: true, ticket: second.operation.ticket, reply: 20 }).value,
+    20,
+  );
+});
+
+test("cleanup, buffered completion and cancellation each consume the ticket once", () => {
+  for (const [task, order] of [
+    [tool, [0, 0]],
+    [bind(tool, () => ask(7)), [0, 1, 1]],
+    [race(tool, ask(2)), [0, 1, 1]],
+    [bind(race(ask(1), done(2)), () => ask(1)), [0]],
+  ]) {
+    const submitted = [];
+    const driver = {
+      submit(ticket) {
+        submitted.push(ticket);
+      },
+      poll: () => ({ ready: false }),
+      waitAny: () => ({ ready: true, ticket: submitted[order.shift()], reply: 1 }),
+      cancel: () => ({ cancelled: true }),
+    };
+    assert.throws(() => runTask(driver, task), /stale, foreign or repeated/u);
+    assert.deepEqual(order, []);
+  }
+});
+
+test("a wait may suspend but cannot return Pending", () => {
+  const host = script([]);
+  host.waitAny = () => ({ ready: false });
+  assert.throws(() => runTask(host, ask(1)), /without a completion/u);
+});
+
+test("requestThen can return an unevaluated task after cleanup", () => {
+  const host = script([1, 2, 5, 3]);
+  const plan = runTask(
+    host,
+    scope(
+      1,
+      requestThen(2, (n) => done(ask(n + 1))),
+      5,
+    ),
+  );
+  assert.deepEqual(
+    host.log.filter(([op]) => op === "send" || op === "release"),
+    [
+      ["send", 1],
+      ["send", 2],
+      ["release", 5],
+    ],
+  );
+  assert.equal(runTask(host, plan), 3);
+  host.finish();
 });

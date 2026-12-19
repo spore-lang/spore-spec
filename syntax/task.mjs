@@ -296,8 +296,8 @@ export function cleanupThen(first, second) {
 }
 
 export const done = (value) => ({ tag: "Done", value });
-const suspend = (request, next) => ({ tag: "Suspend", request, next });
-export const requestTask = (request) => suspend(request, (reply) => done(reply));
+export const requestThen = (request, next) => ({ tag: "Suspend", request, next });
+export const requestTask = (request) => requestThen(request, done);
 
 const bracket = (acquire, use, release, next) => ({
   tag: "Bracket",
@@ -315,7 +315,7 @@ export function bind(first, next) {
     case "Done":
       return next(first.value);
     case "Suspend":
-      return suspend(first.request, (reply) => bind(first.next(reply), next));
+      return requestThen(first.request, (reply) => bind(first.next(reply), next));
     case "Bracket":
       return bracket(first.acquire, first.use, first.release, (x) => bind(first.next(x), next));
     case "Race":
@@ -351,9 +351,9 @@ export function sequence(items) {
 // --- Executable structured-concurrency scheduler over a Platform `Driver` ---
 //
 // `driver` supplies:
-// - `submit(request, { cleanup }) -> ticket`
+// - `submit(ticket, { cleanup }) -> void`
 // - `poll() -> { ready: true, ticket, reply } | { ready: false }`
-// - `waitAny() -> { ticket, reply }`
+// - `waitAny() -> { ready: true, ticket, reply }`
 // - `cancel(ticket) -> { cancelled: true } | { cancelled: false, reply }`
 //
 // Note the atomic `cancel` contract: if a submitted request already completed in
@@ -363,9 +363,9 @@ export function sequence(items) {
 function collectWaiters(fiber, map) {
   if (fiber.state !== "waiting") return;
   if (fiber.ticket) {
-    map.set(fiber.ticket.id, { kind: "suspend", fiber });
+    map.set(fiber.ticket, { kind: "suspend", fiber });
   } else if (fiber.acquireWait) {
-    map.set(fiber.acquireWait.ticket.id, { kind: "acquire", fiber });
+    map.set(fiber.acquireWait.ticket, { kind: "acquire", fiber });
   } else if (fiber.group) {
     for (const branch of fiber.group.branches) collectWaiters(branch, map);
   }
@@ -380,40 +380,47 @@ function* cancel(ticket) {
 
 function* schedule(rootTask) {
   const pending = new Map();
-  const active = new Map();
+  const active = new Set();
 
-  // The reference driver keeps the submitted request itself. Checking
-  // just the id cannot establish the index of a dependent reply.
+  // Object identity is the unforgeable part of this reference model.
+  // Register before control leaves the executor, including for cleanup.
   function* submit(request, cleanup) {
-    const ticket = yield { kind: "submit", request, cleanup };
-    if (!Object.is(ticket.request, request)) throw new Error("ticket changed the original request");
-    if (active.has(ticket.id)) throw new Error("reused live ticket");
-    active.set(ticket.id, request);
+    const ticket = Object.freeze({ request });
+    active.add(ticket);
+    yield { kind: "submit", ticket, cleanup };
     return ticket;
   }
 
-  function receive({ ticket, reply }) {
-    const { id } = ticket;
-    if (!active.has(id) || pending.has(id)) throw new Error("unknown or repeated completion");
-    if (!Object.is(active.get(id), ticket.request))
-      throw new Error("mismatched request in completion");
-    pending.set(id, reply);
+  function claim(ticket) {
+    if (!active.delete(ticket)) throw new Error("stale, foreign or repeated ticket");
   }
 
-  // A completion buffered during cleanup must not be cancelled again.
-  function consume(id) {
-    const reply = pending.get(id);
-    pending.delete(id);
-    active.delete(id);
+  function receive(event) {
+    if (event?.ready !== true || !("reply" in event))
+      throw new Error("waitAny returned without a completion");
+    claim(event.ticket);
+    pending.set(event.ticket, event.reply);
+  }
+
+  // A buffered completion already owns the reply. Never cancel it again.
+  function consume(ticket) {
+    const reply = pending.get(ticket);
+    pending.delete(ticket);
     return reply;
+  }
+
+  function* stop(ticket) {
+    if (pending.has(ticket)) return { cancelled: false, reply: consume(ticket) };
+    claim(ticket);
+    return yield* cancel(ticket);
   }
 
   function* releaseAll(cleanup) {
     let current = cleanup;
     while (current.tag !== "CleanupDone") {
-      const { id } = yield* submit(current.request, true);
-      while (!pending.has(id)) receive(yield { kind: "waitAny" });
-      current = current.next(consume(id));
+      const ticket = yield* submit(current.request, true);
+      while (!pending.has(ticket)) receive(yield { kind: "waitAny" });
+      current = current.next(consume(ticket));
     }
   }
 
@@ -423,10 +430,10 @@ function* schedule(rootTask) {
       if (typeof polled?.ready !== "boolean") throw new Error("invalid poll response");
       receive(polled.ready ? polled : yield { kind: "waitAny" });
     }
-    const id = pending.keys().next().value;
-    const waiter = waiters.get(id);
+    const ticket = pending.keys().next().value;
+    const waiter = waiters.get(ticket);
     if (!waiter) throw new Error("completion has no waiting task");
-    return { waiter, reply: consume(id) };
+    return { waiter, reply: consume(ticket) };
   }
 
   // Build an incremental stepper machine for one task fiber with its own LIFO cleanup stack.
@@ -449,8 +456,7 @@ function* schedule(rootTask) {
     if (fiber.state === "cancelled" || fiber.state === "done") return;
     // Cancel active suspend ticket.
     if (fiber.ticket) {
-      if (!pending.has(fiber.ticket.id)) yield* cancel(fiber.ticket);
-      consume(fiber.ticket.id);
+      yield* stop(fiber.ticket);
       fiber.ticket = null;
     }
     // Atomic Bracket acquisition: if OS already completed acquire before cancel took effect,
@@ -458,15 +464,8 @@ function* schedule(rootTask) {
     if (fiber.acquireWait) {
       const { ticket, release } = fiber.acquireWait;
       fiber.acquireWait = null;
-      if (pending.has(ticket.id)) {
-        yield* releaseAll(release(consume(ticket.id)));
-      } else {
-        const outcome = yield* cancel(ticket);
-        active.delete(ticket.id);
-        if (!outcome.cancelled) {
-          yield* releaseAll(release(outcome.reply));
-        }
-      }
+      const outcome = yield* stop(ticket);
+      if (!outcome.cancelled) yield* releaseAll(release(outcome.reply));
     }
     // Unwind any active concurrent child group (LIFO / all branches).
     if (fiber.group) {
@@ -603,7 +602,7 @@ function* schedule(rootTask) {
 }
 
 // A step exposes exactly one driver operation. A wake identifies this
-// invocation, independently of the driver's request or ticket number.
+// invocation, independently of the executor's submission ticket.
 export function createTaskExecutor(task) {
   const machine = schedule(task);
   let fresh = true;
@@ -633,7 +632,7 @@ export function createTaskExecutor(task) {
 function perform(driver, op) {
   switch (op.kind) {
     case "submit":
-      return driver.submit(op.request, { cleanup: op.cleanup });
+      return driver.submit(op.ticket, { cleanup: op.cleanup });
     case "cancel":
       return driver.cancel(op.ticket);
     case "poll":

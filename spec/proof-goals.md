@@ -32,6 +32,9 @@
 - 对 [S-termination](semantics.md#s-termination) 构造可核验的下降证据，确保 `Pure` 闭项正规化，未获证递归与运行时调用准确保持 `Runtime`。
 - 验证 [D-ref](semantics.md#d-ref) 在严格从左到右求值下保持类型与状态隔离，且 `Ref` 操作无法绕过 `~>` 进入纯证明。
 - 对 [S-platform](semantics.md#s-platform) 与 [D-platform](semantics.md#d-platform) 证明连接保持应用和导出的类型。连接阶段无外部操作，未选来源不能提供绑定，交错执行的实例保持各自的宿主状态。区分检查通过的接口与须由实际宿主保证的行为。
+- 核验 [Str.scalars](semantics.md#d-lit) 的序列语义和库编码的逐字节等价性。对任意字节序列证明跨界往返保持长度、顺序和内容，包括非文本数据。
+- 对每次提交证明凭证只允许一次完成或取消。清理期间的暂存不得重新开放完成权。对资源表证明核验与取得使用权不可分割，关闭后禁止新的使用，释放前所有既有使用权都已归还。
+- 证明共用请求协议保留各服务的应答类型，乱序完成不改变有序收集的结果。核验 `request_then` 的独立层级及其与同层 `bind` 的一致性。
 - 固定驱动应答序列，证明插入有限次暂停与恢复保持可观察的操作顺序及结果。包括左侧立即完成、取消时获取已提交、清理期间暂存兄弟应答，并在未完成清理时禁止向外返回。
 - 证明 [S-task](semantics.md#s-task) 的 ANF 展开保持类型、求值顺序与纯度，且 `task.Task`／`task.Cleanup` 满足严格正性与良基归纳性。对 [D-task](semantics.md#d-task) 建立结构化清理栈不变式：验证 `Bracket` 在正常完成、普通取消与 `CancelOutcome.AlreadyCompleted` 竞争路径上均恰好执行一次不可中断 `Cleanup`，`Race`／`All` 在败者清理完成前不推进外层 `next`，以及 `Machine.simulate` 与 `run_machine` 状态转移一致。
 

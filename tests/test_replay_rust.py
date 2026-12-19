@@ -2,7 +2,7 @@
 
 import pytest
 
-from replay_rust import buffers, events, module, nat, pair, resources
+from replay_rust import buffers, events, module, nat, natural_tuple, pair, resources, services
 
 
 def test_the_negative_constructor_uses_the_predecessor_of_the_magnitude():
@@ -62,3 +62,30 @@ def test_instance_buffers_preserve_boundaries_and_only_admit_decimal_strings():
     for bad in ("[[]]", "[[],[],[]]", '{"x":[],"y":[]}', "[[1],[]]", '[["1 postulate"],[]]'):
         with pytest.raises(ValueError):
             buffers(bad)
+
+
+def test_stages_keep_integer_fields_separate():
+    assert natural_tuple("(125, 1253, 3)", 3) == "125 1253 3"
+    for value in ["125, 1253, 3", "(125, 3)", "(125, 1253, 3)\npostulate", "(125, 1253, -1)"]:
+        with pytest.raises(ValueError):
+            natural_tuple(value, 3)
+
+
+def test_service_journal_admits_only_named_events_and_octets():
+    goal, proof = services('["320", ["open","stale","stale"], [20,0,255]]')
+    assert goal == (
+        "Service.Verified 320 (Service.opened ∷ Service.stale ∷ Service.stale ∷ []) "
+        "(20 ∷ 0 ∷ 255 ∷ [])"
+    )
+    assert proof == "Service.verify refl refl refl"
+    for bad in [
+        "[]",
+        '["320", ["postulate"], []]',
+        '["320", [], [true]]',
+        '["320", [], [256]]',
+        '["320", [], [-1]]',
+        '["320", [], "text"]',
+        '["320 \\npostulate", [], []]',
+    ]:
+        with pytest.raises(ValueError):
+            services(bad)

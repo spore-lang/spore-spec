@@ -11,8 +11,8 @@ text = "Unix 字节路径和只读目录访问。显式 `import os;` 后可使�
 [[entry]]
 kind = "static"
 name = "os.Byte"
-based_on = "v1:sha256:9be38fd0c394798e5fcad71329504a5c58c0301a3b5b0aa17dd0f95dd547c921"
-text = "取值从 0 到 255（含两端）的整数，用来保存原始路径字节。"
+based_on = "v1:sha256:0a3268509225ea9a18d1d4010932ff9cf45c118e59eaf2a8be741eda71d36203"
+text = "取值为 0 到 255 的整数，含两个端点。字节列表可直接跨越宿主边界，无需转换为文本。"
 
 [[entry]]
 kind = "type"

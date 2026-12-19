@@ -84,8 +84,20 @@ all Item xs k >>=ᵗ f = all Item xs (λ ys → k ys >>=ᵗ f)
 map-task : ∀ {w} {A B : Set w} → (A → B) → Task S A → Task S B
 map-task f t = t >>=ᵗ (λ a → done (f a))
 
+-- A raw dependent request can choose any result level. General bind
+-- still quantifies over one common level for the two result types.
+request-then : ∀ {u v w} {A : Set w} (S : Protocol u v) (q : Command S) →
+               (Reply S q → Task S A) → Task S A
+request-then S q next = suspend q next
+
 task-request : ∀ {u v} (S : Protocol u v) (q : Command S) → Task S (Reply S q)
-task-request S q = suspend q done
+task-request S q = request-then S q done
+
+-- When ordinary bind is available it yields exactly the same task.
+same-level-request : ∀ {u v} {A : Set v} (S : Protocol u v) (q : Command S)
+                     (k : Reply S q → Task S A) →
+                     (task-request S q >>=ᵗ k) ≡ request-then S q k
+same-level-request S q k = refl
 
 with-resource : (acq : Command S) →
                 (Reply S acq → Task S A) →
@@ -153,6 +165,10 @@ sequential h (all _ xs k) = sequential h (k (sequential-list h xs))
 
 sequential-list h [] = []
 sequential-list h (t ∷ ts) = sequential h t ∷ sequential-list h ts
+
+sequential-request : (h : Host S) (q : Command S) (k : Reply S q → Task S A) →
+  sequential h (request-then S q k) ≡ sequential h (k (h q))
+sequential-request h q k = refl
 
 sequential-bind : ∀ {w} {A B : Set w} (h : Host S) (t : Task S A) (f : A → Task S B) →
                   sequential h (t >>=ᵗ f) ≡ sequential h (f (sequential h t))

@@ -98,7 +98,7 @@ module Uncommitted where
 -- observations. This fragment covers successful sequential executions with
 -- an echo driver. It makes no assumption that a reply is safe to retain.
 module ScopeReplay where
-  open import Task.Structured using (Cleanup; bracket; run-cleanup; task-request; sequential)
+  open import Task.Structured using (Cleanup; bracket; run-cleanup; task-request; request-then; sequential)
 
   protocol : Signature
   protocol = signature ℕ (λ _ → ℕ)
@@ -122,7 +122,7 @@ module ScopeReplay where
   agrees (wait rest) = agrees rest
   agrees (scope body next) rewrite agrees body = agrees next
 
-  scoped : ∀ {A : Set} → (ℕ → Task protocol A) → Task protocol A
+  scoped : ∀ {w} {A : Set w} → (ℕ → Task protocol A) → Task protocol A
   scoped use = with-resource 1 use (λ h → cleanup-request protocol (h + 4))
 
   content handle now : Task protocol ℕ
@@ -144,6 +144,19 @@ module ScopeReplay where
   later-trace : Runs later [] (task-request protocol 2)
   later-trace = finish
 
+  -- An arbitrary higher plan returned by a single dependent suspension.
+  -- The scope closes before any request inside the saved plan executes.
+  prepare : (ℕ → Task protocol ℕ) → Task protocol (Task protocol ℕ)
+  prepare select = scoped λ h → request-then protocol (h + 1) λ n → done (select n)
+
+  prepared : (select : ℕ → Task protocol ℕ) →
+             Runs (prepare select) (1 ∷ 2 ∷ 5 ∷ []) (select 2)
+  prepared select = scope (wait finish) finish
+
+  plan = prepare (λ n → task-request protocol (n + 1))
+  plan-trace : Runs plan (1 ∷ 2 ∷ 5 ∷ []) (task-request protocol 3)
+  plan-trace = prepared (λ n → task-request protocol (n + 1))
+
   content-trace : Runs content (1 ∷ 2 ∷ 5 ∷ []) 2
   content-trace = scope (wait finish) finish
 
@@ -160,6 +173,18 @@ module ScopeReplay where
   digits : ℕ → List ℕ → ℕ
   digits n [] = n
   digits n (q ∷ qs) = digits (n * 10 + q) qs
+
+  -- Both executions and the intermediate log are observed separately.
+  Stages : ℕ → ℕ → ℕ → Set₂
+  Stages before after result = Σ (List ℕ) λ first → Σ (List ℕ) λ last →
+    Σ (Task protocol ℕ) λ saved →
+    Runs plan first saved × Runs saved last result ×
+    (digits 0 first ≡ before) × (digits 0 (first ++ last) ≡ after)
+
+  verify-stages : ∀ {before after result} → 125 ≡ before → 1253 ≡ after → 3 ≡ result →
+                  Stages before after result
+  verify-stages refl refl refl =
+    _ , _ , _ , plan-trace , wait finish , refl , refl
 
   Observed : ∀ {w} {A : Set w} → Task protocol A → (A → ℕ) → ℤ × ℤ → Set (lsuc w)
   Observed work expose pair = Σ (List ℕ) λ log → Σ _ λ x →

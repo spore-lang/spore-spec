@@ -227,7 +227,7 @@ static also_ok = same(natural, one + one);
 
 ### 怎样把重载调用传给回调
 
-[`os.open_dir`](stdlib/os.md#宿主操作与待补定义) 同时接受路径和字符串。直接传 `os.open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `os.open_dir(fs, text)`。
+[`os.open_dir`](stdlib/os.md#目录访问) 同时接受路径和字符串。直接传 `os.open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `os.open_dir(fs, text)`。
 
 ```spore
 import os;

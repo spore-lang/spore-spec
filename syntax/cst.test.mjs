@@ -113,6 +113,7 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
       continue;
     }
     assert.deepEqual(primitives.toSorted(), [
+      "HostHandle",
       "Id",
       "Id.inductor",
       "Id.refl",
@@ -131,6 +132,7 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
       "Ref.set",
       "Str",
       "Str.same",
+      "Str.scalars",
       "path_transport",
       "path_transport_refl",
     ]);

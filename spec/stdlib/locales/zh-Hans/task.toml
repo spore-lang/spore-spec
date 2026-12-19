@@ -137,8 +137,8 @@ text = "仅在 `release` 完成后才执行的后续任务。"
 [[entry]]
 kind = "case"
 name = "task.Task.Race"
-based_on = "v1:sha256:c28169f8966b10884deeed32598c05b3a86e8faff292978e2ce8572f361aa1f7"
-text = "并发运行两个子任务，取消败者并完成其清理，再用胜出结果继续。"
+based_on = "v1:sha256:592e83ca6e7ef4d95622f8d08665aa44fd60a3847a3882401de00974a60f1632"
+text = "先推进左侧任务。若它暂停，再启动右侧任务。等待败者取消并完成清理。"
 
 [[entry]]
 kind = "field"
@@ -196,6 +196,12 @@ text = "将纯值包装为立即完成的任务。"
 
 [[entry]]
 kind = "fn"
+name = "task.Task.request_then"
+based_on = "v1:sha256:bb9994da3c68f153d64595f5a0540886b30a377eead050517f3aa9e433396e64"
+text = "暂停一次，将依赖应答传给 `next`。它产生的任务可以返回另一宇宙层级的值。"
+
+[[entry]]
+kind = "fn"
 name = "task.Task.request"
 based_on = "v1:sha256:953b08546cef7ef0644035d34245ca53be22a28c1d2a4243b112b58e8d45bf5d"
 text = "挂起于单次请求，并以该请求的应答作为任务结果。"
@@ -225,8 +231,8 @@ text = '''
 [[entry]]
 kind = "fn"
 name = "task.Task.race"
-based_on = "v1:sha256:c993a052f59629282d05c8c283c36be2034ebca00590f415aa3412e1a8b06aa7"
-text = "并发竞争 `left` 与 `right`，取消败者并完成其清理后返回胜出结果。"
+based_on = "v1:sha256:fc82c07c1321fd3fbf72aa7f481901214ae016e1bf5befec87f89066bba2fb29"
+text = "先启动 `left`。若左侧立即返回，则跳过 `right`。否则等败者取消并完成清理后再返回。"
 
 [[entry]]
 kind = "fn"
@@ -275,20 +281,20 @@ text = "在纯代码中对有限事件列表确定性地模拟 `machine` 并返�
 [[entry]]
 kind = "type"
 name = "task.Ticket"
-based_on = "v1:sha256:352547b2e6273a8575f9cf781b11d526ee9b510960178aa716ad4c47314e7325"
-text = "标识单个进行中的平台请求，并保留原请求值以维持依赖应答类型。"
+based_on = "v1:sha256:a5705e895d9d5f0bfe0925a88d4646e0d7f946b2702a0cf3d4ff56c4be71f871"
+text = "执行器为每次提交签发一张凭证。原件和副本共享一次完成权。"
 
 [[entry]]
 kind = "field"
 name = "task.Ticket.request"
-based_on = "v1:sha256:8dfc0a0f5c9bce85de422ada9e73b1d4752c33c5fc775e63250b4b0021c0d651"
-text = "提交并取得该凭证的原请求。"
+based_on = "v1:sha256:d6d3ffb2c6e294bb9c9ce26717b4623889501d87c2fe7f21d9b0520447652c5a"
+text = "执行器在派发前绑定的原始请求。"
 
 [[entry]]
-kind = "field"
-name = "task.Ticket.id"
-based_on = "v1:sha256:aabf076aeec65a206063f42e1a20d66277f85d07f5d2ca2fc59ac2ff513e0019"
-text = "平台驱动分配的唯一运行时编号。"
+kind = "method"
+name = "task.Ticket.same"
+based_on = "v1:sha256:f19897793e592c499b3270d31a5d8ebfaeeb490dfcc531b51be01d675173d01b"
+text = "判断两张凭证是否标识同一次提交。操作完成后仍可比较。"
 
 [[entry]]
 kind = "type"
@@ -311,8 +317,8 @@ text = "与 `ticket.request` 对应的依赖应答。"
 [[entry]]
 kind = "type"
 name = "task.Poll"
-based_on = "v1:sha256:d3ece8add52f4158009d54ebec5018aef8155a7af0399a68cf2fb8fb96f90d03"
-text = "对平台驱动执行一次非阻塞轮询的结果。"
+based_on = "v1:sha256:6c0ae9b0e6bbcac4283689212a60170960a06bbebd715fe8469c55f8e5147232"
+text = "检查完成状态的结果。只有非阻塞轮询可以返回 `Pending`。"
 
 [[entry]]
 kind = "case"
@@ -359,22 +365,22 @@ text = "已提交的应答；若持有资源，仍须交给 `Cleanup` 释放。"
 [[entry]]
 kind = "type"
 name = "task.Driver"
-based_on = "v1:sha256:abe4350295d5a07da67ca58cd7dd3c94a7bbf7d696a5ae174d3c939dc296a902"
+based_on = "v1:sha256:aa21539b5f6a7aa7d9ff5a7fc2ae7be7f5317a33d7a66a03b68e6ad9ce2fa9fa"
 text = '''
-在 `~>` 边界注入的宿主异步事件循环能力记录。
-明确区分普通可取消提交（`submit`）与不可中断清理提交（`submit_cleanup`）。'''
+表示平台事件源或测试驱动的运行时记录。
+区分可取消的普通提交（`submit`）和不可中断的清理提交（`submit_cleanup`）。'''
 
 [[entry]]
 kind = "field"
 name = "task.Driver.submit"
-based_on = "v1:sha256:5bc25b360391420b14506fa5783433a539e340dbb94d2481e964ac1cd5c8ee32"
-text = "非阻塞地提交一个可取消请求。"
+based_on = "v1:sha256:be46f7aa4f22bbeca80f109ce724bbdf7e843eda47571e050388c31550bbb6a9"
+text = "保存执行器签发的凭证，非阻塞地提交凭证上的可取消请求。"
 
 [[entry]]
 kind = "field"
 name = "task.Driver.submit_cleanup"
-based_on = "v1:sha256:bcd17e24b667c49170e04e4219253e2369da45fca756ffe20a4f9ebdfd1de947"
-text = "提交一个不可中断的清理请求，宿主必须完成并应答。"
+based_on = "v1:sha256:06fc8f11b14963833d15f085cc6ebecb39d1741a0578fac48d5f6d199c99c64c"
+text = "保存执行器签发的凭证，提交凭证上的不可中断清理请求。"
 
 [[entry]]
 kind = "field"
@@ -385,8 +391,8 @@ text = "非阻塞地检查一次是否有已完成的请求。"
 [[entry]]
 kind = "field"
 name = "task.Driver.wait_any"
-based_on = "v1:sha256:af23175fe21ab620570ccebdb8c56f60ca616ddfc06bcdb6ad5a84a36b891a26"
-text = "等待任意已提交请求完成并返回其依赖应答。"
+based_on = "v1:sha256:7eea6386dc5a79be8faa14065fab1fc0cefcbbac0faab40745290802a0bd9c32"
+text = "等到操作完成，返回带原凭证的 `Ready`。返回 `Pending` 属于驱动错误。"
 
 [[entry]]
 kind = "field"
@@ -397,10 +403,11 @@ text = "尝试取消进行中的凭证，并报告是否已有应答提交。"
 [[entry]]
 kind = "fn"
 name = "task.run"
-based_on = "v1:sha256:054cd83d70b2f4f08464782d6531aae0754cf26ae008cfdf6e217a3ec00ab6e1"
+based_on = "v1:sha256:26226bae3bc3c62f2c86051a4635b43d1c99ae9ec35fb5363757cb4d84e937b2"
 text = '''
-在平台 `Driver` 上将良基 `Task` 执行到完成。
-遵守 `Bracket` 原子获取与释放、不可中断 `Cleanup` 以及结构化 `Race`/`All` 取消契约。'''
+通过共用执行器运行良基 `Task`。平台可以将暂停的驱动调用恢复一次。
+遵守 `Bracket` 原子获取与释放、不可中断 `Cleanup` 以及结构化 `Race` 和 `All` 取消契约。
+释放期间到达的其他应答要等本次清理完成后再交付。'''
 
 [[entry]]
 kind = "fn"

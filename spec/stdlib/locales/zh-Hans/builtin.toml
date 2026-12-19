@@ -141,6 +141,42 @@ based_on = "v1:sha256:57afa3adef521dffe73ad5f00d6cd574c1c1e55ae2f2c4829a0bc6d33d
 text = "逐个比较 Unicode 标量值，判断两个字符串是否相等。比较前不做规范化。"
 
 [[entry]]
+kind = "fn"
+name = "builtin.Str.scalars"
+based_on = "v1:sha256:4aa9afdc86c5b593593766b313c4fa5787f79bbe05ff680771fdceca7f7152b3"
+text = "按原顺序返回 Unicode 标量值，保留 NUL 和组合字符。"
+
+[[entry]]
+kind = "type"
+name = "builtin.HostHandle"
+based_on = "v1:sha256:79a735f3b40bb7048ad25b9f3aa68570c8bd82cb4712075248c017dd7e30dea5"
+text = "由宿主签发的不透明引用。每次操作都要核验归属、代次和存活状态。"
+
+[[entry]]
+kind = "type"
+name = "builtin.HandleResult"
+based_on = "v1:sha256:06d513d07e190b9736943c435f46d8691f3ef8598daea1a00ada868d3272f838"
+text = "报告宿主是否允许本次资源操作。"
+
+[[entry]]
+kind = "case"
+name = "builtin.HandleResult.Ok"
+based_on = "v1:sha256:b74fe69db0b22b059ac5218c16adac6696a28d74173766b3da3a4b00744af7ff"
+text = "操作已取得有效的使用权，并返回一个值。"
+
+[[entry]]
+kind = "field"
+name = "builtin.HandleResult.Ok.value"
+based_on = "v1:sha256:3377af84eb68a3b99aba49c92a9a7b8a2b9e75a4fcc7746273dadfaafc3641b2"
+text = "本次获准操作的结果。"
+
+[[entry]]
+kind = "case"
+name = "builtin.HandleResult.StaleHandle"
+based_on = "v1:sha256:59b13dc60d2f6024ab7e52c93ae36a62b57b96e7a3fe5298a4559db621146c70"
+text = "句柄属于其他资源表，或资源正在关闭、已关闭或已被替换。"
+
+[[entry]]
 kind = "type"
 name = "builtin.Unit"
 based_on = "v1:sha256:8af5d9dac36ecd2f0ec16a4fdd0f7864532896c0025437a7d43929a49a6050c4"

@@ -35,6 +35,8 @@
 
 `Path`（`a ~~ b`）和路径操作也由 `builtin` 提供。`id_to_path` 和 `path_to_id` 显式转换两种证据。`funext` 通过这两个函数和逐点路径构造证明依赖函数的外延性。[立方路径与 Kan 契约](builtin.md#立方路径与-kan-契约)
 
+[标量遍历与宿主句柄](builtin.md#文本与宿主资源)由 `builtin` 提供。[平台规则](../semantics.md#s-platform)规定字节通道、资源核验和操作结果。
+
 ## Unix 路径与目录访问
 
 `import os;` 后可用 `os.Path` 表示文件系统的字节路径。`os.open_dir` 接受字节路径或字符串。纯路径操作、`Result` 和只读目录访问的宿主契约见 [os 模块](os.md)，定义见 [os.sp](os.sp)。

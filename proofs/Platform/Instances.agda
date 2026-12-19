@@ -128,17 +128,17 @@ module Interleaving {A B X Y : Set} (left : X → A → A) (right : Y → B → 
 -- One application, one private write slot and two separate buffers.
 -- The application only sees the platform's public print function.
 module Console where
-  write = port 1 (string ∷ []) unit true
-  send = port 2 (string ∷ []) unit true
+  write = port 1 (string ∷ []) (plain unit) true
+  send = port 2 (string ∷ []) (plain unit) true
   contract = interface (origin 3 4 5) (write ∷ []) (send ∷ [])
 
   singleton : ∀ p → Exact (p ∷ []) (p ∷ [])
   singleton p = exact (fresh (λ ()) empty) (fresh (λ ()) empty) id id
 
   checked : Link contract contract
-  checked = link refl (singleton write) (singleton send) λ where
-    here → refl
-    (there ())
+  checked = link refl (singleton write) (singleton send)
+    (λ { here → refl ; (there ()) })
+    (λ { here (there ()) ; (there ()) })
 
   output : Handler (protocol (operations contract)) (List String)
   output (call .write here (text , tt)) buffer = tt , buffer ++ (text ∷ [])

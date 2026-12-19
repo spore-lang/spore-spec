@@ -6,34 +6,31 @@ fn Reply(q: Int) -> Type { Int }
 fn issue(n: Int) -> task.Task[Int, Reply, Int] {
     task.Task.request[Int, Reply](n)
 }
-fn ticket(n: Int) -> task.Ticket[Int, Reply] {
-    task.Ticket[Int, Reply] { request: n, id: 7 }
+static Ticket = task.Ticket[Int, Reply];
+static Event = task.Poll[Int, Reply];
+fn completed(t: Ticket, answer: Int) -> Event {
+    task.Poll[Int, Reply].Ready {
+        completed: task.Completed[Int, Reply] { ticket: t, reply: answer },
+    }
 }
-fn completed(n: Int, answer: Int) -> task.Completed[Int, Reply] {
-    task.Completed[Int, Reply] { ticket: ticket(n), reply: answer }
-}
-fn serial(answer: Int ~> task.Completed[Int, Reply]) ~> task.Driver[Int, Reply] {
-    let pending = Ref.new(0);
-    let send = (n: Int) => { Ref.set(pending, n); ticket(n) };
+fn serial(answer: (Ticket, Event) ~> Event) ~> task.Driver[Int, Reply] {
+    let pending = Ref.new[Event](task.Poll[Int, Reply].Pending {});
+    let send = (t: Ticket) => Ref.set(pending, answer(t, Ref.get(pending)));
     task.Driver[Int, Reply] {
         submit: send,
         submit_cleanup: send,
         poll: () => task.Poll[Int, Reply].Pending {},
-        wait_any: () => answer(Ref.get(pending)),
+        wait_any: () => Ref.get(pending),
         cancel: t => task.CancelOutcome[Int, Reply, t.request].Cancelled {},
     }
 }
 
-# D1. Only one live submission at a time. Replaying the first completion
-# violates the contract even though both public ticket fields still match.
-fn two_reads(replay: Bool) ~> (: Int, : Int) {
-    let first = Ref.new(true);
-    let old = completed(1, 10);
-    let driver = serial(n => if Ref.get(first) {
-        Ref.set(first, false);
-        old
-    } else {
-        if replay { old } else { completed(n, 20) }
+# D1. Replaying a consumed ticket is a driver fault. Attaching bad data
+# to the current ticket remains a breach of the host's content contract.
+fn two_reads(replay: Bool, second: Int) ~> (: Int, : Int) {
+    let driver = serial((t, previous) => match previous {
+        task.Poll[Int, Reply].Pending {} => completed(t, 10),
+        task.Poll[Int, Reply].Ready { ... } => if replay { previous } else { completed(t, second) },
     });
     task.run(driver, task {
         let a = await issue(1);
@@ -41,13 +38,17 @@ fn two_reads(replay: Bool) ~> (: Int, : Int) {
         (a, b)
     })
 }
+fn fresh() ~> (: Int, : Int) { two_reads(false, 20) }
+fn replayed() ~> (: Int, : Int) { two_reads(true, 20) }
+fn bad_data() ~> (: Int, : Int) { two_reads(false, 10) }
 
 # D3. Each digit is a completed operation. 1 opens, 2 reads and 5 closes.
 # Observe the result only after task.run has returned to the caller.
 fn recording(log: Ref[Int]) ~> task.Driver[Int, Reply] {
-    serial(n => {
+    serial((t, _) => {
+        let n = t.request;
         Ref.set(log, Ref.get(log) * 10 + n);
-        completed(n, n)
+        completed(t, n)
     })
 }
 fn observe[A: Type](work: task.Task[Int, Reply, A], expose: A -> Int) ~> (: Int, : Int) {
@@ -89,5 +90,5 @@ fn deferred() ~> (: Int, : Int) {
 
 fn main() ~> (: (: Int, : Int), : (: Int, : Int), : (: Int, : Int),
                : (: Int, : Int), : (: Int, : Int), : (: Int, : Int), : (: Int, : Int)) {
-    (two_reads(false), two_reads(true), content(), handle(), captured(), now(), deferred())
+    (fresh(), bad_data(), content(), handle(), captured(), now(), deferred())
 }
