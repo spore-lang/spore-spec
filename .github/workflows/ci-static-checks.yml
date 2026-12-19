@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
           python-version: "3.12"
@@ -33,6 +33,6 @@ jobs:
           mise run setup:python
           mise run setup:syntax
           mise tasks validate
-      - uses: j178/prek-action@4e14d07f9231acabce116ccfca13b13dd9755ece # v3.0.0
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
       - run: uvx --with shellcheck-py==0.11.0.1 --with ruff==0.16.9 jactionlint==2.3.0 --online=strict --strict-exit
           --shellcheck=shellcheck --ruff=ruff
