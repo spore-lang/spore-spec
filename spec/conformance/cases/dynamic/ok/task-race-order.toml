@@ -1,0 +1,31 @@
+rules = ["D-task", "D-ref", "S-task"]
+
+[[binding]]
+name = "no_submit"
+type = "() ~> Int"
+value = "1"
+
+[[binding]]
+name = "stop_first"
+type = "() ~> Int"
+value = "291"
+
+[[binding]]
+name = "buffered"
+type = "() ~> Int"
+value = "1271"
+
+[[binding]]
+name = "tool_first"
+type = "() ~> Int"
+value = "12791"
+
+[[binding]]
+name = "timer_first"
+type = "() ~> Int"
+value = "1292"
+
+[[binding]]
+name = "already_acquired"
+type = "() ~> Int"
+value = "12872"

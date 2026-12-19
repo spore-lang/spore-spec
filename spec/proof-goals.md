@@ -29,6 +29,8 @@
 - 证明纯逻辑内核隔离性：`A ~> B` 与 `A -> B` 保持互异、不适用 `funext` 与 η 归约、不在纯上下文中被调用或展开函数体，确保发散与运行时状态不破坏纯核一致性。
 - 对 [S-termination](semantics.md#s-termination) 构造可核验的下降证据，确保 `Pure` 闭项正规化，未获证递归与运行时调用准确保持 `Runtime`。
 - 验证 [D-ref](semantics.md#d-ref) 在严格从左到右求值下保持类型与状态隔离，且 `Ref` 操作无法绕过 `~>` 进入纯证明。
+- 对 [S-platform](semantics.md#s-platform) 与 [D-platform](semantics.md#d-platform) 证明连接保持应用和导出的类型。连接阶段无外部操作，未选来源不能提供绑定，交错执行的实例保持各自的宿主状态。区分检查通过的接口与须由实际宿主保证的行为。
+- 固定驱动应答序列，证明插入有限次暂停与恢复保持可观察的操作顺序及结果。包括左侧立即完成、取消时获取已提交、清理期间暂存兄弟应答，并在未完成清理时禁止向外返回。
 - 证明 [S-task](semantics.md#s-task) 的 ANF 展开保持类型、求值顺序与纯度，且 `task.Task`／`task.Cleanup` 满足严格正性与良基归纳性。对 [D-task](semantics.md#d-task) 建立结构化清理栈不变式：验证 `Bracket` 在正常完成、普通取消与 `CancelOutcome.AlreadyCompleted` 竞争路径上均恰好执行一次不可中断 `Cleanup`，`Race`／`All` 在败者清理完成前不推进外层 `next`，以及 `Machine.simulate` 与 `run_machine` 状态转移一致。
 
 ## 证明与运行时边界

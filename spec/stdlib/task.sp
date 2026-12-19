@@ -86,7 +86,7 @@ pub type@<u, v, w> Task[
             ## Continuation executed only after `release` completes.
             pub field next: Inner -> Task[Req, Reply, A];
         }
-        ## Runs two child tasks concurrently, cancels the loser with cleanup, and continues with the winning result.
+        ## Advances the left task first. If it suspends, starts the right task. Waits for loser cancellation and cleanup.
         case Race {
             ## The common result type produced by either branch.
             pub field Branch: Type@<w>;
@@ -210,7 +210,7 @@ pub type@<u, v, w> Task[
         }
     }
 
-    ## Races `left` against `right`, cancelling the loser and completing its cleanup before returning the winner.
+    ## Starts `left` first. An immediate left result skips `right`. Otherwise waits for loser cancellation and cleanup.
     @doc.example("task-pure-combinators#raced")
     pub fn@<i, j, k> race[R: Type@<i>, P: R -> Type@<j>, X: Type@<k>, Y: Type@<k>](
         left: Task[R, P, X],
@@ -333,7 +333,7 @@ pub type@<u, v> CancelOutcome[Req: Type@<u>, Reply: Req -> Type@<v>, req: Req] {
 }
 
 @doc("""
-Host platform asynchronous event-loop capability injected at the `~>` boundary.
+A runtime record for a platform event source or a test driver.
 Separates ordinary cancellable submissions (`submit`) from uninterruptible cleanup submissions (`submit_cleanup`).
 """)
 pub type@<u, v> Driver[Req: Type@<u>, Reply: Req -> Type@<v>] {
@@ -350,9 +350,11 @@ pub type@<u, v> Driver[Req: Type@<u>, Reply: Req -> Type@<v>] {
 }
 
 @doc("""
-Executes a well-founded `Task` to completion against a platform `Driver`.
+Runs a well-founded `Task` through the shared executor. The platform can resume a suspended driver call once.
 Honors `Bracket` atomic acquire-release, uninterruptible `Cleanup`, and structured `Race`/`All` cancellation.
+Other completions arriving during a release wait until that cleanup finishes.
 """)
+@doc.example("task-race-order#buffered")
 pub fn@<u, v, w> run[Req: Type@<u>, Reply: Req -> Type@<v>, A: Type@<w>](
     driver: Driver[Req, Reply],
     entry: Task[Req, Reply, A],

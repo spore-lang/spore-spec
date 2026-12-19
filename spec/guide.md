@@ -361,7 +361,9 @@ fn open_default(fs: os.FileRead) ~> os.Result[os.Directory] {
 }
 ```
 
-外部文件系统等物理副作用集中在平台宿主边界，通过普通能力记录（如 `os.FileRead`）传入运行时函数。`os.Result.and_then` 使用 `[p: Purity]`，同一份方法既能串接纯转换，也能串接 `os.open_dir` 这样的运行时调用。测试时直接构造内存中的 `os.FileRead` 记录即可替换宿主实现，不依赖动态处理器。
+[最终程序选择一个平台](semantics.md#s-platform)。例如命令行程序在应用模块写 `import cli;`，在私有的 `main(args)` 里直接调用 `cli.print(text)`。平台用普通的纯函数 `connect(app: App) -> Exports` 将入口封装成宿主可调用的记录。宿主调用导出的 `run` 时才读取命令行参数、执行应用并解释退出结果。含多个回调的应用也可提供记录，见[连接案例](conformance/cases/dynamic/ok/platform-connect.sp)。
+
+平台公开模块内部可调用本实例的私有宿主操作。同一实例内要把不同请求写进不同日志，可以把具体写出函数传给调用者。文件系统操作也可以通过普通能力记录（如 `os.FileRead`）传入运行时函数。`os.Result.and_then` 使用 `[p: Purity]`，同一份方法既能串接纯转换，也能串接 `os.open_dir` 这样的运行时调用。测试时直接构造内存中的 `os.FileRead` 记录即可替换宿主实现，不依赖动态处理器。
 
 ### 用纯 `Task`、结构化清理与 `Machine` 组织异步程序
 
@@ -422,7 +424,7 @@ fn main(driver: task.Driver[AppReq, AppReply]) ~> (: Str, : Str) {
 }
 ```
 
-`task { ... }` 与前缀 `await` 仅是展开为 `task.Task.bind`／`task.Task.done` 的纯语法糖：`load_pair` 与 `read_scoped` 都是纯函数 `->`。`Task.with_resource` 把原子获取、使用体与不可中断 `Cleanup` 绑定在同一个 `Bracket` 节点中，即使被外层 `Task.race` 取消也不会遗漏 `Close`。无界循环则放在 `task.Machine`（纯状态转移）与 `task.run_machine`（`~>` 驱动）中。详见 [task 模块](stdlib/task.md)与[任务规则](semantics.md#s-task)。
+`task { ... }` 与前缀 `await` 仅是展开为 `task.Task.bind`／`task.Task.done` 的纯语法糖：`load_pair` 与 `read_scoped` 都是纯函数 `->`。`Task.with_resource` 把原子获取、使用体与不可中断 `Cleanup` 绑定在同一个 `Bracket` 节点中，即使被外层 `Task.race` 取消也不会遗漏 `Close`。平台在等待时可以处理其他事件，再唤醒[共用执行器](semantics.md#d-platform)。清理期间同一任务树的其他应答先暂存。无界循环则放在 `task.Machine`（纯状态转移）与 `task.run_machine`（`~>` 驱动）中。详见 [task 模块](stdlib/task.md)与[任务规则](semantics.md#s-task)。
 
 ## 5. 参数的类别与推断
 

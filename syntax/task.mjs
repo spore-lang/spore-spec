@@ -360,23 +360,6 @@ export function sequence(items) {
 // the host before cancellation took effect, `cancel(ticket)` returns
 // `{ cancelled: false, reply }` so `Bracket` can still run `release(reply)`.
 
-class CancelSignal {
-  constructor(parent = null) {
-    this.cancelled = parent ? parent.cancelled : false;
-    this.children = new Set();
-    this.onCancel = new Set();
-    if (parent) parent.children.add(this);
-  }
-
-  trigger() {
-    if (this.cancelled) return;
-    this.cancelled = true;
-    for (const child of this.children) child.trigger();
-    for (const fn of this.onCancel) fn();
-    this.onCancel.clear();
-  }
-}
-
 function collectWaiters(fiber, map) {
   if (fiber.state !== "waiting") return;
   if (fiber.ticket) {
@@ -388,14 +371,21 @@ function collectWaiters(fiber, map) {
   }
 }
 
-export function runTask(driver, rootTask) {
+function* cancel(ticket) {
+  const outcome = yield { kind: "cancel", ticket };
+  if (typeof outcome?.cancelled !== "boolean" || (!outcome.cancelled && !("reply" in outcome)))
+    throw new Error("missing cancellation acknowledgement");
+  return outcome;
+}
+
+function* schedule(rootTask) {
   const pending = new Map();
   const active = new Map();
 
   // The reference driver keeps the submitted request itself. Checking
   // just the id cannot establish the index of a dependent reply.
-  function submit(request, cleanup) {
-    const ticket = driver.submit(request, { cleanup });
+  function* submit(request, cleanup) {
+    const ticket = yield { kind: "submit", request, cleanup };
     if (!Object.is(ticket.request, request)) throw new Error("ticket changed the original request");
     if (active.has(ticket.id)) throw new Error("reused live ticket");
     active.set(ticket.id, request);
@@ -418,19 +408,20 @@ export function runTask(driver, rootTask) {
     return reply;
   }
 
-  function runCleanupSync(cleanup) {
+  function* releaseAll(cleanup) {
     let current = cleanup;
     while (current.tag !== "CleanupDone") {
-      const { id } = submit(current.request, true);
-      while (!pending.has(id)) receive(driver.waitAny());
+      const { id } = yield* submit(current.request, true);
+      while (!pending.has(id)) receive(yield { kind: "waitAny" });
       current = current.next(consume(id));
     }
   }
 
-  function waitFor(waiters) {
+  function* waitFor(waiters) {
     if (pending.size === 0) {
-      const polled = driver.poll();
-      receive(polled.ready ? polled : driver.waitAny());
+      const polled = yield { kind: "poll" };
+      if (typeof polled?.ready !== "boolean") throw new Error("invalid poll response");
+      receive(polled.ready ? polled : yield { kind: "waitAny" });
     }
     const id = pending.keys().next().value;
     const waiter = waiters.get(id);
@@ -439,27 +430,26 @@ export function runTask(driver, rootTask) {
   }
 
   // Build an incremental stepper machine for one task fiber with its own LIFO cleanup stack.
-  function startFiber(task, signal) {
+  function* startFiber(task) {
     const fiber = {
       state: "running",
       current: task,
-      signal,
       value: undefined,
-      // Stack of scopes: either { kind: "bracket", release, next, active } or { kind: "race", ... }
+      // Acquired brackets, innermost last.
       frames: [],
       ticket: null,
       acquireWait: null, // { ticket, release, use, next }
       group: null, // { kind: "race"|"all", branches, results, next }
     };
-    advance(fiber);
+    yield* advance(fiber);
     return fiber;
   }
 
-  function unwindFiber(fiber) {
+  function* unwindFiber(fiber) {
     if (fiber.state === "cancelled" || fiber.state === "done") return;
     // Cancel active suspend ticket.
     if (fiber.ticket) {
-      if (!pending.has(fiber.ticket.id)) driver.cancel(fiber.ticket);
+      if (!pending.has(fiber.ticket.id)) yield* cancel(fiber.ticket);
       consume(fiber.ticket.id);
       fiber.ticket = null;
     }
@@ -469,37 +459,32 @@ export function runTask(driver, rootTask) {
       const { ticket, release } = fiber.acquireWait;
       fiber.acquireWait = null;
       if (pending.has(ticket.id)) {
-        runCleanupSync(release(consume(ticket.id)));
+        yield* releaseAll(release(consume(ticket.id)));
       } else {
-        const outcome = driver.cancel(ticket);
+        const outcome = yield* cancel(ticket);
         active.delete(ticket.id);
         if (!outcome.cancelled) {
-          runCleanupSync(release(outcome.reply));
+          yield* releaseAll(release(outcome.reply));
         }
       }
     }
     // Unwind any active concurrent child group (LIFO / all branches).
     if (fiber.group) {
       for (const branch of fiber.group.branches) {
-        branch.signal.trigger();
-        unwindFiber(branch);
+        yield* unwindFiber(branch);
       }
       fiber.group = null;
     }
     // Unwind acquired Bracket scopes in strict LIFO order (uninterruptible).
     while (fiber.frames.length > 0) {
       const frame = fiber.frames.pop();
-      runCleanupSync(frame.cleanup);
+      yield* releaseAll(frame.cleanup);
     }
     fiber.state = "cancelled";
   }
 
-  function advance(fiber) {
+  function* advance(fiber) {
     while (true) {
-      if (fiber.signal.cancelled) {
-        unwindFiber(fiber);
-        return;
-      }
       const node = fiber.current;
       if (node.tag === "Done") {
         if (fiber.frames.length === 0) {
@@ -508,21 +493,17 @@ export function runTask(driver, rootTask) {
           return;
         }
         const frame = fiber.frames.pop();
-        runCleanupSync(frame.cleanup);
-        if (fiber.signal.cancelled) {
-          unwindFiber(fiber);
-          return;
-        }
+        yield* releaseAll(frame.cleanup);
         fiber.current = frame.next(node.value);
         continue;
       }
       if (node.tag === "Suspend") {
-        fiber.ticket = submit(node.request, false);
+        fiber.ticket = yield* submit(node.request, false);
         fiber.state = "waiting";
         return;
       }
       if (node.tag === "Bracket") {
-        const ticket = submit(node.acquire, false);
+        const ticket = yield* submit(node.acquire, false);
         fiber.acquireWait = {
           ticket,
           release: node.release,
@@ -533,18 +514,14 @@ export function runTask(driver, rootTask) {
         return;
       }
       if (node.tag === "Race") {
-        const leftSig = new CancelSignal(fiber.signal);
-        const rightSig = new CancelSignal(fiber.signal);
-        const left = startFiber(node.left, leftSig);
+        const left = yield* startFiber(node.left);
         if (left.state === "done") {
-          rightSig.trigger();
           fiber.current = node.next(left.value);
           continue;
         }
-        const right = startFiber(node.right, rightSig);
+        const right = yield* startFiber(node.right);
         if (right.state === "done") {
-          leftSig.trigger();
-          unwindFiber(left);
+          yield* unwindFiber(left);
           fiber.current = node.next(right.value);
           continue;
         }
@@ -557,7 +534,8 @@ export function runTask(driver, rootTask) {
           fiber.current = node.next([]);
           continue;
         }
-        const branches = node.items.map((item) => startFiber(item, new CancelSignal(fiber.signal)));
+        const branches = [];
+        for (const item of node.items) branches.push(yield* startFiber(item));
         if (branches.every((b) => b.state === "done")) {
           fiber.current = node.next(branches.map((b) => b.value));
           continue;
@@ -570,21 +548,20 @@ export function runTask(driver, rootTask) {
     }
   }
 
-  function settleGroups(fiber) {
+  function* settleGroups(fiber) {
     if (!fiber.group) return;
-    for (const branch of fiber.group.branches) settleGroups(branch);
+    for (const branch of fiber.group.branches) yield* settleGroups(branch);
     if (fiber.group.kind === "race") {
       const winnerIndex = fiber.group.branches.findIndex((b) => b.state === "done");
       if (winnerIndex >= 0) {
         const winner = fiber.group.branches[winnerIndex];
         const loser = fiber.group.branches[1 - winnerIndex];
-        loser.signal.trigger();
-        unwindFiber(loser);
+        yield* unwindFiber(loser);
         const next = fiber.group.next;
         fiber.group = null;
         fiber.current = next(winner.value);
         fiber.state = "running";
-        advance(fiber);
+        yield* advance(fiber);
       }
     } else if (fiber.group.kind === "all") {
       if (fiber.group.branches.every((b) => b.state === "done")) {
@@ -593,24 +570,24 @@ export function runTask(driver, rootTask) {
         fiber.group = null;
         fiber.current = next(values);
         fiber.state = "running";
-        advance(fiber);
+        yield* advance(fiber);
       }
     }
   }
 
-  const root = startFiber(rootTask, new CancelSignal());
+  const root = yield* startFiber(rootTask);
   while (root.state === "waiting") {
     const waiters = new Map();
     collectWaiters(root, waiters);
     if (waiters.size === 0) throw new Error("deadlocked task with no active driver tickets");
-    const { waiter, reply } = waitFor(waiters);
+    const { waiter, reply } = yield* waitFor(waiters);
     if (waiter.kind === "suspend") {
       const { fiber } = waiter;
       const next = fiber.current.next;
       fiber.ticket = null;
       fiber.current = next(reply);
       fiber.state = "running";
-      advance(fiber);
+      yield* advance(fiber);
     } else if (waiter.kind === "acquire") {
       const { fiber } = waiter;
       const { release, use, next } = fiber.acquireWait;
@@ -618,11 +595,68 @@ export function runTask(driver, rootTask) {
       fiber.frames.push({ cleanup: release(reply), next });
       fiber.current = use(reply);
       fiber.state = "running";
-      advance(fiber);
+      yield* advance(fiber);
     }
-    settleGroups(root);
+    yield* settleGroups(root);
   }
   return root.value;
+}
+
+// A step exposes exactly one driver operation. A wake identifies this
+// invocation, independently of the driver's request or ticket number.
+export function createTaskExecutor(task) {
+  const machine = schedule(task);
+  let fresh = true;
+  let waiting;
+
+  function step(input) {
+    waiting = undefined;
+    const { done: finished, value } = machine.next(input);
+    if (finished) return { done: true, value };
+    waiting = Object.freeze({});
+    return { done: false, operation: Object.freeze(value), wake: waiting };
+  }
+
+  return {
+    start() {
+      if (!fresh) throw new Error("executor already started");
+      fresh = false;
+      return step();
+    },
+    resume(wake, value) {
+      if (waiting === undefined || waiting !== wake) throw new Error("invalid wake");
+      return step(value);
+    },
+  };
+}
+
+function perform(driver, op) {
+  switch (op.kind) {
+    case "submit":
+      return driver.submit(op.request, { cleanup: op.cleanup });
+    case "cancel":
+      return driver.cancel(op.ticket);
+    case "poll":
+      return driver.poll();
+    case "waitAny":
+      return driver.waitAny();
+    default:
+      throw new Error("unknown driver operation");
+  }
+}
+
+export function runTask(driver, task) {
+  const executor = createTaskExecutor(task);
+  let step = executor.start();
+  while (!step.done) step = executor.resume(step.wake, perform(driver, step.operation));
+  return step.value;
+}
+
+export async function runTaskAsync(driver, task) {
+  const executor = createTaskExecutor(task);
+  let step = executor.start();
+  while (!step.done) step = executor.resume(step.wake, await perform(driver, step.operation));
+  return step.value;
 }
 
 // --- Pure `Machine` simulation & unbounded runtime driver ---
