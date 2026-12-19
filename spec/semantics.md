@@ -15,7 +15,7 @@
 ## 公共语义对象
 
 - **项**：字面量、名字、lambda、应用、记录构造、成员选择、`match`、块。
-- **类型**包含预设的 `Int`、`Str`，函数类型 `A -> B`，以及普通记录类型和归纳分支类型。标准环境的 `Bool` 是 [builtin](stdlib/builtin.sp) 定义的归纳类型。
+- **类型**包含预设的 `Int`、`Str`，函数类型 `A -> B`，以及普通记录类型和归纳分支类型。标准环境的 `Bool` 是 `builtin` 定义的归纳类型。
 - **值**：整数、布尔、字符串、闭包、记录，以及分支构造项。
 - **上下文**：名字到类型（静态）或名字到值（动态）的有限环境。
 - **Nat**：用户给出的 `type Nat { cases { ... } }`，在 `cases` 中声明 `case Zero;` 与 `case Succ { field previous: Nat; }`。无后缀的十进制整数字面量属于 `Int`，不自动变成 `Nat` 构造项。扩展数字写法的识别不决定其类型或后缀含义。
@@ -42,7 +42,7 @@
 
 列表字面量构造标准库的有限、有序归纳族 `List[A]`。其参数 `A` 是元素类型；`Empty` 是无字段分支，`Item` 有 `value: A` 与 `rest: List[A]` 两个公开字段。这个严格正归纳定义使用普通 MLTT 类型形成、构造与消去规则，不增加内核原语。字面量的类型总是 `List[A]`，包括空列表和单元素列表，不暴露某个分支类型作为推断结果。
 
-预加载的 `List` 与显式导入后的 `builtin.List` 指向 [builtin.sp](stdlib/builtin.sp) 中的同一声明。列表字面量的展开固定引用该声明的两个构造器。透明别名保留其名义身份；局部定义的同名类型即使具有相同的分支与字段，也不能截获字面量。
+预加载的 `List` 与显式导入后的 `builtin.List` 指向同一声明。列表字面量的展开固定引用该声明的两个构造器。透明别名保留其名义身份；局部定义的同名类型即使具有相同的分支与字段，也不能截获字面量。
 
 类型检查先为整段列表建立一个共同的元素类型约束：
 
@@ -129,7 +129,7 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-integer-model
 
-`builtin.Int: Type@<0>` 仍是原语类型。按 [S-primitive](#s-primitive) 登记 [Int 声明](stdlib/builtin.sp)中的 `of_nat`、`neg_succ` 和 `inductor`。记 P(n) 为 `Int.of_nat(n)`，N(n) 为 `Int.neg_succ(n)`，其中 n 属于 `Nat`。P(n) 表示 n，N(n) 表示 −(n+1)。两种形式不相交，P(0) 是唯一的零。P 和 N 只用于描述计算，不引入可命名的分支类型、构造模式或 `Nat` 到 `Int` 的隐式转换。
+`builtin.Int: Type@<0>` 仍是原语类型。按 [S-primitive](#s-primitive) 登记 `builtin.Int` 中的 `of_nat`、`neg_succ` 和 `inductor`。记 P(n) 为 `Int.of_nat(n)`，N(n) 为 `Int.neg_succ(n)`，其中 n 属于 `Nat`。P(n) 表示 n，N(n) 表示 −(n+1)。两种形式不相交，P(0) 是唯一的零。P 和 N 只用于描述计算，不引入可命名的分支类型、构造模式或 `Nat` 到 `Int` 的隐式转换。
 
 给定 `C: Int -> Type@<v>`、`p: (n: Nat) -> C(Int.of_nat(n))`、`q: (n: Nat) -> C(Int.neg_succ(n))` 和 `x: Int`，`Int.inductor(C, p, q, x)` 的类型为 `C(x)`。在 P(n) 上归约到 p(n)，在 N(n) 上归约到 q(n)，即使 n 仍是变量。对符号未知的中性 x 保留消去项。两臂不接收递归假设，分支内按需使用 `Nat.inductor`。将两臂分别取为 P、N 可[证明重建](conformance/cases/static/accept/integer-computation.sp)，这条等式不参加定义归约。
 
@@ -151,7 +151,7 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-integer-division
 
-按 [S-operator](#s-operator) 展开预设的整数 `x / y` 和 `x % y` 后，分别按 `builtin.Int.divide(x, y)` 和 `builtin.Int.remainder(x, y)` 检查。两者的输入为 `(Int, Int.NonZero)`，结果为 `Int`，调用纯且终止。此规则只约束这两个[整数原语](stdlib/builtin.sp)及其预设记号。
+按 [S-operator](#s-operator) 展开预设的整数 `x / y` 和 `x % y` 后，分别按 `builtin.Int.divide(x, y)` 和 `builtin.Int.remainder(x, y)` 检查。两者的输入为 `(Int, Int.NonZero)`，结果为 `Int`，调用纯且终止。此规则只约束这两个整数原语及其预设记号。
 
 `Int.NonZero` 是 `Int when Int.is_nonzero(self)` 的透明别名。按 [S-refinement-intro](#s-refinement-intro) 和 [S-condition-evidence](#s-condition-evidence) 检查同一稳定除数的证据。非零常量、已有的精化值和 `if Int.is_nonzero(y)` 成功分支中的 y 都可使用。求值一次后保存的 y 供检查与计算共享。裸 `y: Int` 不能单独满足要求。基础子集可直接判定闭整数除数，无需用户写出精化类型。
 
@@ -176,7 +176,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   2. `builtin.funext` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
   4. `A ~> B`（及未确定为 `Pure` 的 `A -[p]-> B`）不参与立方 `Path` 的 `hcom` 运算。
-- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。[标准库原语 `builtin.Ref`](stdlib/builtin.sp) 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录（如 [os.FileRead](stdlib/os.sp)）。
+- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录（如 `os.FileRead`）。
 
 #### S-termination
 
@@ -189,7 +189,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 #### S-task
 
-[`task { ... }` 与 `await`](syntax.md#g-task) 是面向标准库 [`task.Task`](stdlib/task.sp) 的表层语法糖，不引入新的语言内核原语、有栈协程或续延类型。
+[`task { ... }` 与 `await`](syntax.md#g-task) 是面向标准模块 `task.Task` 的表层语法糖，不引入新的语言内核原语、有栈协程或续延类型。
 
 - **作用域边界。** `await` 只能直接出现在所属 `task { ... }` 块的可执行表达式中；在块外使用（见[块外 await](conformance/cases/static/reject/await-outside-task.sp)）一律静态拒绝。`await` 不得跨越[闭包 lambda](conformance/cases/static/reject/await-across-lambda.sp)、嵌套 `fn`／`method`／`static`／`type` 声明、类型注解、`when` 精化条件、具名条件 `if h: ...` 或 `decreases` 度量边界。嵌套 `task { ... }` 块内的 `await` 归属于内层块。
 - **从左到右展开。** 通过边界检查后，按同一期望协议 `(Req, Reply)` 将 `task { ... }` 内的表达式从左到右展开为普通 `task.Task.bind` 与 `task.Task.done` 调用（类似 ANF 提升）：
@@ -202,7 +202,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 - **单请求续接。** `Task.request_then[R, P, X](q, k)` 直接构造 `Suspend`，其中 `k: P(q) -> Task[R, P, X]`。应答与结果的宇宙层级彼此独立。`Task.request` 用 `Task.done` 作续接。`bind`、`map` 及按 `bind` 展开的 `await` 仍要求输入与输出的结果类型同层。见[返回高一层的计划](conformance/cases/dynamic/ok/task-request-then.sp)和[普通跨层组合拒绝](conformance/cases/static/reject/task-cross-bind.sp)。
 - **凭证与应答。** `task.Ticket` 公开原请求和 `same`，身份字段私有。用户代码不能[从整数构造凭证](conformance/cases/static/reject/task-forged-ticket.sp)。`task.Completed.reply` 必须具有 `Reply(ticket.request)` 类型。[错误应答](conformance/cases/static/reject/task-wrong-index.sp)在提交前就会被拒绝。
 
-连续读取可以由[普通库](stdlib/task.md#按需读取)表示。一次拉取从显式状态纯构造一个有限任务，结果为结束或元素与后继状态。对自然数归纳可限制拉取次数。[在构造时执行运行时操作](conformance/cases/static/reject/stream-eager-pull.sp)仍违反 [S-purity](#s-purity)。这套表示不增加语法、任务构造器或原语。
+连续读取可以由[普通库示例](conformance/cases/dynamic/ok/task-stream.sp)表示。一次拉取从显式状态纯构造一个有限任务，结果为结束或元素与后继状态。对自然数归纳可限制拉取次数。[在构造时执行运行时操作](conformance/cases/static/reject/stream-eager-pull.sp)仍违反 [S-purity](#s-purity)。这套表示不增加语法、任务构造器或原语。
 
 #### S-interpretation
 
@@ -474,9 +474,9 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供 [builtin](stdlib/builtin.md)、[os](stdlib/os.md) 和 [task](stdlib/task.md) 三个模块。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin`、`os` 和 `task` 三个约定模块。
 
-每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 以 `pub static@<u> refl = Id.refl@<u>;` 提供透明别名，预加载的 `refl(a)` 按定义展开为 `Id.refl(a)`。常值路径写作 `Path.refl(a)`。
+每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 以 `pub static@<u> refl = Id.refl@<u>;` 提供透明别名，预加载的 `refl(a)` 按定义展开为 `Id.refl(a)`。常值路径写作 `Path.refl(a)`。
 
 [运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
@@ -486,7 +486,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 模块项 `import m;` 在当前模块私有绑定包所供应的模块 m。同域名字冲突按 [S-static-unique](#s-static-unique) 检查。模块不存在是静态错误。沿限定名逐段检查可见性，保留声明的包、所属模块、参数与原语身份。导入不会把成员引入当前模块，也不会让其他模块经由此绑定访问被导入的模块。
 
-例如 `import task;` 允许使用 [`task.Task`](conformance/cases/static/accept/task-nested.sp)，单凭这条导入不能使用[裸名 `Task`](conformance/cases/static/reject/import-unqualified-task.sp)。模块 `api` 导入 `os` 后，其调用者不能借 [`api.os`](conformance/cases/static/reject/private-module-import.sp) 访问它。导入的语法见 [G-scope-declarations](syntax.md#g-scope-declarations)，模块供给见[包、库与模块](stdlib/README.md#包库与模块)。
+例如 `import task;` 允许使用 [`task.Task`](conformance/cases/static/accept/task-nested.sp)，单凭这条导入不能使用[裸名 `Task`](conformance/cases/static/reject/import-unqualified-task.sp)。模块 `api` 导入 `os` 后，其调用者不能借 [`api.os`](conformance/cases/static/reject/private-module-import.sp) 访问它。导入的语法见 [G-scope-declarations](syntax.md#g-scope-declarations)。
 
 `module` 是没有实例成员的容器。`type`、`module`、`static`、`fn` 和 `overload` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
 
@@ -524,7 +524,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 `primitive type` 按普通类型声明绑定层级、参数与成员名。`Int` 与 `Str` 在 `builtin.sp` 中声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
-给定 `T: Type@<k>` 和 `x, y: T`，`builtin.Id[T, x, y]` 与 `builtin.Path[T, x, y]` 都属于 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查，原语类型的正文不产生空记录构造或记录 η。`Id.refl` 和 `Id.inductor` 按 [S-id](#s-id) 登记。`Path.inductor`、`Path.inductor_refl`、`path_transport` 和 `path_transport_refl` 按 [S-path](#s-path) 登记。`Path.refl`、`id_to_path`、`path_to_id` 和 `funext` 都按 [builtin.sp](stdlib/builtin.sp) 中的函数体计算。
+给定 `T: Type@<k>` 和 `x, y: T`，`builtin.Id[T, x, y]` 与 `builtin.Path[T, x, y]` 都属于 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查，原语类型的正文不产生空记录构造或记录 η。`Id.refl` 和 `Id.inductor` 按 [S-id](#s-id) 登记。`Path.inductor`、`Path.inductor_refl`、`path_transport` 和 `path_transport_refl` 按 [S-path](#s-path) 登记。`Path.refl`、`id_to_path`、`path_to_id` 和 `funext` 都按 `builtin` 中对应的纯函数体计算。
 
 #### S-visibility
 
@@ -540,7 +540,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
-标准库按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。[task.run](stdlib/task.md) 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。私有的 [os.encode_utf8](stdlib/os.md) 由普通纯函数定义，须检查函数体、终止性与字节精化。它依赖 [Str.scalars](#d-lit) 的原语方程。第三方平台的[私有宿主模块](#s-platform)无权替换这三项。外部实现本身不提供定义归约方程或证明。
+标准核心模块按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。私有的 `os.encode_utf8` 由普通纯函数定义，须检查函数体、终止性与字节精化。它依赖 [Str.scalars](#d-lit) 的原语方程。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
 
 未完成的普通定义总是提示补函数体或初值。只有原位置允许给 `fn`／`static` 加修饰符，且能确认该绑定的所有用途都会擦除时，才可建议在原关键字前添加 `axiom`。公开接口的调用方式未知时，只提示补定义。
 
@@ -733,7 +733,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-builtin-mltt
 
-对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的 W 构造子给出标签及其按标签索引的直接子树。对 W 作归纳时，每个子树有自己的归纳假设。同一类型 `Id` 的归纳动机可取任意 `Type@<v>` 中的类型。[类型、构造与消去器](stdlib/builtin.md#mltt-基础)
+对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的 W 构造子给出标签及其按标签索引的直接子树。对 W 作归纳时，每个子树有自己的归纳假设。同一类型 `Id` 的归纳动机可取任意 `Type@<v>` 中的类型。
 
 #### S-id
 
@@ -796,13 +796,13 @@ u \/ (u + 1)                 = u + 1
 
 #### S-refinement
 
-对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `pub field value: A` 及擦除字段 `pub erased field valid: P(value)`。用 `.value` 显式取得基础值；`.valid` 遵守 [S-erased-parameter](#s-erased-parameter)，只在类型、静态证明、擦除位置和空类型消去中使用，不在运行时保留载荷。P 可以是任意类型族，只有选择了函数族才需要在证明或类型中调用该字段，例如 `Refined[Int, x => (() -> Int)]`。需要保存运行时可读的依赖数据时，使用依赖元组 `(value: A, valid: P(value))` 或不带 `erased` 的普通记录。`Refined` 声明 `refines value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。只有后缀 `when` 的展开需要引用标准记录的身份。
+对 `A: Type@<u>` 和 `P: A -> Type@<v>`，标准记录 `builtin.Refined[A, P]` 保存 `pub field value: A` 及擦除字段 `pub erased field valid: P(value)`。用 `.value` 显式取得基础值；`.valid` 遵守 [S-erased-parameter](#s-erased-parameter)，只在类型、静态证明、擦除位置和空类型消去中使用，不在运行时保留载荷。P 可以是任意类型族，只有选择了函数族才需要在证明或类型中调用该字段，例如 `Refined[Int, x => (() -> Int)]`。需要保存运行时可读的依赖数据时，使用依赖元组 `(value: A, valid: P(value))` 或不带 `erased` 的普通记录。`Refined` 声明 `refines value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。只有后缀 `when` 的展开需要引用标准记录的身份。
 
 前缀 `when (C1, …, Cn)` 在当前环境中形成条件成功的证据类型。按 [S-if](#s-if) 展开同一个元组匹配，成功叶取标准库的 `Unit`，失败叶取标准库的 `Empty`。显式模式直接匹配主语，裸条件按静态类型展开默认匹配规则。所有进入类型的计算（含主语、构造头及后续条件）须纯且可证明终止。使用处的同名绑定不会捕获展开所引用的标准定义。显式模式的 `let` 和索引精化只在该项的成功臂中可用，包括后续条件。持有整组证据不会将内部名字引入外层。
 
 后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在方法里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
 
-给定 `b: Bool`，`h: when (b)` 要求 b 匹配[标准库](stdlib/builtin.sp)的默认模式 `Bool.True {}`。`when (true)` 归约为 `Unit`，`when (false)` 归约为 `Empty`。`Refined[Bool, b => when (b)]` 与 `Bool when (self)` 定义相等。[默认匹配](#s-default-match)与[类型解释](#s-interpretation)相互独立。标准库的 `Bool` 没有声明类型解释，因此 `h: b` 和 `Refined[Bool, b => b]` 都会报错。
+给定 `b: Bool`，`h: when (b)` 要求 b 匹配 `builtin.Bool` 的默认模式 `Bool.True {}`。`when (true)` 归约为 `Unit`，`when (false)` 归约为 `Empty`。`Refined[Bool, b => when (b)]` 与 `Bool when (self)` 定义相等。[默认匹配](#s-default-match)与[类型解释](#s-interpretation)相互独立。`Bool` 没有声明类型解释，因此 `h: b` 和 `Refined[Bool, b => b]` 都会报错。
 
 ```text
 when (C₁, …, Cₙ) ≡ if C₁, …, Cₙ { builtin.Unit } else { builtin.Empty } : Type@<0>
@@ -859,7 +859,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 2. 其他数字、元组和构造模式 p 按 `R { f: p, ... }` 检查。在 f 的静态类型下递归检查 p。普通父关系不授权这种展开。
 3. 按源码顺序做[覆盖检查](#s-refinement-coverage)。只观察字段 f，不重跑条件，不继承其默认匹配。
 
-因此 [os.Path.is_absolute](stdlib/os.sp) 的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
+因此 `os.Path.is_absolute` 中的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
 
 #### S-refinement-coverage
 
@@ -917,11 +917,11 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.inductor` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.inductor(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.inductor` 保持中性。[逐项计算规则](stdlib/builtin.md#mltt-基础)
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.inductor` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.inductor(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.inductor` 保持中性。
 
 ### D-lit
 
-整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。[标准库登记](stdlib/builtin.md#普通运算符)选定的 `Int.negate`、`Int.add`、`Int.subtract`、`Int.multiply` 按数学整数计算，不发生定宽溢出。`Nat.plus` 与 `Nat.multiply` 对第二个输入做归纳。两种数值的相等判定均按双向非严格比较计算。
+整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。[文法预设](grammar/prelude.sp)选定的 `Int.negate`、`Int.add`、`Int.subtract`、`Int.multiply` 按数学整数计算，不发生定宽溢出。`Nat.plus` 与 `Nat.multiply` 对第二个输入做归纳。两种数值的相等判定均按双向非严格比较计算。
 
 `builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 的三个目标分别对相应的 `same` 结果取布尔反。
 

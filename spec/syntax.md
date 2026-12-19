@@ -42,11 +42,11 @@ pub type Distance {
 | --- | --- |
 | `@doc("正文")` | 与相邻的 `##` 文档块占同一个正文位置 |
 | `@doc.module("正文")` | 文件模块说明。只能在文件首个模块项之前出现一次 |
-| `@doc.example("引用")` | 关联一个[案例或预期绑定](stdlib/README.md#示例与反例) |
+| `@doc.example("引用")` | 关联一个示例案例或预期绑定引用 |
 | `@since("版本")` | 记录接口首次提供的版本 |
 | `@deprecated("迁移说明")` | 提示替代接口或迁移方法 |
 
-文档提取时，空白内容、重复正文和重复属性会产生诊断。`@doc.example` 可以列出多个不同的引用。分支属性直接写在 `case` 声明上。`@doc.module` 与文件开头的独立文档块不能并用。`@doc` 始终归属声明。分组和排序见[标准库目录](stdlib/README.md#查阅目录)。
+文档提取时，空白内容、重复正文和重复属性会产生诊断。`@doc.example` 可以列出多个不同的引用。分支属性直接写在 `case` 声明上。`@doc.module` 与文件开头的独立文档块不能并用。`@doc` 始终归属声明。
 
 属性只提供文档信息。移除属性不改变名称解析、可见性、类型、计算或证明，也不会把普通定义变成公设或原语。
 
@@ -166,7 +166,7 @@ cases 在 CST 中保留，但不引入名字或词法作用域；`case` 不接�
 
 `primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的可见性和签名形式。
 
-`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [同一类型](stdlib/builtin.md#同一类型与相等)与[立方路径](stdlib/builtin.md#立方路径与-kan-契约)。
+`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [S-id](semantics.md#s-id) 与 [S-path](semantics.md#s-path)。
 
 ## G-parameter-constraints
 
@@ -317,7 +317,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 模块、类型、分支和表达式块各有词法作用域。相同拼写可以各登记一次前缀和中缀。相同角色的第二次登记一律冲突。内层可以整条遮蔽继承的登记，退出作用域即恢复。登记覆盖整个当前作用域，包括声明前的用例，不进入兄弟或外层作用域。先按这张表确定分组，再按 [S-operator](semantics.md#s-operator) 检查目标和操作数。
 
-普通预设登记来自 [builtin.sp](stdlib/builtin.sp)。其他符号必须显式登记。`~=` 和 `~~` 分别固定指向 `builtin.Id` 和 `builtin.Path`，不受[作用域中的同名绑定](semantics.md#s-container-scope)影响。两者与 `<:` 均不可重定义。
+普通预设登记来自[文法预设](grammar/prelude.sp)。其他符号必须显式登记。`~=` 和 `~~` 分别固定指向 `builtin.Id` 和 `builtin.Path`，不受[作用域中的同名绑定](semantics.md#s-container-scope)影响。两者与 `<:` 均不可重定义。
 
 | 运算符 | 优先级 | 结合性 |
 | --- | ---: | --- |

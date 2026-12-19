@@ -98,7 +98,7 @@ checker.revision          产生观察的实现版本
 
 原语归属案例由实现装配包和模块上下文。`primitive-outside-builtin` 作为标准库的 `os.sp`，验证模块归属错误时必须拒绝声明。`primitive-user-builtin` 和 `primitive-user-builtin-path` 分别作为用户包的 `builtin.sp`，验证同名模块不能声明 `Id` 或 `Path` 原语。`primitive-annotation-must-be-type` 和 `primitive-static-id` 替换标准库的 `builtin.sp`，分别检查成员的结果注解和原语声明种类。实现尚不能供应所需上下文时报告 `unknown`。[S-primitive](../semantics.md#s-primitive)
 
-`builtin-preloaded-names` 和 `path-isset` 直接使用[预加载的声明](../stdlib/builtin.sp)。`builtin-qualified-names` 验证限定访问和透明别名保留原声明身份。`builtin-shadowing-and-import` 验证本地绑定可以遮蔽裸名，`~=` 和 `~~` 的展开目标保持不变。`qualified-paths` 验证 `os.Path` 与预加载的 `Path` 可以同时使用。`module-imports` 识别单个模块名，`import-member` 在语法阶段拒绝成员导入，`import-unqualified-task` 与 `private-module-import` 在静态阶段分别检查裸名和导入项的可见性。`builtin-module-not-in-scope` 要求拒绝未导入模块就使用 `builtin.*`。`removed-cubical-module` 仅供应标准库，要求拒绝对已移除模块的导入。
+`builtin-preloaded-names` 和 `path-isset` 直接使用预加载的 `builtin` 声明。`builtin-qualified-names` 验证限定访问和透明别名保留原声明身份。`builtin-shadowing-and-import` 验证本地绑定可以遮蔽裸名，`~=` 和 `~~` 的展开目标保持不变。`qualified-paths` 验证 `os.Path` 与预加载的 `Path` 可以同时使用。`module-imports` 识别单个模块名，`import-member` 在语法阶段拒绝成员导入，`import-unqualified-task` 与 `private-module-import` 在静态阶段分别检查裸名和导入项的可见性。`builtin-module-not-in-scope` 要求拒绝未导入模块就使用 `builtin.*`。`removed-cubical-module` 仅供应标准核心模块，要求拒绝对已移除模块的导入。
 
 动态观察只接受 `ok` 与规定的值。报告运行时失败的观察不能通过，即使同时包含期望值也一样。`unknown` 表示未覆盖，`crashed` 表示实现失败。源码或文法哈希过期时，该记录记为 `stale` 并报告为未覆盖，不阻断。
 
@@ -119,7 +119,7 @@ examples.<stem>.syntax|static|dynamic|contract = pass | uncovered | fail
 
 `<stem>` 是示例文件名去掉 `.sp`。报告中的示例集合必须与 `--examples` 指定的非空目录完全一致；缺省的层按 `uncovered` 处理。
 
-`spore-conform progress REPORT --examples ../spore-lab/examples` 比较 `progress/<name>.toml`，不写文件；尚未建立基线时提示使用 `--write`。`progress REPORT --examples ../spore-lab/examples --write` 首次可以建立基线，此后先校验报告并检查旧基线：
+`spore-conform progress REPORT --examples <EXAMPLES_DIR>` 比较 `progress/<name>.toml`，不写文件；尚未建立基线时提示使用 `--write`。`progress REPORT --examples <EXAMPLES_DIR> --write` 首次可以建立基线，此后先校验报告并检查旧基线：
 
 - 按 `fail < uncovered < pass` 比较仍存在示例的每一层；任一倒退都拒绝整份更新，保留旧文件。
 - 新增示例从报告录入；已从当前目录删除的示例退出基线。

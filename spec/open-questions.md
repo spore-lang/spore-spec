@@ -24,7 +24,7 @@ Spore 当前采用非累积类型宇宙，且层级多态仅在声明级泛化�
 
 - [S-visibility](semantics.md#s-visibility) 规定公开类型引用的透明定义跨模块保持定义归约，但语言目前没有区分“导出可调用接口”与“导出可归约实现”的机制（如 `opaque` / `abstract`）。修改任意 `pub fn` 内部实现都可能破坏下游类型检查和独立编译边界，需设计显式的不透明边界。
 
-[纯文本编码](stdlib/os.md)已由普通 Spore 定义给出。[平台装配](semantics.md#s-platform)检查宿主操作的来源和数据通道，不能据此判断设备是否实际履约。除了已确定的字节序列与资源检查规则，各目标的原生表示、版本选择与发布核验流程仍待统一。
+纯文本 UTF-8 编码已由普通 Spore 定义给出。[平台装配](semantics.md#s-platform)检查宿主操作的来源和数据通道，不能据此判断设备是否实际履约。除了已确定的字节序列与资源检查规则，各目标的原生表示、版本选择与发布核验流程仍待统一。
 
 ## 异步任务抽象与资源清理
 
@@ -34,7 +34,7 @@ Spore 当前采用非累积类型宇宙，且层级多态仅在声明级泛化�
 
 ## 示例的模块依赖
 
-[平台可见性](semantics.md#s-platform)已区分应用、平台专用包和普通库。跨包引用仍需确定包名、依赖清单的统一编码，以及怎样从入口找到特定版本的模块。实现装配时，列表字面量和库源码需要引用同一份标准 `List`，CLI 与应用也需要共享 `os.Path` 的身份。当前只支持 `import task;` 这样的单名模块导入。成员导入、点分模块路径、别名与再导出留待后续设计。模块内查找见 [S-container-scope](semantics.md#s-container-scope)，现有模块见[标准库规约](stdlib/README.md)。
+[平台可见性](semantics.md#s-platform)已区分应用、平台专用包和普通库。跨包引用仍需确定包名、依赖清单的统一编码，以及怎样从入口找到特定版本的模块。实现装配时，列表字面量和库源码需要引用同一份标准 `List`，CLI 与应用也需要共享 `os.Path` 的身份。当前只支持 `import task;` 这样的单名模块导入。成员导入、点分模块路径、别名与再导出留待后续设计。模块内查找见 [S-container-scope](semantics.md#s-container-scope)。
 
 ## 证明与 Path
 
@@ -54,7 +54,7 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 ## 精化证据、算术规约与可控失败
 
 - `when (C)` 位于 `Type@<0>` 且没有定义级证明无关，导致中性主语下作用域内出现两份同条件证据时 `_` 与精化引入报歧义，基础值相同的精化记录也不能直接用 `refl` 判等；同时仅供证据搜索使用的局部 `let` 绑定易与死代码检查冲突。需评估是否引入严格命题（`SProp`）或显式证据传递语法。[S-condition-evidence](semantics.md#s-condition-evidence)、[S-refinement](semantics.md#s-refinement)
-- [builtin.sp](stdlib/builtin.sp) 中的 `Int.divide` 与 `Int.remainder` 目前缺少商余方程与余数界限等原语规约引理，算术精化也缺少线性算术等自动化支持。
+- `builtin` 中的 `Int.divide` 与 `Int.remainder` 目前缺少商余方程与余数界限等原语规约引理，算术精化也缺少线性算术等自动化支持。
 - [S-safety](semantics.md#s-safety) 全局禁止运行时失败；作为通用语言，开发期断言或不可达分支是否在运行时箭头 `~>` 中通过显式原语提供可控出口，同时保持纯箭头 `A -> B` 的全安全性，仍待决定。
 
 ## 字面量扩展与解码

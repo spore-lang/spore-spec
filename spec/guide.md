@@ -67,7 +67,7 @@ pub axiom fn test(x: Bool) -> Bool;
 axiom static witness: (1 ~= 1);
 ```
 
-只有标准库的 `builtin` 模块可以声明原语。同一类型写作 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`。立方路径写作 `x ~~ y`，`Path.refl(x)` 给出常值路径。两套写法都可以直接使用。显式 `import builtin;` 后还可以通过限定名访问标准库声明。[builtin 源码](stdlib/builtin.sp)
+只有标准模块 `builtin` 可以声明原语。同一类型写作 `x ~= y`，也可写出完整类型 `Id[A, x, y]`。`refl(x)` 见证 `x ~= x`。立方路径写作 `x ~~ y`，`Path.refl(x)` 给出常值路径。两套写法都可以直接使用。显式 `import builtin;` 后还可以通过限定名访问预加载声明。详见 [S-primitive](semantics.md#s-primitive)。
 
 ```spore
 import builtin;
@@ -206,7 +206,7 @@ static total: Int = sum_pair(pair);
 
 ### 同一个符号怎样用于不同类型
 
-[标准库](stdlib/builtin.md#普通运算符)把加法的两个实现列在一个名字下，再把 `+` 指向它。
+[文法预设](grammar/prelude.sp)把加法的两个实现列在 `add` 下，再把 `+` 指向它。
 
 ```spore
 pub overload add { Int.add; Nat.plus; }
@@ -227,7 +227,7 @@ static also_ok = same(natural, one + one);
 
 ### 怎样把重载调用传给回调
 
-[`os.open_dir`](stdlib/os.md#目录访问) 同时接受路径和字符串。直接传 `os.open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `os.open_dir(fs, text)`。
+`os.open_dir` 同时接受路径和字符串。直接传 `os.open_dir` 时没有实参来选定函数。把调用包在 lambda 里，`and_then` 先给 `text` 确定类型 `Str`，再检查 `os.open_dir(fs, text)`。
 
 ```spore
 import os;
@@ -424,7 +424,7 @@ fn main(driver: task.Driver[AppReq, AppReply]) ~> (: Str, : Str) {
 }
 ```
 
-`task { ... }` 与前缀 `await` 仅是展开为 `task.Task.bind`／`task.Task.done` 的纯语法糖：`load_pair` 与 `read_scoped` 都是纯函数 `->`。`Task.with_resource` 把原子获取、使用体与不可中断 `Cleanup` 绑定在同一个 `Bracket` 节点中，即使被外层 `Task.race` 取消也不会遗漏 `Close`。平台在等待时可以处理其他事件，再唤醒[共用执行器](semantics.md#d-platform)。清理期间同一任务树的其他应答先暂存。无界循环则放在 `task.Machine`（纯状态转移）与 `task.run_machine`（`~>` 驱动）中。详见 [task 模块](stdlib/task.md)与[任务规则](semantics.md#s-task)。
+`task { ... }` 与前缀 `await` 仅是展开为 `task.Task.bind`／`task.Task.done` 的纯语法糖：`load_pair` 与 `read_scoped` 都是纯函数 `->`。`Task.with_resource` 把原子获取、使用体与不可中断 `Cleanup` 绑定在同一个 `Bracket` 节点中，即使被外层 `Task.race` 取消也不会遗漏 `Close`。平台在等待时可以处理其他事件，再唤醒[共用执行器](semantics.md#d-platform)。清理期间同一任务树的其他应答先暂存。无界循环则放在 `task.Machine`（纯状态转移）与 `task.run_machine`（`~>` 驱动）中。详见[任务规则](semantics.md#s-task)与 [D-task](semantics.md#d-task)。
 
 ## 5. 参数的类别与推断
 
@@ -554,7 +554,7 @@ static result: Int = twice(Increment {}, 40);
 
 比较类型决定可观察的 field。父视图相等不推出更精细子类型中的相等。两个结构使用相同的载体也不意味着它们的运算相等。`property` 和 `method` 不独立参与对象相等。转换后若目标视图将它们作为 field，就要在该视图比较相应的值。证明与路径同属于 `Type@<u>`。同一对端点的两条同一性证明或两条路径都不自动定义相等；分别在给出 `builtin.UniqueId` 或 `builtin.UniquePath` 证据时，通过 `builtin.squash` 或 `builtin.path_squash` 构造高阶证据。
 
-`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。例如 [`funext`](stdlib/builtin.md#同一证明路径与函数外延性) 是有证明体的定理。它用 `id_to_path` 把逐点同一证明转换为路径，用 `function_path_from_pointwise` 得到函数路径，再用 `path_to_id` 得到函数的同一证明。
+`field p: () -> P;` 是实例须提供的证据函数要求，`field p: P;` 是证据值要求。`axiom static p: P;` 直接引入假设，`fn p() -> P { proof }` 给出证明。例如 `funext` 是有证明体的定理（见 [S-path](semantics.md#s-path)）。它用 `id_to_path` 把逐点同一证明转换为路径，用 `function_path_from_pointwise` 得到函数路径，再用 `path_to_id` 得到函数的同一证明。
 
 精化类型把基础值和证据放在一起。普通记录也能单独选择怎样使用这些字段。
 
@@ -667,7 +667,7 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 }
 ```
 
-预加载的 `Path[A, a, b]` 按定义展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。沿维度 i 取到的项属于 A，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转路径可用 [`path_symm`](stdlib/builtin.md#立方路径与-kan-契约)，它通过 `path_transport` 实现。
+预加载的 `Path[A, a, b]` 按定义展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。沿维度 i 取到的项属于 A，端点 0 必须是 a，端点 1 必须是 b。`@i ->` 定义维度类型，`@i =>` 构造维度函数，`p@i` 取它在 i 的投射。维度表达式只有 0、1 和维度名字。反转路径可用 `path_symm`，它通过 `path_transport` 实现（见 [S-path](semantics.md#s-path)）。
 
 `@<0>` 是层级实参，`@0` 是维度端点。`@[...]` 属于同一个维度类型 binder，正确分组是 `(@i -> A@[...])`；`(@i -> A)@[...]` 和 `Alias@[...]` 都不合法。
 
@@ -709,40 +709,18 @@ fn@<u> endpoint[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> A {
 
 横线上是前提，下面是结论，右侧是规则名。先知道 f 的类型，再检查实参 a，结果类型就是把 a 代入 B。类型检查不是比较字符串；绑定重命名、代入和上下文都参与解释。
 
-## 9. 实际运行一份演算实验
+## 9. 核心演算中的定义等价与规约规则
 
-在相邻的 spore-lab checkout 根目录：
+下面是一个最小定义等价实验输入的概念示例：在上下文中声明类型 `A`、元素 `a` 以及透明恒等函数 `id`，比较 `id(a)` 与 `a` 在类型 `A` 下的定义相等。
 
-```sh
-uv sync --frozen
-uv run --frozen spore-lab calculus defeq --case tutorial-identity
+```text
+axiom static A: Type@<0>;
+axiom static a: A;
+static id: A -> A = x => x;
+# 目标：比较 id(a) 与 a : A
 ```
 
-这个内置案例与下面的完整 JSON 相同。也可以把 JSON 保存为 identity.json，再运行 `uv run --frozen spore-lab calculus defeq identity.json`。网页里选择“规范化与定义等价”，导入同一实验文件即可。相邻 `spore-lab` 仓库的 `README.md` 给出工作台启动命令。
-
-```json
-{
-  "format": "spore-lab/experiment/2",
-  "kind": "normalize",
-  "name": "入门：恒等函数的计算",
-  "calculus": {
-    "rules": "spore-calculus/type/1",
-    "features": {
-      "data": false,
-      "eta": false,
-      "universe_polymorphism": false,
-      "nominal_records": false
-    }
-  },
-  "context": "axiom A: Type<0>\naxiom a: A\nstatic id: A -> A = x => x",
-  "left": "id(a)",
-  "right": "a",
-  "type": "A",
-  "max_steps": 50000
-}
-```
-
-JSON 的 `context` 使用该版本 Lab 演算专用的输入格式。源码中对应的公设写作 `axiom static A: Type@<0>;` 和 `axiom static a: A;`。上面的三行分别声明一个类型 A、一个值 a、一个透明恒等函数 id。这里 axiom 明确表示实验前提，并没有凭空证明 A 有元素。实验会先检查上下文和两端类型，再展开 id 并应用函数，得到 `status: "equal"`、`rechecked: true` 和共同核心 certificate。
+这里 `axiom` 明确表示实验前提，并没有凭空证明 `A` 有元素。验证器先检查上下文和两端类型，再展开 `id` 并应用函数，判定两端在对应规则集合下定义相等。
 
 运算名称与实际发生的事：
 
@@ -751,48 +729,22 @@ JSON 的 `context` 使用该版本 Lab 演算专用的输入格式。源码中�
 | β | `(λ(x: A). x)(a) ↦ a` | 应用函数，代入实参 |
 | δ | `id(a) ↦ (λ(x: A). x)(a)` | 展开已检查的透明定义 |
 | ζ | `let x = a; x ↦ a` | 消去局部定义 |
-| Π-η | `f ≡ λ(x: A). f(x): A -> B` | 在 x 新鲜且两端有类型时比较函数；需要 eta 开关 |
-| Σ / 元组 η | `p ≡ (p.0, p.1)` | 在同一个二元组类型下保留所有字段；需要 data 和 eta |
+| Π-η | `f ≡ λ(x: A). f(x): A -> B` | 在 x 新鲜且两端有类型时比较函数 |
+| Σ / 元组 η | `p ≡ (p.0, p.1)` | 在同一个二元组类型下保留所有字段 |
 
-`Type<0>: Type<1>`，并且 `a: Type<0>` 不自动得到 `a: Type<1>`。共同 Type 演算的 Type 层级是自身的 Sort 编码，不能直接拿这个 JSON 当作完整源语言宇宙的证明。
+`Type@<0>: Type@<1>`，并且 `a: Type@<0>` 不自动得到 `a: Type@<1>`（非累积宇宙，见 [S-universe](semantics.md#s-universe)）。
 
-四个开关分别拥有清楚的范围：data 启用 Σ/Unit/元组，eta 启用相应有类型 η，universe_polymorphism 启用符号层级与显式实例化，nominal_records 启用有限名义记录。记录依赖 data；当前支持满足依赖的 12 个组合。所有四个开关都须明确给出。编码中的 `/2` 或 `/3` 表示文件结构版本，不表示按 v1/v2 划分语言内核。
+## 10. 三个关键规则对比
 
-## 10. 再做三个实验
+1. **依赖对 η**：在上下文 `axiom static p: (A: Type@<0>, : A);` 下，比较 `p` 与 `(p.0, p.1)`。第一个字段本身是类型，第二个字段的类型取决于它；启用元组 η 时两端定义相等。
+2. **关闭函数 η**：比较 `f` 与 `x => f(x)`。规则选择会影响定义相等，但“不定义相等”不等于得到 `f ~= g` 的否定证明。
+3. **洞与精化**：只有上下文 `axiom static A: Type@<0>;` 时，洞 `@{}` 即使已知期望类型为 `A` 也仍停留在未解状态，不会成为公设或成功证书；而在有上下文约束的调用（如对 `poly_id: [X: Type@<0>] -> X -> X` 传入 `poly_id[_](a)` 且期望类型为 `A`）中，省略的类型洞可由 `a: A` 唯一解出为 `A`。
 
-```sh
-uv run --frozen spore-lab calculus defeq --case tutorial-tuple
-uv run --frozen spore-lab calculus defeq --case eta-disabled
-uv run --frozen spore-lab calculus elaborate --case tutorial-hole
-```
-
-1. **tutorial-tuple**：上下文是 `axiom p: (A: Type<0>, : A)`，比较 p 与 `(p.0, p.1)`，开启 data/eta 后得到 equal。第一个字段本身是类型，第二个字段的类型取决于它。
-2. **eta-disabled**：比较 f 与 `λ(x: A). f(x)`，关闭 eta 后得到 not_equal。把 eta 改为 true 后得到 equal；这说明规则选择会影响定义相等。not_equal 不等于得到 `f ~= g` 的否定证明。
-3. **tutorial-hole**：上下文只有 `axiom A: Type<0>`，输入 `?value`，期望类型 A，得到 pending。知道一个洞的类型，并不意味着已经找到了它的值；未解洞不会成为公设或成功证书。
-
-精化工作台接收表面项与可选期望类型，把省略的信息变成约束。例如期望 `A -> A` 可以指导 `x => x` 的参数类型。要观察类型洞的求解，另用下面这份上下文；poly_id 显式接收类型参数，与前面的单态 id 不同：
-
-```text
-axiom A: Type<0>
-axiom a: A
-static poly_id: Π[X: Type<0>]. X -> X = λ[X: Type<0>]. λ(x: X). x
-```
-
-输入 `poly_id[_](a)`、期望类型 A，会从 a 的类型把洞解为 A，得到 elaborated 与 rechecked。完整案例可以运行：
-
-```sh
-uv run --frozen spore-lab calculus elaborate --case tutorial-inference
-```
-
-演算中的方括号应用是显式应用形式，当前录入器不会因为省略 `[]` 自动插入源语言的隐式参数。
-
-原子判断工作台另有有限闭包规则，输入如 `x: A`、`A <: B`，可以推出 `x: B`。这里的用户前提是明确假设，不能当作已通过完整语言类型检查的事实。它使用自己的原子实验格式；data/eta 等开关不适用。
-
-| 结果 | 应该怎样理解 |
+| 判定结果 | 应该怎样理解 |
 | --- | --- |
-| equal / elaborated / checked | 对应入口在所列规则与前提下成功；查看具体产物及 assumptions |
-| not_equal | 该配置下不定义相等，不是路径不等的证明 |
-| pending | 仍有洞或约束 |
+| equal / elaborated / checked | 对应入口在所列规则与前提下成功 |
+| not_equal | 该规则集下不定义相等，不是路径不等的证明 |
+| pending | 仍有未解洞或待满足约束 |
 | unsupported | 构造不在该实现的支持范围 |
 | invalid | 输入格式、作用域或已支持的类型规则不成立 |
 | undetermined | 预算等限制使检查未完成 |

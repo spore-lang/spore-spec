@@ -304,7 +304,9 @@ test("projection and introduction cycles terminate even for growing applications
 });
 
 test("Int.NonZero uses Refined introduction and evidence for the same divisor", () => {
-  const declarations = parse(read("stdlib/builtin.sp")).sourceTree().children;
+  const declarations = parse(
+    "pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] { pub field value: A; pub erased field valid: P(value); refines value; }",
+  ).sourceTree().children;
   const refined = declarations
     .map((node) => node.children.at(-1))
     .find((node) =>

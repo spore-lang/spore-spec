@@ -4,7 +4,7 @@
 
 [cst.mjs](cst.mjs) 导出的 `createParser(grammarSource)` 编译一次文法。对每份源码调用 `match(source, "Module")`。成功后可从同一次匹配取得原始金树 `cst()`、运算符消解后的 `shape()`，或带半开 UTF-8 字节区间的 `sourceTree({ maxNodes, maxDepth })`。失败结果携带 `diagnostic`。Proof 用带区间的树展开声明并重检证书。解析器提供实际引擎版本和文法 SHA-256。
 
-`match.operatorBindings(modules)` 返回与 `shape()` 相同的分组树 `tree`、当前源码的登记及用到的预设登记 `declarations`，以及从前缀或中缀节点到其声明的 `uses`。预设优先级和目标取自 [builtin.sp](../spec/stdlib/builtin.sp)，固定关系单独处理。声明与使用点按节点身份关联，结构树可以独立序列化。
+`match.operatorBindings(modules)` 返回与 `shape()` 相同的分组树 `tree`、当前源码的登记及用到的预设登记 `declarations`，以及从前缀或中缀节点到其声明的 `uses`。预设优先级和目标取自[文法预设](../spec/grammar/prelude.sp)，固定关系单独处理。声明与使用点按节点身份关联，结构树可以独立序列化。
 
 [名字绑定](overload-bindings.mjs)同时给出当前声明和引用的具名集合 `overloads`、集合引用到声明的 `named`、直接调用节点到声明的 `calls` 以及公开名字表 `exports`。可选的 `modules` 用 `Map` 把模块名映射到已解析的 `exports`。例如传入 `new Map([["os", os.exports]])` 使 `import os;` 后的 `os.open_dir` 指向原集合。导入项只在当前作用域绑定模块名，不加入 `exports`。这里只跟踪已有的词法绑定和公开路径，完整的包装配、可见性与类型检查仍由调用方负责。
 
@@ -20,7 +20,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 [词法扫描](block-strings.mjs)在 Ohm 匹配之前配对等宽的块分隔符并检查缩进。CST 保留原文，`shape()` 按值比较，`sourceTree()` 中的 `blockString` 还提供宽度 `width`、正文 `value` 和去缩进后每行开头在源码中的 UTF-8 字节偏移 `offsets`。
 
-声明还提供用于[译文复核](../spec/stdlib/translations.md#复核什么)的 `tokens` 和区分签名与实现的 `definition`。显示签名可能省略字段默认值或公开值的初始化表达式，复核时使用词法单元。
+声明还提供用于文档契约复核的 `tokens` 和区分签名与实现的 `definition`。显示签名可能省略字段默认值或公开值的初始化表达式，复核时使用词法单元。
 
 原始 CST 保留 `ModuleDoc` 和 `Attribute`，`shape()` 与默认的 `sourceTree()` 省略它。批量模式 `bindings` 单独提供案例顶层的 `fn` 和 `static` 名字及字节区间。选择示例时可借此定位没有公开导出的绑定，无需把私有声明加入公开索引。
 
@@ -50,7 +50,7 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 ## 整数分类
 
-[整数消去](integers.mjs)实现 [S-integer-model](../spec/semantics.md#s-integer-model) 的两个引入和一次分类。调用方先核验原语身份和类型。`ofNat(n)` 与 `negSucc(n)` 对闭自然数返回紧凑的 BigInt，对开放项保留已知符号。`intInductor(C, p, q, x)` 只调用选中的分支，对中性 x 保留动机、分支与主语。[归约器测试](integers.test.mjs)覆盖分支选择、中性项和大整数往返。加法与比较的源码方程见 [builtin.sp](../spec/stdlib/builtin.sp)。
+[整数消去](integers.mjs)实现 [S-integer-model](../spec/semantics.md#s-integer-model) 的两个引入和一次分类。调用方先核验原语身份和类型。`ofNat(n)` 与 `negSucc(n)` 对闭自然数返回紧凑的 BigInt，对开放项保留已知符号。`intInductor(C, p, q, x)` 只调用选中的分支，对中性 x 保留动机、分支与主语。[归约器测试](integers.test.mjs)覆盖分支选择、中性项和大整数往返。加法与比较的源码方程见 [S-integer-model](../spec/semantics.md#s-integer-model)。
 
 ## 整数除法与取余
 
