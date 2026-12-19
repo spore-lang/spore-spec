@@ -1,1 +1,1 @@
-type Bad { pub field x: Int; from x; from x; }
+type Bad { pub field x: Int; refines x; refines x; }

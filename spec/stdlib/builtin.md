@@ -60,7 +60,7 @@
 
 `List` 是列表字面量、显式构造和 `os.Path.bytes` 共用的归纳族。`List.inductor[A](C, empty, item, xs)` 对原尾部递归一次，`item(x, tail, ih)` 中的归纳假设具有类型 `C(tail)`。空列表的元素类型由调用上下文给出。[列表字面量](../semantics.md#s-list-literals)
 
-`Refined[A, P]` 通过 `value` 和擦除字段 `erased field valid` 分别保存基础值与类型为 `P(value)` 的证据。`valid` 在运行时不保留载荷，只能用于类型、静态证明、擦除位置和空类型消去；需要携带运行时可读数据时，使用依赖元组或不含 `erased` 的普通记录。`as super = value;` 提供基础投影和基础模式，`from value;` 在期望该记录时生成 `valid: _`。两者都遵守[普通记录规则](../semantics.md#s-record-projection)。[精化与引入](../semantics.md#s-refinement)
+`Refined[A, P]` 通过 `value` 和擦除字段 `erased field valid` 分别保存基础值与类型为 `P(value)` 的证据。`valid` 在运行时不保留载荷，只能用于类型、静态证明、擦除位置和空类型消去；需要携带运行时可读数据时，使用依赖元组或不含 `erased` 的普通记录。`refines value;` 按[普通记录规则](../semantics.md#s-record-projection)提供基础投影和基础模式，并在期望该记录时允许[自动引入](../semantics.md#s-refinement-intro)。不能合成 `valid: _` 时须显式提供 `P(value)` 的见证。
 
 ## 运行时可变单元
 

@@ -388,9 +388,9 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = 
 
 ### G-record-rules
 
-记录类型或叶分支的直接正文中可以声明 `as super = raw;`、`as super: Int = raw;` 和 `from raw;`。文法中 `super` 和 `from` 是上下文关键字，其他位置仍可以作为名字。两条规则都不引入名字，不接受可见性修饰符、独立参数组和外部登记。
+记录类型或叶分支的直接正文中可以写 `as super = raw;`（可带注解 `as super: Int = raw;`）或 `refines raw;`。`super` 和 `refines` 是上下文关键字，其他位置仍可以作为名字。两种声明都不引入名字，不接受可见性修饰符、独立参数组和外部登记。
 
-`AsDecl` 保留 `superKw`、可选的类型注解和初值，初值按一般表达式识别，再由 [S-record-projection](semantics.md#s-record-projection) 限制为单个字段名。`FromFieldDecl` 在 `from` 后只接受一个标识符和分号。两者的[结构不同](conformance/cases/syntax/structure/record-field-rules.toml)。
+`AsDecl` 保留 `superKw`、可选的类型注解和初值，初值按一般表达式识别，再由 [S-record-projection](semantics.md#s-record-projection) 限制为单个字段名。`RefinesDecl` 在 `refines` 后只接受一个标识符和分号。两种声明的[结构不同](conformance/cases/syntax/structure/record-field-rules.toml)。`from` 是普通标识符，[`from n;`](conformance/cases/syntax/reject/record-from.sp) 不是声明。
 
 ### G-default-match
 

@@ -79,7 +79,7 @@ function scopeVisitor(reference, reserved) {
       kind === "CasesBlock" ||
       kind === "StructuralTrailer_member" ||
       kind === "LevelArgs" ||
-      kind === "FromFieldDecl"
+      kind === "RefinesDecl"
     )
       return;
     if (kind === "ValueBinder" || kind === "NameBinder") {

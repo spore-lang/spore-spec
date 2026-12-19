@@ -1,0 +1,11 @@
+rules = ["S-record-projection", "S-parameter-constraints", "S-generic-inference", "D-record", "D-app"]
+
+[[binding]]
+name = "value"
+type = "Int"
+value = "15"
+
+[[binding]]
+name = "timestamp"
+type = "Int"
+value = "20"

@@ -1,4 +1,4 @@
-rules = ["S-record-projection", "S-refinement-intro", "S-refinement-pattern", "S-condition-evidence", "S-member-defaults", "D-record", "S-match"]
+rules = ["S-record-projection", "S-case-ctor", "S-refinement-pattern", "S-member-defaults", "D-record", "S-match"]
 
 [[binding]]
 name = "base"

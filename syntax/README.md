@@ -42,11 +42,11 @@ Python 套件使用同一工具的 `--batch`。标准输入为 `{"version":1,"in
 
 [条件测试](conditions.test.mjs)对元组的各分量依序匹配。已保存元组的静态类型由 `kind: "TupleType"` 与各分量的 `items` 给出，默认模式逐层组合。`lowerConditionType(node, facts)` 将前缀 `when (C)` 展开为叶子取 `Unit` 或 `Empty` 的匹配树。`lowerRefinement(node, facts)` 为后缀 `A when C` 绑定 `self`，并用同一展开构造一层标准精化记录。进入类型的每项主语和计算型模式头都须有纯性与终止判断。普通与具名 `if` 都可在每个条件节点上提供 `resultFamily`，即针对该步实际匹配主语、在此前成功分支中已检查的结果族。具名形式为这个动机添加证据转换，仍在新主语处应用原结果族。若某步结果不依赖主语，具名形式可用 `if` 节点的常量 `resultType`。测试可沿实际分支检查绑定的证明项。`lowerPattern(pattern, facts)` 按已知期望类型 `expected` 和记录头的类型 `head` 展开子模式。同一类型实例使用同一对象。完整证据搜索和内核类型核验由实现负责。
 
-[记录规则](records.mjs)用 `recordRules(declaration, fields)` 读取当前声明。fields 是按依赖顺序排列、已特化的字段 Map。只有 `method` 引入当前实例的 `self`。[作用域检查](receivers.mjs)按源码节点记录裸名绑定，先处理局部遮蔽，字段默认值不能访问当前实例。声明头检查可以核对本地名义目标、上界和投影字段的保持。外部类型、一般等式与程序的全定义性仍交给展开器。
+[记录规则](records.mjs)用 `recordRules(declaration, fields)` 读取当前声明。`fields` 是按依赖顺序排列、已特化的字段 Map。`as super` 和 `refines` 互斥，两者都给出 `projection`。只有后者设置 `refines: true`，要求除基础字段外的独立字段都标为 `erased`。只有 `method` 引入当前实例的 `self`。[作用域检查](receivers.mjs)按源码节点记录裸名绑定，先处理局部遮蔽，字段默认值不能访问当前实例。声明头检查可以核对本地名义目标、上界和投影字段的保持。外部类型、一般等式与程序的全定义性仍交给展开器。
 
 `lowerRefinement` 从后缀节点的判断取 `instantiate(base, family)`，由调用方用标准库声明实例化。模式展开只看当前记录的 `projection` 和 `fields`。`lowerRecordGap(pattern, facts)` 读取 `expected`、残余分支归约后的 `fieldTypes` 和可选的拆分字段 `split`，只有可访问的独立空类型字段能补臂。显式记录缺口传入已经拆开的字段。
 
-`lowerRecord(subject, target, facts, check)` 先检查原类型与已核验的转换，再尝试投影和目标自己的 `from`。调用方用规范化类型对象表示定义相等，提供有序字段及选定的默认值。普通构造检查器的 `unify` 可在整个记录上解洞，`validate` 复核结果。`evidence` 提供当前目标的局部证据、实际触及的投影和可选的有限组合器 `derive`。合成器按独立字段的依赖集合 `dependsOn` 筛选候选，调用 `instantiate` 取得实际类型，按规范项 `normal` 或调用方提供的 `normalize` 合并同级解。歧义诊断带有 `goal` 和 `candidates`，候选保留声明名和可用的源码区间。参见[可执行案例](records.test.mjs)。这些接口验证给定判断上的展开，不代替一般统一或内核检查。
+`lowerRecord(subject, target, facts, check)` 先检查原类型与已核验的转换，再尝试投影和目标自己的 `refines`。调用方用规范化类型对象表示定义相等，并提供基础字段的已知 `type`。列表字面量和未标参的 lambda 需要上下文时，在 `facts.get(subject)` 提供 `checkAgainst(expected)` 而非独立推断的 `type`，返回按期望类型检查的项。引入只为其余独立字段补证据，不选默认值，`check.validate` 复核完整构造。`evidence` 提供当前目标的局部证据、实际触及的投影和可选的有限组合器 `derive`。合成器按独立字段的依赖集合 `dependsOn` 筛选候选，调用 `instantiate` 取得实际类型，按规范项 `normal` 或调用方提供的 `normalize` 合并同级解。歧义诊断带有 `goal` 和 `candidates`，候选保留声明名和可用的源码区间。参见[可执行案例](records.test.mjs)。这些接口验证给定判断上的展开，不代替一般统一或内核检查。
 
 ## 整数分类
 
