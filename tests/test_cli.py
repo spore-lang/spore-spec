@@ -71,7 +71,6 @@ def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkey
     path = tmp_path / "bad.sp"
     spec = CaseSpec(id="bad", stop="static/reject", sources=(path,), rules=("S-where",))
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], [spec]))
-    monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
     for source, code, detail in [
         ("type A where Other <: A;", 0, "rejected"),
         ("type A where A: Type;", 1, "expected rejected, got ok"),
@@ -87,7 +86,6 @@ def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkey
 
 def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
-    monkeypatch.setattr(spec_cli, "guide_sources", lambda _: [])
     monkeypatch.chdir(tmp_path)
     examples = tmp_path / "examples"
     examples.mkdir()

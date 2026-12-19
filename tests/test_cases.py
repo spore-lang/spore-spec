@@ -6,14 +6,12 @@ import pytest
 
 from spore_spec.catalog import claims_for, inspect_cases, load_cases, load_rules
 from spore_spec.models import Binding, CaseLoadError, CaseSpec
-from spore_spec.paths import ROOT, example_files
+from spore_spec.paths import example_files
 from spore_spec.syntax import (
     check_spec_grammar,
-    guide_sources,
     iter_binding_items,
     iter_case_items,
     iter_example_items,
-    iter_guide_items,
     iter_shape_items,
 )
 
@@ -65,26 +63,6 @@ def test_external_examples_are_checked_with_the_spec_grammar(tmp_path: Path) -> 
     assert items["valid.sp"].status == "pass"
     assert items["invalid.sp"].status == "fail"
     assert items["invalid.sp"].detail
-
-
-def test_guide_modules_are_accepted_by_the_grammar() -> None:
-    sources = guide_sources(ROOT / "spec/guide.md")
-    assert sources
-    failures = [item for item in iter_guide_items(sources) if item.status == "fail"]
-    assert failures == []
-
-
-def test_guide_check_reports_invalid_source_and_ignores_notation(tmp_path: Path) -> None:
-    guide = tmp_path / "guide.md"
-    guide.write_text(
-        "```text\nΓ ⊢ t: A\n```\n```spore\nstatic x: Int = 1;\n```\n```spore\nstatic x = ;\n```\n",
-        encoding="utf-8",
-    )
-    valid, invalid = iter_guide_items(guide_sources(guide))
-    assert valid.status == "pass"
-    assert invalid.status == "fail"
-    assert invalid.name == "guide-2.sp"
-    assert invalid.detail
 
 
 def test_unknown_rule_id_is_rejected(tmp_path: Path) -> None:

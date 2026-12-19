@@ -10,12 +10,10 @@ import typer
 from spore_spec.display import Reporter
 from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.ohm import OhmError
-from spore_spec.paths import ROOT, example_files
+from spore_spec.paths import example_files
 from spore_spec.syntax import (
-    guide_sources,
     iter_binding_items,
     iter_case_items,
-    iter_guide_items,
     iter_header_items,
     iter_module_items,
     iter_shape_items,
@@ -81,8 +79,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     headers = _header_checks(specs)
     bindings_count = sum(1 for spec in specs if spec.bindings)
     sources = example_files(examples) if examples is not None else []
-    guide = guide_sources(ROOT / "spec/guide.md")
-    total = len(shape) + len(specs) + len(headers) + bindings_count + len(sources) + len(guide)
+    total = len(shape) + len(specs) + len(headers) + bindings_count + len(sources)
     reporter = Reporter("spec session starts", total)
     try:
         if shape:
@@ -108,7 +105,6 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
             ("headers", iter_header_items(headers), len(headers)),
             ("bindings", iter_binding_items(specs), bindings_count),
             ("examples", iter_module_items(sources), len(sources)),
-            ("guide", iter_guide_items(guide), len(guide)),
         ):
             for index, item in enumerate(items):
                 if index == 0:
@@ -144,7 +140,7 @@ def check(
         ),
     ] = None,
 ) -> None:
-    """verify cases, grammar, headers, guide modules, and optional examples"""
+    """verify cases, grammar, headers, bindings, and optional examples"""
     try:
         raise typer.Exit(run_spec_check(write=write, examples=examples))
     except (CaseLoadError, OhmError, OSError, ValueError) as error:

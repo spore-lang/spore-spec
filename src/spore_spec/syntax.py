@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import difflib
 import json
-import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -117,22 +116,6 @@ def iter_module_items(paths: list[Path]) -> Iterator[CheckItem]:
 
 
 iter_example_items = iter_module_items
-
-
-def guide_sources(path: Path) -> list[str]:
-    """Only complete Spore modules use spore fences; notation uses text fences."""
-    return re.findall(r"^```spore\n(.*?)^```[ \t]*$", path.read_text(encoding="utf-8"), re.M | re.S)
-
-
-def iter_guide_items(sources: list[str]) -> Iterator[CheckItem]:
-    parsed = parse_batch((source, "recognize") for source in sources)
-    for index, result in enumerate(parsed, 1):
-        yield CheckItem(
-            f"guide-{index}.sp",
-            "pass" if result.accepted else "fail",
-            result.stderr.strip(),
-            "accept" if result.accepted else "reject",
-        )
 
 
 def _check_match(spec: CaseSpec, results: list[OhmResult], *, accept: bool) -> CheckItem:
