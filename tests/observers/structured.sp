@@ -18,8 +18,16 @@ fn append(log: Ref[List[Int]], event: Int) ~> Unit {
     );
     Ref.set(log, more)
 }
-fn ticket(n: Int) -> task.Ticket[Int, reply] {
-    task.Ticket[Int, reply] { request: n, id: n }
+static Ticket = task.Ticket[Int, reply];
+# The script assigns distinct numbers to operations. Only the original
+# tickets can be returned, even if the same request is issued again.
+fn find(ts: List[Ticket], n: Int) -> task.Poll[Int, reply] {
+    List.inductor[Ticket](_ => task.Poll[Int, reply], task.Poll[Int, reply].Pending {},
+        (t, _, rest) => if t.request == n {
+            task.Poll[Int, reply].Ready {
+                completed: task.Completed[Int, reply] { ticket: t, reply: n },
+            }
+        } else { rest }, ts)
 }
 fn take(queue: Ref[List[Int]]) ~> Int {
     match Ref.get(queue) {
@@ -34,22 +42,26 @@ fn execute(job: task.Task[Int, reply, Int], order: List[Int],
            tuples: Bool, committed: Bool) ~> List[Int] {
     let log = Ref.new[List[Int]]([]);
     let queue = Ref.new(order);
+    let issued = Ref.new[List[Ticket]]([]);
+    let save = (t: Ticket) => Ref.set(issued, List[Ticket].Item { value: t, rest: Ref.get(issued) });
     let d = task.Driver[Int, reply] {
-        submit: n => {
+        submit: t => {
+            let n = t.request;
             if tuples { append(log, n) } else {
                 if 20 = n { append(log, 0) } else { () }
             };
-            ticket(n)
+            save(t)
         },
-        submit_cleanup: n => {
+        submit_cleanup: t => {
+            let n = t.request;
             append(log, 2 * (n - 10) + 2);
-            ticket(n)
+            save(t)
         },
         poll: () => task.Poll[Int, reply].Pending {},
         wait_any: () => {
             let n = take(queue);
             if (Bool.False {} = tuples, n > 0, n < 3) { append(log, 2 * n + 1) } else { () };
-            task.Completed[Int, reply] { ticket: ticket(n), reply: n }
+            find(Ref.get(issued), n)
         },
         cancel: t => if committed {
             append(log, 2 * t.request + 1);

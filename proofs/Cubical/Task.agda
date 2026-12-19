@@ -5,9 +5,9 @@ module Cubical.Task where
 open import Cubical.Identity
 open import Cubical.Kernel using (module Bridge)
 open import Foundation using (ℕ; ⊥; ⊤; tt; List; _⊎_; sym; trans; ¬_)
-open import Task.Tree using (Signature; Command)
+open import Task.Tree using (Signature; Command; Protocol; Reply)
 open import Task.Structured using
-  (Cleanup; _thenᶜ_; Task; done; suspend; _>>=ᵗ_; map-task; with-resource; race-pair; all-list)
+  (Cleanup; _thenᶜ_; Task; done; suspend; request-then; _>>=ᵗ_; map-task; with-resource; race-pair; all-list)
 import Cubical.Kan as Kan
 open import Agda.Builtin.Cubical.Sub using (Sub)
 open import Agda.Primitive.Cubical using (itIsOne)
@@ -27,6 +27,19 @@ natural {a = a} A B f p v =
     (Bridge.id-to-path
       (trans (Bridge.path-to-id (path-transport-refl B (f a v)))
              (sym (Bridge.path-to-id (map (f a) (path-transport-refl A v)))))) p
+
+-- The continuation can return a task at any result level. The request
+-- family and its reply level are independent of that level.
+module Suspension {i u v w} {X : Set i} (S : X → Protocol u v)
+                  (A : X → Set w) (q : (x : X) → Command (S x)) where
+  Next Result : X → Set (u ⊔ v ⊔ lsuc w)
+  Next x = Reply (S x) (q x) → Task (S x) (A x)
+  Result x = Task (S x) (A x)
+
+  request-natural : {a b : X} (p : Path a b) (k : Next a) →
+    Path (path-transport Result p (request-then (S a) (q a) k))
+         (request-then (S b) (q b) (path-transport Next p k))
+  request-natural = natural Next Result (λ x → request-then (S x) (q x))
 
 -- Signatures and value types may depend on the path index. Because
 -- `Cleanup` and `Task` are pure inductive data types, their combinators

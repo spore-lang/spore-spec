@@ -1,0 +1,6 @@
+rules = ["S-task", "S-universe", "D-task", "D-ref"]
+
+[[binding]]
+name = "plan"
+type = "() ~> Int"
+value = "3"

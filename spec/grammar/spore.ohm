@@ -200,7 +200,7 @@ Spore {
   Visibility = pubKw ("(" ScopePath ")")?
   ScopePath = ident ScopePathStep*
   ScopePathStep = "." ident
-  ImportDecl = Attribute* Visibility? importKw ScopePath ";"
+  ImportDecl = importKw ident ";"
   // let belongs only to executable blocks; instance members require a type scope.
   // All declarations with visibility, including static, default to private.
 

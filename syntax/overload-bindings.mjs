@@ -31,11 +31,6 @@ function declaredName(decl) {
   );
 }
 
-function importPath(decl) {
-  const path = child(decl, "ScopePath");
-  return path ? path.c.map((part) => part.t ?? identifier(part)) : [identifier(decl)];
-}
-
 function hidePattern(pattern, scope) {
   if (pattern.n === "Pattern_binding") scope.delete(identifier(pattern));
   else pattern.c?.forEach((part) => hidePattern(part, scope));
@@ -61,8 +56,7 @@ function parameterName(param) {
   if (param.n === "GenericParam" || param.n === "TypeGenericParam") return identifier(param);
 }
 
-// modules maps absolute module names to the exports of already linked
-// modules. Importing a set keeps the original declaration and candidates.
+// A module import binds its exports for qualified access in this scope.
 export function bindOverloads(tree, references, operators, defaults, modules = new Map()) {
   const overloads = new Set();
   const named = new Map();
@@ -84,6 +78,11 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
     }
     for (const item of items) {
       const decl = unwrap(item);
+      if (decl.n === "ImportDecl") {
+        const name = identifier(decl);
+        declare(name, name === "builtin" ? defaults.overloads : modules.get(name), item);
+        continue;
+      }
       if (decl.n === "LetDecl") continue;
       const name = declaredName(decl);
       if (!name) continue;
@@ -93,14 +92,6 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       }
       if (decl.n === "OverloadDecl") overloads.add(decl);
       declare(name, body(decl) ? index(body(decl), decl) : decl, item);
-    }
-    for (const item of items) {
-      if (item.n !== "ImportDecl") continue;
-      const path = importPath(item);
-      const root =
-        path[0] === "builtin" ? defaults.overloads : (modules.get(path[0]) ?? locals.get(path[0]));
-      const value = path.slice(1).reduce((scope, part) => scope?.get?.(part), root);
-      declare(path.at(-1), value, item);
     }
     return exported;
   }
@@ -121,6 +112,29 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
     const target = declaration.c.at(-1);
     const set = defaults.overloads.get(target.t);
     if (set) link(target, set, declaration);
+  }
+
+  // A binding takes effect after its own subject, before later components.
+  // Leave tests nested inside a subject to their own lexical scope.
+  function visitTest(test, success, parent) {
+    if (["Tuple", "NamedCondition"].includes(test.n)) {
+      for (const field of test.c) visitTest(field, success, test);
+    } else if (test.n === "Condition_match") {
+      const visitPair = (pattern, subject) => {
+        if (
+          pattern.n === "PatternTuple" &&
+          subject.n === "Tuple" &&
+          pattern.c.length === subject.c.length
+        ) {
+          pattern.c.forEach((p, i) => visitPair(p, subject.c[i]));
+          return;
+        }
+        visit(subject, success, test);
+        visit(pattern, success, test);
+        hidePattern(pattern, success);
+      };
+      visitPair(test.c[0], test.c.at(-1));
+    } else visit(test, success, parent);
   }
 
   function visit(node, scope, parent) {
@@ -149,8 +163,7 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       const success = new Map(scope);
       const failure = new Map(scope);
       for (const test of node.c.slice(0, -3)) {
-        visit(test, success, node);
-        hidePattern(test, success);
+        visitTest(test, success, node);
         if (test.n === "NamedCondition") {
           success.delete(identifier(test));
           failure.delete(identifier(test));
@@ -158,6 +171,11 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       }
       visit(node.c.at(-3), success, node);
       visit(node.c.at(-1), failure, node);
+      return undefined;
+    }
+    if (node.n === "ConditionType" || node.n === "Refinement") {
+      const local = new Map(scope);
+      for (const part of node.c) visitTest(part, local, node);
       return undefined;
     }
     let nested = scope;

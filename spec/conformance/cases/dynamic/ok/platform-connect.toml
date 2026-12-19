@@ -1,0 +1,6 @@
+rules = ["S-platform", "D-platform", "S-purity", "D-ref", "D-app"]
+
+[[binding]]
+name = "deferred"
+type = "() ~> Int"
+value = "45"

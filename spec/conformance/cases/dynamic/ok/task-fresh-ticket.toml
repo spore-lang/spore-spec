@@ -1,0 +1,6 @@
+rules = ["S-task", "D-task", "D-ref"]
+
+[[binding]]
+name = "fresh_reads"
+type = "() ~> Int"
+value = "1020"

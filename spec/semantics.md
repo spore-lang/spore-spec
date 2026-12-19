@@ -90,7 +90,7 @@ fn no_arguments() -> List[Str] { [] }
 
 [G-overload](syntax.md#g-overload) 声明一个封闭的候选集合。只收集显式列出的表达式，按声明处的词法环境解析并保留声明身份。名字在整个所在作用域可见。前置引用仍须满足局部变量的作用域和初始化要求。普通 `fn` 各自绑定一个函数值，同名定义不能自动组成候选集。
 
-具名集合按 [S-container-scope](#s-container-scope) 和 [S-visibility](#s-visibility) 查找。限定访问、[导入与再导出](conformance/cases/static/accept/overload-directory.sp)保留原集合和候选身份，公开集合不单独导出候选名字。禁止同域追加或合并，包括[导入冲突](conformance/cases/static/reject/overload-import-conflict.sp)。内层绑定[整体遮蔽](conformance/cases/dynamic/ok/overload-shadow.sp)外层名字，[匹配失败](conformance/cases/static/reject/overload-closed-shadow.sp)也不回到外层。变更公开集合可能改变调用的选择或引入歧义。
+具名集合按 [S-container-scope](#s-container-scope) 和 [S-visibility](#s-visibility) 查找。[通过模块名限定访问](conformance/cases/static/accept/overload-directory.sp)保留原集合和候选身份，公开集合不单独导出候选名字。禁止同域追加或合并，包括[导入冲突](conformance/cases/static/reject/overload-import-conflict.sp)。内层绑定[整体遮蔽](conformance/cases/dynamic/ok/overload-shadow.sp)外层名字，[匹配失败](conformance/cases/static/reject/overload-closed-shadow.sp)也不回到外层。变更公开集合可能改变调用的选择或引入歧义。
 
 集合名仅可直接接显式实参组，或作为[运算符登记](#s-operator)的完整目标。分组括号透明。集合本身没有函数值、主类型、层级或隐式参数，不能[赋给带注解的绑定](conformance/cases/static/reject/overload-expected-function.sp)、[传作回调](conformance/cases/static/reject/overload-as-callback.sp)、用作 `as fn` 的定义或直接[嵌套为候选](conformance/cases/static/reject/overload-nested.sp)。可用 `text => open_dir(text)` 包装调用，也可直接传入具体函数。
 
@@ -125,7 +125,7 @@ fn no_arguments() -> List[Str] { [] }
 
 生成可执行入口和导出时，沿调用、捕获、记录、类型转换和证明依赖核实所有安全前提，包括排除不可达分支的依据。函数可使用签名中的前提，实际调用须逐项兑现。即使证据会擦除，也不能用未经证明的 [公设](#s-axiom) 或未解洞为可执行计算担保。与这些义务无关的纯逻辑公设仍可擦除。
 
-物理副作用与原生接口由平台宿主在入口注入能力对象（如 `os.FileRead`）承接。宿主传入的实参和返回值也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
+物理副作用与原生接口由[所选平台](#s-platform)的宿主承接。应用可直接调用平台公开模块，也可接收普通能力记录（如 `os.FileRead`）。宿主传入的实参和返回值也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
 
 #### S-integer-model
 
@@ -173,10 +173,10 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 - **纯逻辑与立方隔离边界。** 为保持纯核心逻辑自洽，运行时箭头 `A ~> B`（以及未确定为 `Pure` 的 `A -[p]-> B`）虽然位于 `Type@<u \/ v>` 中（允许放入 `List`、`Option`、`os.Result` 和能力记录等容器），但遵守四条硬性隔离规则：
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
-  2. `builtin.funext` 与函数 η 归约仅适用于纯箭头 `A -> B`，不适用于 `A ~> B`。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
+  2. `builtin.funext` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
   4. `A ~> B`（及未确定为 `Pure` 的 `A -[p]-> B`）不参与立方 `Path` 的 `hcom` 运算。
-- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。[标准库原语 `builtin.Ref`](stdlib/builtin.sp) 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；外部 OS／FFI 能力（如 [os.FileRead](stdlib/os.sp)）由平台宿主在入口以普通记录或函数能力提供。
+- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。[标准库原语 `builtin.Ref`](stdlib/builtin.sp) 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录（如 [os.FileRead](stdlib/os.sp)）。
 
 #### S-termination
 
@@ -195,9 +195,12 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 - **从左到右展开。** 通过边界检查后，按同一期望协议 `(Req, Reply)` 将 `task { ... }` 内的表达式从左到右展开为普通 `task.Task.bind` 与 `task.Task.done` 调用（类似 ANF 提升）：
   - `let x = await t; rest` 展开为 `task.Task.bind(t, x => <rest>)`；`await t; rest` 展开为 `task.Task.bind(t, _ => <rest>)`。
   - 复合表达式中的多个 `await`（如 `await a + await b`、`f(await a, await b)`）按源码从左到右依次绑定新鲜局部变量后再求值原表达式。
-  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。直接元组匹配中的 `await` 同样留在抵达相应分量的路径上。
-- **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（位于 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
+  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。[直接元组匹配中的 `await`](conformance/cases/dynamic/ok/task-tuple-order.sp) 同样留在抵达相应分量的路径上。
+- **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（[层级](conformance/cases/static/accept/runtime-universes.sp)为 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
 - **结构化清理与并发契约。** `task.Cleanup[Req, Reply]` 与 `task.Task` 在类型层分离，仅包含 `Done` 与 `Step`，不允许并发竞争或取消。`Task.Bracket` 将原子获取请求 `acquire`、使用体 `use`、不可中断清理 `release` 与外层续接 `next` 打包为单个构造节点；`Task.bind` 只延展 `Bracket`、`Race` 与 `All` 的 `next` 字段，静态保证清理与败者取消作用域不会被后续 `bind` 延后。参见[基础任务组合](conformance/cases/static/accept/task-basic.sp)。
+- **同一任务树使用一个协议。** 在同一平台内，将要组合的各项服务表示为共同请求类型 `Req` 的不同分支，由 `Reply(q)` 选择各自的应答类型。使用同一对 `(Req, Reply)` 才能直接 `bind`、`race` 或 `all`。`race` 的结果可区分两种类型，`all` 还要求各项产生相同的结果类型。见[共用协议](conformance/cases/dynamic/ok/task-shared-protocol.sp)与[混合协议拒绝](conformance/cases/static/reject/task-mixed-protocols.sp)。
+- **单请求续接。** `Task.request_then[R, P, X](q, k)` 直接构造 `Suspend`，其中 `k: P(q) -> Task[R, P, X]`。应答与结果的宇宙层级彼此独立。`Task.request` 用 `Task.done` 作续接。`bind`、`map` 及按 `bind` 展开的 `await` 仍要求输入与输出的结果类型同层。见[返回高一层的计划](conformance/cases/dynamic/ok/task-request-then.sp)和[普通跨层组合拒绝](conformance/cases/static/reject/task-cross-bind.sp)。
+- **凭证与应答。** `task.Ticket` 公开原请求和 `same`，身份字段私有。用户代码不能[从整数构造凭证](conformance/cases/static/reject/task-forged-ticket.sp)。`task.Completed.reply` 必须具有 `Reply(ticket.request)` 类型。[错误应答](conformance/cases/static/reject/task-wrong-index.sp)在提交前就会被拒绝。
 
 #### S-interpretation
 
@@ -376,7 +379,7 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 
 关联函数由所属类型或分支在自己的正文中以 `fn f` 声明。其身份由包、模块、容器路径和 f 确定，调用写作 `T.f(args)`。普通类型和原语类型共用这条规则。模块与类型先收集同一作用域的声明头，再核验签名和定义体，因此签名可引用后写的同级类型，函数可按终止规则递归。
 
-族级函数自行绑定所用层级和参数，可在整个族上选取。例如 `List.inductor[A](C, empty, item, xs)` 的 A 是归纳器的隐式参数。成员的签名或实现若依赖外层类型实参（含经其他成员产生的依赖），选取它时须确定这些实参，如 `Box[Int].make`。容器侧函数只在原声明的作用域中完成定义。语法拒绝后写的 `fn T.f` 声明头和带正文的归属判断。导入、再导出与透明别名按原声明路径选取既有成员。
+族级函数自行绑定所用层级和参数，可在整个族上选取。例如 `List.inductor[A](C, empty, item, xs)` 的 A 是归纳器的隐式参数。成员的签名或实现若依赖外层类型实参（含经其他成员产生的依赖），选取它时须确定这些实参，如 `Box[Int].make`。容器侧函数只在原声明的作用域中完成定义。语法拒绝后写的 `fn T.f` 声明头和带正文的归属判断。模块限定名与透明别名按原声明路径选取既有成员。
 
 #### S-static-unique
 
@@ -469,17 +472,19 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供 [builtin](stdlib/builtin.md) 和 [os](stdlib/os.md) 两个模块。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。标准库包提供 [builtin](stdlib/builtin.md)、[os](stdlib/os.md) 和 [task](stdlib/task.md) 三个模块。
 
-每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 再导出 `Id.refl`，因此预加载的 `refl(a)` 与 `Id.refl(a)` 指向同一声明。常值路径写作 `Path.refl(a)`。
+每个模块的外层默认作用域预加载 [builtin.sp](stdlib/builtin.sp) 的公开名字、顶层运算符登记与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 以 `pub static@<u> refl = Id.refl@<u>;` 提供透明别名，预加载的 `refl(a)` 按定义展开为 `Id.refl(a)`。常值路径写作 `Path.refl(a)`。
 
-[运算符登记](#s-operator)按词法嵌套继承。一般的 `import` 和再导出不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
+[运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
-模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os.Path;` 使裸名 `Path` 表示文件系统路径。
+模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os;` 后，`os.Path` 表示文件系统路径，裸名 `Path` 仍指预加载的立方路径类型。
 
 语法固定展开的目标不受导入或同名绑定影响。`a ~= b` 和 `a ~~ b` 分别指向 `builtin.Id` 和 `builtin.Path`，`(:)` 与 `()` 指向标准库的零元组类型与值，`[]` 指向 `builtin.List`，`A when C` 使用 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`。
 
-模块项 `import p.q;` 按完整路径选择包所供应的模块或其中可见的声明，将末段名字 q 绑定在本模块。默认绑定私有，`pub import p.q;` 也把 q 导出。导入和再导出指向同一模块或声明，保留原所属包、模块、参数与原语身份。模块也可按自身完整路径再导出已声明的公开类型成员，如 `pub import builtin.Id.refl;`。该路径在本模块已收集的声明中解析。导出的可见域须在目标允许的范围内，同域名字冲突按 S-static-unique 检查。例如 `import os;` 绑定模块名 `os`，`pub import builtin.Path;` 将标准库的立方路径类型绑定为局部名字 `Path` 并再导出。[包、库与模块](stdlib/README.md#包库与模块)
+模块项 `import m;` 在当前模块私有绑定包所供应的模块 m。同域名字冲突按 [S-static-unique](#s-static-unique) 检查。模块不存在是静态错误。沿限定名逐段检查可见性，保留声明的包、所属模块、参数与原语身份。导入不会把成员引入当前模块，也不会让其他模块经由此绑定访问被导入的模块。
+
+例如 `import task;` 允许使用 [`task.Task`](conformance/cases/static/accept/task-nested.sp)，单凭这条导入不能使用[裸名 `Task`](conformance/cases/static/reject/import-unqualified-task.sp)。模块 `api` 导入 `os` 后，其调用者不能借 [`api.os`](conformance/cases/static/reject/private-module-import.sp) 访问它。导入的语法见 [G-scope-declarations](syntax.md#g-scope-declarations)，模块供给见[包、库与模块](stdlib/README.md#包库与模块)。
 
 `module` 是没有实例成员的容器。`type`、`module`、`static`、`fn` 和 `overload` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
 
@@ -513,7 +518,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-primitive
 
-原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 模块可以声明登记项。导入、透明别名和再导出保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
+原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 模块可以声明登记项。模块限定名和透明别名保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
 
 `primitive type` 按普通类型声明绑定层级、参数与成员名。`Int` 与 `Str` 在 `builtin.sp` 中声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
@@ -521,7 +526,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-visibility
 
-模块导入项及 `type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
+模块导入项始终私有。`type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
@@ -533,9 +538,22 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
-标准库的 Platform 装配只为已登记的外部定义提供实现。装配按可信标准库来源、模块、声明身份、可见性和完整签名核对，缺失、重复或不匹配均拒绝。此处登记 [os.encode_utf8](stdlib/os.md) 与 [task.run](stdlib/task.md)。前者须独立满足固定的纯全 UTF-8 契约，后者只能在 `~>` 中按 [D-task](#d-task) 驱动任务。外部实现本身不提供定义归约方程或证明，不能替代 [S-primitive](#s-primitive) 的内核登记。用户模块的同名声明不获得供应资格。
+标准库按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。[task.run](stdlib/task.md) 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。私有的 [os.encode_utf8](stdlib/os.md) 由普通纯函数定义，须检查函数体、终止性与字节精化。它依赖 [Str.scalars](#d-lit) 的原语方程。第三方平台的[私有宿主模块](#s-platform)无权替换这三项。外部实现本身不提供定义归约方程或证明。
 
 未完成的普通定义总是提示补函数体或初值。只有原位置允许给 `fn`／`static` 加修饰符，且能确认该绑定的所有用途都会擦除时，才可建议在原关键字前添加 `axiom`。公开接口的调用方式未知时，只提示补定义。
+
+#### S-platform
+
+一个最终程序选择一个平台，由它管理启动、事件循环与关闭。平台可组合多个服务。独立运行的另一个程序另行选择平台。检查库、纯定义与独立表达式无需为它们伪造可执行入口。
+
+1. **选择来源。** 最终项目指定应用入口绑定、平台包的确定来源与目标。平台清单定位契约模块中的连接函数、向应用开放的模块和一个平台私有的宿主声明模块。解析保留实际的包、模块和声明身份。同一依赖图中出现第二个生命周期所有者、来源有歧义或目标不匹配，均在执行前拒绝。可以选择第三方平台。
+2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
+3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
+4. **检查宿主操作。** 只有选定宿主模块中的公开运行时函数签名可由所选目标提供函数体。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
+5. **检查数据通道。** 宿主声明模块可用 `import os;` 引用标准的 `os.Byte`。`List[os.Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、任务凭证、闭包与宿主环境不得借此跨越接口。
+6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
+
+清单编码、目标支持的外部类型与原生表示由工具链说明。上述检查不要求新增源码声明形式。静态可见、实例授权与一次操作能否成功分别判断。实例上的调用见 [D-platform](#d-platform)。
 
 #### S-member-defaults
 
@@ -895,13 +913,15 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.inductor` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，函数、元组和 Unit 分别满足相应的 η。`builtin.Id.inductor(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.inductor` 保持中性。[逐项计算规则](stdlib/builtin.md#mltt-基础)
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.inductor` 的 Item 分支接收首项、原尾部和尾部的归纳结果，W 的 Sup 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.inductor(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.inductor` 保持中性。[逐项计算规则](stdlib/builtin.md#mltt-基础)
 
 ### D-lit
 
 整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。[标准库登记](stdlib/builtin.md#普通运算符)选定的 `Int.negate`、`Int.add`、`Int.subtract`、`Int.multiply` 按数学整数计算，不发生定宽溢出。`Nat.plus` 与 `Nat.multiply` 对第二个输入做归纳。两种数值的相等判定均按双向非严格比较计算。
 
 `builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 的三个目标分别对相应的 `same` 结果取布尔反。
+
+纯全原语 `Str.scalars(text: Str) -> List[Int]` 按原顺序给出每个 Unicode 标量的整数值。范围为 0 至 0x10FFFF，排除 0xD800 至 0xDFFF。空串得到 `[]`，NUL 得到 `0`，不做规范化。闭字符串按相同方程定义归约，中性输入保留原语应用。例如 `"中"` 的结果是 `[20013]`，标准库将它编码为 `[228, 184, 173]`。见[标量与字节案例](conformance/cases/dynamic/ok/scalar-utf8.sp)。
 
 闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的运行时调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
 
@@ -924,18 +944,38 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
 
+### D-platform
+
+创建程序实例时先绑定 [S-platform](#s-platform) 选定的私有操作，再以入口值调用一次纯连接函数。构造导出记录时不读取参数、不启动任务、不调用外部操作。运行时调用可以封在导出的闭包中，直到宿主调用对应入口才执行，见[延迟执行案例](conformance/cases/dynamic/ok/platform-connect.sp)。
+
+平台控制本实例的启动、事件与退出。每次调用平台公开模块，含闭包、续接和恢复后的间接调用，都解析到该实例绑定的操作。多个实例可以共享已检查的代码。若写出服务各自保存独立的缓冲区，依次让 A 写入 `1`、B 写入 `2`、A 写入 `3`，两份结果应为 `13` 和 `2`。授权由本次操作对应的宿主核对。即使有写出权限，也仍可能遇到管道关闭等失败，由接口约定如何报告。
+
+字节通道逐字节保持长度和顺序。`[0, 255, 65]` 经过实参、暂停、恢复和返回后仍为同一序列。不得按 NUL 截断、自动添加终止符或尝试文本解码。宿主绑定和恢复应答都要核对通道。实现可以复制或共享不可变缓冲区，必须保持普通列表的观察结果。
+
+每次使用资源时，宿主在同一个同步步骤中核对实例、授权的资源表、槽位、代次与存活状态，并取得本次操作的使用权。未通过则返回 `StaleHandle`，不触碰资源。使用权覆盖暂停期间，直到操作完成或确认停止。关闭开始时先禁止新使用，已有使用权全归还后才能释放资源。再次分配前必须换代，代次耗尽时须停用该身份。关闭后的回调、其他实例交来的句柄和旧的关闭请求均不可操作复用后的资源。`Bracket` 负责安排释放，宿主负责上述检查，两项义务同时成立。
+
+共用执行器负责 [D-task](#d-task) 的续接、启动顺序、胜负、取消和清理。平台负责实际 I/O、事件源、停止动作与唤醒。宿主调用可以立即返回，也可以交还控制权并在有应答时恢复。暂停保存当前调用、续接、活跃凭证、已暂存应答与全部清理义务。恢复只能消费对应调用的一份应答，不得重跑前缀、再次提交或跨实例唤醒。若应答在交还控制权前就绪，适配层须保留它或立即交付一次。
+
+固定输入和同一串驱动应答时，阻塞等待和分步恢复具有相同的提交、取消、释放与结果顺序。实际应答到达顺序可因平台而异。取消请求发出后须等待宿主确认。完成关闭前须结束所承担的清理。宿主未作出约定应答时，不能把等待解释为成功或已取消。唤醒定位一次暂停的宿主调用，[凭证](#d-task)定位一次任务提交，资源句柄可跨多次操作使用，三者不能互相替代。
+
 ### D-task
 
-纯任务构造与组合子（`Task.done`、`Task.request`、`Task.bind`、`Task.map`、`Task.with_resource`、`Task.race`、`Task.all`、`Task.sequence`、`Cleanup.then`）均按普通纯函数求值，不触发任何宿主操作。见[纯组合子案例](conformance/cases/dynamic/ok/task-pure-combinators.sp)。
+纯任务构造与组合子（`Task.done`、`Task.request`、`Task.request_then`、`Task.bind`、`Task.map`、`Task.with_resource`、`Task.race`、`Task.all`、`Task.sequence`、`Cleanup.then`）均按普通纯函数求值，不触发任何宿主操作。见[纯组合子案例](conformance/cases/dynamic/ok/task-pure-combinators.sp)。
 
-`task.run(driver, entry)` 在 `~>` 运行时边界按以下契约驱动一棵良基 `Task` 树：
+`task.run(driver, entry)` 在 `~>` 运行时边界驱动一棵良基 `Task` 树。共用执行器为每次普通提交、获取和清理签发全新的 `Ticket`。先登记原始请求和所属等待位置，再把凭证交给驱动。不同实例或不同运行之间的凭证不能互用。`Ticket.same` 比较提交身份，与请求内容、复制次数和当前存活状态无关。
+
+驱动保存原票。`poll()` 可立即返回 `Pending`，`wait_any()` 可以暂停，但返回时必须是携带原票及依赖应答的 `Ready`。执行器按身份同时校验和取走一次完成权，清理期间暂存应答时也立即取走。取消须先取得同一份权利再调用 `cancel(ticket)`，等待 `Cancelled` 或 `AlreadyCompleted`。已暂存的应答直接消费，不能再次取消。失效、跨运行或重复的凭证，以及从 `wait_any` 返回的 `Pending`，均属驱动错误，不得拿它们恢复续接。见[两次提交相同请求](conformance/cases/dynamic/ok/task-fresh-ticket.sp)。
+
+凭证只约束提交归属。将旧内容贴在合法新票上仍可能通过检查，实际应答内容须由驱动与宿主保证。
 
 1. **`Done { value }`** 直接向当前外层作用域交付 `value`。
-2. **`Suspend { request, next }`** 通过 `driver.submit(request)` 非阻塞提交请求；取得匹配凭证的应答后调用 `next(reply)` 继续推进。若外层取消该分支，调用 `driver.cancel(ticket)` 并按逆序展开已登记的清理栈。
-3. **`Bracket { acquire, use, release, next }`** 通过 `driver.submit(acquire)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`；随后运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
-4. **`Race { left, right, next }`** 并发启动两路分支并各自提交待决请求；任一路率先完成时，立即取消败者分支，等待败者全部活跃凭证取消及其 `Cleanup` 栈完整执行完毕后，再以胜出结果调用 `next(winner)`。
-5. **`All { items, next }`** 并发提交列表中全部子任务，通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
-6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup` 提交，平台宿主不得取消清理请求且必须给出应答。可执行参考调度与取消竞争轨迹见[任务参考模型](../syntax/task.mjs)。
+2. **`Suspend { request, next }`** 通过 `driver.submit(ticket)` 非阻塞提交请求。取得匹配凭证的应答后调用 `next(reply)` 继续推进。若外层取消该分支，调用 `driver.cancel(ticket)` 并按逆序展开已登记的清理栈。
+3. **`Bracket { acquire, use, release, next }`** 为 `acquire` 签发凭证，通过 `driver.submit(ticket)` 原子提交获取请求。一旦宿主完成获取（包括 `driver.cancel(ticket)` 返回 `CancelOutcome.AlreadyCompleted { reply }` 的取消竞争窗口），执行器立即登记 `release(reply)`。若该分支已被取消，直接清理，跳过 `use` 和 `next`。否则运行 `use(reply)`。无论 `use` 正常结束还是被取消，`release(reply)` 都必须通过 `driver.submit_cleanup` 不可中断地完整执行（嵌套 `Bracket` 严格按后进先出逆序清理）。仅当 `use` 正常完成且 `release` 结束后，才调用 `next(inner)`。
+4. **`Race { left, right, next }`** 先推进左侧到完成或等待。若左侧立即完成，右侧不提交。否则推进右侧。两路均有待决请求时可以并发等待。分支完成须包含它已进入的资源作用域的清理。首个完成的分支胜出，执行器停止败者，等取消确认和全部必要清理结束后才调用 `next(winner)`。例如 `race(done(1), request(2))` 无提交，交换两侧则先提交 2 再取消它。
+5. **`All { items, next }`** 按输入顺序推进各子任务到完成或等待，先提交所有初始待决请求再接收应答。通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
+6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup(ticket)` 提交，平台宿主不得取消清理请求且必须给出应答。等待期间若收到同一任务树中其他分支的应答，先按活跃凭证与原请求校验并按到达顺序暂存。当前清理完成前不推进那些分支。若随后取消已有应答的分支，只消费其暂存结果，不重复请求取消。已完成获取的败者仍须释放。其他实例可以继续处理事件。
+
+[竞争顺序案例](conformance/cases/dynamic/ok/task-race-order.sp)中，工具先取得资源并开始释放，计时器在释放期间到达，工具清理结束后先完成。若计时器在工具获取前先完成，则由计时器胜出，仍须等待获取的取消确认或已取得资源的释放。[参考执行器](../syntax/task.mjs)和[分步验证](../syntax/executor.test.mjs)覆盖这两条路径。
 
 ### D-machine
 

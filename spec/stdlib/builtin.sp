@@ -252,6 +252,26 @@ pub primitive type Str {
     ## Tests equality of Unicode scalar sequences without normalization.
     @doc.example("operator-values#text_equal")
     pub primitive fn same(x: Str, y: Str) -> Bool;
+
+    ## Returns the Unicode scalar values in order, preserving NUL and combining characters.
+    @doc.example("scalar-utf8#middle")
+    pub primitive fn scalars(text: Str) -> List[Int];
+}
+
+## An opaque reference issued by a host. Each operation checks its owner, generation and liveness.
+pub primitive type HostHandle {}
+
+## Reports whether the host admitted an operation on a resource.
+pub type HandleResult[A: Type] {
+    cases {
+        ## The operation held a valid lease and returned a value.
+        case Ok {
+            ## The result of the admitted operation.
+            pub field value: A;
+        }
+        ## The handle belongs to another table or its resource is closing, closed or replaced.
+        case StaleHandle;
+    }
 }
 
 ## The type of the empty tuple. Its only value is `()`.
@@ -541,10 +561,10 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
 
 @doc("""
 Constructs an identity proof using the module shorthand.
-It refers to the same declaration as `Id.refl(a)`.
+This transparent alias unfolds to `Id.refl` at the selected universe level.
 """)
 @doc.example("builtin-preloaded-names")
-pub import builtin.Id.refl;
+pub static@<u> refl = Id.refl@<u>;
 
 @doc("""
 Transports a value of `F(a)` to `F(b)` along an identity proof.

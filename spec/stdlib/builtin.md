@@ -21,6 +21,12 @@
 
 `Int` 和 `Nat` 的计算由普通定义与已有原语给出。`Str.same` 是按 Unicode 标量序列比较的原语，见 [D-lit](../semantics.md#d-lit)。[同一作用域里的运算](../conformance/cases/dynamic/ok/operator-values.sp)展示默认选择。[局部登记](../conformance/cases/dynamic/ok/operator-contains.sp)可以直接引用结构字段。
 
+## 文本与宿主资源
+
+`Str.scalars(text)` 返回 `List[Int]`。每一项是原文的一个 Unicode 标量值。例如 `"é"` 的列表为 `[233]`，由 `e` 与组合重音构成的文本得到 `[101, 769]`。闭项与中性项的计算规则见 [D-lit](../semantics.md#d-lit)。[UTF-8 编码](os.md#从文本到字节)由 `os` 模块的纯函数完成。
+
+`HostHandle` 是可保存的不透明宿主引用。没有公开构造器，也不提供直接读写。每次实际操作都由[宿主核验](../semantics.md#d-platform)。`HandleResult[A]` 用 `Ok { value }` 携带获准操作的结果，用 `StaleHandle` 报告本次引用已失效。`A` 还可以区分业务层的成功与失败。
+
 ## 整数的分类、加法与比较
 
 `Int.of_nat(n)` 表示 n，`Int.neg_succ(n)` 表示 −(n+1)。`Int.inductor(C, p, q, x)` 按 x 的符号选取 p 或 q，传入的自然数分别为 x 和 −x−1。例如 [−7 的负数分支](../conformance/cases/dynamic/ok/integer-signs.sp)得到 6。更多计算例子见[整数的计算规则](../semantics.md#s-integer-model)。
@@ -62,7 +68,7 @@
 
 ## 同一类型与相等
 
-`a ~= b` 形成 `builtin.Id[A, a, b]`。这个原语类型族具备 Kan 结构，允许沿路径运输同一证明。`Id.refl(a)` 给出反身证明，模块再导出该成员供 `refl(a)` 调用。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。[同一类型](../semantics.md#s-id)
+`a ~= b` 形成 `builtin.Id[A, a, b]`。这个原语类型族具备 Kan 结构，允许沿路径运输同一证明。`Id.refl(a)` 给出反身证明，模块级透明别名 `refl` 在每个层级展开为 `Id.refl`。`Id.inductor` 实现同一类型的依赖归纳规则（J 规则）。动机 `C[x: A]: (q: Id[A, a, x]) -> Type@<v>` 从 q 的类型取得端点 x。对于任意动机 C 和基例 d，`Id.inductor(C, d, Id.refl(a)) ≡ d` 是定义等式，因此 `Id.refl(d)` 就能证明 `Id.inductor(C, d, Id.refl(a)) ~= d`。[同一类型](../semantics.md#s-id)
 
 `transport(F, p, v)` 以 `[x] => _ => F(x)` 为动机使用 `Id.inductor`，得出 `F(b)` 的值。反身运输直接定义归约为 v，因而 `Id.refl(v)` 足以证明 `transport(F, Id.refl(a), v) ~= v`。`symm`、`compose` 和 `congr_arg` 均由运输定义。`Subsingleton[A]` 表示任意两个 A 的值之间都有 `Id` 证据，`UniqueId[A]` 表示同端点的两条 `Id` 证据之间都有高阶 `Id`；给定 `unique: UniqueId[A]` 后，`squash(unique, p, q)` 用 `unique(p, q)` 构造 `p ~= q`，端点从两份证据推断。
 

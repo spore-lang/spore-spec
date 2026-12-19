@@ -6,7 +6,7 @@
 
 `match.operatorBindings(modules)` 返回与 `shape()` 相同的分组树 `tree`、当前源码的登记及用到的预设登记 `declarations`，以及从前缀或中缀节点到其声明的 `uses`。预设优先级和目标取自 [builtin.sp](../spec/stdlib/builtin.sp)，固定关系单独处理。声明与使用点按节点身份关联，结构树可以独立序列化。
 
-[名字绑定](overload-bindings.mjs)同时给出当前声明和引用的具名集合 `overloads`、集合引用到声明的 `named`、直接调用节点到声明的 `calls` 以及公开名字表 `exports`。可选的 `modules` 用 `Map` 把模块名映射到已解析的 `exports`。例如传入 `new Map([["os", os.exports]])` 可保留 `os.open_dir` 与再导出项的身份。这里只跟踪已有的词法绑定和公开路径，完整的包装配、可见性与类型检查仍由调用方负责。
+[名字绑定](overload-bindings.mjs)同时给出当前声明和引用的具名集合 `overloads`、集合引用到声明的 `named`、直接调用节点到声明的 `calls` 以及公开名字表 `exports`。可选的 `modules` 用 `Map` 把模块名映射到已解析的 `exports`。例如传入 `new Map([["os", os.exports]])` 使 `import os;` 后的 `os.open_dir` 指向原集合。导入项只在当前作用域绑定模块名，不加入 `exports`。这里只跟踪已有的词法绑定和公开路径，完整的包装配、可见性与类型检查仍由调用方负责。
 
 [checkCalls(bindings, facts, canWiden)](operators.mjs) 检查登记与候选，返回按出现点选择一次的 `lowerCall(node)`，并保留 `checkOperators` 入口。`facts` 以分组树上的节点为键。目标表达式使用 `{ inputs }` 提供有序的显式输入数组，实参使用 `{ type }`，定义相等的类型须用同一身份表示。`canWiden` 只回答已核验的上行转换。候选有未定输入或标明 `dependentInputs: true` 时拒绝。限定访问涉及容器参数代入时，引用节点的 `specialization` 须提供代入后全部候选的判断表，每项可用 `callee` 指明代入后的目标。
 

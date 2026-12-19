@@ -1,2 +1,2 @@
-import builtin.add;
-overload add { Int.subtract; }
+import os;
+overload os { Int.subtract; }

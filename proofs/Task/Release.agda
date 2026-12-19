@@ -5,23 +5,39 @@ module Task.Release where
 open import Foundation
 open import Task.Tree using (Signature; Command; Reply)
 open import Task.Structured using (Cleanup; done; step; _thenᶜ_)
-open import Task.Ticket using (Ticket; Completed; Matches; deliver)
+import Task.Submission as Sub
 
--- A buffered result keeps the evidence needed to use its indexed reply.
--- In particular, it is not a pair consisting of an arbitrary id and value.
+-- Each sibling arrival has already claimed its own submission before
+-- joining the queue. Its stored reply lives in the request's fibre.
 record Buffered (S : Signature) : Set where
   constructor buffered
   field
-    request : Command S
-    original : Ticket S
-    completion : Completed S
-    valid : Matches request original completion
+    instance-id run-id : ℕ
+  module L = Sub.Ledger S instance-id run-id
+  field
+    original : L.Ticket
+    mode : Sub.Mode
+    state : L.State
+    reply : Reply S (L.request original)
+    claimed : L.Held state original mode reply
+  request = L.request original
 
 consume : ∀ {S} (b : Buffered S) → Reply S (Buffered.request b)
-consume (buffered q t c ok) = deliver c ok
+consume = Buffered.reply
 
--- For any number of siblings in a tree, operate on validated arrivals.
--- Freshness of the underlying driver submissions is a separate assumption.
+module Receipt (S : Signature) (i r : ℕ) where
+  module L = Sub.Ledger S i r
+
+  capture : ∀ {s t m} → L.Active s t m → Reply S (L.request t) → Buffered S
+  capture {s} {t} {m} live v = buffered i r t m
+    (L.update s t (L.buffered m (L.request t) v)) v (L.stored {s} {t} {m} live v)
+
+  captured : ∀ {s t m} (live : L.Active s t m) (v : Reply S (L.request t)) →
+             consume (capture {s} {t} {m} live v) ≡ v
+  captured live v = refl
+
+-- FIFO is about the order of admitted arrivals. Exclusion of repeated
+-- claims and drains along a ledger trace is proved in Task.Submission.
 module Drain (S : Signature) where
   Queue = List (Buffered S)
 

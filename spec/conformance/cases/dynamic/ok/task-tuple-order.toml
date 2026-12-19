@@ -1,0 +1,16 @@
+rules = ["S-task", "S-match", "D-task", "D-if", "D-ref"]
+
+[[binding]]
+name = "fallback"
+type = "() ~> Int"
+value = "13"
+
+[[binding]]
+name = "retry"
+type = "() ~> Int"
+value = "12"
+
+[[binding]]
+name = "guard"
+type = "() ~> Int"
+value = "13"

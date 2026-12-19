@@ -35,7 +35,7 @@ class Entry:
     signature: str = ""
     visibility: str = "pub"
     origin: str | None = None
-    target: str | None = None
+    target: None = None  # Reserved by the v1 public index.
     group: str | None = None
     group_id: str | None = None
     doc_offsets: list[int] = field(default_factory=list)
@@ -305,20 +305,6 @@ def read_reference(
                 line = int(match[1]) - 1
                 position = f" at source line starting at byte {offsets[line]}"
             problems[path].append(f"{name}: invalid spore fence{position}: {result.stderr.strip()}")
-    sources = {path.stem: path for path in paths}
-    for entry in ref.entries.values():
-        seen = {entry.name}
-        target = entry.target
-        while target:
-            if target in seen or target not in ref.entries:
-                problems[sources[entry.module]].append(
-                    f"{entry.name}: unresolved re-export {target}"
-                )
-                break
-            seen.add(target)
-            entry.target = target
-            target = ref.entries[target].target
-
     selected = {key.partition("#")[0] for key in examples}
     programs = [
         case

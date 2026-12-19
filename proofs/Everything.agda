@@ -75,9 +75,12 @@ import Levels.Instantiation
 import Levels.NoResizing
 import Levels.Order
 
+import Platform.Bytes
 import Platform.Contract
 import Platform.Encoding
 import Platform.Instances
+import Platform.Resources
+import Platform.Services
 import Purity.Lattice
 import Purity.Partial
 import Purity.Reference
@@ -90,6 +93,7 @@ import Task.Race
 import Task.Release
 import Task.Resumption
 import Task.Structured
+import Task.Submission
 import Task.Ticket
 import Task.Tree
 

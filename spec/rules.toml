@@ -324,6 +324,11 @@ layer = "static"
 status = "documented"
 
 [[rule]]
+id = "S-platform"
+layer = "static"
+status = "documented"
+
+[[rule]]
 id = "S-member-defaults"
 layer = "static"
 status = "documented"
@@ -566,6 +571,11 @@ status = "checked"
 [[rule]]
 id = "S-task"
 layer = "static"
+status = "documented"
+
+[[rule]]
+id = "D-platform"
+layer = "dynamic"
 status = "documented"
 
 [[rule]]

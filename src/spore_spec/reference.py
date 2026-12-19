@@ -34,7 +34,6 @@ _ZH_HANS = {
     "Verified": "已核对",
     "Deprecated": "已弃用",
     "Full case": "完整案例",
-    "Re-exported from": "再导出自",
     "Public members": "公开成员",
     "Conformance examples": "符合性示例",
     "Using original": "原文回退",
@@ -117,8 +116,6 @@ def render_text(ref: Reference, entry: Entry | None, view: Reading | None = None
         if entry.signature:
             lines.extend(["", _signature(entry)])
         lines.extend(["", entry.docstring])
-        if entry.target:
-            lines.extend(["", f"→ {entry.target}", _signature(ref.entries[entry.target])])
         for key in entry.examples:
             ex = ref.examples[key]
             lines.extend(
@@ -185,9 +182,6 @@ def _entry_html(ref: Reference, entry: Entry, view: Reading | None) -> str:
     if entry.signature:
         out.append(f'<pre class="signature">{escape(_signature(entry))}</pre>')
     out.append(f'<div class="doc" lang="{escape(lang)}" dir="auto">{body}</div>')
-    if entry.target:
-        out.append(f"<p>{labels['Re-exported from']} {_link(entry.target)}</p>")
-        out.append(f"<pre>{escape(_signature(ref.entries[entry.target]))}</pre>")
     members = ref.members(name) if entry.kind in {"module", "type", "case"} else []
     if members:
         out.append(f"<h2>{labels['Public members']}</h2>")

@@ -21,7 +21,8 @@ def test_public_index_retains_distinct_names_owners_and_source_ranges() -> None:
     ref, problems = read_reference(stdlib_files(paths.ROOT), load_cases())
     assert not problems
     assert all(e.docstring.strip() for e in ref.entries.values())
-    assert ref.lookup("builtin.refl").target == "builtin.Id.refl"
+    assert ref.lookup("builtin.refl").kind == "static"
+    assert ref.lookup("builtin.refl").definition
     assert ref.lookup("Id.refl") is ref.lookup("builtin.Id.refl")
     assert ref.lookup("funext").origin is None
     assert ref.lookup("funext").definition
@@ -41,7 +42,7 @@ def test_public_index_retains_distinct_names_owners_and_source_ranges() -> None:
         assert item.signature in source[item.start : item.end].decode()
         assert item.line == 1 + source[: item.start].count(b"\n")
     assert "List.inductor" in render_text(ref, ref.lookup("List"))
-    assert "→ builtin.Id.refl" in render_text(ref, ref.lookup("builtin.refl"))
+    assert "pub static@<u> refl" in render_text(ref, ref.lookup("builtin.refl"))
 
 
 def test_lookup_and_offline_reference_use_the_same_examples(tmp_path) -> None:
@@ -80,8 +81,7 @@ def test_check_and_docs_reject_the_same_invalid_metadata(tmp_path, monkeypatch) 
     source = tmp_path / "extra.sp"
     source.write_text(
         "## Module\n\n## Call it.\n## ```spore\n## static x = ;\n## ```\n"
-        '@doc("duplicate") @since("") @doc.example("missing") pub fn f() { 1 }\n'
-        "## Broken alias\npub import extra.unknown;\n",
+        '@doc("duplicate") @since("") @doc.example("missing") pub fn f() { 1 }\n',
         encoding="utf-8",
     )
     monkeypatch.setattr(spec_cli, "stdlib_files", lambda _: [source])
@@ -95,7 +95,6 @@ def test_check_and_docs_reject_the_same_invalid_metadata(tmp_path, monkeypatch) 
             "empty @since",
             "invalid spore fence",
             "missing: unknown",
-            "unresolved re-export",
         ):
             assert detail in " ".join(result.output.split()), result.output
 

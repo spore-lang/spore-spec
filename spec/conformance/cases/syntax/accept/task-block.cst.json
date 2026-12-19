@@ -18,13 +18,8 @@
               ]
             },
             {
-              "n": "ScopePath",
-              "c": [
-                {
-                  "n": "ident",
-                  "t": "task"
-                }
-              ]
+              "n": "ident",
+              "t": "task"
             },
             ";"
           ]

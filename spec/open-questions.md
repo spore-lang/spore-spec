@@ -23,16 +23,18 @@ Spore 当前采用非累积类型宇宙，且层级多态仅在声明级泛化�
 ## 模块封装、不透明定义与原生接口
 
 - [S-visibility](semantics.md#s-visibility) 规定公开类型引用的透明定义跨模块保持定义归约，但语言目前没有区分“导出可调用接口”与“导出可归约实现”的机制（如 `opaque` / `abstract`）。修改任意 `pub fn` 内部实现都可能破坏下游类型检查和独立编译边界，需设计显式的不透明边界。
-- [Platform](semantics.md#s-definition-completeness) 已负责标准库纯编码和运行时任务执行。待确定外部契约的声明语法、包清单与版本选择、第三方扩展权限，以及如何独立核验纯实现与逻辑规约一致。
+
+[纯文本编码](stdlib/os.md)已由普通 Spore 定义给出。[平台装配](semantics.md#s-platform)检查宿主操作的来源和数据通道，不能据此判断设备是否实际履约。除了已确定的字节序列与资源检查规则，各目标的原生表示、版本选择与发布核验流程仍待统一。
 
 ## 异步任务抽象与资源清理
 
-- 库层已确立 [task 模块](stdlib/task.md)（良基结构化 `Task`、不可中断 `Cleanup`、纯状态机 `Machine`、平台异步 `Driver` 与 `CancelOutcome`）及表层 [`task { ... }`／`await`](semantics.md#s-task) 语法糖。
-- 后续仍需明确：用户态可插拔调度器扩展协议（如公平调度、限流、工作窃取与超时组合子）、`Task` 在多协议组合（请求和类型自动提升）时的工程化封装，以及一次性运行时凭证／线性资源句柄是否需要所有权检查以静态排除重复消费或句柄逃逸。
+[同一平台的服务](semantics.md#s-platform)用共同协议组合任务。[单请求续接](semantics.md#s-task)、[完成凭证与取消](semantics.md#d-task)、[句柄的逐次准入](semantics.md#d-platform)已有规则。公平性、限流和超时接口仍待讨论。
+
+子进程和多线程的公开接口、生命周期、回收范围、跨线程数据与调度策略另行讨论。上述规则不预设这些选择。
 
 ## 示例的模块依赖
 
-跨包引用仍需确定包名、清单如何声明依赖，以及怎样从入口找到特定版本的模块。实现装配时，列表字面量和库源码需要引用同一份标准 `List`，CLI 与应用也需要共享 `os.Path` 的身份。模块内查找和再导出见 [S-container-scope](semantics.md#s-container-scope)，现有模块见[标准库规约](stdlib/README.md)。
+[平台可见性](semantics.md#s-platform)已区分应用、平台专用包和普通库。跨包引用仍需确定包名、依赖清单的统一编码，以及怎样从入口找到特定版本的模块。实现装配时，列表字面量和库源码需要引用同一份标准 `List`，CLI 与应用也需要共享 `os.Path` 的身份。当前只支持 `import task;` 这样的单名模块导入。成员导入、点分模块路径、别名与再导出留待后续设计。模块内查找见 [S-container-scope](semantics.md#s-container-scope)，现有模块见[标准库规约](stdlib/README.md)。
 
 ## 证明与 Path
 
@@ -72,6 +74,6 @@ Cartesian-Minimal 已选定维度和 Kan 运算。`Pi`、`Sigma`、名义记录�
 
 ## 状态、字段默认值与计算属性
 
-- 语言如何区分不可变值、局部受控状态和共享可变引用？涉及依赖字段时，更新须说明别名与证据的有效期。
+- `Ref` 已支持运行时共享引用。是否提供可局部封闭的状态计算？若引入依赖字段原地更新，须说明别名与证据的有效期。
 - 依赖字段类型下，默认项及其证据在哪个环境中检查？默认计算的纯性、顺序、次数和共享如何规定？现有字段初始化约束见 [S-member-defaults](semantics.md#s-member-defaults)。
 - 一般良基关系与递减证据如何显式传入？跨模块的递归组如何复用已核验证据？[S-termination](semantics.md#s-termination)、[S-member-specialization](semantics.md#s-member-specialization)、[D-record](semantics.md#d-record)

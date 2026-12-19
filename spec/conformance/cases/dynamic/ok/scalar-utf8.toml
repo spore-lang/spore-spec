@@ -1,0 +1,16 @@
+rules = ["S-primitive", "S-refinement-intro", "S-platform", "D-lit", "D-app"]
+
+[[binding]]
+name = "middle"
+type = "Int"
+value = "20013"
+
+[[binding]]
+name = "utf8"
+type = "Int"
+value = "173184228"
+
+[[binding]]
+name = "verbatim"
+type = "Int"
+value = "65255000"

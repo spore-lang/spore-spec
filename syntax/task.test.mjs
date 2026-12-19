@@ -44,29 +44,27 @@ function findTask(node) {
 // Deterministic scripted driver supporting concurrent submit, wait_any, cancel,
 // and optional race-on-cancel (where an acquire request completes just as cancel arrives).
 function makeDriver(handler) {
-  let nextId = 1;
   const active = new Map();
   const log = [];
   return {
     log,
-    submit(request, { cleanup }) {
-      const ticket = { id: nextId++, request, cleanup };
-      active.set(ticket.id, ticket);
+    submit(ticket, { cleanup }) {
+      const { request } = ticket;
+      active.set(ticket, cleanup);
       log.push(`${cleanup ? "cleanup:" : "submit:"}${request.op}(${request.arg ?? ""})`);
-      return ticket;
     },
     poll() {
       return { ready: false };
     },
     waitAny() {
-      const picked = handler.pick([...active.values()]);
-      active.delete(picked.ticket.id);
+      const picked = handler.pick([...active.keys()], (t) => active.get(t));
+      active.delete(picked.ticket);
       log.push(`reply:${picked.ticket.request.op}=${picked.reply}`);
-      return picked;
+      return { ready: true, ...picked };
     },
     cancel(ticket) {
-      if (!active.has(ticket.id)) return { cancelled: true };
-      active.delete(ticket.id);
+      if (!active.has(ticket)) return { cancelled: true };
+      active.delete(ticket);
       if (handler.onCancel) {
         const outcome = handler.onCancel(ticket);
         if (!outcome.cancelled) {
@@ -79,6 +77,44 @@ function makeDriver(handler) {
     },
   };
 }
+
+test("copying the public fields never creates a ticket", () => {
+  const job = requestTask({ op: "number" });
+  for (const replace of [false, true]) {
+    const driver = makeDriver({
+      pick: ([ticket]) => ({
+        ticket: replace ? { request: { op: "flag" } } : { ...ticket },
+        reply: false,
+      }),
+    });
+    assert.throws(() => runTask(driver, job), /stale, foreign or repeated ticket/u);
+  }
+});
+
+const bracket = (op) => withResource({ op }, done, () => cleanupRequest({ op: `release-${op}` }));
+
+test("cleanup buffers another completed acquisition and releases it exactly once", () => {
+  const order = ["outer", "loser", "release-outer", "release-loser"];
+  const driver = makeDriver({
+    pick(tickets) {
+      const op = order.shift();
+      return { ticket: tickets.find((t) => t.request.op === op), reply: op };
+    },
+  });
+  assert.deepEqual(runTask(driver, race(bracket("outer"), bracket("loser"))), {
+    tag: "Left",
+    value: "outer",
+  });
+  assert.deepEqual(order, []);
+  assert.deepEqual(
+    driver.log.filter((entry) => entry.startsWith("cleanup:")),
+    ["cleanup:release-outer()", "cleanup:release-loser()"],
+  );
+  assert.equal(
+    driver.log.some((entry) => entry.startsWith("cancel:")),
+    false,
+  );
+});
 
 test("task blocks and prefix await parse cleanly without reserving task as a hard keyword", () => {
   for (const source of [
@@ -178,6 +214,28 @@ test("an await in the suffix of a product match stays on the success path", () =
   }
 });
 
+test("a task match keeps each suspension inside its component or arm", () => {
+  const source = `fn f() {
+    task { match (await first(), (await second(), await third())) {
+      (0, _) => await hit(), _ => await miss()
+    } }
+  }`;
+  const lowered = desugarTaskBlock(findTask(parser.match(source).sourceTree()));
+  assert.equal(lowered.op, "match");
+  assert.equal(lowered.subject.op, "tuple");
+  const [first, rest] = lowered.subject.items;
+  assert.equal(first.task.text, "first ( )");
+  assert.equal(first.next.op, "value");
+  assert.deepEqual(
+    rest.items.map((item) => item.task.text),
+    ["second ( )", "third ( )"],
+  );
+  assert.deepEqual(
+    lowered.arms.map((arm) => arm.body.text),
+    ["hit ( )", "miss ( )"],
+  );
+});
+
 test("withResource releases before bind continuation and preserves LIFO nesting", () => {
   const driver = makeDriver({
     pick: (tickets) => ({ ticket: tickets[0], reply: tickets[0].request.arg ?? "ok" }),
@@ -230,9 +288,9 @@ test("race cancels loser and runs loser cleanup to completion before next runs",
   // Open completes first, then while read(f1) is pending, sleep(100) wins the race.
   let step = 0;
   const raceDriver = makeDriver({
-    pick(tickets) {
+    pick(tickets, isCleanup) {
       step += 1;
-      const cleanup = tickets.find((t) => t.cleanup);
+      const cleanup = tickets.find(isCleanup);
       if (cleanup) return { ticket: cleanup, reply: "closed" };
       if (step === 1) {
         const open = tickets.find((t) => t.request.op === "open");
@@ -265,8 +323,8 @@ test("race cancels loser and runs loser cleanup to completion before next runs",
 
 test("atomic acquire runs cleanup even when cancellation races with OS resource acquisition", () => {
   const driver = makeDriver({
-    pick(tickets) {
-      const cleanup = tickets.find((t) => t.cleanup);
+    pick(tickets, isCleanup) {
+      const cleanup = tickets.find(isCleanup);
       if (cleanup) return { ticket: cleanup, reply: "closed" };
       const timer = tickets.find((t) => t.request.op === "sleep");
       if (timer) return { ticket: timer, reply: "timeout" };

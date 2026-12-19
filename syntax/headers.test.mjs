@@ -116,7 +116,7 @@ test("an assertion checks the named value or universe without inventing an insta
   for (const source of [
     "type F[T]; [T] F[T]: C;",
     "type F[T]; static Int = 1; F[Int]: C;",
-    "type F[T]; import external.Int; F[Int]: C;",
+    "type F[T]; import Int; F[Int]: C;",
     "module m {type D; static A: D = D {}; A: D;}",
   ])
     assert.equal(check(prefix + source).status, "unknown", source);
@@ -536,7 +536,7 @@ test("transparent constants lose their indices, blocked reductions stay silent",
     "fn f[b: Bool](x: m.obj(b)) -> Int { 0 }",
     "fn f[A](x: Other[A]) -> Int { 0 }",
     "fn f[A](x: Int) { x }",
-    "import other.List; fn f[A](x: List[A]) -> Int { 0 }",
+    "import List; fn f[A](x: List[A]) -> Int { 0 }",
     "static List = [A] => A; fn f[A](x: List[A]) -> Int { 0 }",
   ])
     accepts(source);

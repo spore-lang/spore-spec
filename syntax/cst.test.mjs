@@ -83,14 +83,14 @@ test("functions declare a single name and member selection stays qualified", () 
 
 const identifiers = (parts) => parts.filter((node) => node.n === "ident").map((node) => node.t);
 
-test("an import path keeps each dot with the name it selects", () => {
-  const path = nodes(shape("pub import builtin.Path;")).find((node) => node.n === "ScopePath");
-  const [root, ...steps] = path.c;
-  assert.equal(root.t, "builtin");
-  assert.deepEqual(
-    steps.map((step) => [step.c[0], step.c[1].t]),
-    [[".", "Path"]],
-  );
+test("an import binds one name while visibility can still use a path", () => {
+  const tree = shape("import task; pub(pkg.tools) static run = task.run;");
+  const item = nodes(tree).find((node) => node.n === "ImportDecl");
+  assert.deepEqual(identifiers(item.c), ["task"]);
+  const path = nodes(tree).find((node) => node.n === "ScopePath");
+  assert.deepEqual(identifiers(nodes(path)), ["pkg", "tools"]);
+  for (const source of ["import task.Task;", "pub import task;", "import task as work;"])
+    assert.equal(recognize(source).accepted, false, source);
 });
 
 test("builtin owns the primitives and publishes the standard eliminators", () => {
@@ -113,6 +113,7 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
       continue;
     }
     assert.deepEqual(primitives.toSorted(), [
+      "HostHandle",
       "Id",
       "Id.inductor",
       "Id.refl",
@@ -131,14 +132,11 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
       "Ref.set",
       "Str",
       "Str.same",
+      "Str.scalars",
       "path_transport",
       "path_transport_refl",
     ]);
-    assert.deepEqual(
-      api.filter((d) => d.kind === "import").map((d) => d.target),
-      ["builtin.Id.refl"],
-    );
-    assert.equal(tokens.filter((n) => n.n === "ImportDecl").length, 1);
+    assert.equal(tokens.filter((n) => n.n === "ImportDecl").length, 0);
     const names = new Set(identifiers(tokens));
     for (const old of ["Prop", "Eq", "to_eq", "IsProp", "IsSet"]) assert.ok(!names.has(old), old);
 
@@ -162,6 +160,7 @@ test("builtin owns the primitives and publishes the standard eliminators", () =>
       "Int.add_one_le_of_lt",
       "Int.is_nonzero",
       "Int.NonZero",
+      "refl",
       "transport",
       "symm",
       "compose",

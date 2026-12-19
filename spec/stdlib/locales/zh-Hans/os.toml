@@ -11,8 +11,8 @@ text = "Unix 字节路径和只读目录访问。显式 `import os;` 后可使�
 [[entry]]
 kind = "static"
 name = "os.Byte"
-based_on = "v1:sha256:9be38fd0c394798e5fcad71329504a5c58c0301a3b5b0aa17dd0f95dd547c921"
-text = "取值从 0 到 255（含两端）的整数，用来保存原始路径字节。"
+based_on = "v1:sha256:0a3268509225ea9a18d1d4010932ff9cf45c118e59eaf2a8be741eda71d36203"
+text = "取值为 0 到 255 的整数，含两个端点。字节列表可直接跨越宿主边界，无需转换为文本。"
 
 [[entry]]
 kind = "type"
@@ -185,5 +185,5 @@ text = "通过 `fs` 解析相对路径并跟随符号链接，检查目标是可
 [[entry]]
 kind = "overload"
 name = "os.open_dir"
-based_on = "v1:sha256:9f8518b09fd116899750883373efefddcece4be7c69236d2b17e70c0e051805f"
+based_on = "v1:sha256:d3cbf7943fafb5439b405c4074665583dc719b0ca6b7b483a7e07e4393157e49"
 text = "通过 `fs` 根据字节路径或字符串打开目录。仅字符串需要经过 UTF-8 编码。"
