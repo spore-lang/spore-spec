@@ -2,7 +2,7 @@
 
 import pytest
 
-from replay_rust import events, module, nat, pair, resources
+from replay_rust import buffers, events, module, nat, pair, resources
 
 
 def test_the_negative_constructor_uses_the_predecessor_of_the_magnitude():
@@ -54,3 +54,11 @@ def test_natural_replay_rejects_non_digits():
     for bad in ("", "-1", "12\npostulate", "12 "):
         with pytest.raises(ValueError):
             nat(bad)
+
+
+def test_instance_buffers_preserve_boundaries_and_only_admit_decimal_strings():
+    assert buffers('[["1","3"],["2"]]') == '(("1" ∷ "3" ∷ []) , ("2" ∷ []))'
+    assert buffers('[[],["12","12"]]') == '([] , ("12" ∷ "12" ∷ []))'
+    for bad in ("[[]]", "[[],[],[]]", '{"x":[],"y":[]}', "[[1],[]]", '[["1 postulate"],[]]'):
+        with pytest.raises(ValueError):
+            buffers(bad)

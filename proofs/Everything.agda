@@ -75,7 +75,9 @@ import Levels.Instantiation
 import Levels.NoResizing
 import Levels.Order
 
+import Platform.Contract
 import Platform.Encoding
+import Platform.Instances
 import Purity.Lattice
 import Purity.Partial
 import Purity.Reference
@@ -84,6 +86,9 @@ import Purity.Symbolic
 import Task.Cancellation
 import Task.Desugar
 import Task.Machine
+import Task.Race
+import Task.Release
+import Task.Resumption
 import Task.Structured
 import Task.Ticket
 import Task.Tree

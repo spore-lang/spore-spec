@@ -6,6 +6,7 @@ results is needed in Python.
 """
 
 import argparse
+import json
 import re
 import subprocess
 from collections.abc import Iterator
@@ -20,6 +21,10 @@ open import Foundation
 open import Arithmetic.Integer using (pos; neg)
 open import Replay
 import Platform.Encoding as UTF8
+import Platform.Instances
+import Task.Race
+module Demo = Platform.Instances.Console
+module Race = Task.Race.ToolTimer
 """
 
 
@@ -182,6 +187,43 @@ def scope_results(binary: Path) -> Iterator[tuple[str, str]]:
         )
 
 
+def race_results(binary: Path, spec: Path) -> Iterator[tuple[str, str]]:
+    source = (spec / "conformance/cases/dynamic/ok/task-race-order.sp").read_text(encoding="utf-8")
+    for binding, order, task in (
+        ("no_submit", "timer-first", "immediate-left"),
+        ("stop_first", "timer-first", "immediate-right"),
+        ("buffered", "during-close", "job"),
+        ("tool_first", "after-close", "job"),
+        ("timer_first", "timer-first", "job"),
+        ("already_acquired", "acquisition-raced", "job"),
+    ):
+        result = nat(observe(binary, source, binding))
+        yield f"Race.observed Race.{order} Race.{task} ≡ {result}", "refl"
+
+
+def buffers(output: str) -> str:
+    # The only messages sent by this replay are decimal strings. Never
+    # splice arbitrary output from the hosted application into Agda.
+    def items(values: object) -> str:
+        if not isinstance(values, list) or not all(isinstance(item, str) for item in values):
+            raise ValueError("expected a sequence of messages")
+        if not values:
+            return "[]"
+        return "(" + "".join(f'"{nat(item)}" ∷ ' for item in values) + "[])"
+
+    pair = json.loads(output)
+    if not isinstance(pair, list) or len(pair) != 2:
+        raise ValueError("expected two instances")
+    return f"({items(pair[0])} , {items(pair[1])})"
+
+
+def instances(binary: Path) -> tuple[str, str]:
+    response = subprocess.run(
+        [binary, "1", "2", "3"], check=True, capture_output=True, text=True, timeout=30
+    )
+    return f"Demo.Both.play Demo.schedule ([] , []) ≡ {buffers(response.stdout)}", "refl"
+
+
 def module(claims: list[tuple[str, str]]) -> str:
     if not claims:
         raise ValueError("no observations")
@@ -193,7 +235,10 @@ def module(claims: list[tuple[str, str]]) -> str:
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--observer", required=True, type=Path)
-    binary = cli.parse_args().observer.resolve(strict=True)
+    cli.add_argument("--spec", type=Path, help="spec directory with the race-order fixture")
+    cli.add_argument("--platform-events", type=Path, help="compiled platform_events example")
+    args = cli.parse_args()
+    binary = args.observer.resolve(strict=True)
     claims = [
         *divisions(binary),
         *encodings(binary),
@@ -201,6 +246,10 @@ def main() -> None:
         *structured(binary),
         *scope_results(binary),
     ]
+    if args.spec:
+        claims.extend(race_results(binary, args.spec.resolve(strict=True)))
+    if args.platform_events:
+        claims.append(instances(args.platform_events.resolve(strict=True)))
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "Observed.agda"
         path.write_text(module(claims), encoding="utf-8")
