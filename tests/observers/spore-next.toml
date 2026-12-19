@@ -1,6 +1,0 @@
-name = "spore-next"
-version = "prototype"
-
-[choices]
-C-diag-text = "unspecified"
-C-uncovered = "unknown"

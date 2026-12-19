@@ -154,7 +154,12 @@ test("container substitution rechecks duplicate input groups before selection", 
 });
 
 test("qualified access preserves the overload without exporting it from the client", () => {
-  const os = parse(read("stdlib/os.sp")).operatorBindings();
+  const os = parse(
+    `
+    fn open_text(fs: FileRead, text: Str) -> Result[Directory] { Directory.open(fs, Path.from_text(text)) }
+    pub overload open_dir { Directory.open; open_text; }
+    `,
+  ).operatorBindings();
   const root = parse(example("directory", "static/accept")).operatorBindings(
     new Map([["os", os.exports]]),
   );

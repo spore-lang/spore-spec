@@ -7,8 +7,7 @@ open import Task.Tree using (Signature; signature; _⊕_; ∅; Host)
 open import Task.Structured using (Task; all-list; sequential)
 open import Purity.Partial as P using (Machine; Step; tick; send; Diverges; module Termination)
 
--- Long-lived interactive state machine matching `task.Machine` in
--- spec/stdlib/task.sp: state transitions stay pure and terminating (`->`),
+-- D-machine: state transitions stay pure and terminating (`->`),
 -- while the unbounded driver loop (`run_machine`) lives strictly in `~>`.
 record StateMachine {i j k} (S : Set i) (Event : Set j) (Cmd : Set k) : Set (i ⊔ j ⊔ k) where
   constructor machine

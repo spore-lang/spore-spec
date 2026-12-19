@@ -11,7 +11,7 @@ private
     S : Protocol u v
     A : Set w
 
--- Uninterruptible cleanup tree matching `task.Cleanup` in spec/stdlib/task.sp.
+-- Uninterruptible cleanup tree matching `task.Cleanup` (D-task).
 -- Unlike `Task`, `Cleanup` carries no cancellable concurrency combinators and
 -- always finishes with ⊤ once the host answers each step.
 data Cleanup {u v} (S : Protocol u v) : Set (u ⊔ v) where
@@ -55,7 +55,7 @@ run-cleanup-then : (h : Host S) (a b : Cleanup S) →
 run-cleanup-then h done b = refl
 run-cleanup-then h (step q k) b = cong (q ∷_) (run-cleanup-then h (k (h q)) b)
 
--- Well-founded structured task tree matching `task.Task` in spec/stdlib/task.sp.
+-- Well-founded structured task tree matching `task.Task` (S-task).
 -- The request, reply and result levels vary independently. Storing a
 -- result-level type in a constructor contributes its successor.
 data Task {u v w} (S : Protocol u v) (A : Set w) : Set (u ⊔ v ⊔ lsuc w) where

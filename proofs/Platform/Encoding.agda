@@ -168,7 +168,7 @@ range-insufficient claimed with claimed (65 ∷ []) (tt , tt)
 ... | ()
 
 -- Replay checks the complete byte stream and discharges validity of each
--- scalar separately. No claim is made about inputs not observed in Rust.
+-- scalar separately. No claim is made about unobserved inputs.
 Observed : List ℕ → List ℕ → Set
 Observed xs bytes = Valid xs × (map fst (utf8 xs) ≡ bytes)
 

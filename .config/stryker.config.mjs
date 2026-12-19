@@ -19,7 +19,7 @@ export default {
     "!syntax/*.mjs",
     "!syntax/package*.json",
     "!spec/grammar/spore.ohm",
-    "!spec/stdlib/builtin.sp",
+    "!spec/grammar/prelude.sp",
   ],
   reporters: ["clear-text", "json", "html"],
   jsonReporter: { fileName: ".artifacts/quality/stryker/mutation.json" },

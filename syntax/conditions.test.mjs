@@ -31,7 +31,21 @@ function find(node, kind) {
   }
 }
 const textOf = (source, node) => Buffer.from(source).subarray(node.start, node.end).toString();
-const builtin = read("stdlib/builtin.sp");
+const builtin = `
+pub primitive type Int {}
+pub type Bool {
+    cases {
+        case False;
+        case True;
+    }
+    match Bool.True {};
+}
+pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
+    pub field value: A;
+    pub erased field valid: P(value);
+    refines value;
+}
+`;
 const builtinTypes = parse(builtin)
   .sourceTree()
   .children.map((item) => find(item, "TypeDecl"))
@@ -499,8 +513,16 @@ test("a residual case can be closed only by eliminating its own Empty witness", 
   assert.throws(() => lowerRecordGap(end, facts), { code: "E_MATCH_COVERAGE" });
 });
 
-test("os.Byte uses the library Bool rule and lifts only the Item.value pattern", () => {
-  const source = read("stdlib/os.sp");
+test("refined Byte uses the Bool rule and lifts only the Item.value pattern", () => {
+  const source = `
+pub static Byte = Int when byte_range(self);
+pub fn is_absolute(bytes: List[Byte]) -> Bool {
+    match bytes {
+        List[Byte].Item { value: 47, rest: _ } => true,
+        _ => false
+    }
+}
+`;
   const tree = parse(source).sourceTree();
   const expr = find(tree, "Expr");
   const [subject] = find(expr, "Condition_default").children;

@@ -11,7 +11,7 @@
 | [evidence/](evidence/) | 与预期一致的观察记录 |
 | [progress/](progress/) | 各实现对设计示例的四层进度基线 |
 
-`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头和示例语法。`stdlib` 组检查全部标准库模块的语法、公开文档、`spore` 围栏与[案例引用](../stdlib/README.md#示例与反例)。围栏只做语法识别。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
+`spore-spec check` 验证案例形状、文法、CST 金树、结构对、声明头、导览模块和可选外部示例语法。`spore-conform` 列出案例、判定观察、录入证据及比较进度。套件自身的回归测试放在 `tests/` 与 `syntax/`。
 
 ## 声明头检查
 
@@ -53,13 +53,13 @@ uv run --frozen spore-spec check-headers spec/conformance/cases/static/accept/wh
 
 ## 接入一个实现
 
-检出明确版本的 spore-spec，并在该 checkout 内运行工具。环境准备见[贡献指南](../../CONTRIBUTING.md#准备-checkout)。Rust 编译器尚未实现本规范，当前没有已录入的实现声明或观察证据。
+检出明确版本的 spore-spec，并在该 checkout 内运行工具。环境准备见[贡献指南](../../CONTRIBUTING.md#准备-checkout)。本地运行不等于录入证据，已登记的实现与观察分别以 [implementations/](implementations/) 和 [evidence/](evidence/) 为准。
 
 1. 在 `implementations/<name>.toml` 声明实现名字、版本和每个 `C-*` 选择。
 2. 运行 `uv run --frozen spore-conform list --json`，按输出清单运行实现。`sources` 相对 spore-spec 仓库根目录解析，源码读取与哈希计算必须使用清单对应的版本。
 3. 按协议生成观察 JSON，用 `uv run --frozen spore-conform check <files>` 检查；路径参数可为文件或目录。
 4. 用 `uv run --frozen spore-conform record <files>` 录入与预期一致的观察，审阅生成文件后提交 PR。
-5. 在实现自己的 CI 中生成完整示例进度报告，先运行 `uv run --frozen spore-conform progress report.json --examples ../spore-lab/examples` 比较已有基线，再用 `--write` 更新。首次没有基线时直接使用 `--write` 建立。
+5. 在实现自己的 CI 中生成完整示例进度报告，先运行 `uv run --frozen spore-conform progress report.json --examples <EXAMPLES_DIR>` 比较已有基线，再用 `--write` 更新。首次没有基线时直接使用 `--write` 建立。
 
 从其他工作目录调用时可以使用 checkout 中的 `.venv/bin/spore-conform`；规范资源仍定位到该 checkout，输入文件路径按调用者工作目录解析。工具不自动启动或下载语言实现。
 

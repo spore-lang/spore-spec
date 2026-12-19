@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from spore_spec.catalog import inspect_cases
-from spore_spec.documentation import read_reference
-from spore_spec.localization import Library
 from spore_spec.models import CaseSpec, VerdictStatus
 from spore_spec.ohm import OhmError, OhmResult, ParseMode, parse_batch
 
@@ -107,29 +105,6 @@ def iter_binding_items(specs: list[CaseSpec]) -> Iterator[CheckItem]:
             )
         else:
             yield CheckItem(spec.id, "pass", word="bindings")
-
-
-def iter_stdlib_items(paths: list[Path], cases: list[CaseSpec]) -> Iterator[CheckItem]:
-    ref, problems = read_reference(paths, cases)
-    if paths and not problems:
-        by_module = {path.stem: path for path in paths}
-        library = Library(ref, paths[0].parent)
-        for language, catalog in library.catalogs.items():
-            for err in catalog.errors:
-                module = err.partition(".")[0]
-                target = by_module.get(module, paths[0])
-                problems.setdefault(target, []).append(f"{language}: {err}")
-            for key, row in catalog.records.items():
-                if row.status != "invalid":
-                    continue
-                material = library.materials.get(key)
-                target = by_module.get(material.module, paths[0]) if material else paths[0]
-                problems.setdefault(target, []).append(f"{language}: {key}: {row.reason}")
-    for path in paths:
-        if path in problems:
-            yield CheckItem(path.name, "fail", "\n".join(problems[path]), "documentation")
-        else:
-            yield CheckItem(path.name, "pass", word="accept")
 
 
 def iter_module_items(paths: list[Path]) -> Iterator[CheckItem]:

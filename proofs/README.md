@@ -10,8 +10,6 @@ consistent  : Block ∅ ⊥ → ⊥
 
 后两行分别来自 `Task.Structured` 与 `Task.Desugar`。定理量化在各自语法中构造出的推导。若上下文本身假定空类型，就无法为它提供模型环境。带有静默发散或外部 I/O 的运行时计算（`~>`）被[纯度格与隔离模型](Purity/Lattice.agda)严格排除在纯核推导之外。
 
-[观察与复核](Observations.md)给出 Rust 观察器与 Agda 回放的复现方法。[设计决策](DesignReview.md)记录平台、驱动、资源和数据通道的选择与验证边界。两份材料都不更改语言规则、符合性预期或已录入证据。
-
 ## 运行
 
 在仓库根目录执行 `mise run test:proofs`。该任务固定 Agda 2.9.0，分两次检查，均使用内置模块，不读写接口缓存。也可直接运行以下命令。
@@ -21,14 +19,14 @@ agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
 ```
 
-[第一入口](Everything.agda)检查普通类型论中的核心推导和各专题证明。[第二入口](Cubical/Everything.agda)使用 Agda 的立方原语，给出路径规则与纯任务运输的具体模型。两者都不需要 Rust、Lab、外部 Agda 库或预置观察。执行 `mise run test` 另行检查本分支的规范、语法和工具。
+[第一入口](Everything.agda)检查普通类型论中的核心推导和各专题证明。[第二入口](Cubical/Everything.agda)使用 Agda 的立方原语，给出路径规则与纯任务运输的具体模型。两者都不需要外部实现、外部 Agda 库或预置观察。执行 `mise run test` 另行检查本仓库的规范、语法和工具。
 
 ## 从推导到值
 
 [Syntax](Syntax.agda)以类型索引上下文、项、代入和计算等式。推导树放在 `--two-level` 的外层 `SSetω`，使语法本身无需沿区间运输。[Model](Model.agda)仍将对象语言的类型解释到通常的 `Set i`。语义值及其相等证明保留在这一层。外层没有给 Spore 增加一个可用来构造值的宇宙，纯核心演算也不包含内建代数作用、处理器或续延原语。
 
 - `sound` 将开放项解释为环境到值的函数。`conversion` 解释可转换的类型，`computation` 解释计算等式。代入、弱化、依赖函数与依赖对、归纳、整数运算、条件精化 `When` 和同一类型消去都有对应分支。开放的动机和基例在反身证据上直接计算。
-- [Task.Structured](Task/Structured.agda)将标准库 [`task.Cleanup`](../spec/stdlib/task.sp) 与 [`task.Task`](../spec/stdlib/task.sp) 建模为良基归纳依赖树（`Done`、`Suspend`、`Bracket`、`Race`、`All`）。`Task.bind` 仅延展外层 `next`，保证资源释放与败者清理严格先于外层后续计算。
+- [Task.Structured](Task/Structured.agda)将标准模块契约 `task.Cleanup` 与 `task.Task` 建模为良基归纳依赖树（`Done`、`Suspend`、`Bracket`、`Race`、`All`）。`Task.bind` 仅延展外层 `next`，保证资源释放与败者清理严格先于外层后续计算。
 - [Task.Cancellation](Task/Cancellation.agda)保留普通请求树无法区分普通请求与必须清理的不可能性定理 `Interface.insufficient`，并证明 `Driver.cancel` 返回 `CancelOutcome`（`Cancelled`／`AlreadyCompleted`）时获取与取消竞争不泄漏资源，资源获取与不可中断 `Cleanup` 满足精确一一对应（`zero-leaks`）。
 - 路径部分显式参数化于 [PathRules](PathRules.agda)。[具体实例](Cubical/Applications.agda)把同一套核心解释用于真实区间、端点、路径和 `Id` 合成，排除零到一的闭路径、空类型到单位类型的闭同一证明以及空签名上的假路径任务。[Paths](Paths.agda)核验函数外延性展开及代入。
 
@@ -49,13 +47,13 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | 取消竞争与零泄漏 | [Cancellation](Task/Cancellation.agda)证明普通请求树无法区分普通请求与清理义务（`Interface.insufficient`）；在含 `CancelOutcome` 的执行机上证明资源获取与不可中断清理的双射 `zero-leaks`、计数守恒、嵌套 `Bracket` LIFO 清理以及 `Race` 败者清理先于 `next`。 |
 | 状态机与无界循环 | [Machine](Task/Machine.agda)分离纯有界仿真 `simulate`（满足事件列表拼接律）与无界运行循环 `runtime-loop`／`autonomous`，证明长期循环无纯终止证书而须留在 `~>`。 |
 | `task`／`await` 展开 | [Desugar](Task/Desugar.agda)建模 `task { ... }` 块到 `Task.bind`／`done` 的左到右 ANF 展开，证明尾 `await` 等价、顺序仿真一致与纯一致性。 |
-| 清理与返回值 | [ScopeReplay](Replay.agda)在串行成功轨迹中核对操作顺序，并证明返回值与 `Task.Structured.sequential` 一致。返回已关闭的句柄或捕获它的闭包，均可与正确的清理次序共存。[对照程序](../tests/observers/decisions.sp) |
+| 清理与返回值 | [ScopeReplay](Replay.agda)在串行成功轨迹中核对操作顺序，并证明返回值与 `Task.Structured.sequential` 一致。返回已关闭的句柄或捕获它的闭包，均可与正确的清理次序共存。 |
 | 擦除下的清理保持 | [Cleanup](Erasure/Cleanup.agda)证明精简布局上的清理闭包不读取擦除绑定、不产生 `invalid`，且在任意 `Host` 下产生与完整布局相同的清理命令序列。 |
 | 纯任务立方运输 | [Cubical.Task](Cubical/Task.agda)在 `--safe --cubical=no-glue` 下证明 `Cleanup` 与 `Task` 组合子沿路径运输的自然性、纯任务箭头上的 Kan 填充以及不同请求的非坍塌性。 |
 
 ## 平台装配与可暂停执行
 
-下面的模型对应[平台规则与竞争案例](https://github.com/spore-lang/spore-spec/pull/60)和[Rust 原型](https://github.com/spore-lang/spore/pull/171)。本分支的证明只依赖 Agda 内置模块与本地证明文件。
+下面的模型对应[平台规则](../spec/semantics.md#s-platform)与任务竞争语义。全部证明只依赖 Agda 内置模块与本地证明文件。
 
 | 要检查的性质 | 证明入口与前提 |
 | --- | --- |
@@ -78,7 +76,7 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | [Platform.Process](Platform/Process.agda) | 启动证据同时绑定实例、最终命令和授权目标。拒绝时无法构造该证据。立即入口与驱动同一计划一致。报表示例用依赖应答区分进程与计算，复用 `Batch.correct` 检查工作线程返回次序。 |
 | [Task.Stream](Task/Stream.agda) | 对同层状态、元素与累加值给出有限归纳的库实现。在固定全应答宿主下，`correct` 和 `ordered` 分别证明折叠正确与元素有序。`counted` 限制拉取次数，`stopped` 排除结束后的新任务。 |
 
-[回放](Observations.md)核验两组授权结果、五组流观察和一个真实宿主的报表数值。历史模型把线程退出、子进程回收和清理结束作为宿主确认的事实。它不证明操作系统必然应答、工具自身被隔离或所有后代都会退出。
+上述历史模型把线程退出、子进程回收和清理结束作为宿主确认的事实。它不证明操作系统必然应答、工具自身被隔离或所有后代都会退出。
 
 ## 其他已形式化主题
 
@@ -102,10 +100,10 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 
 ## 还不能从这些结论推出什么
 
-- Rust 的解析、展开、搜索、解释及宿主调用没有整体翻译到 Agda。独立证书检查器只接受所列证书语言。通过回放是一组具体程序的证据。
+- 独立证书检查器只接受所列证书语言。通过回放只验证提交的具体观察，不能证明实现的解析、展开、搜索、解释及宿主调用整体正确。
 - 闭包求值、擦除模拟、矩阵检查、覆盖与唯一求解各自量化其模型中的输入。尚未给出完整表层语言对这些片段的统一保型翻译、任意定义相等的判定完备性或一般递归程序的自动终止判定。
 - 运行时函数和共享单元可以作为值保存，调用与读写不进入纯定义归约。运行时箭头上的一般函数外延性、η 归约和立方填充没有在这里建立。
 - 立方模型使用 Agda 的区间和合成运算。它验证所列等式可同时成立。Spore 的 Cartesian 维度语法另有独立模型。各类型构造上尚未定稿的 `coe`、`hcom`、`fhcom` 计算规则及整个系统的 Canonicity 仍见[待定边界](../spec/open-questions.md#完整立方计算)。
 - 清理零泄漏定理以平台宿主履行 `Driver.submit_cleanup` 与 `Driver.cancel` 契约、且清理请求自身能够获得应答为前提。它不覆盖进程被操作系统强制终止等外部故障。
-- 平台模型从解析完成的身份与类型开始。它不验证 TOML 解析器、原生目标代码、Rust 解释器或任意宿主的真实行为。两份实例刻意共享外部设备时，独立状态假设不成立。
-- 宿主唤醒和任务提交各自有身份与防重放定理。把错误内容放在当前有效的票上仍可能通过，数据真实性依赖驱动。竞争模型聚焦两个分支的上述形态。一般的嵌套 `Race`／`All` 调度与 Rust 实现之间尚无完整精化证明。
+- 平台模型从解析完成的身份与类型开始。它不验证 TOML 解析器、原生目标代码、解释器或任意宿主的真实行为。两份实例刻意共享外部设备时，独立状态假设不成立。
+- 宿主唤醒和任务提交各自有身份与防重放定理。把错误内容放在当前有效的票上仍可能通过，数据真实性依赖驱动。竞争模型聚焦两个分支的上述形态。从一般的嵌套 `Race`／`All` 调度模型到实际执行器尚无完整精化证明。

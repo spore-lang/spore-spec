@@ -29,7 +29,7 @@
 
 每个类型的直接正文至多一个 cases 块，块本身不引入名字层级或词法作用域。`case` 继承所属类型的可见性，不单独标注 `pub`。case 继承公共实例要求；cases 外的辅助 type 不自动成为分支。旧 inductive type、cases 内 type 和独立 law 声明已移除。
 
-标准库 `builtin` 的公开名字默认可用，包括基础类型、`Refined`、`Id`、`Path` 和 `funext`。`refl(a)` 通过透明别名展开为 `Id.refl(a)`。使用 `builtin.*` 限定名须显式写 `import builtin;`。文件系统路径属于 `os.Path`。[标准库规约](stdlib/README.md)
+标准模块 `builtin` 的公开名字默认可用，包括基础类型、`Refined`、`Id`、`Path` 和 `funext`。`refl(a)` 通过透明别名展开为 `Id.refl(a)`。使用 `builtin.*` 限定名须显式写 `import builtin;`。文件系统路径属于 `os.Path`。详见 [S-container-scope](semantics.md#s-container-scope) 与[文法预设](grammar/prelude.sp)。
 
 `type`、`module`、`static`（包括 `fn`）和 `overload` 属于容器侧，可以递归嵌套。文件顶层、模块体和类型体不直接接受 let；let 不接受 pub。容器中的类型别名写 `static T = expression;`，局部类型别名写 `let T = expression;`，不使用 `type T = expression;`。
 

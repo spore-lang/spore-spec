@@ -45,33 +45,41 @@ function annotate(facts, node, types) {
   operands(node).forEach((arg, i) => facts.set(arg, { type: types[i] }));
 }
 
-test("builtin registrations select public functions by both inputs, never by the result", () => {
-  const library = parser.match(read("stdlib/builtin.sp")).documentation();
-  const api = new Map(library.declarations.map((d) => [d.name, d.signature]));
+test("preloaded operators select their specified targets by input types, never by the result", () => {
   const bindings = bind(
     read("conformance/cases/dynamic/ok/operator-values.sp") +
       `
+    static quotient = 7 / 2;
+    static remainder = 7 % 2;
     static named_sum = add(one, one);
     static named_product = multiply(sum, sum);
     static named_equal = same("枝", "枝");
   `,
   );
-  const facts = new Map();
-  for (const declaration of bindings.declarations) {
-    for (const target of targets(bindings, declaration)) {
-      // These builtin targets have first-order signatures. Use the actual
-      // input annotations as the canonical types for this fixture.
-      let params;
-      if (target.n === "Lambda") params = target.c[0];
-      else {
-        const signature = api.get(name(target));
-        assert.ok(signature, name(target));
-        const match = parser.match(signature.slice(signature.indexOf("(")), "FunctionSignature");
-        assert.ok(match.accepted, signature);
-        params = match.shape().c[0];
-      }
-      facts.set(target, { inputs: params.c.map((param) => name(param.c[1].c[0])) });
-    }
+  const uses = new Map();
+  for (const node of bindings.uses.keys())
+    uses.set(node.n === "Prefix" ? `prefix ${node.c[0].t}` : node.c[1].t, node);
+  const ints = ["Int", "Int"];
+  const nats = ["Nat", "Nat"];
+  const divisor = ["Int", "Int.NonZero"];
+  const operatorTargets = {
+    "prefix -": { "Int.negate": ["Int"] },
+    "-": { "Int.subtract": ints },
+    "+": { "Int.add": ints, "Nat.plus": nats },
+    "*": { "Int.multiply": ints, "Nat.multiply": nats },
+    "/": { "Int.divide": divisor },
+    "%": { "Int.remainder": divisor },
+    "<": { "Int.lt": ints, "Nat.lt": nats },
+    ">": { "Int.gt": ints, "Nat.gt": nats },
+    "<=": { "Int.le": ints, "Nat.le": nats },
+    ">=": { "Int.ge": ints, "Nat.ge": nats },
+    "==": { "Int.same": ints, "Nat.same": nats, "Str.same": ["Str", "Str"] },
+  };
+  const facts = signatures(bindings, Object.assign({}, ...Object.values(operatorTargets)));
+  const distinct = targets(bindings, bindings.uses.get(uses.get("!=")));
+  for (const lambda of distinct) {
+    assert.equal(lambda.n, "Lambda");
+    facts.set(lambda, { inputs: lambda.c[0].c.map((param) => name(param.c[1].c[0])) });
   }
   // Each annotation below models a separate typing context.
   const lower = (node) => checkOperators(bindings, facts)(node);
@@ -102,11 +110,18 @@ test("builtin registrations select public functions by both inputs, never by the
   const widen = checkOperators(bindings, facts, (from, to) => from === "Nat.Succ" && to === "Nat");
   annotate(facts, first, ["Nat.Succ", "Nat"]);
   assert.equal(name(widen(first).callee), "Nat.plus");
-  const equal = [...bindings.uses.keys()].find((node) => node.c[1].t === "==");
-  for (const type of ["Int", "Nat", "Str"]) {
-    annotate(facts, equal, [type, type]);
-    assert.equal(name(lower(equal).callee), type + ".same");
+  for (const [symbol, candidates] of Object.entries(operatorTargets)) {
+    const node = uses.get(symbol);
+    for (const [callee, inputs] of Object.entries(candidates)) {
+      annotate(facts, node, inputs);
+      assert.equal(name(lower(node).callee), callee, symbol);
+    }
   }
+  assert.deepEqual(distinct.map((fn) => facts.get(fn).inputs).toSorted(), [
+    ints,
+    nats,
+    ["Str", "Str"],
+  ]);
   for (const [node, declaration] of bindings.uses) {
     for (const target of targets(bindings, declaration)) {
       annotate(facts, node, facts.get(target).inputs);

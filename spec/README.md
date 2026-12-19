@@ -12,7 +12,7 @@
 | [Ohm 文法](grammar/spore.ohm) | 一段源码是否被完整识别？ | 具体语法接受与拒绝；文法名 `Spore`，入口 `Module` |
 | [结构维度](dimensions.md) | 维度、边界绑定与多维应用如何组合？ | 结构参数、固定边界形状、部分应用与计算契约 |
 | [语义](semantics.md) | 声明与表达式意味着什么？ | 静态合法性、动态行为、跨层性质 |
-| [标准库](stdlib/README.md) | 一个模块导出哪些声明，哪些有源码定义？ | [builtin](stdlib/builtin.md)、[os](stdlib/os.md) 与 [task](stdlib/task.md) 的公开接口、源码定义与宿主义务 |
+| [文法预设](grammar/prelude.sp) | 预设运算符优先级与内置重载集合是什么？ | `add`/`multiply`/`same` 重载与预设前缀／中缀运算符登记 |
 | [进程与计算服务](platform-services.md) | 谁授权启动工具、等待停止、回收工作？ | 平台与任务规则的应用，含有界捕获和普通库读取示例 |
 | [符合性](conformance.md) | 什么结果算符合规范？ | 要求强度、允许差异、选择点和覆盖边界 |
 | [规则登记表](rules.toml) | 某条规则属于哪一层，状态是什么？ | 稳定规则 ID、所属层和状态；不重复规则正文 |
@@ -37,4 +37,4 @@
 | 案例的预期与实际观察有出入 | 按[套件指南](conformance/README.md#证据与分诊)复核，字段和文件格式查[接入协议](conformance/protocol.md) |
 | 一项语言设计还有多个可行选择 | 在[待定设计边界](open-questions.md)记录问题、现行约束与待决定的取舍 |
 | 现行规则仍欠推导、证明或内核验证 | 在[证明系统目标](proof-goals.md)记录要证明的性质与验证条件 |
-| 修改正文、文法、案例或检查工具 | 按[贡献指南](../CONTRIBUTING.md)同步修改并验证；提案与设计历史由 spore-evolution 保存 |
+| 修改正文、文法、案例或检查工具 | 按[贡献指南](../CONTRIBUTING.md)同步修改并验证 |

@@ -323,7 +323,7 @@ let cachedPrelude;
 function builtinOperators(source, grammar, semantics) {
   if (!grammar.rules.OperatorDecl) return { operators: RELATIONS, overloads: new Map() };
   if (cachedPrelude?.source === source && cachedPrelude.name === grammar.name) return cachedPrelude;
-  const builtin = readFileSync(join(HERE, "../spec/stdlib/builtin.sp"), "utf8");
+  const builtin = readFileSync(join(HERE, "../spec/grammar/prelude.sp"), "utf8");
   const { input, blocks } = scanBlocks(builtin);
   const result = grammar.match(input, "Module");
   if (result.failed()) throw new Error(result.message);
@@ -467,7 +467,7 @@ export function parserRevision() {
   for (const name of [
     "cst.mjs",
     "overload-bindings.mjs",
-    "../spec/stdlib/builtin.sp",
+    "../spec/grammar/prelude.sp",
     "source-tree.mjs",
     "documentation.mjs",
     "block-strings.mjs",

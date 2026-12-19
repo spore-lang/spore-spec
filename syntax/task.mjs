@@ -284,7 +284,7 @@ export function desugarTaskBlock(taskExpr) {
   return lowerBlock(block);
 }
 
-// --- Pure `Cleanup` and `Task` data constructors (matching `spec/stdlib/task.sp`) ---
+// --- Pure `Cleanup` and `Task` data constructors (matching `S-task` / `D-task`) ---
 
 export const cleanupDone = () => ({ tag: "CleanupDone" });
 const cleanupStep = (request, next) => ({ tag: "CleanupStep", request, next });

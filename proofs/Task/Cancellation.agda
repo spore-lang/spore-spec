@@ -39,7 +39,7 @@ module Interface where
 -- ---------------------------------------------------------------------------
 -- 2. Driver cancellation outcome & structured cleanup conservation
 -- ---------------------------------------------------------------------------
--- Exact match to `task.CancelOutcome` in spec/stdlib/task.sp: when a parent
+-- D-task distinguishes two outcomes of `task.CancelOutcome`: when a parent
 -- cancels an in-flight `acquire`, the host either prevented resource creation
 -- (`cancelled`) or had already completed acquisition (`already-completed r`).
 data CancelOutcome (S : Signature) (q : Command S) : Set where
