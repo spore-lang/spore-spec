@@ -2,3 +2,4 @@ id = "syntax-default-versus-property"
 left = "default-versus-property-left.sp"
 right = "default-versus-property-right.sp"
 same = false
+rules = ["G-scope-declarations"]

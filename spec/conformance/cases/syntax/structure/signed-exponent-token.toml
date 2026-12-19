@@ -1,4 +1,5 @@
 id = "syntax-signed-exponent-token"
-sources = ["signed-exponent-token-left.sp", "signed-exponent-token-right.sp"]
+left = "signed-exponent-token-left.sp"
+right = "signed-exponent-token-right.sp"
 same = false
 rules = ["G-literals"]

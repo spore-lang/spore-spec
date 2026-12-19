@@ -1,4 +1,5 @@
 id = "syntax-relation-before-equivalence"
-sources = ["relation-before-equivalence-left.sp", "relation-before-equivalence-right.sp"]
+left = "relation-before-equivalence-left.sp"
+right = "relation-before-equivalence-right.sp"
 same = true
 rules = ["G-precedence"]

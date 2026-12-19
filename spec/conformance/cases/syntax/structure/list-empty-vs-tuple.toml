@@ -1,5 +1,5 @@
 id = "syntax-list-empty-vs-tuple"
 left = "list-empty-vs-tuple-left.sp"
-right = "list-empty-vs-tuple-right.sp"
+right = "empty-record-tuple-diff-left.sp"
 same = false
 rules = ["G-list-literals", "G-postfix"]

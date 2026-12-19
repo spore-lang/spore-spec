@@ -2,3 +2,4 @@ id = "syntax-empty-cases-preserved"
 left = "empty-cases-preserved-left.sp"
 right = "empty-cases-preserved-right.sp"
 same = false
+rules = ["G-scope-declarations"]

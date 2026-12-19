@@ -1,4 +1,5 @@
 id = "syntax-record-field-rules"
-sources = ["projection-rule.sp", "refinement-rule.sp"]
+left = "projection-rule.sp"
+right = "refinement-rule.sp"
 same = false
 rules = ["G-record-rules"]

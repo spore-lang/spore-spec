@@ -1,4 +1,5 @@
 id = "syntax-branch-relation-direction"
-left = "branch-relation-direction-left.sp"
+left = "branch-membership-versus-subtyping-right.sp"
 right = "branch-relation-direction-right.sp"
 same = false
+rules = ["G-relations"]

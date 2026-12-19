@@ -1,4 +1,5 @@
 id = "syntax-task-await-chain"
-sources = ["task-await-chain-left.sp", "task-await-chain-right.sp"]
+left = "task-await-chain-left.sp"
+right = "task-await-chain-right.sp"
 same = false
 rules = ["G-task"]

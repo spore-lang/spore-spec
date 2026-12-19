@@ -1,4 +1,5 @@
 id = "syntax-purity-grouping"
-sources = ["purity-grouping-left.sp", "purity-grouping-right.sp"]
+left = "purity-grouping-left.sp"
+right = "purity-grouping-right.sp"
 same = true
 rules = ["G-purity"]

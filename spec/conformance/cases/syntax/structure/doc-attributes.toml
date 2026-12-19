@@ -1,4 +1,5 @@
 id = "syntax-doc-attributes"
-sources = ["documented-type.sp", "undocumented-type.sp"]
+left = "documented-type.sp"
+right = "undocumented-type.sp"
 same = true
 rules = ["G-scope-declarations"]

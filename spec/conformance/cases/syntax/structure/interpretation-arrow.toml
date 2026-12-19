@@ -1,4 +1,5 @@
 id = "syntax-interpretation-arrow"
-sources = ["interpretation-arrow.sp", "interpretation-grouped-arrow.sp"]
+left = "interpretation-arrow.sp"
+right = "interpretation-grouped-arrow.sp"
 same = true
 rules = ["G-interpretation", "G-lambda-arrow"]

@@ -1,4 +1,5 @@
 id = "syntax-level-join-group"
-sources = ["level-join-group-left.sp", "level-join-group-right.sp"]
+left = "level-join-group-left.sp"
+right = "level-join-group-right.sp"
 same = true
 rules = ["G-level"]

@@ -1,4 +1,5 @@
 id = "syntax-membership-field"
-sources = ["membership-field-a.sp", "membership-field-b.sp"]
+left = "membership-field-a.sp"
+right = "membership-field-b.sp"
 same = false
 rules = ["G-membership", "G-scope-declarations"]
