@@ -145,6 +145,7 @@ def test_progress_check_keeps_the_baseline(workspace: Path, status: str, exit_co
         {"kept": {}},
         {"kept": {}, "added": {}, "unexpected": {}},
         {"kept": {"syntax": "invalid"}, "added": {}},
+        {"kept": {"statik": "pass"}, "added": {}},
         {"kept": [], "added": {}},
     ],
 )
@@ -157,6 +158,23 @@ def test_invalid_report_cannot_replace_the_baseline(workspace: Path, examples: o
     )
     assert result.exit_code == 2
     assert path.read_bytes() == before
+
+
+def test_progress_rejects_unsafe_checker_name(workspace: Path) -> None:
+    report = workspace / "traversal.json"
+    report.write_text(
+        json.dumps(
+            {
+                "checker": {"name": "../escape", "revision": "v1"},
+                "examples": {"kept": {}, "added": {}},
+            }
+        )
+    )
+    result = runner.invoke(
+        app, ["progress", str(report), "--examples", str(workspace / "examples"), "--write"]
+    )
+    assert result.exit_code == 2
+    assert "invalid checker.name" in result.stdout
 
 
 def test_progress_requires_an_explicit_nonempty_example_directory(workspace: Path) -> None:

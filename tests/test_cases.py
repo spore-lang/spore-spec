@@ -5,11 +5,12 @@ from pathlib import Path
 import pytest
 
 from spore_spec.catalog import claims_for, inspect_cases, load_cases, load_rules
-from spore_spec.models import CaseLoadError, CaseSpec
+from spore_spec.models import Binding, CaseLoadError, CaseSpec
 from spore_spec.paths import ROOT, example_files
 from spore_spec.syntax import (
     check_spec_grammar,
     guide_sources,
+    iter_binding_items,
     iter_case_items,
     iter_example_items,
     iter_guide_items,
@@ -186,6 +187,12 @@ def test_retired_failure_directory_cannot_be_silently_skipped(tmp_path: Path) ->
         ('failure = "division by zero"', "unknown fields failure"),
         ('choice = "C-div-zero"', "registered contract rule"),
         ('choice = "S-app"', "registered contract rule"),
+        ('requirement = "should"', "unknown requirement"),
+        ('requirement = "may"', "allowed outcomes"),
+        ('requirement = "implementation-defined"', "needs choice"),
+        ('[[binding]]\nname = "n"\ntype = "Int"', "static reject cannot declare bindings"),
+        ('[context]\nstandard_module = "builtin"\nuser_module = "builtin"', "exactly one"),
+        ('[context]\nother = "builtin"', "unknown context fields"),
     ],
 )
 def test_rejects_invalid_outcomes(tmp_path: Path, field: str, message: str) -> None:
@@ -195,3 +202,29 @@ def test_rejects_invalid_outcomes(tmp_path: Path, field: str, message: str) -> N
     (directory / "bad.toml").write_text(f'rules = ["S-app"]\n{field}\n', encoding="utf-8")
     with pytest.raises(CaseLoadError, match=message):
         load_cases(tmp_path)
+
+
+def test_rejects_duplicate_rules_and_non_list_structure_sources(tmp_path: Path) -> None:
+    static = tmp_path / "static/reject"
+    static.mkdir(parents=True)
+    (static / "dup.sp").write_text("static n = 1;", encoding="utf-8")
+    (static / "dup.toml").write_text('rules = ["S-app", "S-app"]\n', encoding="utf-8")
+    with pytest.raises(CaseLoadError, match="duplicate rules S-app"):
+        load_cases(tmp_path)
+
+    structure = tmp_path / "syntax/structure"
+    structure.mkdir(parents=True)
+    (structure / "bad.toml").write_text('sources = "ab"\nsame = true\n', encoding="utf-8")
+    _, problems = inspect_cases(tmp_path)
+    assert any("structure sources must be a pair" in detail for _, detail in problems)
+
+
+def test_binding_check_catches_missing_top_level_binding(tmp_path: Path) -> None:
+    source = tmp_path / "sample.sp"
+    source.write_text("static present: Int = 1;\n", encoding="utf-8")
+    ok_spec = CaseSpec("ok", "dynamic/ok", (source,), bindings=(Binding("present", "Int", "1"),))
+    bad_spec = CaseSpec("bad", "dynamic/ok", (source,), bindings=(Binding("absent", "Int", "1"),))
+    items = list(iter_binding_items([ok_spec, bad_spec]))
+    assert items[0].status == "pass"
+    assert items[1].status == "fail"
+    assert "absent" in items[1].detail

@@ -17,8 +17,15 @@ def parse_progress_report(
     data: dict[str, Any], examples_dir: Path
 ) -> tuple[str, dict[str, dict[str, LayerStatus]]]:
     checker = data.get("checker")
-    if not isinstance(checker, dict) or "name" not in checker:
+    if not isinstance(checker, dict) or not isinstance(checker.get("name"), str):
         raise ValueError("progress report needs checker.name")
+    checker_name = checker["name"]
+    if (
+        not checker_name
+        or checker_name in {".", ".."}
+        or any(ch in checker_name for ch in ("/", "\\", "\x00"))
+    ):
+        raise ValueError(f"invalid checker.name {checker_name!r}")
     examples = data.get("examples")
     if not isinstance(examples, dict):
         raise ValueError("progress report needs examples")
@@ -37,6 +44,9 @@ def parse_progress_report(
     for name, layers in examples.items():
         if not isinstance(layers, dict):
             raise ValueError(f"{name}: layers must be an object")
+        unknown_layers = sorted(set(layers) - set(LAYERS))
+        if unknown_layers:
+            raise ValueError(f"{name}: unknown layers {', '.join(unknown_layers)}")
         parsed: dict[str, LayerStatus] = {}
         for layer in LAYERS:
             status = str(layers.get(layer, "uncovered"))
@@ -44,7 +54,7 @@ def parse_progress_report(
                 raise ValueError(f"{name} {layer}: unknown status {status}")
             parsed[layer] = status
         current[str(name)] = parsed
-    return str(checker["name"]), current
+    return checker_name, current
 
 
 def load_progress_report(

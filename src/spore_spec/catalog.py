@@ -7,6 +7,7 @@ from typing import Any
 
 from spore_spec import paths
 from spore_spec.models import (
+    REQUIREMENTS,
     Binding,
     CaseLoadError,
     CaseSpec,
@@ -33,7 +34,9 @@ _PROGRAM_FIELDS = {
     "allowed",
     "consistency",
     "requirement",
+    "context",
 }
+_CONTEXT_KEYS = {"standard_module", "user_module"}
 _STRUCTURE_FIELDS = {"id", "left", "right", "same", "rules", "sources"}
 
 
@@ -198,7 +201,7 @@ def claims_for(spec: CaseSpec) -> list[dict[str, Any]]:
 
 
 def catalog_entry(spec: CaseSpec, *, grammar_sha: str | None = None) -> dict[str, Any]:
-    return {
+    entry: dict[str, Any] = {
         "id": spec.id,
         "stop": spec.stop,
         "layer": spec.layer,
@@ -207,6 +210,9 @@ def catalog_entry(spec: CaseSpec, *, grammar_sha: str | None = None) -> dict[str
         "source_sha256": digest_files(spec.sources),
         "grammar_sha256": grammar_digest() if grammar_sha is None else grammar_sha,
     }
+    if spec.context:
+        entry["context"] = dict(spec.context)
+    return entry
 
 
 def case_catalog(cases: list[CaseSpec] | None = None) -> dict[str, Any]:
@@ -224,16 +230,29 @@ def _load_structure(path: Path, rules: RuleIndex) -> CaseSpec:
     cited = _rules(path, data, rules)
     parent = path.parent
     if "sources" in data:
-        names = [str(item) for item in data["sources"]]
-        if len(names) != 2 or "left" in data or "right" in data or "same" not in data:
+        raw_sources = data["sources"]
+        if (
+            not isinstance(raw_sources, list)
+            or len(raw_sources) != 2
+            or not all(isinstance(item, str) and item for item in raw_sources)
+            or "left" in data
+            or "right" in data
+            or "same" not in data
+        ):
             raise CaseLoadError(f"{path}: structure sources must be a pair with same")
-        sources = tuple((parent / name).resolve() for name in names)
+        sources = tuple((parent / name).resolve() for name in raw_sources)
     else:
         left = data.get("left")
         right = data.get("right")
-        if not left or not right or "same" not in data:
+        if (
+            not isinstance(left, str)
+            or not left
+            or not isinstance(right, str)
+            or not right
+            or "same" not in data
+        ):
             raise CaseLoadError(f"{path}: structure case needs left, right, and same")
-        sources = ((parent / str(left)).resolve(), (parent / str(right)).resolve())
+        sources = ((parent / left).resolve(), (parent / right).resolve())
     if not isinstance(data["same"], bool):
         raise CaseLoadError(f"{path}: structure same must be a boolean")
     return CaseSpec(
@@ -250,10 +269,12 @@ def _load_program(path: Path, stop: Stop, source: Path, rules: RuleIndex) -> Cas
     _unknown(path, data, _PROGRAM_FIELDS)
     bindings = _bindings(path, data.get("binding", []))
     choice = data.get("choice")
+    if stop == "static/reject" and bindings:
+        raise CaseLoadError(f"{path}: static reject cannot declare bindings")
     if stop == "static/accept" and any(item.type_name is None for item in bindings):
         raise CaseLoadError(f"{path}: static accept binding needs a type")
     valued = any(item.value is not None for item in bindings)
-    if stop in {"static/reject", "static/accept"} and valued:
+    if stop == "static/accept" and valued:
         raise CaseLoadError(f"{path}: value belongs on a dynamic/ok case")
     if stop == "dynamic/ok" and (
         not bindings or any(item.value is None or item.type_name is None for item in bindings)
@@ -262,7 +283,19 @@ def _load_program(path: Path, stop: Stop, source: Path, rules: RuleIndex) -> Cas
     cited = _rules(path, data, rules)
     if choice is not None and (choice not in cited or rules[choice].layer != "contract"):
         raise CaseLoadError(f"{path}: choice must cite a registered contract rule")
-    requirement: Requirement = data.get("requirement", "must")
+    raw_requirement = data.get("requirement", "must")
+    if not isinstance(raw_requirement, str) or raw_requirement not in REQUIREMENTS:
+        raise CaseLoadError(f"{path}: unknown requirement {raw_requirement!r}")
+    requirement: Requirement = raw_requirement
+    raw_allowed = data.get("allowed", [])
+    if not isinstance(raw_allowed, list):
+        raise CaseLoadError(f"{path}: allowed must be a list")
+    allowed = tuple(str(item) for item in raw_allowed)
+    if requirement == "may" and not allowed:
+        raise CaseLoadError(f"{path}: may requirement needs allowed outcomes")
+    if requirement == "implementation-defined" and choice is None:
+        raise CaseLoadError(f"{path}: implementation-defined requirement needs choice")
+    context = _context(path, data.get("context"))
     return CaseSpec(
         id=str(data.get("id", path.stem)),
         stop=stop,
@@ -270,10 +303,27 @@ def _load_program(path: Path, stop: Stop, source: Path, rules: RuleIndex) -> Cas
         requirement=requirement,
         rules=cited,
         bindings=bindings,
-        allowed=tuple(str(item) for item in data.get("allowed", [])),
+        allowed=allowed,
         choice=None if choice is None else str(choice),
         consistency=None if data.get("consistency") is None else str(data["consistency"]),
+        context=context,
     )
+
+
+def _context(path: Path, raw: object) -> tuple[tuple[str, str], ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict):
+        raise CaseLoadError(f"{path}: context must be a table")
+    extra = sorted(set(raw) - _CONTEXT_KEYS)
+    if extra:
+        raise CaseLoadError(f"{path}: unknown context fields {', '.join(extra)}")
+    if len(raw) != 1:
+        raise CaseLoadError(f"{path}: context needs exactly one of standard_module or user_module")
+    key, value = next(iter(raw.items()))
+    if not isinstance(value, str) or not value.strip():
+        raise CaseLoadError(f"{path}: context {key} must be a non-empty string")
+    return ((key, value),)
 
 
 def _bindings(path: Path, raw: object) -> tuple[Binding, ...]:
@@ -302,7 +352,18 @@ def _bindings(path: Path, raw: object) -> tuple[Binding, ...]:
 
 
 def _rules(path: Path, data: dict[str, Any], rules: RuleIndex) -> tuple[str, ...]:
-    cited = tuple(str(item) for item in data.get("rules", []))
+    raw = data.get("rules", [])
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        raise CaseLoadError(f"{path}: rules must be a list of rule ids")
+    seen: set[str] = set()
+    duplicates: list[str] = []
+    for item in raw:
+        if item in seen and item not in duplicates:
+            duplicates.append(item)
+        seen.add(item)
+    if duplicates:
+        raise CaseLoadError(f"{path}: duplicate rules {', '.join(duplicates)}")
+    cited = tuple(raw)
     missing = [item for item in cited if item not in rules]
     if missing:
         raise CaseLoadError(f"{path}: unknown rules {', '.join(missing)}")

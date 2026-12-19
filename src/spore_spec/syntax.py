@@ -80,25 +80,51 @@ def iter_header_items(sources: list[tuple[Path, str]]) -> Iterator[CheckItem]:
             ]
         except (KeyError, TypeError, ValueError) as error:
             raise OhmError(f"invalid header result for {path}: {error}") from error
-        if status == expected:
+        matched = status != "rejected" if expected == "not_rejected" else status == expected
+        if matched:
             yield CheckItem(path.name, "pass", "\n".join(messages), status)
         else:
             detail = "\n".join([f"expected {expected}, got {status}", *messages])
             yield CheckItem(path.name, "fail", detail, status)
 
 
+def iter_binding_items(specs: list[CaseSpec]) -> Iterator[CheckItem]:
+    """Verify that every expected [[binding]] exists as a top-level fn or static in its source."""
+    targets = [spec for spec in specs if spec.bindings]
+    parsed = parse_batch((spec.sources[0], "bindings") for spec in targets)
+    for spec, result in zip(targets, parsed, strict=True):
+        if not result.accepted:
+            yield CheckItem(spec.id, "fail", result.stderr.strip(), "syntax error")
+            continue
+        found = {item["name"] for item in result.tree}
+        missing = [binding.name for binding in spec.bindings if binding.name not in found]
+        if missing:
+            yield CheckItem(
+                spec.id,
+                "fail",
+                f"missing top-level bindings in {spec.sources[0].name}: {', '.join(missing)}",
+                "missing binding",
+            )
+        else:
+            yield CheckItem(spec.id, "pass", word="bindings")
+
+
 def iter_stdlib_items(paths: list[Path], cases: list[CaseSpec]) -> Iterator[CheckItem]:
     ref, problems = read_reference(paths, cases)
     if paths and not problems:
+        by_module = {path.stem: path for path in paths}
         library = Library(ref, paths[0].parent)
         for language, catalog in library.catalogs.items():
-            errors = catalog.errors + [
-                f"{key}: {row.reason}"
-                for key, row in catalog.records.items()
-                if row.status == "invalid"
-            ]
-            if errors:
-                problems.setdefault(paths[0], []).extend(f"{language}: {err}" for err in errors)
+            for err in catalog.errors:
+                module = err.partition(".")[0]
+                target = by_module.get(module, paths[0])
+                problems.setdefault(target, []).append(f"{language}: {err}")
+            for key, row in catalog.records.items():
+                if row.status != "invalid":
+                    continue
+                material = library.materials.get(key)
+                target = by_module.get(material.module, paths[0]) if material else paths[0]
+                problems.setdefault(target, []).append(f"{language}: {key}: {row.reason}")
     for path in paths:
         if path in problems:
             yield CheckItem(path.name, "fail", "\n".join(problems[path]), "documentation")

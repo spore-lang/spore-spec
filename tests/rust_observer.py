@@ -17,16 +17,6 @@ from spore_spec.conformance.evidence import load_implementation
 from spore_spec.conformance.verdict import judge
 from spore_spec.models import CaseSpec, Implementation, Observation, ObservationStatus
 
-# Package ownership is not encoded in the source. These are the contexts
-# specified under "观察 JSON" in the conformance protocol.
-CONTEXTS = {
-    "primitive-outside-builtin": {"standard_module": "os"},
-    "primitive-annotation-must-be-type": {"standard_module": "builtin"},
-    "primitive-static-id": {"standard_module": "builtin"},
-    "primitive-user-builtin": {"user_module": "builtin"},
-    "primitive-user-builtin-path": {"user_module": "builtin"},
-}
-
 
 def request(case: CaseSpec) -> dict[str, object]:
     sources = [path.read_bytes().decode() for path in case.sources]
@@ -34,7 +24,7 @@ def request(case: CaseSpec) -> dict[str, object]:
         "stage": case.layer,
         "source": sources[0],
         "bindings": [b.name for b in case.bindings],
-        **CONTEXTS.get(case.id, {}),
+        **dict(case.context),
     }
     if len(sources) == 2:
         result["other"] = sources[1]

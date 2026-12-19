@@ -14,12 +14,32 @@ from spore_spec.catalog import (
     load_rules,
 )
 from spore_spec.conformance.verdict import judge
-from spore_spec.models import CaseLoadError, CaseSpec, Implementation, Layer, Observation, Verdict
+from spore_spec.models import (
+    CLAIM_KINDS,
+    LAYERS,
+    OBSERVATION_STATUSES,
+    CaseLoadError,
+    CaseSpec,
+    Implementation,
+    Layer,
+    Observation,
+    Verdict,
+)
+
+
+def _safe_name(value: str, label: str) -> str:
+    if not value or value in {".", ".."} or any(ch in value for ch in ("/", "\\", "\x00")):
+        raise ValueError(f"invalid {label} {value!r}")
+    return value
 
 
 def load_implementation(name: str, root: Path | None = None) -> Implementation:
+    try:
+        safe = _safe_name(name, "implementation name")
+    except ValueError as error:
+        raise CaseLoadError(str(error)) from error
     base = paths.IMPLEMENTATIONS_DIR if root is None else root
-    path = base / f"{name}.toml"
+    path = base / f"{safe}.toml"
     if not path.is_file():
         raise CaseLoadError(f"missing implementation catalog {path}")
     data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -33,7 +53,11 @@ def load_implementation(name: str, root: Path | None = None) -> Implementation:
 
 def evidence_path(observation: Observation, root: Path | None = None) -> Path:
     base = paths.EVIDENCE_DIR if root is None else root
-    return base / observation.layer / observation.case_id / f"{observation.checker_name}.json"
+    if observation.layer not in LAYERS:
+        raise ValueError(f"invalid layer {observation.layer!r}")
+    case_id = _safe_name(observation.case_id, "case id")
+    checker = _safe_name(observation.checker_name, "checker name")
+    return base / observation.layer / case_id / f"{checker}.json"
 
 
 def record_observation(observation: Observation, root: Path | None = None) -> str:
@@ -43,19 +67,17 @@ def record_observation(observation: Observation, root: Path | None = None) -> st
     payload = _load_payload(path)
     records = payload.setdefault("observations", [])
     key = _dedup_key(observation)
+    slot = _slot_key(observation)
     for record in records:
-        if _dedup_key(_from_record(record)) == key:
+        existing = _from_record(record)
+        if _dedup_key(existing) == key:
             revisions = record.setdefault("confirmed_revisions", [])
             if observation.checker_revision not in revisions:
                 revisions.append(observation.checker_revision)
             record["stale"] = False
             _write_payload(path, payload)
             return "exists"
-        if (
-            record.get("claim", {}).get("layer") == observation.layer
-            and record.get("subject", {}).get("case") == observation.case_id
-            and record.get("checker", {}).get("name") == observation.checker_name
-        ):
+        if _slot_key(existing) == slot:
             record["stale"] = True
     records.append(_to_record(observation))
     _write_payload(path, payload)
@@ -179,6 +201,8 @@ def _layer_of(path: Path) -> Layer:
 
 
 def _to_record(observation: Observation) -> dict[str, Any]:
+    binding = observation.binding_name
+    observed = {key: value for key, value in observation.observed.items() if key != "binding"}
     return {
         "subject": {
             "case": observation.case_id,
@@ -188,11 +212,11 @@ def _to_record(observation: Observation) -> dict[str, Any]:
         "claim": {
             "layer": observation.layer,
             "kind": observation.claim_kind,
-            "binding": None,
+            "binding": binding,
         },
         "result": {
             "status": observation.status,
-            "observed": observation.observed,
+            "observed": observed,
             "rules": list(observation.rules),
         },
         "checker": {
@@ -209,34 +233,64 @@ def _from_record(record: dict[str, Any]) -> Observation:
     claim = record["claim"]
     result = record["result"]
     checker = record["checker"]
+    layer = claim["layer"]
+    if layer not in LAYERS:
+        raise ValueError(f"unknown claim layer {layer!r}")
+    status = result["status"]
+    if status not in OBSERVATION_STATUSES:
+        raise ValueError(f"unknown result status {status!r}")
+    kind = claim.get("kind")
+    if kind is not None and kind not in CLAIM_KINDS:
+        raise ValueError(f"unknown claim kind {kind!r}")
     observed = result.get("observed") or {}
     if not isinstance(observed, dict):
         raise TypeError("observed must be an object")
-    binding = claim.get("binding")
+    raw_binding = claim.get("binding")
+    if raw_binding is not None and not isinstance(raw_binding, str):
+        raise TypeError("claim binding must be a string")
+    binding = raw_binding or (
+        observed["binding"] if isinstance(observed.get("binding"), str) else None
+    )
     if binding:
         observed = dict(observed)
         observed.setdefault("binding", binding)
+    case_id = _safe_name(str(subject["case"]), "case id")
+    checker_name = _safe_name(str(checker["name"]), "checker name")
     return Observation(
-        case_id=str(subject["case"]),
-        layer=claim["layer"],
-        status=result["status"],
+        case_id=case_id,
+        layer=layer,
+        status=status,
         observed=observed,
         source_sha256=str(subject["source_sha256"]),
         grammar_sha256=str(subject["grammar_sha256"]),
-        checker_name=str(checker["name"]),
+        checker_name=checker_name,
         checker_revision=str(checker["revision"]),
         rules=tuple(str(item) for item in result.get("rules", [])),
+        kind=kind,
+        binding=binding,
+    )
+
+
+def _slot_key(observation: Observation) -> tuple[object, ...]:
+    return (
+        observation.case_id,
+        observation.layer,
+        observation.checker_name,
+        observation.claim_kind,
+        observation.binding_name,
     )
 
 
 def _dedup_key(observation: Observation) -> tuple[object, ...]:
+    observed = {key: value for key, value in observation.observed.items() if key != "binding"}
     return (
         observation.case_id,
         observation.layer,
         observation.source_sha256,
         observation.claim_kind,
+        observation.binding_name,
         observation.status,
-        json.dumps(observation.observed, sort_keys=True),
+        json.dumps(observed, sort_keys=True),
         observation.checker_name,
     )
 

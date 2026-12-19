@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
 
 const source = readFileSync("syntax/cst.mjs", "utf8");
-const start = source.slice(0, source.indexOf("export function parse(")).split("\n").length;
-const end = source.slice(0, source.indexOf("\nfunction main(")).split("\n").length;
+const startIndex = source.indexOf("export function createParser(");
+const endIndex = source.indexOf("\nfunction main(");
+if (startIndex < 0 || endIndex <= startIndex) {
+  throw new Error("stryker target slice in syntax/cst.mjs is missing or invalid");
+}
+const start = source.slice(0, startIndex).split("\n").length;
+const end = source.slice(0, endIndex).split("\n").length;
 
 export default {
   testRunner: "command",

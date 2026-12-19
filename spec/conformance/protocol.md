@@ -24,6 +24,7 @@ cases/dynamic/ok/         跑完动态；每个 binding 同时给出类型和值
 | `[[binding]]` | `name`，以及适用的 `type` / `value`。类型属于静态观察，值属于动态观察；零参运行时函数 `fn name() ~> T` 在 `dynamic/ok` 中静态观察函数类型，动态观察调用 `name()` 一次的返回值 |
 | `requirement` | `must`（缺省）、`may` 或 `implementation-defined`；后两者只约束选择点观察 |
 | `choice` / `allowed` / `consistency` | 选择点、允许结果与一致性约定。选择点须列入该程序的 rules 并登记为 contract 规则 |
+| `[context]` | 可选的包/模块装配上下文，仅含 `standard_module` 或 `user_module` 之一 |
 
 停层由目录决定，toml 不写 `expect` 或 `source`。除结构对外，源码是同目录、同名的 `.sp`。
 
@@ -37,6 +38,7 @@ stop                停层目录，如 dynamic/ok
 layer               stop 的第一段：syntax / static / dynamic
 sources             相对仓库根目录的源码路径列表
 claims              沿管线要提交的观察；每项含 layer、kind，以及适用的 expect / binding / choice
+context             可选，包与模块装配上下文（standard_module 或 user_module）
 source_sha256       按清单顺序计算的源码内容哈希
 grammar_sha256      spec/grammar/spore.ohm 的内容哈希
 ```

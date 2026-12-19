@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from rust_observer import observe, request
-from spore_spec.catalog import digest_files
+from spore_spec.catalog import catalog_entry, digest_files, load_cases
 from spore_spec.conformance.verdict import judge
 from spore_spec.models import Binding, CaseSpec, Implementation
 
@@ -79,11 +79,25 @@ def test_partial_observations_cannot_fill_missing_claims(tmp_path: Path, reply, 
 
 def test_protocol_selects_the_package_independently_of_the_program(tmp_path: Path):
     case = replace(sample(tmp_path), stop="static/reject", bindings=())
-    user = replace(case, id="primitive-user-builtin")
-    builtin = replace(case, id="primitive-annotation-must-be-type")
+    user = replace(case, id="primitive-user-builtin", context=(("user_module", "builtin"),))
+    builtin = replace(
+        case,
+        id="primitive-annotation-must-be-type",
+        context=(("standard_module", "builtin"),),
+    )
     assert request(user)["user_module"] == request(builtin)["standard_module"] == "builtin"
     assert "standard_module" not in request(user)
     assert request(user)["source"] == request(builtin)["source"]
+    assert catalog_entry(user)["context"] == {"user_module": "builtin"}
+    assert catalog_entry(builtin)["context"] == {"standard_module": "builtin"}
+    loaded = {item.id: dict(item.context) for item in load_cases() if item.context}
+    assert loaded == {
+        "primitive-outside-builtin": {"standard_module": "os"},
+        "primitive-annotation-must-be-type": {"standard_module": "builtin"},
+        "primitive-static-id": {"standard_module": "builtin"},
+        "primitive-user-builtin": {"user_module": "builtin"},
+        "primitive-user-builtin-path": {"user_module": "builtin"},
+    }
     rejected = observe(user, "grammar", IMPL, "build", {"parse": False})[-1][0]
     assert judge(user, rejected, IMPL).status == "uncovered"
 

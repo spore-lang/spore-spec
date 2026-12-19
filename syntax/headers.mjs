@@ -193,6 +193,35 @@ function hideBindings(env, bound) {
   return inner;
 }
 
+function directItems(node) {
+  return (node?.children ?? []).flatMap((part) =>
+    ["BlockBody_result", "BlockBody_statements"].includes(part.kind) ? directItems(part) : [part],
+  );
+}
+
+function checkScopeModifiers(node, enclosing, reject) {
+  let casesCount = 0;
+  for (const part of directItems(node)) {
+    const item = declarationOf(part);
+    const visibility = part.kind === "VisibleDecl" ? child(part, "Visibility") : undefined;
+    if (visibility) {
+      if (["CasesBlock", "OperatorDecl", "MembershipDecl"].includes(item.kind)) {
+        reject(visibility, "E_VISIBILITY_TARGET", `${item.kind} cannot declare visibility`);
+      } else if (node.kind === "BlockExpr") {
+        reject(visibility, "E_VISIBILITY_SCOPE", "visibility is not allowed inside a result block");
+      }
+    }
+    if (item.kind === "CasesBlock") {
+      casesCount += 1;
+      if (node.kind !== "ScopeBody" || !enclosing) {
+        reject(item, "E_CASES_OWNER", "cases block must appear directly inside a type or case");
+      } else if (casesCount > 1) {
+        reject(item, "E_CASES_DUPLICATE", "duplicate cases block in type or case");
+      }
+    }
+  }
+}
+
 function collect(root, reject) {
   const types = [];
   const uses = [];
@@ -201,6 +230,7 @@ function collect(root, reject) {
   const initializers = new WeakMap();
   function visit(node, env, enclosing, heads) {
     if (["Module", "ScopeBody", "BlockExpr"].includes(node.kind)) {
+      checkScopeModifiers(node, enclosing, reject);
       let scope = new Map(env);
       const items = members(node);
       const local = new Map();
