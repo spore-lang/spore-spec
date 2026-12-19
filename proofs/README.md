@@ -69,6 +69,17 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 | 字节缓冲 | [Platform.Bytes](Platform/Bytes.agda)证明任意精化字节列表与带长度的缓冲区双向往返，判定自然数序列能否编码，并拒绝含 256 的序列。 |
 | 竞争胜负 | [Task.Race](Task/Race.agda) 对立即完成或各有一次在途操作的两路分支，允许依赖应答的多步清理。`winner` 证明决定胜者后，等待败者取消及双方清理期间到达的应答不会推翻结果。`ToolTimer` 计算取消成功、取消时已经获取、清理期间收到计时通知和清理后取消计时器四条轨迹。 |
 
+## 进程、计算工作与连续来源
+
+| 模型 | 已检查的结论 |
+| --- | --- |
+| [Task.Ownership](Task/Ownership.agda) | `responsible` 要求新所有者有同一工作对应的接收证据。`same-scope` 证明首版工作始终由原作用域负责。`barrier` 分解任何已交付的历史，给出唯一决定、确认静止、完成清理、最后交付的顺序。 |
+| [Platform.Capture](Platform/Capture.agda) | 对任意精化字节列表证明保留限额、原序前缀和精确的溢出条件。`chunked` 证明分块、空块及越界后继续排出均与一次性观察一致。EOF 由宿主另行提供。 |
+| [Platform.Process](Platform/Process.agda) | 启动证据同时绑定实例、最终命令和授权目标。拒绝时无法构造该证据。立即入口与驱动同一计划一致。报表示例用依赖应答区分进程与计算，复用 `Batch.correct` 检查工作线程返回次序。 |
+| [Task.Stream](Task/Stream.agda) | 对同层状态、元素与累加值给出有限归纳的库实现。在固定全应答宿主下，`correct` 和 `ordered` 分别证明折叠正确与元素有序。`counted` 限制拉取次数，`stopped` 排除结束后的新任务。 |
+
+[回放](Observations.md)核验两组授权结果、五组流观察和一个真实宿主的报表数值。历史模型把线程退出、子进程回收和清理结束作为宿主确认的事实。它不证明操作系统必然应答、工具自身被隔离或所有后代都会退出。
+
 ## 其他已形式化主题
 
 其余专题与纯度及任务分层相互独立，可按主题分别查阅。

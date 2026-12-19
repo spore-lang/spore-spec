@@ -23,6 +23,7 @@ open import Arithmetic.Integer using (pos; neg)
 open import Replay
 import Platform.Encoding as UTF8
 import Platform.Instances
+import Platform.Process as Process
 import Task.Race
 import Task.Submission
 import Platform.Services
@@ -301,6 +302,29 @@ def race_results(binary: Path, spec: Path) -> Iterator[tuple[str, str]]:
         yield f"Race.observed Race.{order} Race.{task} ≡ {result}", "refl"
 
 
+def platform_jobs(binary: Path, spec: Path) -> Iterator[tuple[str, str]]:
+    policy = (spec / "conformance/cases/dynamic/ok/process-instance-policy.sp").read_text(
+        encoding="utf-8"
+    )
+    instances_seen = natural_tuple(observe(binary, policy, "instances"), 4)
+    yield f"Process.PolicyReplay.Instances {instances_seen}", "refl , refl , refl , refl"
+    raw = natural_tuple(observe(binary, policy, "direct"), 3)
+    yield f"Process.PolicyReplay.Direct {raw}", "refl , refl , refl"
+    source = (spec / "conformance/cases/dynamic/ok/task-stream.sp").read_text(encoding="utf-8")
+    for name, fuel in (("none", 0), ("limited", 2), ("ended", 4)):
+        fields = natural_tuple(observe(binary, source, name), 2)
+        yield f"StreamReplay.Verified {fuel} {fields}", f"StreamReplay.verify {fuel} refl refl"
+    fields = natural_tuple(observe(binary, source, "cancelled"), 2)
+    yield f"StreamReplay.Cancelled {fields}", "refl , refl"
+    twice = nat(observe(binary, source, "repeated"))
+    yield f"StreamReplay.repeated ≡ {twice}", "refl"
+
+
+def report(output: str) -> tuple[str, str]:
+    value = nat(output.removesuffix("\n"))
+    return f"Process.Report.Verified {value}", "Process.Report.verify refl"
+
+
 def buffers(output: str) -> str:
     # The only messages sent by this replay are decimal strings. Never
     # splice arbitrary output from the hosted application into Agda.
@@ -335,7 +359,8 @@ def module(claims: list[tuple[str, str]]) -> str:
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--observer", required=True, type=Path)
-    cli.add_argument("--spec", type=Path, help="spec directory with staged-plan and race fixtures")
+    cli.add_argument("--spec", type=Path, help="directory with task, race and stream fixtures")
+    cli.add_argument("--batch-report", type=Path, help="compiled Unix batch report example")
     cli.add_argument("--platform-events", type=Path, help="compiled platform_events example")
     cli.add_argument("--platform-resources", type=Path, help="compiled platform_resources example")
     cli.add_argument(
@@ -352,17 +377,19 @@ def main() -> None:
     ]
     if args.spec:
         claims.extend(race_results(binary, args.spec.resolve(strict=True)))
+        claims.extend(platform_jobs(binary, args.spec.resolve(strict=True)))
     if args.platform_events:
         claims.append(instances(args.platform_events.resolve(strict=True)))
-    if args.platform_resources:
-        response = subprocess.run(
-            [args.platform_resources.resolve(strict=True)],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        claims.append(services(response.stdout))
+    for example, parse in ((args.platform_resources, services), (args.batch_report, report)):
+        if example:
+            response = subprocess.run(
+                [example.resolve(strict=True)],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            claims.append(parse(response.stdout))
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "Observed.agda"
         path.write_text(module(claims), encoding="utf-8")
