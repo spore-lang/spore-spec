@@ -560,9 +560,8 @@ static result: Int = twice(Increment {}, 40);
 ```spore
 type Octet {
     pub field raw: Int;
-    pub field in_range: when (raw >= 0, raw < 256);
-    as super = raw;
-    from raw;
+    pub erased field in_range: when (raw >= 0, raw < 256);
+    refines raw;
 }
 
 fn read(b: Octet) -> Int { b }
@@ -570,9 +569,13 @@ fn classify(b: Octet) -> Bool { match b { 47 => true, _ => false } }
 static slash: Octet = 47;
 ```
 
-`as super` 让 `read` 返回 `b.raw`，也让 `classify` 直接匹配整数。删掉 `from`，这两个函数仍然成立，构造 `slash` 则要写出 `Octet { raw: 47, in_range: () }`。单独保留 `from` 可以从整数构造，但取值和匹配要写出字段。其他独立字段先取默认值，其余每项留下一个待求解的 `_`。两份不同的同级证据都能填同一个洞时，须显式指定要存入的证据。见[构造与证据](semantics.md#s-refinement-intro)。
+`refines raw;` 让 `read` 返回 `b.raw`，也让 `classify` 直接匹配整数。`slash` 的目标是 `Octet`，所以检查器把 `47` 填入 `raw`，为 `in_range` 补上 `()`。换成 `256` 就不能构造。其余独立字段都须是擦除见证；自动引入不用字段默认值。两份不同的同级证据都能填同一个洞时，须显式指定要存入的证据。见[构造与证据](semantics.md#s-refinement-intro)。
 
-标准库用同样的两条声明选取 `Refined` 的 `value` 字段。`when` 与 `if` 共用元组的短路匹配规则。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
+改成 `as super = raw;` 后，`read` 和 `classify` 仍然成立，`slash` 则要写成 `Octet { raw: 47, in_range: () }`。这种投影允许保留其他数据。例如[带时间戳的读数](conformance/cases/dynamic/ok/record-reading.sp)可以按整数比较，泛型函数仍返回完整读数。单凭整数不能恢复时间戳。
+
+如果 `UserId` 和 `OrderId` 都把正整数声明为基础类型并允许精化引入，就能从一个投影出正整数，再构造另一个。需要区分身份时，用不声明投影的普通记录包装精化值。只想从整数创建记录时，显式写出单位或调用具名函数，例如用 [`Seconds.from`](conformance/cases/static/accept/record-explicit-construction.sp) 指定秒，或用 [`decimal`](conformance/cases/dynamic/ok/record-projections.sp) 选择十进制。
+
+标准库用 `refines value;` 选取 `Refined` 的基础字段。`when` 与 `if` 共用元组的短路匹配规则。下面的 `byte_range(self)` 返回 `Bool`，所以它采用 `Bool` 声明的成功模式。`Slash` 直接指定要匹配的整数。
 
 ```spore
 fn byte_range(x: Int) -> Bool {

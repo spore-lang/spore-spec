@@ -1,1 +1,1 @@
-type Bad { field x: Int; from x; }
+type Bad { field x: Int; refines x; }

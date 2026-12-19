@@ -25,23 +25,24 @@ test("field rules are local, contextual and independent of call interpretations"
   const result = parse(`type Wrapper {
     pub field raw: Int;
     as fn: Int -> Int = x => raw + x;
-    as super: Int = raw;
-    from raw;
+    refines raw;
+    pub fn from(n: Int) -> Wrapper { Wrapper { raw: n } }
   }
-  static from = 1;
-  static super = from;`);
+  static refines = 1;
+  static super = Wrapper.from(refines);`);
   assert.deepEqual(result.headers(), { status: "ok", diagnostics: [] });
   const [owner] = result.sourceTree().children;
   const view = recordRules(owner, fields({ raw: { type: int } }));
-  assert.equal(view.from, "raw");
+  assert.equal(view.refines, true);
   assert.equal(view.projection, "raw");
   assert.equal(indexInterpretations(owner, () => "FunctionType").size, 1);
   for (const bad of [
-    "from x;",
-    "type R { from x.y; }",
+    "refines x;",
+    "type R { from x; }",
+    "type R { refines x.y; }",
     "type R { pub as super = x; }",
-    "fn f() { from x; }",
-    "type R { from n with h; }",
+    "fn f() { refines x; }",
+    "type R { refines n with h; }",
   ])
     assert.equal(parser.match(bad).accepted, false, bad);
 });
@@ -91,7 +92,7 @@ test("only the method binds the receiver; selectors and local names remain lexic
     );
 });
 
-test("one direction never selects the other, and inherited fields stay independent", () => {
+test("both declarations require a single independent projection in the specialized view", () => {
   assert.equal(
     parse(
       "type Box[A: Type] { pub field x: A; as super = x; } type Need[T <: Int]; static pass = Need[Box[Box[Int]]];",
@@ -107,7 +108,10 @@ test("one direction never selects the other, and inherited fields stay independe
       "E_RECORD_CYCLE",
     ],
     ["type R { pub field raw: R; as super = raw; }", "E_RECORD_CYCLE"],
-    ["type R { pub field raw: Int; from other; }", "E_RECORD_FIELD"],
+    ["type R { pub field raw: Int; refines other; }", "E_RECORD_FIELD"],
+    ["type R { pub field x: Int; refines x; as super = x; }", "E_RECORD_DUPLICATE"],
+    ["type R { pub erased field A: Type; pub field x: A; refines x; }", "E_RECORD_DEPENDENT"],
+    [base + "type R <: Base { pub field extra: Int = 0; refines raw; }", "E_RECORD_RETAINED"],
     [base + "type R <: Base { pub property raw: Int = 0; }", "E_RECORD_PATH"],
     [base + "type R <: Base; type S <: R { pub method raw() -> Int { 1 } }", "E_RECORD_PATH"],
   ])
@@ -117,11 +121,30 @@ test("one direction never selects the other, and inherited fields stay independe
         .diagnostics.some((d) => d.code === code),
       source,
     );
-  assert.equal(parse(base + "type Child <: Base { from raw; }").headers().status, "ok");
+  assert.equal(parse(base + "type Child <: Base { refines raw; }").headers().status, "ok");
+  const inherited = "type Pair { pub field x: Int; pub field y: Int; } ";
+  assert.equal(
+    parse(inherited + "type Child <: Pair { pub property y: Int = 0; refines x; }").headers()
+      .status,
+    "ok",
+  );
 });
 
-test("custom records project, match and fill multiple dependent fields", () => {
+test("projection alone permits base patterns but not implicit construction", () => {
   const [owner] = parse(read("conformance/cases/dynamic/ok/record-projections.sp")).sourceTree()
+    .children;
+  const digit = recordRules(
+    owner,
+    fields({ radix: { optional: true, default: 10 }, n: { type: int }, lower: {}, upper: {} }),
+  );
+  const literal = { kind: "numberLiteral", text: "7" };
+  const facts = new Map([[literal, { type: int, expected: digit }]]);
+  assert.equal(lowerPattern(literal, facts).fields.n, literal);
+  assert.throws(() => lowerRecord(literal, digit, facts), { code: "E_RECORD_INPUT" });
+});
+
+test("custom refinements project, match and fill erased witnesses in dependency order", () => {
+  const [owner] = parse(read("conformance/cases/dynamic/ok/record-refinement.sp")).sourceTree()
     .children;
   const lo = { kind: "Condition" },
     hi = { kind: "Condition" };
@@ -130,33 +153,23 @@ test("custom records project, match and fill multiple dependent fields", () => {
   const view = recordRules(
     owner,
     fields({
-      radix: { optional: true, default: 10 },
-      n: { type: int },
-      lower: { type: lo },
+      raw: { type: int },
+      lower: { type: lo, erased: true },
       upper: {
+        erased: true,
         instantiate(record) {
           assert.equal(record.fields.get("lower"), lower);
-          assert.equal(record.fields.get("radix"), 10);
           return hi;
         },
       },
-      doubled: { fixed: true },
     }),
   );
   const facts = new Map([[subject, { type: int }]]);
-  const check = {
-    unify(record) {
-      assert.notEqual(record.fields.get("lower"), record.fields.get("upper"));
-      assert.equal(record.fields.get("n"), subject);
-    },
-    evidence: () => ({ locals: [lower, upper] }),
-    validate(record) {
-      assert.deepEqual([...record.fields.values()], [10, subject, lower, upper]);
-    },
-  };
+  const check = evidenceCheck({ locals: [lower, upper] });
   const result = lowerRecord(subject, view, facts, check);
+  assert.deepEqual([...result.fields.values()], [subject, lower, upper]);
   assert.equal(projectRecord(result, view, int).receiver, result);
-  assert.equal(projectRecord(result, view, int).field, "n");
+  assert.equal(projectRecord(result, view, int).field, "raw");
   assert.equal(lowerRecord(result, view, new Map([[result, { type: view }]])), result);
   assert.equal(lowerRecord(subject, undefined, facts), subject);
   const converted = { type: view };
@@ -171,38 +184,52 @@ test("custom records project, match and fill multiple dependent fields", () => {
   const literal = { kind: "numberLiteral", text: "7" };
   facts.set(literal, { expected: view });
   const lifted = lowerPattern(literal, facts);
-  assert.equal(lifted.fields.n, literal);
+  assert.equal(lifted.fields.raw, literal);
   assert.equal(lifted.fields.upper.kind, "Pattern_wildcard");
-  assert.equal(lifted.fields.doubled, undefined);
   facts.set(literal, { expected: { ...view, projection: undefined } });
   assert.equal(lowerPattern(literal, facts), literal);
 });
 
-test("unification can solve earlier indices, never guesses data or private fields", () => {
+test("introduction never picks witness defaults, arbitrary data or private fields", () => {
+  const [owner] = parse(
+    read("conformance/cases/static/reject/record-witness-default.sp"),
+  ).sourceTree().children;
+  const tag = { type: int, erased: true, optional: true, default: 99 };
+  const tagged = recordRules(owner, fields({ raw: { type: int }, tag }));
   const facts = new Map([[subject, { type: int }]]);
-  const packed = {
+  const check = evidenceCheck({ locals: [{ type: int }] });
+  assert.throws(() => lowerRecord(subject, tagged, facts, check), {
+    code: "E_RECORD_HOLE",
+    goal: int,
+  });
+  tagged.fields.get("tag").isPublic = false;
+  assert.throws(() => lowerRecord(subject, tagged, facts, check), { code: "E_RECORD_PRIVATE" });
+  facts.set(subject, { explicit: tagged, type: int });
+  assert.throws(() => lowerRecord(subject, tagged, facts, check), { code: "E_RECORD_INPUT" });
+});
+
+test("contextual inputs use the known base type before evidence is instantiated", () => {
+  const list = { kind: "List", element: int };
+  const literal = { kind: "ListLiteral" };
+  const checked = { type: list, elements: [] };
+  const facts = new Map([
+    [literal, { checkAgainst: (type) => (type === list ? checked : undefined) }],
+  ]);
+  const wrapper = {
     declaration: {},
-    from: "payload",
+    projection: "items",
+    refines: true,
     fields: fields({
-      carrier: {},
-      payload: { instantiate: (record) => record.fields.get("carrier") },
-      ok: { type: unit },
+      items: { type: list },
+      ok: { erased: true, instantiate: (r) => (r.fields.get("items") === checked ? unit : empty) },
     }),
   };
-  const result = lowerRecord(subject, packed, facts, {
-    unify(record) {
-      record.fields.set("carrier", int);
-    },
-    validate(record) {
-      assert.equal(record.fields.get("ok").kind, "Unit");
-    },
-  });
-  assert.equal(result.fields.get("payload"), subject);
-  packed.fields.set("extra", { type: int, isPublic: false });
-  assert.throws(() => lowerRecord(subject, packed, facts, {}), { code: "E_RECORD_PRIVATE" });
-  assert.equal(solveEvidence(subject, int, { locals: [{ type: int }] }), undefined);
-  facts.set(subject, { explicit: packed, type: int });
-  assert.throws(() => lowerRecord(subject, packed, facts, {}), { code: "E_RECORD_INPUT" });
+  const check = evidenceCheck({});
+  const result = lowerRecord(literal, wrapper, facts, check);
+  assert.equal(result.fields.get("items"), checked);
+  assert.equal(result.fields.get("ok").kind, "Unit");
+  wrapper.fields.get("items").type = int;
+  assert.throws(() => lowerRecord(literal, wrapper, facts, check), { code: "E_RECORD_INPUT" });
 });
 
 test("proof priority, scope and ambiguity depend on the goal's actual projections", () => {
@@ -257,12 +284,12 @@ test("ordinary record gaps need a direct accessible Empty field of the split rec
   assert.throws(() => lowerRecordGap(pattern, facts), { code: "E_MATCH_COVERAGE" });
 });
 
-test("projection and input cycles terminate even for growing applications", () => {
+test("projection and introduction cycles terminate even for growing applications", () => {
   const declaration = {};
   const wrap = (type) => ({
     declaration,
     projection: "x",
-    from: "x",
+    refines: true,
     fields: fields({ x: { type } }),
     args: [type],
   });
@@ -271,12 +298,12 @@ test("projection and input cycles terminate even for growing applications", () =
   small.fields.get("x").type = wrap(small);
   assert.throws(() => projectRecord(subject, small, int), { code: "E_RECORD_CYCLE" });
   assert.throws(
-    () => lowerRecord(subject, small, new Map([[subject, { type: int }]]), { unify() {} }),
+    () => lowerRecord(subject, small, new Map([[subject, { type: int }]]), evidenceCheck({})),
     { code: "E_RECORD_CYCLE" },
   );
 });
 
-test("Int.NonZero uses Refined input elaboration and evidence for the same divisor", () => {
+test("Int.NonZero uses Refined introduction and evidence for the same divisor", () => {
   const declarations = parse(read("stdlib/builtin.sp")).sourceTree().children;
   const refined = declarations
     .map((node) => node.children.at(-1))
@@ -294,6 +321,7 @@ test("Int.NonZero uses Refined input elaboration and evidence for the same divis
     fields({
       value: { type: int },
       valid: {
+        erased: true,
         instantiate(record) {
           const y = record.fields.get("value");
           if (y === subject) return goal;
@@ -303,15 +331,7 @@ test("Int.NonZero uses Refined input elaboration and evidence for the same divis
     }),
   );
   function check(y, locals = []) {
-    return lowerRecord(y, nonzero, new Map([[y, { type: int }]]), {
-      unify(record) {
-        assert.equal(record.fields.get("value"), y);
-      },
-      evidence: () => ({ locals }),
-      validate(record) {
-        assert.notEqual(record.fields.get("valid").kind, "Hole");
-      },
-    });
+    return lowerRecord(y, nonzero, new Map([[y, { type: int }]]), evidenceCheck({ locals }));
   }
   const witness = { type: goal };
   assert.equal(check(three).fields.get("valid").kind, "Unit");
@@ -325,7 +345,6 @@ test("Int.NonZero uses Refined input elaboration and evidence for the same divis
 
 function evidenceCheck(evidence) {
   return {
-    unify() {},
     evidence: () => evidence,
     validate() {},
   };
@@ -344,16 +363,15 @@ test("erased fields accept erased witnesses while ordinary fields reject erased 
   };
   const projections = [{ receiver: sourceRecord, field: "value" }];
   const [owner] = parse(
-    "type Checked { pub field value: Int; pub erased field valid: Int; from value; }",
+    "type Checked { pub field value: Int; pub erased field valid: Int; refines value; }",
   ).sourceTree().children;
   const erasedTarget = recordRules(
     owner,
     fields({ value: { type: int }, valid: { erased: true, type: goal } }),
   );
-  const ordinaryTarget = recordRules(
-    owner,
-    fields({ value: { type: int }, valid: { type: goal } }),
-  );
+  assert.throws(() => recordRules(owner, fields({ value: { type: int }, valid: { type: goal } })), {
+    code: "E_RECORD_RETAINED",
+  });
   const facts = new Map([[subject, { type: int }]]);
   assert.equal(
     lowerRecord(subject, erasedTarget, facts, evidenceCheck({ locals: [erasedLocal] })).fields.get(
@@ -366,11 +384,6 @@ test("erased fields accept erased witnesses while ordinary fields reject erased 
       .field,
     "valid",
   );
-  assert.throws(
-    () => lowerRecord(subject, ordinaryTarget, facts, evidenceCheck({ locals: [erasedLocal] })),
-    { code: "E_RECORD_HOLE" },
-  );
-  assert.throws(() => lowerRecord(subject, ordinaryTarget, facts, evidenceCheck({ projections })), {
-    code: "E_RECORD_HOLE",
-  });
+  assert.equal(solveEvidence(subject, goal, { locals: [erasedLocal] }), undefined);
+  assert.equal(solveEvidence(subject, goal, { projections }), undefined);
 });

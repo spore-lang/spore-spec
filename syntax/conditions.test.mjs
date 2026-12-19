@@ -84,7 +84,7 @@ test("a saved product uses each component's own default pattern", () => {
 function refinedType(base, family = {}) {
   const fields = new Map([
     ["value", { isPublic: true, type: base }],
-    ["valid", { isPublic: true, type: family.body }],
+    ["valid", { isPublic: true, erased: true, type: family.body }],
   ]);
   return {
     ...recordRules(builtinType("Refined"), fields),

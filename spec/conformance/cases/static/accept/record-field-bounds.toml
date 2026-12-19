@@ -1,1 +1,1 @@
-rules = ["S-record-projection", "S-parameter-constraints"]
+rules = ["S-record-projection", "S-refinement-intro", "S-parameter-constraints"]

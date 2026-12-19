@@ -46,7 +46,7 @@
 
 类型检查先为整段列表建立一个共同的元素类型约束：
 
-1. 有期望类型时，若它经通常的透明展开得到标准 `List[A]`，就以 A 检查每个元素。绑定注解、字段类型、函数参数和返回注解均可提供这种期望；元素的已核验分支注入等普通类型检查规则保持适用。
+1. 有期望类型时，若它经通常的透明展开得到标准 `List[A]`，就以 A 检查每个元素。绑定注解、字段类型（包括[精化引入](#s-refinement-intro)的基础字段）、函数参数和返回注解均可提供这种期望；元素的已核验分支注入等普通类型检查规则保持适用。
 2. 没有期望类型时，引入待解元素类型 `?A`，收集全部元素对它的约束，再求解得到 `List[A]`。嵌套空列表的未知量可以等待同一表达式中的其他元素提供约束；不得只因首个元素是空列表就提前拒绝。
 3. 空列表本身只提供 `List[?A]` 这一形状。完成所在定义的静态检查时仍有未确定的元素类型，须要求类型注解；不默认选 `Int`、任意顶类型，也不因空列表自动引入泛化规则。
 4. 约束矛盾时静态拒绝；不会为异质元素自动合成联合类型、搜索任意共同父类型或插入未声明的转换。目标 A 已明确时，按既有规则逐项检查；目标无法确定时由程序补充注解。
@@ -103,7 +103,7 @@ fn no_arguments() -> List[Str] { [] }
 1. 先保留显式实参数量相同的项。[`calc()`、`calc(())`、`calc((7, 3))`、`calc(7, 3)`](conformance/cases/dynamic/ok/overload-arity.sp) 分别提供零、一、一、两个实参。元组不拆包。
 2. 独立取得每个实参的[静态主类型](#s-principal-type)，保留分支、精化和参数身份。类型不确定时须补注解或直接调用具体函数，不能从候选签名或[期望结果](conformance/cases/static/reject/overload-no-result-search.sp)反推。
 3. 若有各位置都定义相等的输入组，立即选定。否则只保留各位置都定义相等或有已核验 `<:` 上行转换的项，此时须恰有一项。[没有匹配](conformance/cases/static/reject/overload-unbounded.sp)或[多个可行项](conformance/cases/static/reject/overload-ambiguous.sp)均为静态错误。不比较转换次数或路径长短。
-4. 选择不求值，不搜索同名成员、`as type`、`as fn`、`from`、精化构造或证明，也不以期望类型、纯度和源码顺序消歧。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、证据、纯度和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。
+4. 选择不求值，不搜索同名成员、`as type`、`as fn`、精化构造或证明，也不以期望类型、纯度和源码顺序消歧。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、证据、纯度和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。
 
 只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 不能接受 [`divide(6, 2)`](conformance/cases/static/reject/overload-no-refinement.sp)，因为 `2` 的主类型是 `Int`。直接调用 `Int.divide(6, 2)` 时，已知形参类型允许按 [S-refinement-intro](#s-refinement-intro) 检查非零证据。
 
@@ -282,7 +282,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 对原语整数字面量匹配，若整个匹配在动机 `C(s)` 下检查，字面量分支 `k` 按 `C(k)` 检查。残余 `_` 分支由内核原语字面量消去保证主语不等于已列字面量，对每个已列的 k，证据类型 `when (k = s)` 在该分支归约为 `builtin.Empty`。
 
-在检查每个子模式时使用该位置的期望类型。遇到直接声明 `as super` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和每条先前模式失败的反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
+在检查每个子模式时使用该位置的期望类型。遇到直接声明 `as super` 或 `refines` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和每条先前模式失败的反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
 
 #### S-default-match
 
@@ -290,7 +290,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 1. 收集字段和分支后，在声明的词法环境、层级、参数和索引下按 [S-match](#s-match) 检查 P。整个模式匹配当前实例。可以嵌套观察公开分支和独立字段，遵守 [S-view-elimination](#s-view-elimination) 和[基础模式](#s-refinement-pattern)的限制。任何深度都禁止 `let`。要提取值或证据须在使用处写显式模式。
 2. 每个记录构造头须静态解析到一个固定的合法构造声明。允许分组、限定名、层级实参和族应用，方括号中的实参限于同样的静态名字路径或数字字面量。例如 [`Decision[P].Yes`](conformance/cases/static/accept/default-match-generic.sp) 在所有合法 P 下都指向同一分支。透明别名保留声明身份。参数可以作为族实参，但[参数本身不能充当构造头](conformance/cases/static/reject/default-match-parameter-head.sp)。不得读取实例来选择构造头或实参，也不能通过调用、条件、运算或位置解释计算构造头。仅有纯性和终止证明不足以允许[计算型构造头](conformance/cases/static/reject/default-match-computed-head.sp)。这些限制只针对默认模式。
-3. 归纳根声明的模式在声明处沿词法上的 `cases` 逐层特化，包括[嵌套分支](conformance/cases/dynamic/ok/default-match-family.sp)。任何已获得模式的分支都不得[重复声明或覆盖](conformance/cases/static/reject/default-match-override.sp)，即使模式相同。上层没有指定模式时，分支可以声明自己的模式，作用范围仅含该分支和它的词法子分支。普通嵌套 `type`、额外的子类型关系、`as super` 和 `from` 不传播默认模式。
+3. 归纳根声明的模式在声明处沿词法上的 `cases` 逐层特化，包括[嵌套分支](conformance/cases/dynamic/ok/default-match-family.sp)。任何已获得模式的分支都不得[重复声明或覆盖](conformance/cases/static/reject/default-match-override.sp)，即使模式相同。上层没有指定模式时，分支可以声明自己的模式，作用范围仅含该分支和它的词法子分支。普通嵌套 `type`、额外的子类型关系、`as super` 和 `refines` 不传播默认模式。
 4. 对每个分支注入 `ι: C -> T`，先代入 [S-index](#s-index) 核验的所属实例，再将 T 的模式限制到 C。例如在[带索引的 Expr](conformance/cases/static/accept/default-match-indexed.sp) 中，数字分支仍要检查字段 n，布尔分支直接失败。对任意 `x: C`，特化的成功条件与在 T 下用原模式匹配 `ι(x)` 一致。排除不相交的标签，已知命中的标签仍须检查剩余字段模式。若标签和索引已决定成败且没有剩余测试，直接取对应结果。不能因某个中性字段或开放索引尚不能判定就选择失败。保留原绑定身份与依赖结果族，不在 C 下重新解析兄弟分支名，也不把任意子类型当成可测试分支。
 
 元组的默认模式按分量的静态视图递归组成。每一项都须有唯一的默认模式，包含前项失败时会跳过的项。依赖分量在此前匹配成功的上下文中检查。零元组 `builtin.Unit` 的空模式恒成功，单元元组保留一层产品。透明别名和已保存的元组值使用同一规则。例如 `(: Bool, : Bool)` 的默认模式是 `(Bool.True {}, Bool.True {})`。普通记录仍须声明自己的模式，空记录也不借用 `Unit` 的规则。
@@ -455,7 +455,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 结构值由程序提供，可以显式组装、按名字选取，或由[局部约束](#s-implicit-parameter)恢复已保留的值。即使某个载体目前只提供一份具名结构，也不按载体、可见声明或导入顺序选取。字段形状相似、存在转换函数或同名成员均不足以引入隐式转换。
 
-[类型和函数解释](#s-interpretation)使用已有主语，[默认匹配](#s-default-match)只补全模式。已核验的子类型转换（含 `as super` 投影）和已知目标声明的 [`from` 构造](#s-refinement-intro)分别遵守自己的规则。`from` 可以使用已声明的字段默认值，不能借此枚举结构值。任何一种展开都不能从候选集合中试选结构、操作或转换路径。
+[类型和函数解释](#s-interpretation)使用已有主语，[默认匹配](#s-default-match)只补全模式。已核验的子类型转换（含[字段投影](#s-record-projection)）和已知目标声明的[精化引入](#s-refinement-intro)分别遵守自己的规则。任何一种展开都不能从候选集合中试选结构、操作或转换路径。
 
 #### S-structure-not-data-eq
 
@@ -539,7 +539,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-member-defaults
 
-`field name: T` 声明实例的一项独立组成，可以是数据、函数、类型或证明。`field name: T = e` 在省略实参时采用 e。构造者仍可提供其他合法值，子类型也可改写默认值。默认值不建立所有实例都满足的定义方程。field 不规定物理存储或可变性。
+`field name: T` 声明实例的一项独立组成，可以是数据、函数、类型或证明。`field name: T = e` 在显式记录构造省略实参时采用 e。[精化引入](#s-refinement-intro)为见证生成显式的洞，不属于省略实参。构造者仍可提供其他合法值，子类型也可改写默认值。默认值不建立所有实例都满足的定义方程。field 不规定物理存储或可变性。
 
 默认初值不得访问或捕获正在构造的实例及其成员，包括通过闭包、property 或 method 间接访问。它可以引用声明参数、外部常量、函数及其他完整值。字段类型仍可依赖其他字段。选定最终值后须重新核验依赖类型与证明。作用域中的同名函数不会自动填充实例 field。
 
@@ -759,10 +759,14 @@ u \/ (u + 1)                 = u + 1
 
 #### S-record-projection
 
-[两条记录声明](syntax.md#g-record-rules)分别控制投影和构造。只有提供记录构造形式的普通类型或叶分支可以在原始正文中各声明一次。在收集、实例化和特化后，只在当前视图的公开、非擦除的独立字段中选取一个不带自身层级参数的字段 f。两条并用须指向同一字段。允许选取继承字段。透明别名保留声明身份。
+只有提供记录构造形式的普通类型或叶分支 R 可以在原始正文中[声明基础字段](syntax.md#g-record-rules)。同一视图至多一条 `as super` 或 `refines`，即使指向同一字段也[不能并写](conformance/cases/static/reject/record-field-combined.sp)。透明别名保留声明身份。
 
-- `as super = f;` 登记 `R <: A` 并定义转换为 `(r: R) => r.f`。字段类型 A 必须只依赖声明参数和外部环境，不能依赖实例。可选注解须与 A 定义相等。只接受直接的字段名。此关系可满足泛型上界并参与传递和变型，不引入 A 的成员要求、默认匹配或解释。
-- `from f;` 在已经期望 R 时允许[自动构造](#s-refinement-intro)，不建立子类型关系。f 的类型可以依赖其他字段。子类型不会继承自动构造和基础模式。能投影到 A 也不保证能用 A 构造 R。
+收集、实例化和特化后，直接按名字选取当前视图中公开、非擦除、不带自身层级参数的独立字段 `f: A`。允许选取[继承后仍独立的字段](conformance/cases/static/accept/record-field-bounds.sp)。A 可依赖声明参数和外部环境，不得依赖当前实例的其他字段。
+
+- `as super = f;` 允许另有任意普通字段，不授权从 A 自动构造 R。可选注解 `as super: A = f;` 中的类型须与字段类型定义相等。
+- `refines f;` 要求 f 是完整视图中唯一的非擦除独立字段。其余独立字段都须声明 `erased`，即使[已有默认值](conformance/cases/static/reject/record-extra-data.sp)也不例外。允许派生的 property 和 method。仅此声明授权[精化引入](#s-refinement-intro)，不登记 `A <: R`。
+
+两种声明都登记 `R <: A`，转换为 `(r: R) => r.f`，并允许[基础模式](#s-refinement-pattern)。投影关系可满足泛型上界，参与传递、变型和重载的上行匹配。与定义头的继承不同，投影不引入 A 的成员、默认匹配、`as fn` 或 `as type`。普通子类型通过传递性获得上行关系，不继承基础模式或自动引入。单独持有字段不建立子类型关系。
 
 普通关系进入 R 时，沿每条路径追踪 f。对应值必须来自源视图的独立字段，可对该值施加已核验的向上转换。归纳源逐个分支检查。不得在转换时以缺项默认值或[派生成员](conformance/cases/static/reject/record-field-forged.sp)替代基础字段。已存储字段可以有构造默认值。其他成员仍按通常规则特化。所有路径满足 [S-path-coherence](#s-path-coherence)，不按声明顺序或路径长度选择。与解释冲突时遵守 [S-interpretation](#s-interpretation)。
 
@@ -770,7 +774,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-refinement
 
-对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `pub field value: A` 及擦除字段 `pub erased field valid: P(value)`。用 `.value` 显式取得基础值；`.valid` 遵守 [S-erased-parameter](#s-erased-parameter)，只在类型、静态证明、擦除位置和空类型消去中使用，不在运行时保留载荷。P 可以是任意类型族，只有选择了函数族才需要在证明或类型中调用该字段，例如 `Refined[Int, x => (() -> Int)]`。需要保存运行时可读的依赖数据时，使用依赖元组 `(value: A, valid: P(value))` 或不带 `erased` 的普通记录。`Refined` 显式声明 `as super = value;` 和 `from value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。只有后缀 `when` 的展开需要引用标准记录的身份。
+对 `A: Type@<u>` 和 `P: A -> Type@<v>`，[标准库记录](stdlib/builtin.sp) `builtin.Refined[A, P]` 保存 `pub field value: A` 及擦除字段 `pub erased field valid: P(value)`。用 `.value` 显式取得基础值；`.valid` 遵守 [S-erased-parameter](#s-erased-parameter)，只在类型、静态证明、擦除位置和空类型消去中使用，不在运行时保留载荷。P 可以是任意类型族，只有选择了函数族才需要在证明或类型中调用该字段，例如 `Refined[Int, x => (() -> Int)]`。需要保存运行时可读的依赖数据时，使用依赖元组 `(value: A, valid: P(value))` 或不带 `erased` 的普通记录。`Refined` 声明 `refines value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。只有后缀 `when` 的展开需要引用标准记录的身份。
 
 前缀 `when (C1, …, Cn)` 在当前环境中形成条件成功的证据类型。按 [S-if](#s-if) 展开同一个元组匹配，成功叶取标准库的 `Unit`，失败叶取标准库的 `Empty`。显式模式直接匹配主语，裸条件按静态类型展开默认匹配规则。所有进入类型的计算（含主语、构造头及后续条件）须纯且可证明终止。使用处的同名绑定不会捕获展开所引用的标准定义。显式模式的 `let` 和索引精化只在该项的成功臂中可用，包括后续条件。持有整组证据不会将内部名字引入外层。
 
@@ -815,22 +819,22 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 #### S-refinement-intro
 
-先进行普通名字解析、位置解释和统一。期望未知时保留源类型。已经满足目标 R 的项保留全部字段和证据，其次使用已核验的向上转换。出现歧义或路径冲突时直接报错。仅在两者均不适用且 R 自己声明 `from f;` 时，将源项 t 按以下步骤展开为普通记录构造。显式构造仍按 [S-case-ctor](#s-case-ctor) 检查，不能借此补漏。
+先进行普通名字解析、位置解释和统一。期望未知时保留源类型。已经满足目标 R 的项保留全部字段和证据，其次使用已核验的向上转换。出现歧义或路径冲突时直接报错。仅在两者均不适用且已确定的 R 自己声明 `refines f;` 时，将源项 t 按以下步骤展开为普通记录构造。不得试构造来猜测泛型实参、公共类型或[重载候选](#s-overload)。显式构造仍按 [S-case-ctor](#s-case-ctor) 检查，不能借此补漏。
 
-1. 核验使用处的构造权限。把 t 填入 f，其他独立字段有默认值就选用默认值，余下每项各生成一个新鲜的 [`_`](#s-holes)。派生成员和容器侧成员不产生构造参数。默认值选定后不能为了通过检查而改选其他值。
-2. 对整条构造建立普通等式约束。输入的类型可以确定先前的洞，例如 [Packed](conformance/cases/static/accept/record-dependent-input.sp) 中的 `carrier`。只有已有输入的 f 可以在其期望确定后递归构造。不得为其他洞枚举记录、函数或同类型的局部数据。
-3. 按依赖关系代入已知项，剩余目标使用 [S-condition-evidence](#s-condition-evidence)。未解字段不能充当证据。每项须有唯一解。缺解、歧义或循环时指出字段和目标，调用方可显式构造指定证据。最后以完整字段复核类型、纯度和求值要求。
+1. 核验使用处有权提供全部独立字段。擦除不改变私有字段的可见性。按 f 的已知类型 A 检查 t，包括向[列表字面量和未标参的 lambda](conformance/cases/static/accept/record-refinement-context.sp)传递期望类型。只有这个已有输入能按确定的内层目标递归引入。
+2. 将检查后的基础值填入 f，其余每个独立字段各生成一个新鲜的 [`_`](#s-holes)，[不使用字段默认值](conformance/cases/static/reject/record-witness-default.sp)。例如 `Refined[A, P]` 展开为 `Refined[A, P] { value: t, valid: _ }`。派生成员和容器侧成员不产生构造参数。
+3. 按依赖顺序代入已知项，按 [S-condition-evidence](#s-condition-evidence) 补齐证据。未解字段不能充当证据，不枚举记录、函数、转换链或同类型的局部数据。每项须有唯一解。缺解、歧义或循环时指出字段和实例化后的目标。一般中性的 `P(t)` 要显式提供见证。最后以完整项复核类型、纯度、终止性、安全和擦除要求。
 
-例如 [Digit](conformance/cases/dynamic/ok/record-projections.sp) 的 `from n;` 将 x 展开为 `Digit { n: x, lower: _, upper: _ }`，省略的进制取 10。对 `Refined[A, P]` 则得到 `Refined { value: t, valid: _ }`。
+构造后投影得到传入的基础值。反过来，先投影再引入可能[优先采用局部证据](conformance/cases/static/accept/record-witness-priority.sp)，所得记录[不一定与原项定义相等](conformance/cases/static/reject/record-reintroduced-witness.sp)。[具名转换函数](conformance/cases/static/accept/record-explicit-construction.sp)不会参与自动引入。例如 [Digit](conformance/cases/dynamic/ok/record-projections.sp) 用 `decimal` 选择默认进制，[Packed](conformance/cases/static/accept/record-dependent-input.sp) 用 `pack` 推断依赖字段的载体。
 
 例如将 `b: Int when (self >= 0, self < 256)` 返回为 `Int when self >= 0` 时，投影 `b.value`，从 `b.valid` 得到同一整数的第一项证据，再构造目标记录。该检查依赖具体的目标和证据，不向子类型关系登记两个谓词间的蕴含。显式嵌套投影到内层精化时直接返回该层，保留其原有证据。
 
 #### S-refinement-pattern
 
-在每个模式位置展开透明别名。若当前静态类型 R 直接声明 `as super = f;`，按以下顺序处理模式。分组不改变选择。
+在每个模式位置展开透明别名。若当前静态类型 R 直接声明 `as super = f;` 或 `refines f;`，按以下顺序处理模式。分组不改变选择。
 
 1. `_` 和 `let x` 作用于整个 R。显式指向当前 R 的记录模式（包括别名和省略可推断参数的写法）优先按原记录检查。字段有误时直接报错。
-2. 其他数字、元组和构造模式 p 按 `R { f: p, ... }` 检查。在 f 的静态类型下递归检查 p。普通父关系和 `from` 均不授权这种展开。
+2. 其他数字、元组和构造模式 p 按 `R { f: p, ... }` 检查。在 f 的静态类型下递归检查 p。普通父关系不授权这种展开。
 3. 按源码顺序做[覆盖检查](#s-refinement-coverage)。只观察字段 f，不重跑条件，不继承其默认匹配。
 
 因此 [os.Path.is_absolute](stdlib/os.sp) 的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
@@ -961,7 +965,7 @@ lambda 捕获当前词法环境成为闭包。按 [S-container-scope](#s-contain
 
 记录构造只对独立 field 的实参或选定的默认值求值，不预先执行派生定义。普通类型得到带类型名的记录值；cases 内普通分支类型的构造保留其已核验的分支归属，归纳类型本体不可直接构造。字段选择读取已求值字段。
 
-`as super` 只投影已保存的基础字段。`from` 按显式构造的顺序执行，源表达式和每个选定的默认实参各求值一次。依赖索引和合成的证据只引用稳定结果，不得重跑有作用的调用或插入运行时断言。
+`as super` 和 `refines` 的投影都只取已保存的基础字段。精化引入对已到达的源表达式只求值一次，不执行字段默认值。依赖索引和合成的证据只引用稳定结果，不得重跑有作用的调用、提前执行短路跳过的计算或插入运行时断言。擦除载荷不丢弃已到达的作用，见 [D-erasure](#d-erasure)。
 
 选择派生成员时，先将接收者表达式求值一次。按 [S-member-lookup](#s-member-lookup) 绑定该值，在定义处的词法环境中求 property 的定义体。选择 method 按其 property 展开取得函数值，调用才按 D-app 执行。向上转换也只求源表达式一次，按 [S-relation-completeness](#s-relation-completeness) 取得各目标字段。允许共享纯计算，不承诺缓存、对象身份或额外的物理槽位。
 

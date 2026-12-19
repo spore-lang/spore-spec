@@ -190,8 +190,8 @@ match 必须穷尽，允许重叠臂且按源码顺序采用首个成功臂；�
 | `when (C1, C2)` | 当前作用域中元组匹配的成功证据类型，属于 `Type@<0>` |
 | `h: when (b)`（`b: Bool`） | h 是 b 匹配 `Bool.True {}` 的证据 |
 | `if h: C` / `if h: (C1, C2)` | 成功分支绑定正证据，失败分支绑定整组反证 |
-| `as super = raw;` | [投影](semantics.md#s-record-projection)到字段类型并允许基础模式 |
-| `from raw;` | [按期望类型构造](semantics.md#s-refinement-intro)，其余独立字段用默认值或各自的 `_` |
+| `as super = raw;` | [投影](semantics.md#s-record-projection)到字段类型并允许基础模式，不自动构造 |
+| `refines raw;` | 同样的投影和基础模式，另允许[按期望类型引入](semantics.md#s-refinement-intro)；其余独立字段须为擦除见证，不取默认值 |
 | `Refined[A, P]` | 保存 `value: A` 和擦除字段 `erased field valid: P(value)`，允许任意类型族 P |
 
 预设前缀 `-` 的优先级为 70，`-a * b` 读作 `(-a) * b`。中缀减法的优先级为 60。两个相等中缀的优先级均为 30，非结合。检查器使用的定义相等 `≡` 只出现在规则说明中。

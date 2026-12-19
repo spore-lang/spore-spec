@@ -117,7 +117,7 @@ const KEEP = new Set([
   "TaskExpr",
   "AwaitExpr",
   "AsDecl",
-  "FromFieldDecl",
+  "RefinesDecl",
   "NamedCondition",
   "ConditionType",
   "DefaultMatchDecl",
