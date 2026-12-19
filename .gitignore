@@ -10,8 +10,9 @@ Thumbs.db
 *.swo
 *~
 
-# Local agent state
-.agents/
+# Local agent runtime state (keep .agents/skills/ versioned)
+/.agents/worktrees/
+/.agents/structure-*/
 
 # Node
 node_modules/
