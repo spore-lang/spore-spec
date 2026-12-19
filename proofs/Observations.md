@@ -4,7 +4,7 @@
 
 ## 核对版本
 
-- Rust [#171](https://github.com/spore-lang/spore/pull/171) 的 [`221c4dc`](https://github.com/spore-lang/spore/commit/221c4dc12dc9889a4cb62b3fe693f02b5c4b63bd) 同时提供源码观察器、[事件宿主](https://github.com/spore-lang/spore/blob/221c4dc12dc9889a4cb62b3fe693f02b5c4b63bd/crates/sporec-driver/examples/platform_events.rs)和[资源与计时宿主](https://github.com/spore-lang/spore/blob/221c4dc12dc9889a4cb62b3fe693f02b5c4b63bd/crates/sporec-driver/examples/platform_resources.rs)。
+- Rust [#171](https://github.com/spore-lang/spore/pull/171) 的 [`5cc330a`](https://github.com/spore-lang/spore/commit/5cc330a2f69d84ed58189ea9362fbea596117156) 从[本仓库的标准库快照](https://github.com/spore-lang/spore-spec/tree/4b7dbd014a01140f81f21ea2c9374962787d7d6b/spec/stdlib)逐字嵌入三个模块。该提交同时提供[源码观察器](https://github.com/spore-lang/spore/blob/5cc330a2f69d84ed58189ea9362fbea596117156/crates/sporec-driver/examples/observe.rs)、[事件宿主](https://github.com/spore-lang/spore/blob/5cc330a2f69d84ed58189ea9362fbea596117156/crates/sporec-driver/examples/platform_events.rs)和[资源与计时宿主](https://github.com/spore-lang/spore/blob/5cc330a2f69d84ed58189ea9362fbea596117156/crates/sporec-driver/examples/platform_resources.rs)。
 - 规范 [#60](https://github.com/spore-lang/spore-spec/pull/60) 在同一工作区提供[案例](../spec/conformance/cases)、回放器和证明。1,220 个案例产生 2,275 项判定，其中语法 1,220、静态 821、动态 232、契约 2，均通过。重新读取观察文件独立判定，2,275 项均通过。
 - [`task-nested`](../spec/conformance/cases/static/accept/task-nested.sp) 只写 `import task;`。返回类型通过 `task.Task` 访问模块，函数体内再用 `let task = delta;` 遮蔽模块名，验证任务块的固定展开。
 
@@ -17,8 +17,8 @@ rust=../spore
 revision=$(git -C "$rust" rev-parse HEAD)
 mkdir -p .artifacts
 cargo build --locked --manifest-path "$rust/Cargo.toml" -p sporec-driver \
-  --example observe_next --example platform_events --example platform_resources --target-dir "$PWD/.artifacts/rust"
-observer="$PWD/.artifacts/rust/debug/examples/observe_next"
+  --example observe --example platform_events --example platform_resources --target-dir "$PWD/.artifacts/rust"
+observer="$PWD/.artifacts/rust/debug/examples/observe"
 events="$PWD/.artifacts/rust/debug/examples/platform_events"
 resources="$PWD/.artifacts/rust/debug/examples/platform_resources"
 ```
@@ -29,7 +29,7 @@ resources="$PWD/.artifacts/rust/debug/examples/platform_resources"
 
 ```sh
 cargo run --locked --manifest-path "$rust/Cargo.toml" -p spore -- \
-  run --next "$PWD/tests/observers/decisions.sp"
+  run "$PWD/tests/observers/decisions.sp"
 ```
 
 [`decisions.sp`](../tests/observers/decisions.sp) 的结果为 `((10, 20), (10, 10), (125, 2), (15, 1), (15, 1), (12, 2), (0, 2))`。前两对都使用有效的新票，分别交付了正确和错误的内容。另行执行的 `replayed()` 重放旧票，回放器先检查原型按驱动错误拒绝了这次恢复。中间三对记录 D3 的清理顺序与最终值。末两对展示 D4 的立即执行和返回任务。`deferred()` 先记录外层执行的日志 0，随后执行返回的任务得到 2。七对结果都交给 Agda 复核。详见[设计复核](DesignReview.md)。
@@ -63,6 +63,20 @@ mise exec github:agda/agda@2.9.0 -- uv run --frozen python \
 [任务程序](../tests/observers/structured.sp)预先安排完成顺序。元组日志记录实际提交的请求，末项为返回值。清理日志在获取应答、提交清理和进入外层续接时记录事件。分别编码为 `2r + 1`、`2r + 2` 和 `0`。回放器只解码事件，不排序、不去重。模型没有覆盖任意调度器、违约驱动或进程中断。
 
 负向核验对已取得的观察值逐一改动。把计划的交付日志提前、改错执行日志、替换单个标量或单个编码字节、把第二次读取的 20 改成 10、把失效读改成成功、漏记一次关闭、改动一个非文本字节或把结果 320 改成 203，九次均被 Agda 拒绝。这些改动只施加在临时回放模块中。
+
+## 可选的全标量比对
+
+在上述回放命令末尾添加 `--all-scalars`，可额外核验 Rust 编译器对所有 Unicode 标量的处理。建议为这个步骤构建发布版观察器。
+
+```sh
+cargo build --release --locked --manifest-path "$rust/Cargo.toml" \
+  -p sporec-driver --example observe --target-dir "$PWD/.artifacts/rust"
+mise exec github:agda/agda@2.9.0 -- uv run --frozen python tests/replay_rust.py \
+  --observer "$PWD/.artifacts/rust/release/examples/observe" --spec spec \
+  --platform-events "$events" --platform-resources "$resources" --all-scalars
+```
+
+跳过代理码位区间，将 1,112,064 个标量依序分成 272 批，每批最多 4,096 个。每批分别检查 `Str.scalars` 给出的整数和 `os.Path.from_text` 给出的字节。实际标量均与输入一致，4,382,592 个输出字节逐一与 Python 的 UTF-8 编码相同。这是对编译器的额外测试，独立于 110 组 Agda 回放。证明对任意长度序列的结论仍以[标量遍历契约](Platform/Encoding.agda)为前提。
 
 ## 运行符合性适配器
 

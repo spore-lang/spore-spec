@@ -2,7 +2,8 @@
 
 Run from the repository root with Agda 2.9.0 on PATH. The observer only
 receives Spore sources. Neither a reference evaluator nor a table of expected
-results is needed in Python.
+results is needed for Agda. The optional full scalar sweep separately
+compares the same observer with Python UTF-8.
 """
 
 import argparse
@@ -98,6 +99,55 @@ def divisions(binary: Path) -> Iterator[tuple[str, str]]:
             yield f"Division {integer(x)} {integer(d)} {result}", "division tt refl"
 
 
+def text_sample(binary: Path, text: str) -> tuple[str, str]:
+    escapes = str.maketrans(
+        {"\\": r"\\", '"': r"\"", "\0": r"\0", "\n": r"\n", "\r": r"\r", "\t": r"\t"}
+    )
+    literal = text.translate(escapes)
+    source = f"""
+        import os;
+        fn bytes(s: Str) -> List[Int] {{
+            List.inductor[os.Byte](_ => List[Int], [],
+                (b, _, rest) => List[Int].Item {{ value: b.value, rest: rest }},
+                os.Path.from_text(s).bytes)
+        }}
+        static sample: Str = "{literal}";
+        static scalars = Str.scalars(sample);
+        static main = bytes(sample);
+    """
+    reply = run(binary, {"stage": "dynamic", "source": source, "bindings": ["scalars", "main"]})
+    values = reply.get("values")
+    if reply.get("ok") is True and isinstance(values, dict) and not reply.get("errors"):
+        scalars, encoded = values.get("scalars"), values.get("main")
+        if isinstance(scalars, str) and isinstance(encoded, str):
+            return scalars, encoded
+    raise ValueError(f"failed scalar or byte observation for {text[:8]!r}…")
+
+
+def scalar_batches() -> Iterator[range]:
+    # Skip the surrogate interval. Bound the size of each rendered List[Int].
+    size = 4096
+    for start, end in ((0, 0xD800), (0xE000, 0x110000)):
+        for first in range(start, end, size):
+            yield range(first, min(first + size, end))
+
+
+def check_all_scalars(binary: Path) -> tuple[int, int]:
+    """Compare the actual VM with Python separately from the Agda proof obligations."""
+    count = length = 0
+    for batch in scalar_batches():
+        text = "".join(map(chr, batch))
+        codes, encoded = text_sample(binary, text)
+        if journal(codes) != list(batch):
+            raise ValueError(f"scalar mismatch in batch starting at U+{batch.start:04X}")
+        data = bytes(journal(encoded))
+        if data != text.encode("utf-8"):
+            raise ValueError(f"UTF-8 mismatch in batch starting at U+{batch.start:04X}")
+        count += len(batch)
+        length += len(data)
+    return count, length
+
+
 def encodings(binary: Path) -> Iterator[tuple[str, str]]:
     # Include both sides of every width boundary, the surrogate gap,
     # embedded NUL, and distinct canonically equivalent spellings.
@@ -113,21 +163,11 @@ def encodings(binary: Path) -> Iterator[tuple[str, str]]:
         "e\u0301",
         "Aé中𠮷",
     ):
-        literal = text.replace("\0", "\\0")
-        source = f"""
-            import os;
-            fn bytes(s: Str) -> List[Int] {{
-                List.inductor[os.Byte](_ => List[Int], [],
-                    (b, _, rest) => List[Int].Item {{ value: b.value, rest: rest }},
-                    os.Path.from_text(s).bytes)
-            }}
-            static scalars = Str.scalars("{literal}");
-            static main = bytes("{literal}");
-        """
+        codes, encoded = text_sample(binary, text)
         scalars = "(" + "".join(f"{ord(c)} ∷ " for c in text) + "[])"
         valid = "(" + "tt , " * len(text) + "tt)"
-        actual = events(observe(binary, source, "scalars"))
-        observed = events(observe(binary, source))
+        actual = events(codes)
+        observed = events(encoded)
         yield f"UTF8.Checked {scalars} {actual} {observed}", f"UTF8.verify {valid} refl refl"
 
 
@@ -295,9 +335,12 @@ def module(claims: list[tuple[str, str]]) -> str:
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--observer", required=True, type=Path)
-    cli.add_argument("--spec", type=Path, help="spec directory with the race-order fixture")
+    cli.add_argument("--spec", type=Path, help="spec directory with staged-plan and race fixtures")
     cli.add_argument("--platform-events", type=Path, help="compiled platform_events example")
     cli.add_argument("--platform-resources", type=Path, help="compiled platform_resources example")
+    cli.add_argument(
+        "--all-scalars", action="store_true", help="also compare every scalar with Python UTF-8"
+    )
     args = cli.parse_args()
     binary = args.observer.resolve(strict=True)
     claims = [
@@ -341,6 +384,9 @@ def main() -> None:
             check=True,
         )
     print(f"Agda verified {len(claims)} observations")
+    if args.all_scalars:
+        count, length = check_all_scalars(binary)
+        print(f"Matched {count:,} Unicode scalars and {length:,} UTF-8 bytes")
 
 
 if __name__ == "__main__":
