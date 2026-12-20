@@ -34,7 +34,11 @@ export function checkReceiverScope(owner, members, report) {
     if (instance && member) references.set(node, member);
     else if (!owner.env.has(name)) {
       if (name === "self")
-        report(node, "E_RECEIVER_SCOPE", "only a method binds the current instance as self");
+        report(
+          node,
+          "E_RECEIVER_SCOPE",
+          "only method, property, as type and as fn bind the current instance as self",
+        );
       else if (owner.values.has(name) || owner.overloads.has(name))
         report(node, "E_MEMBER_QUALIFIER", `use ${owner.name}.${name} for the type member`);
       else if (member)
@@ -56,7 +60,13 @@ export function checkReceiverScope(owner, members, report) {
         "OverloadDecl",
       ].includes(item.kind)
     )
-      visit(item, new Set(), instance);
+      // Every derived instance computation binds the receiver. A field default,
+      // a default pattern and container-side items do not.
+      visit(
+        item,
+        new Set(["PropertyDecl", "AsDecl"].includes(item.kind) ? ["self"] : []),
+        instance,
+      );
   }
   return references;
 }

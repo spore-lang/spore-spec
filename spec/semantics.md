@@ -102,10 +102,10 @@ fn no_arguments() -> List[Str] { [] }
 
 1. 先保留显式实参数量相同的项。[`calc()`、`calc(())`、`calc((7, 3))`、`calc(7, 3)`](conformance/cases/dynamic/ok/overload-arity.sp) 分别提供零、一、一、两个实参。元组不拆包。
 2. 独立取得每个实参的[静态主类型](#s-principal-type)，保留分支、精化和参数身份。类型不确定时须补注解或直接调用具体函数，不能从候选签名或[期望结果](conformance/cases/static/reject/overload-no-result-search.sp)反推。
-3. 若有各位置都定义相等的输入组，立即选定。否则只保留各位置都定义相等或有已核验 `<:` 上行转换的项，此时须恰有一项。[没有匹配](conformance/cases/static/reject/overload-unbounded.sp)或[多个可行项](conformance/cases/static/reject/overload-ambiguous.sp)均为静态错误。不比较转换次数或路径长短。
-4. 选择不求值，不搜索同名成员、`as type`、`as fn`、精化构造或证明，也不以期望类型、纯度和源码顺序消歧。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、证据、纯度和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。
+3. 按三个阶段筛选，后一阶段仅在此前各阶段均无可行项时进行，每个阶段的可行项须恰有一项。(a) 各位置都定义相等的输入组。(b) 各位置定义相等或有已核验 `<:` 上行转换的输入组。(c) 精化基底：记 `base(P)` 为沿 [`refines`](#s-record-projection) 逐层剥离精化记录后的基础类型（不剥离 `as super` 或其他字段），各位置的实参主类型与 P 或 `base(P)` 定义相等、或可上行到其一。[没有匹配](conformance/cases/static/reject/overload-unbounded.sp)或某阶段[多个可行项](conformance/cases/static/reject/overload-ambiguous.sp)均为静态错误，包括[同一基底上的两个精化候选](conformance/cases/static/reject/overload-refinement-base-ambiguous.sp)。不比较转换次数或路径长短。
+4. 选择不求值，不搜索同名成员、`as type`、`as fn` 或证明，也不以期望类型、纯度和源码顺序消歧。阶段 (c) 只比较类型，不尝试构造精化证据。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、[精化引入](#s-refinement-intro)、证据、纯度和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。因此增加或删除引理只影响已选目标的检查结果，不改变选中的目标。
 
-只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 不能接受 [`divide(6, 2)`](conformance/cases/static/reject/overload-no-refinement.sp)，因为 `2` 的主类型是 `Int`。直接调用 `Int.divide(6, 2)` 时，已知形参类型允许按 [S-refinement-intro](#s-refinement-intro) 检查非零证据。
+只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 在阶段 (c) 选中 `Int.divide`，再由 S-app 检查 `2` 的非零证据，[`divide(6, 2)`](conformance/cases/static/accept/overload-refinement-base.sp) 与直接调用 `Int.divide(6, 2)` 一致。预设的 `/`、`%` 日后扩展为多类型重载集时，`6 / 2` 的含义保持不变。
 
 在[泛型正文](conformance/cases/dynamic/ok/overload-definition-site.sp)中，按定义处的约束完成选择。`T <: Int` 只支持将 `T` 上行到 `Int`。此后即使代入 `Int.NonZero`，也只代入已选定的应用，不重新选择。展开结果参与普通的依赖、[终止性](#s-termination)、[纯度](#s-purity)、[擦除](#s-erasure)、定义相等和[动态求值](#d-app)检查。内核无需候选集合或运行时派发。
 
@@ -153,7 +153,7 @@ fn no_arguments() -> List[Str] { [] }
 
 按 [S-operator](#s-operator) 展开预设的整数 `x / y` 和 `x % y` 后，分别按 `builtin.Int.divide(x, y)` 和 `builtin.Int.remainder(x, y)` 检查。两者的输入为 `(Int, Int.NonZero)`，结果为 `Int`，调用纯且终止。此规则只约束这两个整数原语及其预设记号。
 
-`Int.NonZero` 是 `Int when Int.is_nonzero(self)` 的透明别名。按 [S-refinement-intro](#s-refinement-intro) 和 [S-condition-evidence](#s-condition-evidence) 检查同一稳定除数的证据。非零常量、已有的精化值和 `if Int.is_nonzero(y)` 成功分支中的 y 都可使用。求值一次后保存的 y 供检查与计算共享。裸 `y: Int` 不能单独满足要求。基础子集可直接判定闭整数除数，无需用户写出精化类型。
+`Int.NonZero` 是 `Int when Int.is_nonzero(self)` 的透明别名。按 [S-refinement-intro](#s-refinement-intro) 和 [S-condition-evidence](#s-condition-evidence) 检查同一稳定除数的证据。非零常量、已有的精化值，以及 `if Int.is_nonzero(y)`、[`if y != 0` 的成功分支和 `if y == 0`、`if 0 = y` 的失败分支](conformance/cases/static/accept/nonzero-negation.sp)中的 y 都可使用。求值一次后保存的 y 供检查与计算共享。裸 `y: Int` 不能单独满足要求。基础子集可直接判定闭整数除数，无需用户写出精化类型。
 
 `1 / 0`、`1 % 0` 和无法证明除数非零的调用在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。已满足前提但操作数尚未确定的项可保持中性。闭整数的计算见 [D-lit](#d-lit)。
 
@@ -175,7 +175,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
   2. `builtin.funext` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
-  4. `A ~> B`（及未确定为 `Pure` 的 `A -[p]-> B`）不参与立方 `Path` 的 `hcom` 运算。
+  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
 - **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录（如 `os.FileRead`）。
 
 #### S-termination
@@ -208,7 +208,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 语言只为指定位置补全操作。类型位置需要类型，直接调用位置需要函数，[裸条件](#s-default-match)需要模式。主语的静态视图和位置共同确定至多一条规则。每处省略单独展开一次，不能为同一处省略继续查询其他解释。规则不接受外部登记、局部替换或由期望结果选择的候选。例如 `policy` 的类型声明了 `as fn = apply;`，且调用结果为 `Bool`，那么 `if policy(s) { a } else { b }` 有两处省略。调用展开为 `policy.apply(s)`，条件补上 `Bool.True {}` 模式。
 
-在类型或分支 S 的直接正文中，[`as type` 或 `as fn`](syntax.md#g-interpretation) 定义普通依赖函数 `(r: S) -> T(r)`。r 是内部的新鲜绑定。字段与分支收集完毕后，在声明处的词法作用域、层级、参数和索引下检查注解与定义体，两处都可直接引用[实例成员](#s-receiver-scope)。
+在类型或分支 S 的直接正文中，[`as type` 或 `as fn`](syntax.md#g-interpretation) 定义普通依赖函数 `(r: S) -> T(r)`。r 是内部的新鲜绑定。字段与分支收集完毕后，在声明处的词法作用域、层级、参数和索引下检查注解与定义体，两处都可直接引用[实例成员](#s-receiver-scope)，并以 `self` 引用 r。
 
 关键字指定使用位置。每个类型或分支在自己的正文中每类至多声明一条。即使省略注解、注解仍待归约，或两条规则的层级、参数组和签名不同，同类声明也在重复声明处报歧义。
 
@@ -247,7 +247,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 在字段类型、派生成员、`as type` 和 `as fn` 中，裸名先查声明内部的词法绑定，再查当前实例视图，最后查外层的参数和词法绑定。类型侧成员不参与这个查找。所有表达式和注解都按绑定身份解析，局部 lambda、模式及 `let` 保持词法作用域。不根据期望类型或后续选择器重新选取名字。字段类型仍受依赖规则限制，字段默认值、默认模式的构造头、类型侧 `static` 和 `fn` 不能隐式访问实例。
 
-只有 `method` 在签名和定义体中为当前实例引入 `self`，嵌套闭包可以捕获它。[例子](conformance/cases/static/accept/receiver-bindings.sp)中的 `self.op(op(x))` 先调用形参，再调用字段。其他声明中若局部名字遮蔽了要访问的成员，须给局部绑定换名。`Self` 仍按 [S-open-self](#s-open-self) 检查。显式的词法绑定和[后缀 `when`](#s-refinement) 引入的 `self` 各有自己的作用域。
+实例派生计算一律为当前实例引入 `self`：`method` 的签名和定义体、`property` 的类型和定义体，以及 `as type`、`as fn` 的注解和定义体。嵌套闭包可以捕获它。因此 `method f(x: A) -> B { b }` 与对应的函数值 `property` 在接收者绑定上完全等价，归纳类型也能用 [`match self`](conformance/cases/static/accept/receiver-inductive-property.sp) 特化父类型的值字段或给出依分支变化的解释。字段默认值、`as super`、`refines`、默认模式 `match P;` 以及类型侧 `static`／`fn` 不绑定 `self`。[例子](conformance/cases/static/accept/receiver-bindings.sp)中的 `self.op(op(x))` 先调用形参，再调用字段。其他声明中若局部名字遮蔽了要访问的成员，须给局部绑定换名。`Self` 仍按 [S-open-self](#s-open-self) 检查。显式的词法绑定和[后缀 `when`](#s-refinement) 引入的 `self` 各有自己的作用域；后缀 `when` 的 `self` 遮蔽接收者，需要同时引用接收者时先在定义体中用 `let` 保存。
 
 #### S-case-ctor
 
@@ -639,14 +639,16 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 已核验的 coercion 按类型构造提升：
 
-- 非依赖函数与依赖函数采用参数逆变、结果在代入后协变。依赖函数要求所用 coercion 的复合保持定义相等。
-- 元组与依赖对的各分量协变，依赖分量在代入后协变。
+- 非依赖函数采用参数逆变、结果协变。真依赖函数 `(x: A) -> B(x)`（x 在 B 中自由出现）的参数转换须属于下述定义相干子关系 `<:_def`，结果在代入后按一般 `<:` 协变。
+- 元组与非依赖对的各分量按一般 `<:` 协变。真依赖对的首分量须属于 `<:_def`，依赖分量在代入后协变。
 - 对 `p: Id[A, x, y]`，沿 `c: A -> B` 的提升是 `congr_arg(c, p): Id[B, c(x), c(y)]`。当 p 为变量时，该项保持中性。恒等提升与复合提升只满足由 `Id.inductor` 逐项证明的命题级相等。在依赖函数变型和 `S-path-coherence` 中，`Id` 的 Kan 结构不提供定义级复合。
 - `Path[A, x, y]` 对载体协变，`coerce(p) = @i => c(p@i)`，端点随之变成 coercion 后的端点。
 - 记录按父视图的独立 field 给出对应值，包括特化产生的值，具有定义级 η。
 - 标明 `+`／`-` 的归纳容器沿构造子做结构递归。递归 coercion 满足命题级 η，不自动成为定义相等。未标 `+`／`-` 的参数保持不变，不产生隐式 coercion。
 
 检查器不从未标注参数的出现位置或索引反推容器的协变／逆变关系。
+
+上述构造按常规的强制子类型理论分成两个嵌套的预序。定义相干子关系 `S <:_def T` 由定义相等、记录与分支的字段投影（含 `as super` 与 `refines`）、各分量均为 `<:_def` 的元组与依赖对、`Path` 的逐点提升以及参数和结果均为 `<:_def` 的函数生成，其 coercion 满足恒等 `c(x) ≡ x` 与复合 `c₂(c₁(x)) ≡ c₃(x)` 的定义相等。一般子类型 `S <: T` 在此之上加入 `+`／`-` 归纳容器的结构递归与 `Id` 的 `congr_arg`，它们只满足命题级复合。两个关系都自反且传递。依赖位置只接受 `<:_def`，因此代入后的类型由定义相等对齐，传递性在全语言范围内成立；需要沿命题级转换的依赖位置须显式运输。
 
 变型与路径一致性仍登记为 `documented`。[声明头检查](conformance/README.md#运行与校验命令)只核验可从本地声明直接判断的条件，未实现变型极性检查、路径相干性或证明检查。
 
@@ -706,7 +708,7 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由 `builtin.sp` 的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
 
-**省略与泛化。** 在具名声明的形参约束中，每个省略层级的 `Type` 引入新鲜层级未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值、且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。等价的显式签名可直接写出所有层级。层级多态的声明用作一等值前先实例化层级。
+**省略与泛化。** 在具名声明的形参约束中，每个省略层级的 `Type` 引入新鲜层级未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值、且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。等价的显式签名可直接写出所有层级。裸 `Type` 始终表示 `Type@<_>`，即一个待解层级，不默认取 `Type@<0>`。省略约束的隐式参数 `[A]` 在上下文要求它为类型时同样得到 `A: Type@<_>`。这一泛化适用于所有可带层级参数的具名声明（`type`、`case`、`fn`、`method`、`property`、`static`、`let`），包括其注解和初值。层级多态的项用作一等值时在使用处以新鲜层级实例化，若这些层级只受所在具名声明的签名约束，就随该声明一起泛化，例如 [`static copy: [A] -> A -> A = identity;`](conformance/cases/static/accept/universe-inferred-generalization.sp)。只有在单态使用点仍未解的层级才报错。
 
 `x: A` 的 A 必须本身具有适当的宇宙归属。A 可以是类型声明、别名、函数结果或字段投影。仅有 `A: C` 且 C 属于宇宙不足以推出 A 本身属于宇宙。类型形成时根据参数、独立 field 和分支等推断层级。派生定义的签名及定义体须各自良构，不作为额外的独立 field 抬高记录的层级。`type A: Type@<u>` 与 `type A where A: Type@<u>` 都要求该层级与 u 相等。省略宇宙归属时仍须解出形成约束。`Type@<u> : Type@<u + 1>`，不能从源码拼写推出自包含或宇宙缩小。层级的源码拼写见 [G-level](syntax.md#g-level)。
 
@@ -746,6 +748,8 @@ u \/ (u + 1)                 = u + 1
 #### S-path
 
 对于 `A: Type@<u>` 和 `a, b: A`，`a ~~ b` 固定形成 `builtin.Path@<u>[A, a, b]: Type@<u>`，按该原语族的定义等式展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`Path.refl(a)` 是常值路径 `@_ => a`。对于 `p: a ~~ b`，`p@0 ≡ a`、`p@1 ≡ b`。`@i => t` 的两个端点都须通过定义相等检查。[结构维度](dimensions.md)
+
+立方结构只作用于 Kan 类型。按结构判定：`Int`、`Str` 等纯原语、宇宙 `Type@<u>`、纯箭头 `->`、元组与依赖对、只含 Kan 独立字段的记录与归纳类型、`Id`，以及载体为 Kan 类型的 `Path` 和维度类型都是 Kan 类型。含运行时箭头 `~>`、未确定为 `Pure` 的纯度箭头、`Ref` 或 `HostHandle` 的类型不是 Kan 类型。`Path[A, a, b]`、维度类型、`Path.inductor`、`path_transport` 及 `id_to_path`／`path_to_id` 要求载体与动机的目标为 Kan 类型，例如[运行时函数之间的路径](conformance/cases/static/reject/path-runtime-carrier.sp)静态拒绝。`Id`、`refl` 与 `Id.inductor` 不要求 Kan，对[运行时函数](conformance/cases/static/accept/id-runtime-carrier.sp)照常成立。
 
 `Id` 与 `Path` 是不同的类型族。维度投射要求路径或其他维度函数。`id_to_path(p)` 沿 `p: a ~= b` 在族 `x => Path[A, a, x]` 中运输 `Path.refl(a)`。`path_to_id(q)` 沿 `q: a ~~ b` 在族 `x => Id[A, a, x]` 中运输 `Id.refl(a)`。类型检查不隐式插入这两个函数。两个方向的[逐点往返](conformance/cases/static/accept/identity-path-bridges.sp)都由路径见证，不增加定义等式。
 
@@ -831,7 +835,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
    - 只从目标判定中实际使用的项出发，含已插入的投影。展开透明定义和纯别名，消去无用绑定，保留稳定投影 `r.f` 的来源，连续投影逐层记录。不得反向搜索所有满足 `r.f ≡ x` 的记录。
    - 对 r 的静态视图实例化参数，以新鲜变量表示独立字段。其他公开独立字段 h 的证据类型须自由出现 f，再以实际投影实例化并核验 `r.h`。不求值派生成员或递归搜索候选内部。只有本次请求取得的候选可参与后续组合。例如 `p.raw` 可引出 [`p.ok`](conformance/cases/static/accept/record-proof-source.sp)，[无关参数](conformance/cases/static/reject/record-unrelated-proof.sp)不能贡献证据。
 2. 缺少直接证据时，可将独立条件的正证据按分量顺序组合，或从元组成功证据中取出在目标作用域内独立良构的分量。对于依赖前一模式绑定的余项，只能在该绑定可用且指向同一主语的成功路径下构造或提取。一个组的反证不能拆为各项反证。
-3. 若透明定义展开为以元组匹配选择标准 `true`、`false` 的 Bool 测试，可用同一决策树在该测试的正证据与元组正证据之间转换。例如 `byte_range(x)` 的两个比较分别成功时可补出 `when (byte_range(x))`。[普通布尔消去的组合与提取](conformance/cases/static/accept/refinement-evidence-combinators.sp)展示对应证明项。
+3. 若透明定义展开为以元组匹配选择标准 `true`、`false` 的 Bool 测试，可用同一决策树在该测试的正证据与元组正证据之间转换。例如 `byte_range(x)` 的两个比较分别成功时可补出 `when (byte_range(x))`。[普通布尔消去的组合与提取](conformance/cases/static/accept/refinement-evidence-combinators.sp)展示对应证明项。对偶地，若测试展开为 `if C { false } else { true }`（如 `Int.is_nonzero`、`Bool` 取反和预设 `!=`），其正证据与 C 的反证 `when (C) -> Empty` 双向转换，其反证与 C 的正证据双向转换。对闭整数字面量 k，`Int.same(y, k)`（含预设 `y == k`）的正证据、反证分别与字面量模式 `k = y` 的正证据、反证互转，这组转换由 `Int.same` 的计算方程与 [S-match](#s-match) 的字面量消去导出，作为证明函数提供，不登记为定义相等。
 4. 目标为 `Empty` 时，可将已知反证应用于同条件的正证据。每一步只使用目标及局部证据中出现的有限条件结构。展开透明定义遵守纯性与终止性，拆分只访问已有组，组合只构造目标的子式，同一目标和候选组合不重复尝试。算术蕴含或新的领域定理通过显式引理提供。
 5. 同一优先级有多个候选项时，按定义相等合并。仍有多个不同的项则报告歧义，调用者可以传具名证据或显式构造 `.valid`。组合和提取均生成证明函数，不将逻辑等价登记为定义相等。只有正证据及其反证等规定的目标使用这项搜索，任意数据型字段由程序给出。
 

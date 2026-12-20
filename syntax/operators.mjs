@@ -20,24 +20,36 @@ function checkCandidates(declaration, facts) {
   return byArity;
 }
 
-function select(byArity, args, facts, canWiden) {
+function unique(matches) {
+  if (matches.length > 1) throw new TypeError("ambiguous overload");
+  return matches[0]?.expression;
+}
+
+// Three stages, each without proof search. A later stage runs only when every
+// earlier stage is empty, and a chosen target never falls back to another one.
+function select(byArity, args, facts, canWiden, baseOf) {
   const candidates = byArity.get(args.length);
   if (!candidates) throw new TypeError("no matching overload arity");
   const actual = args.map((argument) => facts.get(argument)?.type);
   if (actual.some((type) => type == null)) throw new TypeError("unknown operand type");
-  const exact = candidates.find(({ inputs }) => inputs.every((type, i) => actual[i] === type));
-  if (exact) return exact.expression;
-  const matches = candidates.filter(({ inputs }) =>
-    inputs.every((type, i) => actual[i] === type || canWiden(actual[i], type)),
-  );
-  if (matches.length === 0) throw new TypeError("no matching overload");
-  if (matches.length > 1) throw new TypeError("ambiguous overload");
-  return matches[0].expression;
+  const fits = (accepts) => candidates.filter(({ inputs }) => inputs.every(accepts));
+  const exact = fits((type, i) => actual[i] === type);
+  if (exact.length) return unique(exact);
+  const widened = fits((type, i) => actual[i] === type || canWiden(actual[i], type));
+  if (widened.length) return unique(widened);
+  // Refinement bases: strip only `refines` wrappers. S-app then introduces
+  // the evidence for the single selected target, or rejects the call.
+  const based = fits((type, i) => {
+    const base = baseOf(type);
+    return [type, base].some((target) => actual[i] === target || canWiden(actual[i], target));
+  });
+  if (based.length === 0) throw new TypeError("no matching overload");
+  return unique(based);
 }
 
 // Check every registration, including unused ones. A qualified reference can
 // have a specialized view of a set after its container arguments are known.
-export function checkCalls(bindings, facts, canWiden = () => false) {
+export function checkCalls(bindings, facts, canWiden = () => false, baseOf = (type) => type) {
   const checked = new Map();
   for (const set of bindings.overloads) checked.set(set, checkCandidates(set, facts));
   const targets = new Map();
@@ -73,7 +85,7 @@ export function checkCalls(bindings, facts, canWiden = () => false) {
         ? [node.c[1]]
         : [node.c[0], node.c[2]];
     const set = targets.get(target);
-    const callee = set ? select(set, args, facts, canWiden) : target;
+    const callee = set ? select(set, args, facts, canWiden, baseOf) : target;
     const call = { kind: "Call", callee, args };
     resolved.set(node, call);
     return call;

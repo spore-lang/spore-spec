@@ -220,7 +220,8 @@ function checkScopeModifiers(node, enclosing, reject) {
     }
     if (item.kind === "AxiomDecl") {
       const sig = item.children.at(-2);
-      const target = sig?.children?.at(-1);
+      let target = sig?.children?.at(-1);
+      if (target?.kind === "ResultAnnotation") target = target.children.at(-1);
       if (hasNonPureArrow(target)) {
         reject(target, "E_AXIOM_PURITY", "an axiom cannot declare a non-pure callable");
       }
