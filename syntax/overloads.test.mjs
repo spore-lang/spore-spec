@@ -265,13 +265,18 @@ test("sets cannot be passed, extracted, nested or assigned extra implicit argume
 });
 
 test("an overload never infers its argument from a target, proof or expected result", () => {
-  const divide = parse(negative("no-refinement")).operatorBindings();
+  const divide = parse(example("refinement-base", "static/accept")).operatorBindings();
   const [call] = divide.calls.keys();
   const set = divide.calls.get(call);
   const facts = signatures(set, ["Int", "NonZero"]);
   annotate(facts, call, "Int", "Int");
   facts.set(call, { type: "Int" });
+  // Without a declared refinement base the argument type alone selects nothing.
   assert.throws(() => checkCalls(divide, facts)(call), /no matching/);
+  assert.equal(
+    checkCalls(divide, facts, undefined, refinementBase)(call).callee,
+    candidates(set)[0],
+  );
   const mixed = parse(negative("mixed-operator")).operatorBindings();
   const inputs = signatures([...mixed.overloads][0], ["Int"], ["Int", "Int"]);
   assert.throws(() => checkCalls(mixed, inputs), /explicit inputs/);
@@ -279,4 +284,22 @@ test("an overload never infers its argument from a target, proof or expected res
   const sigs = signatures([...dependent.overloads][0], ["Type", "A"]);
   for (const sig of sigs.values()) sig.dependentInputs = true;
   assert.throws(() => checkCalls(dependent, sigs), /dependent/);
+});
+
+const refinementBase = (type) => ({ NonZero: "Int", Small: "Int", Large: "Int" })[type] ?? type;
+
+test("refinement bases are a last stage that must select a single candidate", () => {
+  const base = refinementBase;
+  const site = parse(example("definition-site")).operatorBindings();
+  const [set] = site.overloads;
+  const facts = signatures(set, ["Int"], ["NonZero"]);
+  const [, plain] = site.calls.keys();
+  annotate(facts, plain, "Int");
+  // An exact input wins before refinement bases are considered.
+  assert.equal(checkCalls(site, facts, undefined, base)(plain).callee, candidates(set)[0]);
+  const pick = parse(negative("refinement-base-ambiguous")).operatorBindings();
+  const [call] = pick.calls.keys();
+  const choices = signatures(pick.calls.get(call), ["Small"], ["Large"]);
+  annotate(choices, call, "Int");
+  assert.throws(() => checkCalls(pick, choices, undefined, base)(call), /ambiguous/);
 });

@@ -47,7 +47,7 @@ test("field rules are local, contextual and independent of call interpretations"
     assert.equal(parser.match(bad).accepted, false, bad);
 });
 
-test("only the method binds the receiver; selectors and local names remain lexical", () => {
+test("derived instance computations bind the receiver; selectors and local names remain lexical", () => {
   for (const body of [
     "method f(y: Int) -> Int { self.x + y }",
     "method f() -> Self { self }",
@@ -56,6 +56,10 @@ test("only the method binds the receiver; selectors and local names remain lexic
     "property p: Int -> Int = self => self;",
     "property p: Type = Int when self > 0;",
     "method f() -> Int { T.x }",
+    "property q: Int = self.x;",
+    "property r: Self = self;",
+    "as type: Type = when (self.x > 0);",
+    "as fn: Int -> Int = y => self.x + y;",
   ])
     assert.equal(
       parse("type T { field x: Int; static x: Int = 0; " + body + " }").headers().status,
@@ -64,11 +68,9 @@ test("only the method binds the receiver; selectors and local names remain lexic
     );
   for (const body of [
     "match self.x {};",
-    "as type = self.x;",
-    "as fn: Int -> Int = x => self.x;",
-    "property p: Self = self;",
-    "property x: Type = when (self);",
     "static x = self;",
+    "fn f() -> Int { self.x }",
+    "field y: Int = self.x;",
   ])
     assert.ok(
       parse("type T { " + body + " }")

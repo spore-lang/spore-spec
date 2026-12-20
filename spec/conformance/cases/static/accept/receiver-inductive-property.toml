@@ -1,0 +1,1 @@
+rules = ["S-receiver-scope", "S-member-specialization", "S-interpretation"]

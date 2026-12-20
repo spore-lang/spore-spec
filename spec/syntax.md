@@ -114,7 +114,7 @@ static example = """"
 | `field x: T;` / `field x: T = e;` | 实例字段要求 / 可改写的默认值 |
 | `erased field h: P;` / `pub erased field h: P = e;` | 运行时擦除的实例字段，标记写在可见性之后、`field` 之前 |
 | `field f: A -> B;` | 实例函数字段，取值时不额外绑定 self |
-| `property x: T = e;` | 直接引用实例成员的固定派生定义 |
+| `property x: T = e;` | 直接引用实例成员或 `self` 的固定派生定义 |
 | `method f(x: A) -> B { b }` | 函数值 property 的简写，必须有块体 |
 | `field p: [X] -> P;` | 实例必须提供的证明成员 |
 | `axiom static p: [X] -> P;` / `axiom fn p[X](x: A) -> P;` | 显式公设值或函数 |
@@ -174,7 +174,7 @@ cases 在 CST 中保留，只允许直接出现在 `type` 或 `case` 正文中�
 
 `fn` 与 `method` 使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`property`、`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`；实例 `field` 与记录构造字段初始化只绑定普通标识符 `ident`（不支持独立的字段层级参数），名字后均不能附带 `[...]`，隐式参数写在冒号右侧的函数类型中。文法中的 `TypeGenericParams`、`QuantifierParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: Vec[A, n])` 中，A 和 n 是隐式参数，x 是显式参数。类型与值都可以放在显式或隐式参数组中。确定没有推断来源时在[声明处警告](semantics.md#s-implicit-parameter)，调用者可以按位置补传。
 
-隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。当整个方括号组直接位于 `->`、`~>` 或纯度箭头之前时，该组只按隐式参数解析。即使缺少合法绑定项也不回退为列表参数域，故 `[1] -> R` 和 `[A, 1] -[p]-> R` 都拒绝。换行或注释不改变这个判断。若组只是复合参数域中的一部分，如 `[] ~= xs -> R` 或 `F[1] -> R`，仍按通常表达式规则解析。省略约束表示由上下文推断，不默认补成 `Type`。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
+隐式参数也可直接出现在一等隐式函数类型 `[A: Type] -> B`、`[A] -> B`、`[T <: Base] -> B` 和隐式 lambda `[A: Type] => e`、`[A] => e` 中。非空约束列表与 `GenericParams` 一致；空的 `[] -> B` 与 `[] => e` 均语法拒绝（空 `[]` 仅作列表字面量）。当整个方括号组直接位于 `->`、`~>` 或纯度箭头之前时，该组只按隐式参数解析。即使缺少合法绑定项也不回退为列表参数域，故 `[1] -> R` 和 `[A, 1] -[p]-> R` 都拒绝。换行或注释不改变这个判断。若组只是复合参数域中的一部分，如 `[] ~= xs -> R` 或 `F[1] -> R`，仍按通常表达式规则解析。省略约束表示由上下文推断，不默认补成 `Type`；上下文要求它是类型时得到 `Type@<_>`，裸 `Type` 也表示待推断层级而非 `Type@<0>`，见 [S-universe](semantics.md#s-universe)。在 checking 模式下，期望类型为 `[A] -> B` 时允许直接写主体而不显式重复 `[A] =>`，例如 `static id: [A] -> (a: A) -> A = a => a;`。
 
 在可调用的参数组中，`erased` 写在绑定名前，如 `fn keep[erased A: Type](x: A, erased h: Int) -> A { x }`、`(erased _: Int) -> Int` 或 `(erased h) => 42`。单个标记参数的 lambda 也要写括号。在实例字段中，`erased` 写在可见性之后、`field` 之前，如 `pub erased field valid: P(value);`。`erased` 是上下文关键字，`(erased: Int)` 与 `field erased: Int;` 仍声明名为 erased 的普通参数或字段。调用和构造处照常提供实参，不写标记。`property`、`method`、`fn`、`static` 与名义类型参数不接受该前缀。共用参数组和字段语法的各位置按 [S-erased-parameter](semantics.md#s-erased-parameter) 检查。
 
@@ -365,7 +365,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
+在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。注解和定义体与 `property` 一样绑定当前实例 `self`。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
 
 ```spore
 type Step {
