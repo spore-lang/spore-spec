@@ -33,6 +33,8 @@ class Rule:
     id: str
     layer: Layer
     status: RuleStatus
+    summary: str
+    doc: str
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,0 +1,455 @@
+@doc.module("""
+Spore preloads these basic types, dependent inductors, identity proofs and cubical paths.
+Write `a ~= b` for `Id` and `a ~~ b` for `Path`.
+""")
+
+## Mathematical integers, including negative values.
+pub primitive type Int {
+    ## Embeds a natural number as a nonnegative integer.
+    pub primitive fn of_nat(n: Nat) -> Int;
+
+    ## Constructs the integer `-(n + 1)`. Zero as input gives minus one.
+    pub primitive fn neg_succ(n: Nat) -> Int;
+
+    ## Eliminates an integer into a dependent family. Each branch receives a natural number.
+    pub primitive fn@<v> inductor(
+        C: Int -> Type@<v>,
+        nonnegative: (n: Nat) -> C(Int.of_nat(n)),
+        negative: (n: Nat) -> C(Int.neg_succ(n)),
+        x: Int
+    ) -> C(x);
+
+    ## Adds two mathematical integers without fixed-width overflow.
+    pub fn add(x: Int, y: Int) -> Int;
+
+    ## Returns the additive inverse of an integer.
+    pub fn negate(x: Int) -> Int;
+
+    ## Subtracts the second integer from the first.
+    pub fn subtract(x: Int, y: Int) -> Int;
+
+    ## Multiplies two mathematical integers without fixed-width overflow.
+    pub fn multiply(x: Int, y: Int) -> Int;
+
+    ## Tests whether the first integer is less than or equal to the second.
+    pub fn le(x: Int, y: Int) -> Bool;
+
+    ## Tests strict integer order.
+    pub fn lt(x: Int, y: Int) -> Bool;
+
+    ## Tests whether the first integer is greater than or equal to the second.
+    pub fn ge(x: Int, y: Int) -> Bool;
+
+    ## Tests whether the first integer is greater than the second.
+    pub fn gt(x: Int, y: Int) -> Bool;
+
+    ## Tests integer equality.
+    pub fn same(x: Int, y: Int) -> Bool;
+
+    ## Proves that incrementing a nonnegative integer preserves its lower bound.
+    pub fn succ_nonneg(x: Int, erased h: when (x >= 0)) -> when (x + 1 >= 0);
+
+    ## Shifts both sides of a strict bound by one, including across zero.
+    pub fn succ_lt_succ(x: Int, y: Int, erased h: when (x < y)) -> when (x + 1 < y + 1);
+
+    ## Converts a strict bound to an inclusive bound on the successor.
+    pub fn add_one_le_of_lt(x: Int, y: Int, erased h: when (x < y)) -> when (x + 1 <= y);
+
+    ## Returns `false` for zero and `true` for every other integer.
+    pub fn is_nonzero(x: Int) -> Bool;
+
+    ## An integer with evidence that `Int.is_nonzero` holds.
+    pub static NonZero: Type@<0> = Int when Int.is_nonzero(self);
+
+    ## Returns the Euclidean quotient of `x` by `y` with a nonnegative remainder.
+    pub primitive fn divide(x: Int, y: Int.NonZero) -> Int;
+
+    ## Returns the Euclidean remainder of `x` by `y`, from zero up to but excluding the absolute value of `y`.
+    pub primitive fn remainder(x: Int, y: Int.NonZero) -> Int;
+}
+
+## Unicode strings.
+pub primitive type Str {
+    ## Tests equality of Unicode scalar sequences without normalization.
+    pub primitive fn same(x: Str, y: Str) -> Bool;
+
+    ## Returns the Unicode scalar values in order, preserving NUL and combining characters.
+    pub primitive fn scalars(text: Str) -> List[Int];
+}
+
+## An opaque reference issued by a host. Each operation checks its owner, generation and liveness.
+pub primitive type HostHandle {}
+
+## Reports whether the host admitted an operation on a resource.
+pub type HandleResult[A: Type] {
+    cases {
+        ## The operation held a valid lease and returned a value.
+        case Ok {
+            ## The result of the admitted operation.
+            pub field value: A;
+        }
+        ## The handle belongs to another table or its resource is closing, closed or replaced.
+        case StaleHandle;
+    }
+}
+
+## The type of the empty tuple. Its only value is `()`.
+pub type Unit {
+    ## Performs dependent induction on a unit value by returning the base case supplied for `()`.
+    pub fn@<v> inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x);
+}
+
+## A type with no constructors. An empty match on an inhabitant yields a term of any target type.
+pub type Empty {
+    cases {}
+
+    ## Eliminates `x: Empty` into `C(x)` without requiring any constructor branches.
+    pub fn@<v> inductor(C: Empty -> Type@<v>, x: Empty) -> C(x);
+}
+
+## Pairs a value with erased evidence that it satisfies the type family `P`.
+pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
+    ## The underlying value of the refined record. Projection to the base type returns this value.
+    pub field value: A;
+    ## Erased evidence for the stored value, of type `P(value)`.
+    pub erased field valid: P(value);
+
+    refines value;
+}
+
+## Holds a value from one of two types. The branch determines the type of the payload.
+pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
+    cases {
+        ## Constructs the left branch with a value of type A.
+        case Left {
+            ## The value of type A carried by the left branch.
+            pub field value: A;
+        }
+        ## Constructs the right branch with a value of type B.
+        case Right {
+            ## The value of type B carried by the right branch.
+            pub field value: B;
+        }
+    }
+
+    ## Passes the payload to `at_left` or `at_right` according to the branch of the sum.
+    pub fn@<i, j, w> inductor[X: Type@<i>, Y: Type@<j>](
+        C: Either[X, Y] -> Type@<w>,
+        at_left: (x: X) -> C(Either[X, Y].Left { value: x }),
+        at_right: (y: Y) -> C(Either[X, Y].Right { value: y }),
+        s: Either[X, Y]
+    ) -> C(s);
+}
+
+## A type with two branches, true and false. In a condition, the default pattern is `Bool.True {}`.
+pub type Bool {
+    cases {
+        ## Constructs the false Boolean value. A condition on this branch always fails.
+        case False;
+        ## Constructs the true Boolean value. A Boolean condition succeeds on this branch.
+        case True;
+    }
+    match Bool.True {};
+
+    @doc("""
+    Returns `at_false` for `false` and `at_true` for `true`.
+    The result type may depend on the input Boolean.
+    """)
+    pub fn@<v> inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b);
+}
+## The preloaded value `Bool.False {}`.
+pub static false: Bool = Bool.False {};
+## The preloaded value `Bool.True {}`.
+pub static true: Bool = Bool.True {};
+
+## A runtime mutable cell holding one value of type `A`. Operations on `Ref` require the runtime arrow `~>`.
+pub primitive type@<u> Ref[A: Type@<u>] {
+    ## Allocates a fresh mutable cell initialized with `initial`.
+    pub primitive fn@<v> new[T: Type@<v>](initial: T) ~> Ref[T];
+
+    ## Reads the current value stored in `cell`.
+    pub primitive fn@<v> get[T: Type@<v>](cell: Ref[T]) ~> T;
+
+    ## Replaces the value stored in `cell` with `value`.
+    pub primitive fn@<v> set[T: Type@<v>](cell: Ref[T], value: T) ~> Unit;
+}
+
+## Natural numbers generated by zero and successor.
+pub type Nat {
+    cases {
+        ## Zero, the starting point for induction on natural numbers.
+        case Zero;
+        ## Constructs the successor of a natural number.
+        case Succ {
+            ## The predecessor. The induction hypothesis applies to this number.
+            pub field previous: Nat;
+        }
+    }
+
+    @doc("""
+    Returns `zero` at zero. At a successor, passes the predecessor and its induction result to `step`.
+
+    In `step(k, ih)`, `k` is the predecessor and `ih` has type `C(k)`.
+    For example, starting at 2 and adding 3 per successor gives 8 after two successors.
+    """)
+    pub fn@<v> inductor(
+        C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
+        step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
+    ) -> C(n);
+
+    ## Adds two natural numbers by induction on the second argument.
+    pub fn plus(a: Nat, b: Nat) -> Nat;
+
+    ## Multiplies two natural numbers by repeated addition.
+    pub fn multiply(a: Nat, b: Nat) -> Nat;
+
+    ## Tests whether the first natural number is less than or equal to the second.
+    pub fn le(a: Nat, b: Nat) -> Bool;
+
+    ## Tests strict order on natural numbers.
+    pub fn lt(a: Nat, b: Nat) -> Bool;
+
+    ## Tests whether the first natural number is greater than or equal to the second.
+    pub fn ge(a: Nat, b: Nat) -> Bool;
+
+    ## Tests whether the first natural number is greater than the second.
+    pub fn gt(a: Nat, b: Nat) -> Bool;
+
+    ## Tests equality of natural numbers.
+    pub fn same(a: Nat, b: Nat) -> Bool;
+}
+
+## A finite list of elements of the same type. List literals construct values of this type.
+pub type@<u> List[A: Type@<u>] {
+    cases {
+        ## Constructs the empty list.
+        case Empty;
+        ## Prepends one element to an existing list.
+        case Item {
+            ## The first element of the list.
+            pub field value: A;
+            ## The list that remains after removing the first element.
+            pub field rest: List[A];
+        }
+    }
+
+    @doc("""
+    Returns `empty` for the empty list.
+    For a nonempty list, passes the head, the original tail and the induction result for that tail to `item`.
+
+    Here `tail` is the remaining list and `ih` is its recursive result.
+    A fold can ignore `tail`.
+    To compute the length, add one to the recursive result at each step.
+
+    ```spore
+    fn length(xs: List[Int]) -> Int {
+        List.inductor[Int](_ => Int, 0, (_, _, ih) => 1 + ih, xs)
+    }
+    ```
+    """)
+    pub fn@<i, v> inductor[X: Type@<i>](
+        C: List[X] -> Type@<v>, empty: C(List[X].Empty {}),
+        item: (x: X, tail: List[X], ih: C(tail)) -> C(List[X].Item { value: x, rest: tail }),
+        xs: List[X]
+    ) -> C(xs);
+}
+
+## A well-founded tree. Each node has a label `a` and immediate subtrees indexed by `B(a)`.
+pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
+    cases {
+        ## Constructs a node from a label and all its immediate subtrees.
+        case Sup {
+            ## The node label, which determines the type of subtree indices.
+            pub field label: A;
+            ## Looks up an immediate subtree by its index.
+            pub field children: B(label) -> W[A, B];
+        }
+    }
+
+    @doc("""
+    Applies `step` to each node.
+    The step receives the label, the subtree function and a function giving the induction result at each subtree index.
+    """)
+    pub fn@<i, j, w> inductor[X: Type@<i>, Y: X -> Type@<j>](
+        C: W[X, Y] -> Type@<w>,
+        step: (label: X, children: Y(label) -> W[X, Y], ih: (index: Y(label)) -> C(children(index)))
+            -> C(W[X, Y].Sup { label: label, children: children }),
+        tree: W[X, Y]
+    ) -> C(tree);
+}
+
+@doc("""
+The identity type from a to b in A, written `a ~= b`.
+Its Kan structure allows transport along paths while `Id.inductor` computes definitionally at reflexivity.
+""")
+pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
+    @doc("""
+    Proves that a is identical to itself.
+    Reflexivity also applies when the endpoints are definitionally equal.
+
+    ```spore
+    static witness: 1 ~= 1 = Id.refl(1);
+    ```
+    """)
+    pub primitive fn@<u> refl[A: Type@<u>](a: A) -> Id[A, a, a];
+
+    @doc("""
+    Performs dependent induction on an identity proof.
+    For `Id.refl(a)`, the result reduces definitionally to `base`.
+
+    Fix the starting point `a` and let the endpoint `x` vary together with the witness.
+    A motive defined only on loops cannot be passed directly.
+    Use `builtin.transport` when only the endpoint matters.
+    """)
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive[x: A]: (witness: Id[A, a, x]) -> Type@<v>,
+        base: motive(Id.refl(a)), proof: Id[A, a, b]
+    ) -> motive(proof);
+}
+
+@doc("""
+Constructs an identity proof using the module shorthand.
+This transparent alias unfolds to `Id.refl` at the selected universe level.
+""")
+pub static@<u> refl = Id.refl@<u>;
+
+@doc("""
+Transports a value of `F(a)` to `F(b)` along an identity proof.
+Transport along `Id.refl(a)` returns the original value by definition.
+""")
+pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
+) -> F(b);
+
+## Reverses an identity proof, deriving `b ~= a` from `a ~= b`.
+pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a);
+
+## Composes two identity proofs, first p and then q, to obtain a proof from a to c.
+pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c);
+
+## Applies f to both endpoints of an identity proof to obtain `f(a) ~= f(b)`.
+pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    f: A -> B, p: a ~= b
+) -> (f(a) ~= f(b));
+
+## Requires an identity proof between any two values of A.
+pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
+    [A] => (a: A, b: A) -> (a ~= b);
+
+## Requires any two identity proofs with the same endpoints in A to be identical.
+pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
+    [A] => [a: A, b: A] -> (p: a ~= b, q: a ~= b) -> (p ~= q);
+
+## Uses evidence of `UniqueId[A]` to prove that p and q with the same endpoints are identical.
+pub fn@<u> squash[A: Type@<u>, a: A, b: A](
+    unique: UniqueId[A], p: a ~= b, q: a ~= b
+) -> (p ~= q);
+
+@doc("""
+A cubical path from a to b, written `a ~~ b`.
+Its values at the two ends of the dimension are a and b respectively.
+""")
+pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
+    ## Constructs the constant path at a.
+    pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a];
+
+    @doc("""
+    Performs dependent induction on a path and returns `motive(path)`.
+    See `Path.inductor_refl` for computation at reflexivity.
+    """)
+    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>,
+        base: motive(Path.refl(a)), path: Path[A, a, b]
+    ) -> motive(path);
+
+    @doc("""
+    Witnesses `Path.inductor(motive, base, Path.refl(a)) ~~ base` for any motive.
+    A constant path also works when the endpoints are definitionally equal.
+
+    In general, this computation needs an explicit path witness.
+    The computation rule for `builtin.Id.inductor` holds definitionally.
+    The counterexample shows why `Path.refl(d)` alone would require an additional definitional equality.
+    """)
+    pub primitive fn@<u, v> inductor_refl[A: Type@<u>, a: A](
+        motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>, base: motive(Path.refl(a))
+    ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
+}
+
+## Requires a path between any two paths with the same endpoints in A.
+pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
+    [A] => [a: A, b: A] -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
+
+## Uses evidence of `UniquePath[A]` to construct a path from p to q.
+pub fn@<u> path_squash[A: Type@<u>, a: A, b: A](
+    unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
+) -> Path[Path[A, a, b], p, q];
+
+## Reverses a path to go from b to a.
+pub fn@<u> path_symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a];
+
+## Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`.
+pub fn@<u, v> path_congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    f: A -> B, p: Path[A, a, b]
+) -> Path[B, f(a), f(b)];
+
+## Assembles paths at each input into a path between dependent functions.
+pub fn@<u, v> function_path_from_pointwise[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g];
+
+## Uses the cubical Kan operation to transport a value of `F(a)` to `F(b)` along p.
+pub primitive fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
+    F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
+) -> F(b);
+
+## Gives a path from the result of transport along a constant path to the original value.
+pub primitive fn@<u, v> path_transport_refl[A: Type@<u>, a: A](
+    F: A -> Type@<v>, value: F(a)
+) -> Path[F(a), path_transport[A, a, a](F, Path.refl(a), value), value];
+
+## Follows p and then q to construct a path from a to c.
+pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
+    p: Path[A, a, b], q: Path[A, b, c]
+) -> Path[A, a, c];
+
+## Converts an `Id` proof into a cubical path with the same endpoints.
+pub fn@<u> id_to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b];
+
+## Transports reflexivity along a path to obtain an `Id` proof with the same endpoints.
+pub fn@<u> path_to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b];
+
+@doc("""
+Derives identity of dependent functions from pointwise identity.
+`id_to_path` converts each proof to a path. `function_path_from_pointwise` assembles
+a path between the functions, and `path_to_id` turns it into an identity proof.
+""")
+pub fn@<u, v> funext[
+    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
+
+## Adds two integers or two natural numbers. Both inputs must belong to the same number type.
+pub overload add { Int.add; Nat.plus; }
+
+## Multiplies two integers or two natural numbers.
+pub overload multiply { Int.multiply; Nat.multiply; }
+
+## Compares two integers, natural numbers or strings for equality.
+pub overload same { Int.same; Nat.same; Str.same; }
+
+# Preloaded notation. Each declaration binds one role in the surrounding scope.
+prefix:70 "-" = Int.negate;
+infixl:70 "*" = multiply;
+infixl:70 "/" = Int.divide;
+infixl:70 "%" = Int.remainder;
+infixl:60 "+" = add;
+infixl:60 "-" = Int.subtract;
+infix:50 "==" = same;
+infix:50 "!=" = overload {
+    (x: Int, y: Int) => if Int.same(x, y) { false } else { true };
+    (x: Nat, y: Nat) => if Nat.same(x, y) { false } else { true };
+    (x: Str, y: Str) => if Str.same(x, y) { false } else { true };
+};
+infix:50 "<" = overload { Int.lt; Nat.lt; };
+infix:50 ">" = overload { Int.gt; Nat.gt; };
+infix:50 "<=" = overload { Int.le; Nat.le; };
+infix:50 ">=" = overload { Int.ge; Nat.ge; };

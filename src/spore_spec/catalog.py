@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import tomllib
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,9 @@ from spore_spec.models import (
 type RuleIndex = dict[str, Rule]
 
 _RULE_PREFIX: dict[Layer, str] = {"syntax": "G", "static": "S", "dynamic": "D", "contract": "C"}
+_RULE_FIELDS = {"id", "layer", "status", "summary", "doc"}
+_SUMMARY_LIMIT = 160
+_HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 _PROGRAM_STOPS: tuple[Stop, ...] = (
     "static/reject",
@@ -60,6 +65,36 @@ def relative_source(path: Path) -> str:
         return path.as_posix()
 
 
+@cache
+def heading_anchors(path: Path) -> frozenset[str]:
+    """GitHub-style anchors of the Markdown headings in one file."""
+    text = path.read_text(encoding="utf-8")
+    return frozenset(
+        re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+        for heading in _HEADING.findall(text)
+    )
+
+
+def _check_rule_text(target: Path, rule_id: str, summary: object, doc: object) -> None:
+    if (
+        not isinstance(summary, str)
+        or not summary.strip()
+        or "\n" in summary
+        or len(summary) > _SUMMARY_LIMIT
+    ):
+        raise CaseLoadError(
+            f"{target}: {rule_id} needs a one-line summary of at most {_SUMMARY_LIMIT} characters"
+        )
+    if not isinstance(doc, str) or doc.count("#") != 1:
+        raise CaseLoadError(f"{target}: {rule_id} doc must be a repository path#anchor")
+    file, anchor = doc.split("#")
+    source = paths.ROOT / file
+    if not file.endswith(".md") or not source.is_file():
+        raise CaseLoadError(f"{target}: {rule_id} doc file {file!r} does not exist")
+    if anchor not in heading_anchors(source):
+        raise CaseLoadError(f"{target}: {rule_id} doc anchor {doc!r} does not exist")
+
+
 def load_rules(path: Path | None = None) -> RuleIndex:
     target = paths.RULES_FILE if path is None else path
     data = tomllib.loads(target.read_text(encoding="utf-8"))
@@ -68,8 +103,10 @@ def load_rules(path: Path | None = None) -> RuleIndex:
     if not isinstance(entries, list) or not entries:
         raise CaseLoadError(f"{target}: expected a non-empty [[rule]] list")
     for item in entries:
-        if not isinstance(item, dict) or item.keys() != {"id", "layer", "status"}:
-            raise CaseLoadError(f"{target}: expected id, layer and status for each rule")
+        if not isinstance(item, dict) or item.keys() != _RULE_FIELDS:
+            raise CaseLoadError(
+                f"{target}: expected id, layer, status, summary and doc for each rule"
+            )
         rule_id = item["id"]
         layer: Layer = item["layer"]
         status = item["status"]
@@ -85,7 +122,10 @@ def load_rules(path: Path | None = None) -> RuleIndex:
             raise CaseLoadError(f"{target}: unknown status {status!r} for {rule_id}")
         if rule_id in rules:
             raise CaseLoadError(f"duplicate rule {rule_id}")
-        rules[rule_id] = Rule(id=rule_id, layer=layer, status=status)
+        _check_rule_text(target, rule_id, item["summary"], item["doc"])
+        rules[rule_id] = Rule(
+            id=rule_id, layer=layer, status=status, summary=item["summary"], doc=item["doc"]
+        )
     return rules
 
 

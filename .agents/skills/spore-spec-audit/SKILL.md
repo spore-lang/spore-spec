@@ -24,7 +24,7 @@ description: 对 spore-spec 仓库进行全仓非形式化质量与一致性审�
 沿权威表逐层交叉核对，重点排查大重构后遗留的语义/语法漂移与“共享文法规则过宽”问题：
 
 - **文法与正文对齐（须用实测探针验证）**：对照 [spore.ohm](../../../spec/grammar/spore.ohm) 与 [syntax.md](../../../spec/syntax.md)，用脚本比对 `keyword`、`reservedOp` 等词法集合与正文枚举，并对 `VisibleDecl<ContainerDecl>`、`BlockItem`、`GenericParams`、`ModifiedDecl` 等复用规则做定向 Ohm 探针，检查是否误放行非法修饰（如 `pub`/`@doc` 附着在 `cases`/运算符/归属断言上、块内 `pub`、`MembershipDecl` 带 `erased`、`axiom` 带 `~>` 等）。同时对所有 `spec/**/*.md` 内 `spore` 代码块做语法解析核验。
-- **规则登记表与正文对齐**：双向核对 [rules.toml](../../../spec/rules.toml) 与 `spec/**/*.md` 标题，检查 `checked`/`documented` 状态是否与 [semantics.md](../../../spec/semantics.md)「覆盖范围」及仓库本地检查器范围一致。
+- **规则登记表与正文对齐**：[rules.toml](../../../spec/rules.toml) 的 `summary`/`doc` 由 `spore-spec check` 校验锚点存在，仍需人工核对摘要与正文含义一致，并检查 `checked`/`documented` 状态是否与 [semantics.md](../../../spec/semantics.md)「覆盖范围」及仓库本地检查器范围一致；[核心契约](../../../spec/contracts/)应覆盖正文点名的核心声明。
 - **文法预设与跨文档权威对齐**：核对 [README.md](../../../README.md)、[semantics.md](../../../spec/semantics.md) 与 [prelude.sp](../../../spec/grammar/prelude.sp) 在预设运算符/重载表、核心语言契约与旧范式术语残留（如已移除的代数作用/效果措辞）上是否一致。
 
 区分“明确冲突（正文自相矛盾或与文法/标准库不符）”与“待维护者拍板的设计取舍”，后者不得包装为代码 bug。

@@ -108,6 +108,38 @@ def test_invalid_rule_metadata_is_rejected(
         load_rules(path)
 
 
+VALID_RULE = (
+    '[[rule]]\nid = "S-match"\nlayer = "static"\nstatus = "checked"\n'
+    'summary = "Matches are exhaustive."\ndoc = "spec/semantics.md#s-match"\n'
+)
+
+
+def test_rule_summary_and_doc_anchor_are_loaded(tmp_path: Path) -> None:
+    path = tmp_path / "rules.toml"
+    path.write_text(VALID_RULE, encoding="utf-8")
+    rule = load_rules(path)["S-match"]
+    assert rule.summary == "Matches are exhaustive."
+    assert rule.doc == "spec/semantics.md#s-match"
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('doc = "spec/semantics.md#s-match"', 'doc = "spec/semantics.md#s-missing"'),
+        ('doc = "spec/semantics.md#s-match"', 'doc = "spec/absent.md#s-match"'),
+        ('doc = "spec/semantics.md#s-match"', 'doc = "spec/semantics.md"'),
+        ('summary = "Matches are exhaustive."', 'summary = ""'),
+        ('summary = "Matches are exhaustive."', 'summary = "one\\ntwo"'),
+        ('summary = "Matches are exhaustive."', f'summary = "{"x" * 161}"'),
+    ],
+)
+def test_rule_summary_and_doc_are_validated(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "rules.toml"
+    path.write_text(VALID_RULE.replace(old, new), encoding="utf-8")
+    with pytest.raises(CaseLoadError):
+        load_rules(path)
+
+
 def test_structure_expectation_cannot_coerce_a_string_to_true(tmp_path: Path) -> None:
     directory = tmp_path / "syntax/structure"
     directory.mkdir(parents=True)

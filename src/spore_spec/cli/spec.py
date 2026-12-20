@@ -10,7 +10,7 @@ import typer
 from spore_spec.display import Reporter
 from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.ohm import OhmError
-from spore_spec.paths import example_files
+from spore_spec.paths import CONTRACTS_DIR, example_files
 from spore_spec.syntax import (
     iter_binding_items,
     iter_case_items,
@@ -77,9 +77,11 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     started = time.perf_counter()
     shape, specs = iter_shape_items()
     headers = _header_checks(specs)
+    # Core contracts are signature stubs; elaboration may stay unknown, never rejected.
+    contracts = [(path, "not_rejected") for path in sorted(CONTRACTS_DIR.glob("*.sp"))]
     bindings_count = sum(1 for spec in specs if spec.bindings)
     sources = example_files(examples) if examples is not None else []
-    total = len(shape) + len(specs) + len(headers) + bindings_count + len(sources)
+    total = len(shape) + len(specs) + len(headers) + len(contracts) + bindings_count + len(sources)
     reporter = Reporter("spec session starts", total)
     try:
         if shape:
@@ -103,6 +105,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
             )
         for group, items, group_size in (
             ("headers", iter_header_items(headers), len(headers)),
+            ("contracts", iter_header_items(contracts), len(contracts)),
             ("bindings", iter_binding_items(specs), bindings_count),
             ("examples", iter_module_items(sources), len(sources)),
         ):
@@ -140,7 +143,7 @@ def check(
         ),
     ] = None,
 ) -> None:
-    """verify cases, grammar, headers, bindings, and optional examples"""
+    """verify rules, cases, grammar, headers, core contracts, bindings, and optional examples"""
     try:
         raise typer.Exit(run_spec_check(write=write, examples=examples))
     except (CaseLoadError, OhmError, OSError, ValueError) as error:
