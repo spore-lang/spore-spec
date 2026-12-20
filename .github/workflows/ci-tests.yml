@@ -18,6 +18,9 @@ jobs:
     timeout-minutes: 30
     name: Spec suite
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,9 +37,27 @@ jobs:
 
       - name: Run tests
         run: |
-          mise run test:syntax
+          mise run coverage
           mise run test:spec
-          uv run --frozen pytest --cov=spore_spec --cov-branch --cov-fail-under=90 --cov-report=xml:coverage.xml
+
+      - name: Upload coverage artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spec-coverage
+          path: |
+            .artifacts/quality/coverage.xml
+            .artifacts/quality/syntax-lcov.info
+          if-no-files-found: error
+
+      - name: Upload coverage
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: .artifacts/quality/coverage.xml,.artifacts/quality/syntax-lcov.info
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: true
 
   core-proof:
     name: Core consistency
