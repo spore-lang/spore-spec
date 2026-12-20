@@ -85,6 +85,9 @@ hooks = [
   { id = "syntax-format", name = "Syntax package oxfmt", entry = "npm run format:check --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxfmtrc\\.json$)" },
   { id = "syntax-deps", name = "Syntax package knip", entry = "npm run deps:check --prefix syntax", language = "system", pass_filenames = false, files = "^syntax/" },
   { id = "rumdl", name = "Markdown structure", entry = "rumdl check", language = "python", additional_dependencies = ["rumdl==0.3.0"], types = ["markdown"] },
+  { id = "vale", name = "Project terminology", entry = "vale --config=.config/vale/vale.ini", language = "python", additional_dependencies = ["vale==3.25.1.0"], types = ["markdown"], require_serial = true },
+  { id = "ast-grep", name = "Conformance library process boundary", entry = "ast-grep scan -c .config/ast-grep/sgconfig.yml", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "(\\.py$|^\\.config/ast-grep/)" },
+  { id = "ast-grep-tests", name = "Structure rule controls", entry = "ast-grep test -c .config/ast-grep/sgconfig.yml --skip-snapshot-tests", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "^\\.config/ast-grep/" },
   { id = "renovate-schema", name = "Renovate schema", entry = "check-jsonschema --builtin-schema vendor.renovate", language = "python", additional_dependencies = ["check-jsonschema==0.39.0"], files = "^\\.github/renovate\\.json$" },
 ]
 

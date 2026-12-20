@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import json
 import re
 import tomllib
@@ -65,45 +64,6 @@ def test_iter_case_items_handles_accept_reject_and_structure(tmp_path: Path) -> 
     assert items["bad-struct"].status == "fail"
     assert items["bad-accept"].status == "fail"
     assert items["unexpected-ok"].status == "fail"
-
-
-def _find_process_exits(source: str) -> list[int]:
-    tree = ast.parse(source)
-    lines: list[int] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Raise) and node.exc is not None:
-            target = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
-            if (isinstance(target, ast.Name) and target.id == "SystemExit") or (
-                isinstance(target, ast.Attribute)
-                and isinstance(target.value, ast.Name)
-                and target.value.id == "typer"
-                and target.attr == "Exit"
-            ):
-                lines.append(node.lineno)
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "sys"
-            and node.func.attr == "exit"
-        ):
-            lines.append(node.lineno)
-    return lines
-
-
-def test_domain_modules_never_exit_process() -> None:
-    for relative in ("src/spore_spec/models.py", "src/spore_spec/conformance/verdict.py"):
-        source = (paths.ROOT / relative).read_text(encoding="utf-8")
-        assert _find_process_exits(source) == [], relative
-    for bad in (
-        "raise SystemExit(1)",
-        "raise SystemExit",
-        "sys.exit(1)",
-        "raise typer.Exit(1)",
-        "raise typer.Exit",
-    ):
-        assert _find_process_exits(bad), bad
-    assert _find_process_exits("raise ValueError('bad')") == []
 
 
 _SCHEMA_KEYWORDS = {

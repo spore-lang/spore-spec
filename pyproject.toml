@@ -117,11 +117,6 @@ extend-ignore-re = [
 [tool.typos.default.extend-words]
 arbitre = "arbitre"
 
-[tool.typos.default.extend-identifiers]
-SporeLab = "Spore Lab"
-SporeSpec = "Spore Spec"
-Github = "GitHub"
-
 [tool.uv]
 default-groups = ["test"]
 
