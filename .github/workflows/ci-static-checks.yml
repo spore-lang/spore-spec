@@ -34,5 +34,10 @@ jobs:
           mise run setup:syntax
           mise tasks validate
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
-      - run: uvx --with shellcheck-py==0.11.0.1 --with ruff==0.16.9 jactionlint==2.3.0 --online=strict --strict-exit
-          --shellcheck=shellcheck --ruff=ruff
+
+      - name: Lint GitHub Actions workflows
+        uses: jdx/arbitre@e96132ce6c8d7f0053b56b652f86d8b5ae3e8ef5 # v3.1.0
+        with:
+          online: "strict"
+          strict-exit: "true"
+          args: "--shellcheck=shellcheck --ruff=.venv/bin/ruff"
