@@ -110,6 +110,9 @@ extend-ignore-re = [
   "(?s)(#|//)\\s*typos:\\s*off.*?\\n\\s*(#|//)\\s*typos:\\s*on",
 ]
 
+[tool.typos.default.extend-words]
+arbitre = "arbitre"
+
 [tool.uv]
 default-groups = ["test"]
 
