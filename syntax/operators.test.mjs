@@ -202,6 +202,23 @@ test("exact match wins, otherwise exactly one checked widening must exist", () =
   }
 });
 
+function selectDivision(path) {
+  const bindings = bind(read(`conformance/cases/static/${path}.sp`));
+  const [node] = bindings.uses.keys();
+  const facts = signatures(bindings, {
+    "Int.divide": ["Int", "Int.NonZero"],
+    on_zero: ["Int", "Zero"],
+  });
+  annotate(facts, node, ["Int", "Int"]);
+  const bases = { "Int.NonZero": "Int", Zero: "Int" };
+  return checkOperators(bindings, facts, undefined, (type) => bases[type] ?? type)(node);
+}
+
+test("operator overloads select by refinement base, never by evidence", () => {
+  assert.throws(() => selectDivision("reject/operator-no-evidence-search"), /ambiguous/);
+  assert.equal(name(selectDivision("accept/operator-refinement-base").callee), "Int.divide");
+});
+
 test("an exact candidate commits before application and never queries coercions", () => {
   const bindings = bind('infix:50 "==" = overload { wide; exact; }; static x = p == q;');
   const [node] = bindings.uses.keys();
