@@ -996,7 +996,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 5. **`All { items, next }`** 按输入顺序推进各子任务到完成或等待，先提交所有初始待决请求再接收应答。通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
 6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup(ticket)` 提交，平台宿主不得取消清理请求且必须给出应答。等待期间若收到同一任务树中其他分支的应答，先按活跃凭证与原请求校验并按到达顺序暂存。当前清理完成前不推进那些分支。若随后取消已有应答的分支，只消费其暂存结果，不重复请求取消。已完成获取的败者仍须释放。其他实例可以继续处理事件。
 
-[竞争顺序案例](conformance/cases/dynamic/ok/task-race-order.sp)中，工具先取得资源并开始释放，计时器在释放期间到达，工具清理结束后先完成。若计时器在工具获取前先完成，则由计时器胜出，仍须等待获取的取消确认或已取得资源的释放。[参考执行器](../syntax/task.mjs)和[分步验证](../syntax/executor.test.mjs)覆盖这两条路径。
+[竞争顺序案例](conformance/cases/dynamic/ok/task-race-order.sp)中，工具先取得资源并开始释放，计时器在释放期间到达，工具清理结束后先完成。若计时器在工具获取前先完成，则由计时器胜出，仍须等待获取的取消确认或已取得资源的释放。[形式化取消与清理模型](../proofs/Task/Cancellation.agda)覆盖这两条路径。
 
 ### D-machine
 

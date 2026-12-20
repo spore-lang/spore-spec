@@ -831,3 +831,128 @@ test("duplicate cases blocks and non-pure axioms are rejected by headers", () =>
   accepts("type T { cases { case A { cases { case B; } } } }");
   accepts("axiom static eq: Id[Int ~> Int, f, f];");
 });
+
+test("field projection rules, receivers, and owner shadowing are checked by headers", () => {
+  accepts(`type Wrapper {
+    pub field raw: Int;
+    as fn: Int -> Int = x => raw + x;
+    refines raw;
+    pub fn from(n: Int) -> Wrapper { Wrapper { raw: n } }
+  }
+  static refines = 1;
+  static super = Wrapper.from(refines);`);
+  for (const bad of [
+    "refines x;",
+    "type R { from x; }",
+    "type R { refines x.y; }",
+    "type R { pub as super = x; }",
+    "fn f() { refines x; }",
+    "type R { refines n with h; }",
+  ])
+    assert.equal(parser.match(bad).accepted, false, bad);
+
+  for (const body of [
+    "method f(y: Int) -> Int { self.x + y }",
+    "method f() -> Self { self }",
+    "method f(x: Int) -> Int { self.x + x }",
+    "property y: Int = { let x = 1; x };",
+    "property p: Int -> Int = self => self;",
+    "property p: Type = Int when self > 0;",
+    "method f() -> Int { T.x }",
+    "property q: Int = self.x;",
+    "property r: Self = self;",
+    "as type: Type = when (self.x > 0);",
+    "as fn: Int -> Int = y => self.x + y;",
+  ])
+    accepts("type T { field x: Int; static x: Int = 0; " + body + " }");
+  for (const body of [
+    "match self.x {};",
+    "static x = self;",
+    "fn f() -> Int { self.x }",
+    "field y: Int = self.x;",
+  ])
+    rejects("type T { " + body + " }", "E_RECEIVER_SCOPE");
+  for (const body of [
+    "method T() -> Int { 1 }",
+    "property T: Int = 1;",
+    "method f(T: Int) -> Int { T }",
+    "as fn: Int -> Int = T => T;",
+    "method f() -> Int { let T = 1; T }",
+    "method f() -> Int { if T: true { 1 } else { 0 } }",
+    "method f() -> Int { match x { P { x: let T } => T } }",
+  ])
+    rejects("type T { " + body + " }", "E_OWNER_SHADOW");
+
+  accepts(
+    "type Box[A: Type] { pub field x: A; as super = x; } type Need[T <: Int]; static pass = Need[Box[Box[Int]]];",
+  );
+  const base = "type Base { pub field raw: Int; as super = raw; } ";
+  for (const [source, code] of [
+    ["type R { pub field raw: Int; as super = raw + 1; }", "E_RECORD_FIELD"],
+    ["type R { pub field raw: Int; as super = raw; as super = raw; }", "E_RECORD_DUPLICATE"],
+    [
+      "type A { pub field b: B; as super = b; } type B { pub field a: A; as super = a; }",
+      "E_RECORD_CYCLE",
+    ],
+    ["type R { pub field raw: R; as super = raw; }", "E_RECORD_CYCLE"],
+    ["type R { pub field raw: Int; refines other; }", "E_RECORD_FIELD"],
+    ["type R { pub field x: Int; refines x; as super = x; }", "E_RECORD_DUPLICATE"],
+    ["type R { pub erased field A: Type; pub field x: A; refines x; }", "E_RECORD_DEPENDENT"],
+    [base + "type R <: Base { pub field extra: Int = 0; refines raw; }", "E_RECORD_RETAINED"],
+    [base + "type R <: Base { pub property raw: Int = 0; }", "E_RECORD_PATH"],
+    [base + "type R <: Base; type S <: R { pub method raw() -> Int { 1 } }", "E_RECORD_PATH"],
+  ])
+    rejects(source, code);
+  accepts(base + "type Child <: Base { refines raw; }");
+  const inherited = "type Pair { pub field x: Int; pub field y: Int; } ";
+  accepts(inherited + "type Child <: Pair { pub property y: Int = 0; refines x; }");
+});
+
+test("default match heads, syntax placement, overrides, and chained when grouping", () => {
+  for (const head of [
+    "pick()",
+    "(pick())",
+    "Tag[choose(n)]",
+    "Alias.0",
+    "(if b { A } else { B })",
+    "Tag[A[n + 1]]",
+  ])
+    rejects(`type T { match T { item: (${head} {}) }; }`, "E_MATCH_HEAD");
+  for (const head of ["A", "(A).Tag", "A[B].Ok"])
+    rejects(`type Box[A: Type] { match Box[A] { value: ${head} {} }; }`, "E_MATCH_HEAD");
+  for (const head of ["(T).Ok", "F@<u>[A].Ok", "M.F[Pair[A, B], 2].Ok", "Alias"])
+    assert.notEqual(check(`type T { match ${head} {}; }`).status, "rejected", head);
+
+  for (const bad of [
+    "pub match Bool.True {};",
+    "module M { match T {}; }",
+    "fn f() { match T { n: 0 }; 0 }",
+    "type T { cases { match T.C {}; case C; } }",
+    "type T { pub(package) match T {}; }",
+    "type T { match = flag; }",
+    "type T { cases { case C { match 0 = code; } } }",
+    "type T { match T {} }",
+    "static Byte = Int when self >= 0 when self < 256;",
+    "fn f() -> Int when self >= 0 when self < 256 { 0 }",
+    "type Good: Int when self >= 0 when self < 256 {}",
+    "static as = 1;",
+    "type T { as Type = Int; }",
+    "type T { as Int -> Int = f; }",
+    "static result = s as T;",
+  ])
+    assert.equal(parser.match(bad).accepted, false, bad);
+
+  for (const ok of [
+    "static Byte = (Int when self >= 0) when self < 256;",
+    "fn f() -> (Int when self >= 0) when self < 256 { 0 }",
+    "type Good: (Int when self >= 0) when self < 256 {}",
+    "type A { type Local { match _; } cases { case C; } match _; }",
+  ])
+    assert.equal(parser.match(ok).accepted, true, ok);
+
+  for (const src of [
+    "type A { match A.B.C {}; cases { case B { cases { case C { match _; } } } } }",
+    "type A { cases { case B { match A.B {}; } } match A.B {}; }",
+  ])
+    rejects(src, "E_MATCH_OVERRIDE");
+});
