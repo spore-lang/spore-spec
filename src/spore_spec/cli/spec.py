@@ -12,6 +12,7 @@ from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.ohm import OhmError
 from spore_spec.paths import CONTRACTS_DIR, example_files
 from spore_spec.syntax import (
+    HeaderCheck,
     iter_binding_items,
     iter_case_items,
     iter_header_items,
@@ -31,13 +32,17 @@ _STRICT_HEADER_RULES = {
     "S-type-item-membership",
     "S-implicit-parameter",
     "S-field-unique",
+    "S-generic-placement",
+    "S-path-shadow",
+    "S-static-capture",
 }
 
 
-def _header_checks(specs: list[CaseSpec]) -> list[tuple[Path, str]]:
-    checks: list[tuple[Path, str]] = []
+def _header_checks(specs: list[CaseSpec]) -> list[HeaderCheck]:
+    checks: list[HeaderCheck] = []
     seen: set[Path] = set()
     for spec in specs:
+        source = spec.sources[0]
         if spec.layer == "static":
             rules = set(spec.rules)
             strict = bool(
@@ -45,26 +50,30 @@ def _header_checks(specs: list[CaseSpec]) -> list[tuple[Path, str]]:
                 or (
                     "S-purity" in rules
                     and (
-                        spec.stop == "static/accept" or rules <= {"S-purity", "S-erased-parameter"}
+                        spec.stop == "static/accept"
+                        or rules <= {"S-purity", "S-erased-parameter", "S-axiom"}
                     )
                 )
                 or ("S-task" in rules and (spec.stop == "static/accept" or rules <= {"S-task"}))
                 or (
                     "S-default-match" in rules
                     and spec.stop == "static/reject"
-                    and rules <= {"S-default-match"}
+                    and rules <= {"S-default-match", "S-inductive"}
                 )
             )
             if strict:
                 expected = "rejected" if spec.stop == "static/reject" else "ok"
-                checks.append((spec.sources[0], expected))
-                seen.add(spec.sources[0])
-            elif spec.stop == "static/accept" and spec.sources[0] not in seen:
-                checks.append((spec.sources[0], "not_rejected"))
-                seen.add(spec.sources[0])
-        elif spec.stop == "dynamic/ok" and spec.sources[0] not in seen:
-            checks.append((spec.sources[0], "not_rejected"))
-            seen.add(spec.sources[0])
+                checks.append(HeaderCheck(source, expected, spec.rules))
+                seen.add(source)
+            elif spec.stop == "static/reject" and source not in seen:
+                checks.append(HeaderCheck(source, "consistent", spec.rules))
+                seen.add(source)
+            elif spec.stop == "static/accept" and source not in seen:
+                checks.append(HeaderCheck(source, "not_rejected"))
+                seen.add(source)
+        elif spec.stop == "dynamic/ok" and source not in seen:
+            checks.append(HeaderCheck(source, "not_rejected"))
+            seen.add(source)
     return checks
 
 
@@ -78,7 +87,7 @@ def run_spec_check(*, write: bool = False, examples: Path | None = None) -> int:
     shape, specs = iter_shape_items()
     headers = _header_checks(specs)
     # Core contracts are signature stubs; elaboration may stay unknown, never rejected.
-    contracts = [(path, "not_rejected") for path in sorted(CONTRACTS_DIR.glob("*.sp"))]
+    contracts = [HeaderCheck(path, "not_rejected") for path in sorted(CONTRACTS_DIR.glob("*.sp"))]
     bindings_count = sum(1 for spec in specs if spec.bindings)
     sources = example_files(examples) if examples is not None else []
     total = len(shape) + len(specs) + len(headers) + len(contracts) + bindings_count + len(sources)
@@ -154,7 +163,7 @@ def check(
 def check_headers(source: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
     """Check local type, case and callable headers in one Spore source file."""
     try:
-        item = next(iter_header_items([(source, "ok")]))
+        item = next(iter_header_items([HeaderCheck(source, "ok")]))
     except (OhmError, OSError) as error:
         usage_error(error)
     typer.echo(f"{source}: {item.word}")

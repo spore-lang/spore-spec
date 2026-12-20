@@ -1,4 +1,3 @@
-import os;
 import task;
 
 # A sequential mock host. It accepts one exact invocation and echoes raw input.
@@ -8,12 +7,12 @@ type Tool {
 type Command {
     pub field tool: Tool;
     pub field args: List[Str];
-    pub field input: List[os.Byte];
+    pub field input: List[Byte];
 }
 type Outcome {
     cases {
         case Denied;
-        case Exited { pub field code: Int; pub field bytes: List[os.Byte]; }
+        case Exited { pub field code: Int; pub field bytes: List[Byte]; }
     }
 }
 fn Reply(cmd: Command) -> Type { Outcome }
@@ -65,7 +64,7 @@ fn score(out: Outcome) -> Int {
     match out {
         Outcome.Denied {} => 0,
         Outcome.Exited { code: let n, bytes: let bytes } =>
-            List.inductor[os.Byte](_ => Int, n, (b, _, rest) => b.value + rest, bytes),
+            List.inductor[Byte](_ => Int, n, (b, _, rest) => b.value + rest, bytes),
     }
 }
 

@@ -1,8 +1,6 @@
-import os;
-
 fn safe_div(x: Int, y: Int, erased ok: when (Int.is_nonzero(y))) -> Int { x / y }
 
-fn inc_erased(x: os.Byte, erased h: when (x.value < 255)) -> os.Byte {
+fn inc_erased(x: Byte, erased h: when (x.value < 255)) -> Byte {
     let lo = Int.succ_nonneg(x.value, _);
     let hi = Int.succ_lt_succ(x.value, 255, h);
     x.value + 1

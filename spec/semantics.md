@@ -119,13 +119,13 @@ fn no_arguments() -> List[Str] { [] }
 
 #### S-safety
 
-语言不允许运行时失败。每个原语都必须在声明的输入域内给出契约规定的行为。调用方须在静态检查时满足其前置条件，不能将未证义务推迟为运行时断言、陷阱或异常。此规则同样约束运行时箭头 `~>`、回调、默认值和类型中的计算。`Runtime` 允许外部副作用、运行时可变状态与发散，但不允许未定义行为或运行时崩溃。可预期的错误可以作为普通返回值表示，例如 `Either[Error, A]` 或 `os.Result[A]`。需要按下标访问时，须有合法下标的证据，或检查范围并在越界时返回约定的值。
+语言不允许运行时失败。每个原语都必须在声明的输入域内给出契约规定的行为。调用方须在静态检查时满足其前置条件，不能将未证义务推迟为运行时断言、陷阱或异常。此规则同样约束运行时箭头 `~>`、回调、默认值和类型中的计算。`Runtime` 允许外部副作用、运行时可变状态与发散，但不允许未定义行为或运行时崩溃。可预期的错误可以作为普通返回值表示，例如 `Either[Error, A]` 或自定义 `Result[A]`。需要按下标访问时，须有合法下标的证据，或检查范围并在越界时返回约定的值。
 
 先检查完整程序，再做擦除、常量折叠和死代码消除。即使结果未使用、实参标有 `erased` 或分支不会执行，其中的表达式仍须在相应局部环境中通过检查。缺少证据即静态拒绝。不得通过先执行未满足前置条件的原语来决定类型或完成证明。
 
 生成可执行入口和导出时，沿调用、捕获、记录、类型转换和证明依赖核实所有安全前提，包括排除不可达分支的依据。函数可使用签名中的前提，实际调用须逐项兑现。即使证据会擦除，也不能用未经证明的 [公设](#s-axiom) 或未解洞为可执行计算担保。与这些义务无关的纯逻辑公设仍可擦除。
 
-物理副作用与原生接口由[所选平台](#s-platform)的宿主承接。应用可直接调用平台公开模块，也可接收普通能力记录（如 `os.FileRead`）。宿主传入的实参和返回值也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
+物理副作用与原生接口由[所选平台](#s-platform)的宿主承接。应用可直接调用平台公开模块，也可接收普通能力记录（如只读文件句柄记录）。宿主传入的实参和返回值也须满足签名与精化约束。宿主违约、资源耗尽或实现崩溃均不属于语言结果。
 
 #### S-integer-model
 
@@ -171,12 +171,12 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 `A -> B` 定义等价于 `A -[Pure]-> B`，`A ~> B` 定义等价于 `A -[Runtime]-> B`。函数参数逆变、结果协变，调用纯度按 `p₁ ≤ p₂` 协变（因此 `A -> B <: A ~> B`，纯函数可直接传入期望 `~>` 回调的位置）。省略结果注解时，由定义体推断类型与最小纯度；显式书写即约束定义体。构造闭包或取得绑定方法不执行函数体。求值被调用者、从左到右求值各实参、执行函数体三者的纯度取 `\/` 并；分支取所有静态可能分支的 `\/` 并。`[p: Purity]` 在调用处求解满足约束的唯一最小解（全纯为 `Pure`，含任一运行时调用为 `Runtime`），无约束时要求显式提供，不静默假设为 `Pure`。见[纯度多态](conformance/cases/static/accept/purity-polymorphism.sp)。
 
-- **纯逻辑与立方隔离边界。** 为保持纯核心逻辑自洽，运行时箭头 `A ~> B`（以及未确定为 `Pure` 的 `A -[p]-> B`）虽然位于 `Type@<u \/ v>` 中（允许放入 `List`、`Option`、`os.Result` 和能力记录等容器），但遵守四条硬性隔离规则：
+- **纯逻辑与立方隔离边界。** 为保持纯核心逻辑自洽，运行时箭头 `A ~> B`（以及未确定为 `Pure` 的 `A -[p]-> B`）虽然位于 `Type@<u \/ v>` 中（允许放入 `List`、`Option`、`Either` 和能力记录等容器），但遵守四条硬性隔离规则：
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
   2. `builtin.funext` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
   4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
-- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录（如 `os.FileRead`）。
+- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
 
 #### S-termination
 
@@ -474,19 +474,19 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin`、`os` 和 `task` 三个约定模块。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin` 和 `task` 两个约定模块。
 
 每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path`、两族的运输与转换函数、`funext` 等也能直接使用。`builtin` 以 `pub static@<u> refl = Id.refl@<u>;` 提供透明别名，预加载的 `refl(a)` 按定义展开为 `Id.refl(a)`。常值路径写作 `Path.refl(a)`。
 
 [运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
-模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import os;` 后，`os.Path` 表示文件系统路径，裸名 `Path` 仍指预加载的立方路径类型。
+模块名 `builtin` 本身不预加载，使用 `builtin.refl`、`builtin.Path` 等限定名须写 `import builtin;`。本地声明（模块顶层的 `type`、`static`、`fn`、`overload`、`module`、`import`，以及内层 `let` 与参数）可以遮蔽预加载的裸名，不触发 `S-static-unique` 重复定义冲突。遮蔽后仍可通过限定名访问原声明。例如 `import fs;` 后，`fs.Path` 表示文件系统路径，裸名 `Path` 仍指预加载的立方路径类型。
 
 语法固定展开的目标不受导入或同名绑定影响。`a ~= b` 和 `a ~~ b` 分别指向 `builtin.Id` 和 `builtin.Path`，`(:)` 与 `()` 指向标准库的零元组类型与值，`[]` 指向 `builtin.List`，`A when C` 使用 `builtin.Refined` 与 `builtin.Unit`／`builtin.Empty`。
 
 模块项 `import m;` 在当前模块私有绑定包所供应的模块 m。同域名字冲突按 [S-static-unique](#s-static-unique) 检查。模块不存在是静态错误。沿限定名逐段检查可见性，保留声明的包、所属模块、参数与原语身份。导入不会把成员引入当前模块，也不会让其他模块经由此绑定访问被导入的模块。
 
-例如 `import task;` 允许使用 [`task.Task`](conformance/cases/static/accept/task-nested.sp)，单凭这条导入不能使用[裸名 `Task`](conformance/cases/static/reject/import-unqualified-task.sp)。模块 `api` 导入 `os` 后，其调用者不能借 [`api.os`](conformance/cases/static/reject/private-module-import.sp) 访问它。导入的语法见 [G-scope-declarations](syntax.md#g-scope-declarations)。
+例如 `import task;` 允许使用 [`task.Task`](conformance/cases/static/accept/task-nested.sp)，单凭这条导入不能使用[裸名 `Task`](conformance/cases/static/reject/import-unqualified-task.sp)。模块 `api` 导入 `task` 后，其调用者不能借 [`api.task`](conformance/cases/static/reject/private-module-import.sp) 访问它。导入的语法见 [G-scope-declarations](syntax.md#g-scope-declarations)。
 
 `module` 是没有实例成员的容器。`type`、`module`、`static`、`fn` 和 `overload` 建立容器侧绑定，容器中可继续嵌套这些声明，没有固定的语法层数限制。`let` 是可执行结果块中的局部绑定，不得直接出现在文件顶层、模块体或类型体。模块层的值或类型别名使用 `static`。位于结果块中的容器侧绑定仍受外围词法作用域限制，可见性不能创建通向局部块的外部路径。
 
@@ -532,7 +532,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
-公开类型引用的透明定义在模块边界外仍须支持同样的定义归约。模块接口须保留归约所需的已检查定义及其身份，或提供等价的计算能力。例如导入 os 后可按 `os.Byte` 的范围检查证据，但[不能按名称调用私有谓词](conformance/cases/static/reject/byte-private-test.sp)。
+公开类型引用的透明定义在模块边界外仍须支持同样的定义归约。模块接口须保留归约所需的已检查定义及其身份，或提供等价的计算能力。例如模块导出 `Byte` 精化类型后，域外可按公开范围检查证据，但[不能按名称调用私有谓词](conformance/cases/static/reject/byte-private-test.sp)。
 
 #### S-definition-completeness
 
@@ -540,7 +540,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
-标准核心模块 `builtin`、`task` 与 `os` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。文件路径、结果类型等其余标准库接口不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
+标准核心模块 `builtin` 与 `task` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。操作系统路径、文件与结果类型等其余标准库模块不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
 
 未完成的普通定义总是提示补函数体或初值。只有原位置允许给 `fn`／`static` 加修饰符，且能确认该绑定的所有用途都会擦除时，才可建议在原关键字前添加 `axiom`。公开接口的调用方式未知时，只提示补定义。
 
@@ -554,7 +554,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
 3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
 4. **检查宿主操作。** 只有选定宿主模块中的公开运行时函数签名可由所选目标提供函数体。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
-5. **检查数据通道。** 宿主声明模块可用 `import os;` 引用标准的 `os.Byte`。`List[os.Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、任务凭证、闭包与宿主环境不得借此跨越接口。
+5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、任务凭证、闭包与宿主环境不得借此跨越接口。
 6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
 
 清单编码、目标支持的外部类型与原生表示由工具链说明。上述检查不要求新增源码声明形式。静态可见、实例授权与一次操作能否成功分别判断。实例上的调用见 [D-platform](#d-platform)。
@@ -863,7 +863,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 2. 其他数字、元组和构造模式 p 按 `R { f: p, ... }` 检查。在 f 的静态类型下递归检查 p。普通父关系不授权这种展开。
 3. 按源码顺序做[覆盖检查](#s-refinement-coverage)。只观察字段 f，不重跑条件，不继承其默认匹配。
 
-因此 `os.Path.is_absolute` 中的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
+因此字节序列匹配中的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
 
 #### S-refinement-coverage
 
@@ -996,7 +996,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 5. **`All { items, next }`** 按输入顺序推进各子任务到完成或等待，先提交所有初始待决请求再接收应答。通过 `driver.poll`／`driver.wait_any` 推进至全部完成后，按原输入列表顺序收集结果传给 `next(results)`。外层取消时取消所有未完成子分支并等待全部清理完成。
 6. **不可中断清理。** `Cleanup.Step` 必须经由 `driver.submit_cleanup(ticket)` 提交，平台宿主不得取消清理请求且必须给出应答。等待期间若收到同一任务树中其他分支的应答，先按活跃凭证与原请求校验并按到达顺序暂存。当前清理完成前不推进那些分支。若随后取消已有应答的分支，只消费其暂存结果，不重复请求取消。已完成获取的败者仍须释放。其他实例可以继续处理事件。
 
-[竞争顺序案例](conformance/cases/dynamic/ok/task-race-order.sp)中，工具先取得资源并开始释放，计时器在释放期间到达，工具清理结束后先完成。若计时器在工具获取前先完成，则由计时器胜出，仍须等待获取的取消确认或已取得资源的释放。[参考执行器](../syntax/task.mjs)和[分步验证](../syntax/executor.test.mjs)覆盖这两条路径。
+[竞争顺序案例](conformance/cases/dynamic/ok/task-race-order.sp)中，工具先取得资源并开始释放，计时器在释放期间到达，工具清理结束后先完成。若计时器在工具获取前先完成，则由计时器胜出，仍须等待获取的取消确认或已取得资源的释放。[形式化取消与清理模型](../proofs/Task/Cancellation.agda)覆盖这两条路径。
 
 ### D-machine
 

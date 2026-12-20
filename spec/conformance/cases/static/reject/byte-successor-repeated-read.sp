@@ -1,6 +1,4 @@
-import os;
-
-fn unsafe(cell: Ref[os.Byte]) ~> os.Byte {
+fn unsafe(cell: Ref[Byte]) ~> Byte {
     let x = Ref.get(cell);
     if h: x.value < 255 {
         let y = Ref.get(cell);
