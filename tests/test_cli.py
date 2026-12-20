@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import json
 import subprocess
+from importlib.metadata import PackageNotFoundError
 
 from typer.testing import CliRunner
 
-from spore_spec import paths
+from spore_spec import display, paths
 from spore_spec.catalog import case_catalog, digest_files, grammar_digest, load_cases
 from spore_spec.cli import conform as conform_cli
 from spore_spec.cli import spec as spec_cli
@@ -15,6 +16,15 @@ from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.ohm import node_command, parse_file
 
 runner = CliRunner()
+
+
+def test_report_identifies_source_tree_without_installed_metadata(monkeypatch, capsys) -> None:
+    def missing(name: str) -> str:
+        raise PackageNotFoundError(name)
+
+    monkeypatch.setattr(display, "version", missing)
+    display.Reporter("spec", collected=0)
+    assert "spore-spec (source tree)" in capsys.readouterr().out
 
 
 def test_spec_check_missing_ohm_is_usage_error(monkeypatch) -> None:
