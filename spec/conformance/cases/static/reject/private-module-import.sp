@@ -1,4 +1,4 @@
 module api {
-    import os;
+    import task;
 }
-static path = api.os.Path.from_text("src");
+static done = api.task.Task.done(1);

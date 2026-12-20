@@ -1,5 +1,4 @@
-import os;
 type Probe {
-    pub field fs: os.FileRead;
-    pub property cwd: os.Result[os.Path] = os.current_dir(fs);
+    pub field cell: Ref[Int];
+    pub property current: Int = Ref.get(cell);
 }

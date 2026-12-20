@@ -68,6 +68,9 @@ pub primitive type Int {
     pub primitive fn remainder(x: Int, y: Int.NonZero) -> Int;
 }
 
+## A byte value from zero up to but excluding 256. Host byte channels carry `List[Byte]`.
+pub static Byte: Type@<0> = Int when (Int.le(0, self), Int.lt(self, 256));
+
 ## Unicode strings.
 pub primitive type Str {
     ## Tests equality of Unicode scalar sequences without normalization.
@@ -427,29 +430,5 @@ pub fn@<u, v> funext[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
 
-## Adds two integers or two natural numbers. Both inputs must belong to the same number type.
-pub overload add { Int.add; Nat.plus; }
-
-## Multiplies two integers or two natural numbers.
-pub overload multiply { Int.multiply; Nat.multiply; }
-
-## Compares two integers, natural numbers or strings for equality.
-pub overload same { Int.same; Nat.same; Str.same; }
-
-# Preloaded notation. Each declaration binds one role in the surrounding scope.
-prefix:70 "-" = Int.negate;
-infixl:70 "*" = multiply;
-infixl:70 "/" = Int.divide;
-infixl:70 "%" = Int.remainder;
-infixl:60 "+" = add;
-infixl:60 "-" = Int.subtract;
-infix:50 "==" = same;
-infix:50 "!=" = overload {
-    (x: Int, y: Int) => if Int.same(x, y) { false } else { true };
-    (x: Nat, y: Nat) => if Nat.same(x, y) { false } else { true };
-    (x: Str, y: Str) => if Str.same(x, y) { false } else { true };
-};
-infix:50 "<" = overload { Int.lt; Nat.lt; };
-infix:50 ">" = overload { Int.gt; Nat.gt; };
-infix:50 "<=" = overload { Int.le; Nat.le; };
-infix:50 ">=" = overload { Int.ge; Nat.ge; };
+# Preloaded overload sets (`add`, `multiply`, `same`) and operator declarations
+# live in `spec/grammar/prelude.sp` as the single normative source.

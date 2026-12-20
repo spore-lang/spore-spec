@@ -1,11 +1,9 @@
-import os;
-
 fn record(log: Ref[Int], digit: Int, value: Int) ~> Int {
     Ref.set(log, 10 * Ref.get(log) + digit);
     value
 }
 
-fn read_byte(count: Ref[Int]) ~> os.Byte {
+fn read_byte(count: Ref[Int]) ~> Byte {
     Ref.set(count, Ref.get(count) + 1);
     254
 }
@@ -14,7 +12,7 @@ fn compare(log: Ref[Int]) ~> Int {
     if record(log, 1, 4) > record(log, 2, 2) { 1 } else { 0 }
 }
 
-fn advance(count: Ref[Int]) ~> os.Byte {
+fn advance(count: Ref[Int]) ~> Byte {
     let x = read_byte(count);
     if h: x.value < 255 {
         let lo = Int.succ_nonneg(x.value, _);
