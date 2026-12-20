@@ -89,6 +89,7 @@ import Purity.Reference
 import Purity.Symbolic
 
 import Task.Cancellation
+import Task.CleanupDriver
 import Task.Desugar
 import Task.Machine
 import Task.Ownership

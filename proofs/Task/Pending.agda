@@ -112,6 +112,9 @@ module Queue (S : Signature) (i r : ℕ) where
     ... | steps , result = L.more (L.take t m live (L.hold v)) steps ,
       subst (Valid z) (++-assoc xs (R.capture {s} {t} {m} live v ∷ []) (D.arrivals es)) result
 
+  admitted-steps : ∀ {s es z} → Admissions s es z → L.Steps s z
+  admitted-steps log = fst (append log empty)
+
   after-cleanup : ∀ {c xs es ys s z} → D.Run c xs es ys → Admissions s es z →
                   Valid s xs → L.Steps s z × Valid z ys
   after-cleanup {z = z} run log valid with append log valid
