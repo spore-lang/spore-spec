@@ -37,4 +37,4 @@ uv run --frozen spore-conform progress REPORT --examples <DIR> [--write]
 ## 证据分诊与特殊上下文
 
 - 与预期矛盾的观察一律不入库：确认实现问题则报给实现仓库；确认案例或规范问题则按规则 ID 修改规范后重跑。`stale` 与 `unknown` 不阻断 CI。
-- 列表案例使用 [S-list-literals](../semantics.md#s-list-literals) 约定的标准库 `List`；原语归属案例（`primitive-*`）由清单中的 `context` 指示包与模块身份；`task-race-order` 须保持 [D-task](../semantics.md#d-task) 规定的提交与应答顺序（参考模型见 [executor.test.mjs](../../syntax/executor.test.mjs)）。
+- 列表案例使用 [S-list-literals](../semantics.md#s-list-literals) 约定的标准库 `List`；原语归属案例（`primitive-*`）由清单中的 `context` 指示包与模块身份；`task-race-order` 须保持 [D-task](../semantics.md#d-task) 规定的提交与应答顺序（形式化模型见 [proofs/Task/Cancellation.agda](../../proofs/Task/Cancellation.agda)）。

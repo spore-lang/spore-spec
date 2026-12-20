@@ -76,16 +76,6 @@ export function parameterQuantity(param) {
   return param.children?.some((part) => part.kind === "Erased") ? 0 : "ω";
 }
 
-export function fail(node, code, message, details) {
-  throw Object.assign(new Error(message), details, { code, start: node.start, end: node.end });
-}
-
-export function requireTotal(expression, facts, code) {
-  const checked = facts.get(expression);
-  if (checked?.pure !== true || checked.total !== true)
-    fail(expression, code, "expression must be pure and provably total");
-}
-
 // Strip grouping and the single-operand wrappers of a source expression.
 export function ungroup(node) {
   while (
