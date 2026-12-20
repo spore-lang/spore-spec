@@ -27,6 +27,7 @@ const RESET_BOUNDARIES = new Set([
   "FunctionType",
   "TupleType",
   "NamedCondition",
+  "MatchGuard",
 ]);
 
 export function checkTaskSyntax(root, report) {

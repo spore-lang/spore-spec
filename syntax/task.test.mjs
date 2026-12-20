@@ -60,6 +60,7 @@ test("static check rejects await outside task blocks and across closures, declar
     "fn bad() -> Int { task { fn inner() -> Int { await g() } inner() } }",
     "fn bad() -> Int { task { let x: await T = 1; x } }",
     "fn bad() -> Int { task { let x: Int when (await ok()) = 1; x } }",
+    "fn bad() -> Int { task { match 1 { _ when await ok() => 1, _ => 0 } } }",
     "fn bad() -> Int { task { if h: await ok() { 1 } else { 0 } } }",
     "fn bad(n: Nat) -> Int { task { fn inner(k: Nat) -> Int decreases k { await g() } 0 } }",
   ]) {

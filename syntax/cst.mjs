@@ -126,6 +126,7 @@ const KEEP = new Set([
   "DefaultMatchDecl",
   "MatchExpr",
   "MatchArm",
+  "MatchGuard",
   "CtorBody",
   "HeaderTargetExpr",
   "Condition_match",

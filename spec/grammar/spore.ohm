@@ -380,7 +380,8 @@ Spore {
   Condition_default<subject> = subject
   ElseBranch = IfExpr | BlockExpr
   MatchExpr = matchKw ControlExpr "{" TrailingList<MatchArm> "}"
-  MatchArm = Pattern lambdaArrow Expr
+  MatchArm = Pattern MatchGuard? lambdaArrow Expr
+  MatchGuard = whenKw (MatchGroup | Condition_default<OperatorChain<TrailedExpr, infixOp>>)
   BlockExpr = "{" BlockBody "}"
   BlockBody = BlockItem* Expr --result
             | BlockItem+ --statements
