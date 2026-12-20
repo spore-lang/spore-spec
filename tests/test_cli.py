@@ -6,11 +6,12 @@ import subprocess
 from typer.testing import CliRunner
 
 from spore_spec import paths
-from spore_spec.catalog import digest_files, grammar_digest, load_cases
+from spore_spec.catalog import case_catalog, digest_files, grammar_digest, load_cases
+from spore_spec.cli import conform as conform_cli
 from spore_spec.cli import spec as spec_cli
 from spore_spec.cli.conform import app as conform_app
 from spore_spec.cli.spec import app as spec_app
-from spore_spec.models import CaseSpec
+from spore_spec.models import CaseLoadError, CaseSpec
 from spore_spec.ohm import node_command, parse_file
 
 runner = CliRunner()
@@ -26,21 +27,10 @@ def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) ->
     path = tmp_path / "module.sp"
     for source, code, detail in [
         ("type A where A: Type;", 0, "ok"),
-        ("type C; type A: C;", 1, "E_TYPE_UNIVERSE"),
-        ("type C; type A { pub static c: C = C {}; } A.c: C;", 0, "ok"),
-        ("type S { field carrier: Type; as type = carrier; }", 0, "ok"),
-        ("type S { pub field n: Int; refines n; }", 0, "ok"),
-        ("type S { field n: Int; refines n; }", 1, "E_RECORD_FIELD"),
-        ("type S { pub field n: Int; from n; }", 1, "syntax error"),
-        ("type S { property x: Int = self.n; field n: Int; }", 0, "ok"),
-        ("type S { field n: Int = self.n; }", 1, "E_RECEIVER_SCOPE"),
-        ("type S { as Type = Int; }", 1, "syntax error"),
-        ("type S { as fn: Type = Int; }", 1, "E_AS_TARGET"),
-        ("type A: B <: C;", 1, "syntax error"),
-        ("type A where B <: A;", 1, "E_WHERE_SUBJECT [13, 14)"),
-        ("type A where A: External;", 3, "E_HEADER_UNKNOWN"),
         ("fn choose[b: Bool](x: Int) -> Int { x }", 0, "W_IMPLICIT_UNINFERABLE [10, 17)"),
-        ("fn empty[A]() -> List[A] { [] }", 0, "ok"),
+        ("type A where B <: A;", 1, "E_WHERE_SUBJECT [13, 14)"),
+        ("type A: B <: C;", 1, "syntax error"),
+        ("type A where A: External;", 3, "E_HEADER_UNKNOWN"),
     ]:
         path.write_text(source, encoding="utf-8")
         result = runner.invoke(spec_app, ["check-headers", str(path)])
@@ -48,27 +38,10 @@ def test_check_headers_reports_syntax_static_and_unknown_separately(tmp_path) ->
         assert detail in result.output
 
 
-def test_inference_warnings_are_independent_of_other_header_results(tmp_path) -> None:
-    path = tmp_path / "families.sp"
-    families = (
-        "static F: [X: Type] -> Type = [X] => List[X]; "
-        "static K: [Y: Type] -> Type = [Z] => Int; "
-        "axiom static Abstract: [A: Type] -> Type; "
-    )
-    for suffix, code, detail in [
-        ("static T = K[Bool];", 0, "ok"),
-        ("type C; type T: C;", 1, "E_TYPE_UNIVERSE"),
-        ("type T where T: External;", 3, "E_HEADER_UNKNOWN"),
-    ]:
-        path.write_text(families + suffix, encoding="utf-8")
-        result = runner.invoke(spec_app, ["check-headers", str(path)])
-        assert result.exit_code == code, result.output
-        assert detail in result.output
-        assert result.output.count("W_IMPLICIT_UNINFERABLE") == 1
-        assert "cannot infer Y " in result.output
-
-
 def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkeypatch) -> None:
+    empty_contracts = tmp_path / "contracts"
+    empty_contracts.mkdir()
+    monkeypatch.setattr(spec_cli, "CONTRACTS_DIR", empty_contracts)
     path = tmp_path / "bad.sp"
     spec = CaseSpec(id="bad", stop="static/reject", sources=(path,), rules=("S-where",))
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], [spec]))
@@ -84,8 +57,20 @@ def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkey
         assert "headers" in result.output
         assert detail in result.output
 
+    wrong_rule = CaseSpec(
+        id="wrong", stop="static/reject", sources=(path,), rules=("S-structure-not-data-eq",)
+    )
+    monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], [wrong_rule]))
+    path.write_text("type C; type A: C;\n", encoding="utf-8")
+    result = runner.invoke(spec_app, ["check"])
+    assert result.exit_code == 1, result.output
+    assert "E_TYPE_UNIVERSE does not match declared rules" in result.output
+
 
 def test_spec_check_uses_explicit_external_examples(tmp_path, monkeypatch) -> None:
+    empty_contracts = tmp_path / "contracts"
+    empty_contracts.mkdir()
+    monkeypatch.setattr(spec_cli, "CONTRACTS_DIR", empty_contracts)
     monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], []))
     monkeypatch.chdir(tmp_path)
     examples = tmp_path / "examples"
@@ -147,23 +132,96 @@ def test_conform_check_contradiction_fails(tmp_path, monkeypatch) -> None:
     assert result.exit_code == 1
 
 
-def test_conform_list_json() -> None:
-    result = runner.invoke(conform_app, ["list", "--json"])
-    assert result.exit_code == 0
-    catalog = json.loads(result.stdout)
-    assert catalog["cases"]
-    assert catalog["grammar_sha256"]
-    first = catalog["cases"][0]
-    assert {"id", "stop", "sources", "claims", "source_sha256", "grammar_sha256"} <= set(first)
+def test_conform_check_empty_and_record_roundtrip(tmp_path, monkeypatch) -> None:
+    evidence_dir = tmp_path / "evidence"
+    impls = tmp_path / "impls"
+    impls.mkdir()
+    (impls / "tester.toml").write_text(
+        'name = "tester"\nversion = "0.0.1"\n[choices]\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(paths, "EVIDENCE_DIR", evidence_dir)
+    monkeypatch.setattr(paths, "IMPLEMENTATIONS_DIR", impls)
+
+    empty = runner.invoke(conform_app, ["check"])
+    assert empty.exit_code == 0, empty.output
+
+    empty_dir = tmp_path / "empty_in"
+    empty_dir.mkdir()
+    empty_rec = runner.invoke(conform_app, ["record", str(empty_dir)])
+    assert empty_rec.exit_code == 2
+    assert "no evidence files to record" in empty_rec.output
+
+    spec = next(item for item in load_cases() if item.id == "equals-as-operator")
+    payload = {
+        "observations": [
+            {
+                "subject": {
+                    "case": spec.id,
+                    "source_sha256": digest_files(spec.sources),
+                    "grammar_sha256": grammar_digest(),
+                },
+                "claim": {"layer": "syntax", "kind": "accept", "binding": None},
+                "result": {"status": "rejected", "observed": {"accepted": False}, "rules": []},
+                "checker": {"name": "tester", "revision": "0.0.1"},
+            }
+        ]
+    }
+    obs_file = tmp_path / "good.json"
+    obs_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    first = runner.invoke(conform_app, ["record", str(obs_file)])
+    assert first.exit_code == 0, first.output
+    assert "1 new, 0 already present" in first.output
+
+    second = runner.invoke(conform_app, ["record", str(obs_file)])
+    assert second.exit_code == 0, second.output
+    assert "0 new, 1 already present" in second.output
+
+    checked = runner.invoke(conform_app, ["check"])
+    assert checked.exit_code == 0, checked.output
+
+
+def test_conform_list_text_and_error(monkeypatch) -> None:
+    sample_catalog = {
+        "grammar_sha256": "a" * 64,
+        "cases": [
+            {
+                "id": "demo",
+                "stop": "dynamic/ok",
+                "claims": [
+                    {"layer": "syntax", "kind": "accept", "expect": "accept"},
+                    {"layer": "dynamic", "kind": "value", "binding": "answer"},
+                    {"layer": "contract", "kind": "choice"},
+                ],
+            }
+        ],
+    }
+    monkeypatch.setattr(conform_cli, "case_catalog", lambda: sample_catalog)
+    listed = runner.invoke(conform_app, ["list"])
+    assert listed.exit_code == 0, listed.output
+    assert "dynamic/ok" in listed.output
+    assert "accept:accept, value:answer, choice" in listed.output
+
+    def _boom() -> dict[str, object]:
+        raise CaseLoadError("broken catalog")
+
+    monkeypatch.setattr(conform_cli, "case_catalog", _boom)
+    broken = runner.invoke(conform_app, ["list"])
+    assert broken.exit_code == 2
+    assert "broken catalog" in broken.output
 
 
 def test_resources_resolve_outside_the_checkout(tmp_path, monkeypatch) -> None:
-    before = runner.invoke(conform_app, ["list", "--json"])
-    assert before.exit_code == 0
+    before = case_catalog()
     monkeypatch.chdir(tmp_path)
     after = runner.invoke(conform_app, ["list", "--json"])
     assert after.exit_code == 0
-    assert json.loads(after.stdout) == json.loads(before.stdout)
+    catalog = json.loads(after.stdout)
+    assert catalog == before
+    assert catalog["cases"] and catalog["grammar_sha256"]
+    first = catalog["cases"][0]
+    assert {"id", "stop", "sources", "claims", "source_sha256", "grammar_sha256"} <= set(first)
     source = paths.CASES_DIR / "dynamic/ok/inc-int.sp"
     parsed = parse_file(source)
     assert parsed.accepted

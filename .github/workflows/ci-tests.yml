@@ -36,7 +36,7 @@ jobs:
         run: |
           mise run test:syntax
           mise run test:spec
-          uv run --frozen pytest --cov=spore_spec --cov-branch --cov-report=xml:coverage.xml
+          uv run --frozen pytest --cov=spore_spec --cov-branch --cov-fail-under=90 --cov-report=xml:coverage.xml
 
   core-proof:
     name: Core consistency
