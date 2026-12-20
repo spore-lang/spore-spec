@@ -84,7 +84,7 @@ usage = 'flag "-h --help" help="Show help"'
 run = [
   "mkdir -p .artifacts/quality",
   "uv run --frozen pytest --cov=spore_spec --cov-branch --cov-fail-under=90 --cov-report=xml:.artifacts/quality/coverage.xml",
-  "node --test --experimental-test-coverage syntax/*.test.mjs",
+  "node --test --experimental-test-coverage --test-coverage-exclude='syntax/*.test.mjs' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=.artifacts/quality/syntax-lcov.info syntax/*.test.mjs",
 ]
 
 [tasks.benchmark]
