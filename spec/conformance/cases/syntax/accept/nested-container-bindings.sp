@@ -1,10 +1,10 @@
 module Outer {
-    pub type T {
-        pub module Inner {
+    pub module Inner {
+        pub type T {
             pub type Token;
             pub static answer: Int = 42;
             pub fn get() -> Int { answer }
         }
     }
 }
-static answer = Outer.T.Inner.get();
+static answer = Outer.Inner.T.get();

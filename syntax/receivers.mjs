@@ -4,7 +4,13 @@ import { patternBinders } from "./conditions.mjs";
 // not read a value. In particular the second name in Mapper.op is never free.
 const child = (node, kind) => node?.children?.find((part) => part.kind === kind);
 const ident = (node) => child(node, "ident");
-const parameters = new Set(["GenericParam", "DeclaredParam", "LambdaParam", "TypeGenericParam"]);
+const parameters = new Set([
+  "GenericParam",
+  "DeclaredParam",
+  "LambdaParam",
+  "TypeGenericParam",
+  "QuantifierParam",
+]);
 const containers = new Set(["TypeDecl", "CaseDecl", "ModuleDecl"]);
 
 export function checkReceiverScope(owner, members, report) {
@@ -85,6 +91,12 @@ function scopeVisitor(reference, reserved) {
     if (kind === "ValueBinder" || kind === "NameBinder") {
       const params = child(node, "GenericParams");
       if (params) visit(params, scope, instance);
+      return;
+    }
+    if (kind === "InstanceField") {
+      const colonIndex = children.findIndex((part) => part.text === ":");
+      for (const part of children.slice(colonIndex + 1))
+        visit(part, scope, instance && part.kind !== "Initializer");
       return;
     }
     if (kind === "FieldInit" || kind === "PatternField") {

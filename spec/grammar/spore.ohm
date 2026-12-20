@@ -167,6 +167,8 @@ Spore {
   TypeGenericParams = "[" NonemptyTrailingList<TypeGenericParam> "]"
   TypeGenericParam = Variance? ident ParamConstraint?
   Variance = ("+" | "-") ~opChar
+  QuantifierParams = "[" NonemptyTrailingList<QuantifierParam> "]"
+  QuantifierParam = ident ParamConstraint?
   GenericParams = "[" NonemptyTrailingList<GenericParam> "]"
   // Contextual: (erased: T) and field erased: T still bind the ordinary name "erased".
   Erased = erasedKw ~(~(fieldKw | paramIdent))
@@ -179,9 +181,11 @@ Spore {
                   | subtype Expr --upperBound
 
   // 08. Container members and executable block items.
-  ModuleItem = ImportDecl | VisibleDecl<ContainerDecl>
-  TypeItem = RefinesDecl | DefaultMatchDecl | AsDecl | VisibleDecl<TypeMember>
-  BlockItem = LetDecl | ~ImportDecl ModuleItem | ExprStmt
+  ModuleItem = ImportDecl | OperatorDecl | MembershipDecl | VisibleDecl<ModuleDeclItem>
+  ModuleDeclItem = TypeDecl | ModuleDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
+  TypeItem = RefinesDecl | DefaultMatchDecl | AsDecl | CasesBlock | OperatorDecl | MembershipDecl | VisibleDecl<TypeMember>
+  TypeMember = InstanceField | PropertyDecl | MethodDecl | TypeDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
+  BlockItem = LetDecl | FnDecl | OverloadDecl | OperatorDecl | AxiomDecl | ExprStmt
   ExprStmt = Expr ";"
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
@@ -193,15 +197,12 @@ Spore {
   attributeText = ~blockQuotes "\"" attributeChar* "\""
   attributeChar = "\\" ("\\" | "\"") --escape
                 | ~("\"" | "\\" | lineEnd) any --plain
-  ContainerDecl = TypeDecl | ModuleDecl | CasesBlock | StaticDecl
-                | FnDecl | ModifiedDecl | OperatorDecl | OverloadDecl | MembershipDecl
-  TypeMember = InstanceField | PropertyDecl | MethodDecl | ContainerDecl
   ScopeBody<item> = "{" item* "}"
   Visibility = pubKw ("(" ScopePath ")")?
   ScopePath = ident ScopePathStep*
   ScopePathStep = "." ident
   ImportDecl = importKw ident ";"
-  // let belongs only to executable blocks; instance members require a type scope.
+  // Only modules admit imports and nested modules; blocks forbid nominal types and visibility.
   // All declarations with visibility, including static, default to private.
 
   // 09. Types, modules, cases, and relationships between existing types.
@@ -232,15 +233,20 @@ Spore {
   RefinesDecl = refinesKw ident ";"
 
   // A standalone judgment checks an existing item without introducing members.
-  MembershipDecl = LevelParams? GenericParams? MembershipHead ";"
+  MembershipDecl = LevelParams? QuantifierParams? MembershipHead ";"
   MembershipHead = RestrictedTrailedExpr colon HeaderExpr
 
   // 10. Lexical bindings and container-side bindings.
   LetDecl = letKw Binding
   StaticDecl = staticKw NamedBinding
-  ModifiedDecl = SourceModifier fnKw NameBinder FunctionSignature ";" --function
-               | SourceModifier staticKw ValueBinder ValueSignature ";"  --value
-  SourceModifier = axiomKw | primitiveKw
+  AxiomDecl = SourceAxiom fnKw NameBinder AxiomFunctionSignature ";" --function
+            | SourceAxiom staticKw ValueBinder ValueSignature ";"    --value
+  PrimitiveDecl = SourcePrimitive fnKw NameBinder FunctionSignature ";" --function
+                | SourcePrimitive staticKw ValueBinder ValueSignature ";" --value
+  SourceAxiom = axiomKw
+  SourcePrimitive = primitiveKw
+  AxiomFunctionSignature = TypedParams PureResultAnnotation<Expr>
+  PureResultAnnotation<result> = arrow result
   FunctionSignature = TypedParams ResultAnnotation<Expr>
   ValueSignature = colon Expr
   Binding = NamedBinding | PatternBinding
@@ -270,7 +276,7 @@ Spore {
   MethodDecl = methodKw NameBinder TypedParams MethodTail
   MethodTail = ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
   ResultAnnotation<result> = (arrow | runtimeArrow | PurityArrow) result
-  InstanceField = Erased? fieldKw ValueBinder colon Expr Initializer? ";"
+  InstanceField = Erased? fieldKw ident colon Expr Initializer? ";"
   PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
   // Only field admits an optional default. A method defines a function-valued property.
   // Source modifiers select an assumption or theory primitive on a signed fn/static.
@@ -350,7 +356,7 @@ Spore {
                  | naturalLiteral --tuple
   NameReference = ident LevelArgs?
   CtorBody = "{" TrailingList<FieldInit> "}"
-  FieldInit = ValueBinder colon Expr
+  FieldInit = ident colon Expr
   // Restricted heads leave the following brace for a declaration/control body.
   // Parentheses and trailer arguments re-enter full Expr.
 

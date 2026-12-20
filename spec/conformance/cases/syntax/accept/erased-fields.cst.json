@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "TypeDecl",
@@ -303,13 +303,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "value"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "value"
                                             },
                                             {
                                               "n": "colon",
@@ -428,13 +423,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "valid"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "valid"
                                             },
                                             {
                                               "n": "colon",
@@ -614,13 +604,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "hint"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "hint"
                                             },
                                             {
                                               "n": "colon",
@@ -764,13 +749,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "erased"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "erased"
                                             },
                                             {
                                               "n": "colon",

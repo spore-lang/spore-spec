@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",
@@ -293,13 +293,8 @@
                                                                                                               "n": "FieldInit",
                                                                                                               "c": [
                                                                                                                 {
-                                                                                                                  "n": "ValueBinder",
-                                                                                                                  "c": [
-                                                                                                                    {
-                                                                                                                      "n": "ident",
-                                                                                                                      "t": "x"
-                                                                                                                    }
-                                                                                                                  ]
+                                                                                                                  "n": "ident",
+                                                                                                                  "t": "x"
                                                                                                                 },
                                                                                                                 {
                                                                                                                   "n": "colon",

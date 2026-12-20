@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "TypeDecl",
@@ -59,7 +59,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "TypeDecl",
@@ -115,43 +115,98 @@
                                       "n": "TypeMember",
                                       "c": [
                                         {
-                                          "n": "ContainerDecl",
+                                          "n": "StaticDecl",
                                           "c": [
                                             {
-                                              "n": "StaticDecl",
+                                              "n": "staticKw",
+                                              "c": [
+                                                "static",
+                                                {
+                                                  "n": "keywordBoundary",
+                                                  "c": []
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "n": "NamedBinding",
                                               "c": [
                                                 {
-                                                  "n": "staticKw",
+                                                  "n": "ValueBinder",
                                                   "c": [
-                                                    "static",
                                                     {
-                                                      "n": "keywordBoundary",
-                                                      "c": []
+                                                      "n": "ident",
+                                                      "t": "contract"
                                                     }
                                                   ]
                                                 },
                                                 {
-                                                  "n": "NamedBinding",
+                                                  "n": "BindingTail",
                                                   "c": [
                                                     {
-                                                      "n": "ValueBinder",
+                                                      "n": "BindingTail_annotated",
                                                       "c": [
                                                         {
-                                                          "n": "ident",
-                                                          "t": "contract"
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "n": "BindingTail",
-                                                      "c": [
+                                                          "n": "colon",
+                                                          "c": [
+                                                            ":"
+                                                          ]
+                                                        },
                                                         {
-                                                          "n": "BindingTail_annotated",
+                                                          "n": "Expr",
                                                           "c": [
                                                             {
-                                                              "n": "colon",
+                                                              "n": "Expression",
                                                               "c": [
-                                                                ":"
+                                                                {
+                                                                  "n": "OperatorChain",
+                                                                  "c": [
+                                                                    {
+                                                                      "n": "PrefixOperand",
+                                                                      "c": [
+                                                                        {
+                                                                          "n": "TrailedExpr",
+                                                                          "c": [
+                                                                            {
+                                                                              "n": "PrimaryExpr",
+                                                                              "c": [
+                                                                                {
+                                                                                  "n": "Atom",
+                                                                                  "c": [
+                                                                                    {
+                                                                                      "n": "Atom_name",
+                                                                                      "c": [
+                                                                                        {
+                                                                                          "n": "NameReference",
+                                                                                          "c": [
+                                                                                            {
+                                                                                              "n": "ident",
+                                                                                              "t": "Unit"
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "n": "Initializer",
+                                                          "c": [
+                                                            {
+                                                              "n": "defineSign",
+                                                              "c": [
+                                                                "="
                                                               ]
                                                             },
                                                             {
@@ -192,76 +247,16 @@
                                                                                       ]
                                                                                     }
                                                                                   ]
-                                                                                }
-                                                                              ]
-                                                                            }
-                                                                          ]
-                                                                        }
-                                                                      ]
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              ]
-                                                            },
-                                                            {
-                                                              "n": "Initializer",
-                                                              "c": [
-                                                                {
-                                                                  "n": "defineSign",
-                                                                  "c": [
-                                                                    "="
-                                                                  ]
-                                                                },
-                                                                {
-                                                                  "n": "Expr",
-                                                                  "c": [
-                                                                    {
-                                                                      "n": "Expression",
-                                                                      "c": [
-                                                                        {
-                                                                          "n": "OperatorChain",
-                                                                          "c": [
-                                                                            {
-                                                                              "n": "PrefixOperand",
-                                                                              "c": [
+                                                                                },
                                                                                 {
-                                                                                  "n": "TrailedExpr",
+                                                                                  "n": "CtorBody",
                                                                                   "c": [
+                                                                                    "{",
                                                                                     {
-                                                                                      "n": "PrimaryExpr",
-                                                                                      "c": [
-                                                                                        {
-                                                                                          "n": "Atom",
-                                                                                          "c": [
-                                                                                            {
-                                                                                              "n": "Atom_name",
-                                                                                              "c": [
-                                                                                                {
-                                                                                                  "n": "NameReference",
-                                                                                                  "c": [
-                                                                                                    {
-                                                                                                      "n": "ident",
-                                                                                                      "t": "Unit"
-                                                                                                    }
-                                                                                                  ]
-                                                                                                }
-                                                                                              ]
-                                                                                            }
-                                                                                          ]
-                                                                                        }
-                                                                                      ]
+                                                                                      "n": "TrailingList",
+                                                                                      "c": []
                                                                                     },
-                                                                                    {
-                                                                                      "n": "CtorBody",
-                                                                                      "c": [
-                                                                                        "{",
-                                                                                        {
-                                                                                          "n": "TrailingList",
-                                                                                          "c": []
-                                                                                        },
-                                                                                        "}"
-                                                                                      ]
-                                                                                    }
+                                                                                    "}"
                                                                                   ]
                                                                                 }
                                                                               ]
@@ -273,10 +268,10 @@
                                                                   ]
                                                                 }
                                                               ]
-                                                            },
-                                                            ";"
+                                                            }
                                                           ]
-                                                        }
+                                                        },
+                                                        ";"
                                                       ]
                                                     }
                                                   ]
@@ -314,13 +309,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "real"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "real"
                                             },
                                             {
                                               "n": "colon",
@@ -409,13 +399,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "imaginary"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "imaginary"
                                             },
                                             {
                                               "n": "colon",
@@ -501,7 +486,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",
@@ -654,13 +639,8 @@
                                                                           "n": "FieldInit",
                                                                           "c": [
                                                                             {
-                                                                              "n": "ValueBinder",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "ident",
-                                                                                  "t": "real"
-                                                                                }
-                                                                              ]
+                                                                              "n": "ident",
+                                                                              "t": "real"
                                                                             },
                                                                             {
                                                                               "n": "colon",
@@ -719,13 +699,8 @@
                                                                           "n": "FieldInit",
                                                                           "c": [
                                                                             {
-                                                                              "n": "ValueBinder",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "ident",
-                                                                                  "t": "imaginary"
-                                                                                }
-                                                                              ]
+                                                                              "n": "ident",
+                                                                              "t": "imaginary"
                                                                             },
                                                                             {
                                                                               "n": "colon",
@@ -822,7 +797,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",

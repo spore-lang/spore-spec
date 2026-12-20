@@ -240,7 +240,7 @@ test("a polymorphic property and method check the same inherited function", () =
 
 test("blocks and lambdas bind inputs in their own scope", () => {
   const prefix = "type Req; type Other; type Index[k: Req]; static k: Req = Req {}; ";
-  const local = "static tag = Index[k]; ";
+  const local = "let tag = Index[k]; ";
   accepts(prefix + `static pick = { ${local}x => 2 };`);
   for (const body of [
     `fn pick(k: Other) -> Int { ${local}2 }`,
@@ -785,7 +785,6 @@ test("a nominal type slot demands the carrier, even when nested", () => {
 });
 
 test("erased only marks term inputs of callable signatures", () => {
-  rejects("[erased T: Type] t: T;", "E_ERASED_PARAMETER");
   rejects("fn f[erased p: Purity](g: () -[p]-> Int) -[p]-> Int { g() }", "E_ERASED_PARAMETER");
   accepts("fn f[erased A: Type](x: A) -> A { x }");
 });
@@ -822,16 +821,13 @@ test("erased fields cannot fulfill ordinary fields or serve as projection bases"
   rejects("type Bad { pub erased field value: Int; refines value; }", "E_RECORD_FIELD");
 });
 
-test("cases ownership, uniqueness, and visibility targets are rejected by headers", () => {
-  rejects("type T { pub cases { case A; } }", "E_VISIBILITY_TARGET");
-  rejects("cases { case A; }", "E_CASES_OWNER");
-  rejects("module M { cases { case A; } }", "E_CASES_OWNER");
-  rejects("static x = { cases { case A; } 1 };", "E_CASES_OWNER");
+test("duplicate cases blocks and non-pure axioms are rejected by headers", () => {
   rejects("type T { cases { case A; } cases { case B; } }", "E_CASES_DUPLICATE");
   rejects("type T { cases {} cases {} }", "E_CASES_DUPLICATE");
-  rejects('pub infixl:60 "+" = f;', "E_VISIBILITY_TARGET");
-  rejects("type C; type F { pub static v: C = C {}; } pub F.v: C;", "E_VISIBILITY_TARGET");
-  rejects("fn f() -> Int { pub static x = 1; x }", "E_VISIBILITY_SCOPE");
-  rejects("fn f() -> Unit { pub type Local; }", "E_VISIBILITY_SCOPE");
+  rejects("axiom static f: Int ~> Int;", "E_AXIOM_PURITY");
+  rejects("axiom static f: [A: Type] -> A ~> A;", "E_AXIOM_PURITY");
+  rejects("axiom fn f() -> (Int ~> Int);", "E_AXIOM_PURITY");
+  rejects("axiom static f: [p: Purity] -> (Int -[p]-> Int);", "E_AXIOM_PURITY");
   accepts("type T { cases { case A { cases { case B; } } } }");
+  accepts("axiom static eq: Id[Int ~> Int, f, f];");
 });

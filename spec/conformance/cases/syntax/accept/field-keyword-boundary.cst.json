@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "TypeDecl",
@@ -77,13 +77,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "field_value"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "field_value"
                                             },
                                             {
                                               "n": "colon",
@@ -187,13 +182,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "data"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "data"
                                             },
                                             {
                                               "n": "colon",
@@ -279,7 +269,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",
@@ -432,13 +422,8 @@
                                                                           "n": "FieldInit",
                                                                           "c": [
                                                                             {
-                                                                              "n": "ValueBinder",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "ident",
-                                                                                  "t": "field_value"
-                                                                                }
-                                                                              ]
+                                                                              "n": "ident",
+                                                                              "t": "field_value"
                                                                             },
                                                                             {
                                                                               "n": "colon",
@@ -497,13 +482,8 @@
                                                                           "n": "FieldInit",
                                                                           "c": [
                                                                             {
-                                                                              "n": "ValueBinder",
-                                                                              "c": [
-                                                                                {
-                                                                                  "n": "ident",
-                                                                                  "t": "data"
-                                                                                }
-                                                                              ]
+                                                                              "n": "ident",
+                                                                              "t": "data"
                                                                             },
                                                                             {
                                                                               "n": "colon",
@@ -600,7 +580,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",
@@ -740,7 +720,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "FnDecl",

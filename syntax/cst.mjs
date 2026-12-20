@@ -73,9 +73,12 @@ const KEEP = new Set([
   "PropertyDecl",
   "MethodDecl",
   "CaseDecl",
-  "ModifiedDecl_function",
-  "ModifiedDecl_value",
-  "SourceModifier",
+  "AxiomDecl_function",
+  "AxiomDecl_value",
+  "PrimitiveDecl_function",
+  "PrimitiveDecl_value",
+  "SourceAxiom",
+  "SourcePrimitive",
   "CasesBlock",
   "InstanceField",
   "TypeHeaderClause",
@@ -139,6 +142,8 @@ const KEEP = new Set([
   "FaceArm",
   "TypeGenericParams",
   "TypeGenericParam",
+  "QuantifierParams",
+  "QuantifierParam",
   "GenericParams",
   "GenericParam",
   ...LEXICAL,
@@ -219,12 +224,12 @@ function operatorDeclarations(node) {
   if (
     ![
       "ModuleItem",
+      "ModuleDeclItem",
       "TypeItem",
       "BlockItem",
       "BlockBody_result",
       "BlockBody_statements",
       "VisibleDecl",
-      "ContainerDecl",
       "TypeMember",
     ].includes(node.n)
   )
@@ -346,6 +351,8 @@ function peel(node, references) {
     return kids[0];
   }
   switch (node.n) {
+    case "PureResultAnnotation":
+      return { n: "ResultAnnotation", c: kids };
     case "IfExpr":
       return { n: "BinaryMatch", c: kids.slice(1) };
     case "NameReference":

@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "FnDecl",
@@ -564,13 +564,8 @@
                                                                               "n": "FieldInit",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "ValueBinder",
-                                                                                  "c": [
-                                                                                    {
-                                                                                      "n": "ident",
-                                                                                      "t": "run"
-                                                                                    }
-                                                                                  ]
+                                                                                  "n": "ident",
+                                                                                  "t": "run"
                                                                                 },
                                                                                 {
                                                                                   "n": "colon",
@@ -876,13 +871,8 @@
                                                                               "n": "FieldInit",
                                                                               "c": [
                                                                                 {
-                                                                                  "n": "ValueBinder",
-                                                                                  "c": [
-                                                                                    {
-                                                                                      "n": "ident",
-                                                                                      "t": "idempotent"
-                                                                                    }
-                                                                                  ]
+                                                                                  "n": "ident",
+                                                                                  "t": "idempotent"
                                                                                 },
                                                                                 {
                                                                                   "n": "colon",

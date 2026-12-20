@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",
@@ -563,13 +563,8 @@
                                                                                   "n": "FieldInit",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "ValueBinder",
-                                                                                      "c": [
-                                                                                        {
-                                                                                          "n": "ident",
-                                                                                          "t": "obj"
-                                                                                        }
-                                                                                      ]
+                                                                                      "n": "ident",
+                                                                                      "t": "obj"
                                                                                     },
                                                                                     {
                                                                                       "n": "colon",
@@ -675,13 +670,8 @@
                                                                                   "n": "FieldInit",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "ValueBinder",
-                                                                                      "c": [
-                                                                                        {
-                                                                                          "n": "ident",
-                                                                                          "t": "map"
-                                                                                        }
-                                                                                      ]
+                                                                                      "n": "ident",
+                                                                                      "t": "map"
                                                                                     },
                                                                                     {
                                                                                       "n": "colon",
@@ -1026,13 +1016,8 @@
                                                                                   "n": "FieldInit",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "ValueBinder",
-                                                                                      "c": [
-                                                                                        {
-                                                                                          "n": "ident",
-                                                                                          "t": "identity"
-                                                                                        }
-                                                                                      ]
+                                                                                      "n": "ident",
+                                                                                      "t": "identity"
                                                                                     },
                                                                                     {
                                                                                       "n": "colon",
@@ -1434,13 +1419,8 @@
                                                                                   "n": "FieldInit",
                                                                                   "c": [
                                                                                     {
-                                                                                      "n": "ValueBinder",
-                                                                                      "c": [
-                                                                                        {
-                                                                                          "n": "ident",
-                                                                                          "t": "composition"
-                                                                                        }
-                                                                                      ]
+                                                                                      "n": "ident",
+                                                                                      "t": "composition"
                                                                                     },
                                                                                     {
                                                                                       "n": "colon",

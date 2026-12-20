@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "TypeDecl",
@@ -62,13 +62,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "p"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "p"
                                             },
                                             {
                                               "n": "colon",
@@ -289,13 +284,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "q"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "q"
                                             },
                                             {
                                               "n": "colon",

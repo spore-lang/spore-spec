@@ -48,7 +48,7 @@ function members(body) {
 
 function signature(node) {
   const binder =
-    child(node, "TypeBinder") ?? child(node, "NameBinder") ?? child(node, "ValueBinder");
+    child(node, "TypeBinder") ?? child(node, "NameBinder") ?? child(node, "ValueBinder") ?? node;
   const hasTypeParams = !!child(binder, "TypeGenericParams");
   const params = hasTypeParams
     ? children(child(binder, "TypeGenericParams"), "TypeGenericParam")
@@ -199,24 +199,31 @@ function directItems(node) {
   );
 }
 
+function hasNonPureArrow(expr) {
+  let node = ungroup(expr);
+  if (node?.kind === "FunctionType" && node.children?.length === 1) node = node.children[0];
+  if (!node?.kind?.startsWith("FunctionType")) return false;
+  const arrow = node.children[1];
+  if (arrow?.kind === "runtimeArrow" || arrow?.kind === "PurityArrow") return true;
+  return hasNonPureArrow(node.children.at(-1));
+}
+
 function checkScopeModifiers(node, enclosing, reject) {
   let casesCount = 0;
   for (const part of directItems(node)) {
     const item = declarationOf(part);
-    const visibility = part.kind === "VisibleDecl" ? child(part, "Visibility") : undefined;
-    if (visibility) {
-      if (["CasesBlock", "OperatorDecl", "MembershipDecl"].includes(item.kind)) {
-        reject(visibility, "E_VISIBILITY_TARGET", `${item.kind} cannot declare visibility`);
-      } else if (node.kind === "BlockExpr") {
-        reject(visibility, "E_VISIBILITY_SCOPE", "visibility is not allowed inside a result block");
-      }
-    }
     if (item.kind === "CasesBlock") {
       casesCount += 1;
-      if (node.kind !== "ScopeBody" || !enclosing) {
-        reject(item, "E_CASES_OWNER", "cases block must appear directly inside a type or case");
-      } else if (casesCount > 1) {
+      if (casesCount > 1) {
         reject(item, "E_CASES_DUPLICATE", "duplicate cases block in type or case");
+      }
+    }
+    if (item.kind === "AxiomDecl") {
+      const sig = item.children.at(-2);
+      let target = sig?.children?.at(-1);
+      if (target?.kind === "ResultAnnotation") target = target.children.at(-1);
+      if (hasNonPureArrow(target)) {
+        reject(target, "E_AXIOM_PURITY", "an axiom cannot declare a non-pure callable");
       }
     }
   }
@@ -909,15 +916,11 @@ function checkRelation({ owner: derived, dest: base, clause }, report) {
 // An assertion can check an existing type or a named structure. It never
 // turns a type into a value of a record just because member names line up.
 function checkAssertion({ declaration, env }, report) {
-  for (const param of children(child(declaration, "GenericParams"), "GenericParam")) {
-    if (parameterQuantity(param) === 0)
-      return report(param, "E_ERASED_PARAMETER", "a judgment has no runtime inputs");
-  }
   const clause = child(declaration, "MembershipHead");
   const [subject, , target] = clause.children;
   const unknown = () =>
     report(clause, "E_HEADER_UNKNOWN", "membership assertion requires elaboration");
-  if (child(declaration, "GenericParams") || child(declaration, "LevelParams")) return unknown();
+  if (child(declaration, "QuantifierParams") || child(declaration, "LevelParams")) return unknown();
   const checkApplication = (use) => checkUse(use, report);
   const actual = resolve(subject, env, checkApplication, true);
   if (!actual) return unknown();

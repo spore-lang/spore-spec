@@ -20,6 +20,8 @@ const SOURCE_NODES = new Set([
   "MethodDecl",
   "CaseDecl",
   "SourceModifier",
+  "SourceAxiom",
+  "SourcePrimitive",
   "InstanceField",
   "CasesBlock",
   "TypeHeaderClause",
@@ -32,6 +34,8 @@ const SOURCE_NODES = new Set([
   "TypeGenericParams",
   "TypeGenericParam",
   "Variance",
+  "QuantifierParams",
+  "QuantifierParam",
   "GenericParams",
   "GenericParam",
   "TypedParams",
@@ -135,14 +139,22 @@ export function sourceView(
       depth -= 1;
       if (isList) return children;
       if (!attributes && ["ModuleDoc", "Attribute"].includes(ctx.ctorName)) return [];
-      if (ctx.ctorName === "ModifiedDecl_function" || ctx.ctorName === "ModifiedDecl_value") {
+      if (
+        ctx.ctorName === "AxiomDecl_function" ||
+        ctx.ctorName === "AxiomDecl_value" ||
+        ctx.ctorName === "PrimitiveDecl_function" ||
+        ctx.ctorName === "PrimitiveDecl_value"
+      ) {
         // The v1 Proof interface identifies assumptions by their semantic declaration and signature.
-        const origin = children[0].children[0].kind === "axiomKw" ? "Axiom" : "Primitive";
-        const form = ctx.ctorName === "ModifiedDecl_function" ? "function" : "value";
+        const origin = ctx.ctorName.startsWith("AxiomDecl_") ? "Axiom" : "Primitive";
+        const form = ctx.ctorName.endsWith("_function") ? "function" : "value";
+        children[0].kind = "SourceModifier";
         const signature = children.at(-2);
         signature.kind = origin + "Signature_" + form;
         return node(ctx, children, undefined, origin + "Decl");
       }
+      if (ctx.ctorName === "PureResultAnnotation")
+        return node(ctx, children, undefined, "ResultAnnotation");
       // Keep the v1 refinement pair even when it is nested under an arrow.
       if (ctx.ctorName === "RefinedOperand") return node(ctx, children, undefined, "Expr");
       if (children.length === 1 && !SOURCE_NODES.has(ctx.ctorName)) return children[0];
