@@ -1,6 +1,8 @@
 # Spore Spec
 
-本仓库只维护 **Spore 语言标准本身**（具体语法、结构维度、静态与动态语义、Agda 形式化证明、符合性案例与数据 Schema）以及实现中立的检查工具（`spore-spec`、`spore-conform`）。不绑定特定编译器实现、运行时或标准库分发仓。
+这里维护 **Spore 语言标准**、语义模型和符合性套件。`spore-spec` 与 `spore-conform` 是实现中立的检查工具，不依赖特定编译器、运行时或标准库发行版。
+
+程序、规格和证明都用 Spore 写，由 [Spore 编译器](https://github.com/spore-lang/spore)直接检查，无需安装 Agda。本仓库用 [Agda](proofs/README.md) 研究语言本身，例如证明纯核心模型的一致性。
 
 ## 规范入口与权威范围
 
@@ -14,7 +16,7 @@
 | [规则登记表](spec/rules.toml) | 规则的结构化权威索引：稳定 ID（`G-*`/`S-*`/`D-*`/`C-*`）、所属层、状态（`checked`/`documented`）、单句规范摘要 `summary` 与正文锚点 `doc`；格式见 [rules.schema.json](spec/conformance/schema/rules.schema.json)，`spore-spec check` 校验锚点 |
 | [核心契约](spec/contracts/) | `builtin`、`task` 与最小 `os` 模块的签名存根，语义正文引用的核心类型、构造器与函数签名以此为准 |
 | [符合性套件](spec/conformance/README.md) | 案例套件、观察比较规则、Schema 与 `spore-conform` 协议 |
-| [Agda 证明](proofs/README.md) | 纯核心一致性、纯度隔离、任务清理与立方模型证明 |
+| [语义模型与 Agda 证明](proofs/README.md) | 纯核心一致性、纯度隔离、任务清理与立方模型证明 |
 | [语法桥接器](syntax/README.md) | Ohm CST 投影、声明头检查与结构/展开预言机 |
 
 发现正文、案例与实现观察不一致时按[分诊流程](spec/conformance/README.md#证据分诊与特殊上下文)处理；`checked` 表示已有案例可核验，`documented` 表示实现可报告 `unknown`。
