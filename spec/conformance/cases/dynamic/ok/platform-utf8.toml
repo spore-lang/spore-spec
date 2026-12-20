@@ -1,6 +1,0 @@
-rules = ["S-definition-completeness", "D-os-path"]
-
-[[binding]]
-name = "bytes"
-type = "Bool"
-value = "true"

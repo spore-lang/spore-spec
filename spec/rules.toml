@@ -2,603 +2,831 @@
 id = "G-expression-contexts"
 layer = "syntax"
 status = "checked"
+summary = "类型注解、绑定初值、泛型实参与项共享 Expr；声明头表达式不在外层消费裸记录、块或控制表达式。"
+doc = "spec/syntax.md#g-expression-contexts"
 
 [[rule]]
 id = "G-tuples"
 layer = "syntax"
 status = "checked"
+summary = "(x) 是分组，()、(x,)、(x, y) 是不同元数的元组；元组类型写作 (:)、(: A,)、(: A, : B)。"
+doc = "spec/syntax.md#g-tuples"
 
 [[rule]]
 id = "G-list-literals"
 layer = "syntax"
 status = "checked"
+summary = "[]、[e]、[e1, e2] 构造列表字面量，表达式后的非空 [...] 仍是隐式实参。"
+doc = "spec/syntax.md#g-list-literals"
 
 [[rule]]
 id = "G-operator-tokens"
 layer = "syntax"
 status = "checked"
+summary = "符号按最长匹配切分，-> ~> => = : <: :> ? 精确保留，~ 只出现在 ~> ~= ~~ 中。"
+doc = "spec/syntax.md#g-operator-tokens"
 
 [[rule]]
 id = "G-patterns"
 layer = "syntax"
 status = "checked"
+summary = "模式支持记录、元组、分组、非负整数、通配符与显式 let 绑定，零字段构造器须写 {}。"
+doc = "spec/syntax.md#g-patterns"
 
 [[rule]]
 id = "G-overload"
 layer = "syntax"
 status = "checked"
+summary = "overload name { e; ... } 声明非空的具名候选集，可在模块、类型、分支或块中出现。"
+doc = "spec/syntax.md#g-overload"
 
 [[rule]]
 id = "G-precedence"
 layer = "syntax"
 status = "checked"
+summary = "运算符登记按作用域给出前缀或中缀的优先级与结合性，非结合与冲突链须显式分组。"
+doc = "spec/syntax.md#g-precedence"
 
 [[rule]]
 id = "G-postfix"
 layer = "syntax"
 status = "checked"
+summary = "调用、隐式实参、维度应用、成员选择与构造体是从左到右的固定结构尾随。"
+doc = "spec/syntax.md#g-postfix"
 
 [[rule]]
 id = "G-lambda-arrow"
 layer = "syntax"
 status = "checked"
+summary = "-> 低于全部中缀并右结合，lambda 体向右延伸。"
+doc = "spec/syntax.md#g-lambda-arrow"
 
 [[rule]]
 id = "G-if-match-subject"
 layer = "syntax"
 status = "checked"
+summary = "if C { a } else { b } 是唯一两路条件，最后的 else 必需，控制主语外层不含裸记录或块。"
+doc = "spec/syntax.md#g-if-match-subject"
 
 [[rule]]
 id = "G-record-rules"
 layer = "syntax"
 status = "checked"
+summary = "记录正文可写 as super = f; 或 refines f; 声明基础字段，二者都不引入名字。"
+doc = "spec/syntax.md#g-record-rules"
 
 [[rule]]
 id = "G-interpretation"
 layer = "syntax"
 status = "checked"
+summary = "type 或 case 正文中的 as type = e; 与 as fn = e; 声明位置解释，并绑定 self。"
+doc = "spec/syntax.md#g-interpretation"
 
 [[rule]]
 id = "G-default-match"
 layer = "syntax"
 status = "checked"
+summary = "type 或 case 正文中的 match P; 声明默认模式，不带主语与可见性。"
+doc = "spec/syntax.md#g-default-match"
 
 [[rule]]
 id = "G-refinement-condition"
 layer = "syntax"
 status = "checked"
+summary = "前缀 when (C) 是条件证据类型，后缀 A when C 形成精化，不能无括号串接。"
+doc = "spec/syntax.md#g-refinement-condition"
 
 [[rule]]
 id = "G-level"
 layer = "syntax"
 status = "checked"
+summary = "层级由名字、洞、自然数、+ 偏移、\\/ 合层与分组组成，声明头的层级参数写在关键字后。"
+doc = "spec/syntax.md#g-level"
 
 [[rule]]
 id = "G-dimension"
 layer = "syntax"
 status = "checked"
+summary = "@i => e 与 @i -> A 是维度抽象与维度类型，维度表达式只含名字和端点 0、1。"
+doc = "spec/syntax.md#g-dimension"
 
 [[rule]]
 id = "S-bind"
 layer = "static"
 status = "checked"
+summary = "let 只在结果块中引入局部词法绑定，static 建立容器侧绑定，初值须符合注解。"
+doc = "spec/semantics.md#s-bind"
 
 [[rule]]
 id = "S-list-literals"
 layer = "static"
 status = "documented"
+summary = "列表字面量总是构造标准 List[A]，元素类型由期望类型或全部元素共同约束确定。"
+doc = "spec/semantics.md#s-list-literals"
 
 [[rule]]
 id = "S-field-unique"
 layer = "static"
 status = "checked"
+summary = "同一类型的 field、property 与 method 共用实例名字域，不得重复定义。"
+doc = "spec/semantics.md#s-field-unique"
 
 [[rule]]
 id = "S-case-ctor"
 layer = "static"
 status = "checked"
+summary = "无 cases 的类型提供记录构造 T { ... }，带 cases 的类型只能经已声明分支构造。"
+doc = "spec/semantics.md#s-case-ctor"
 
 [[rule]]
 id = "S-inductive"
 layer = "static"
 status = "documented"
+summary = "cases 只属于类型正文，分支覆盖且互斥，递归数据必须严格正。"
+doc = "spec/semantics.md#s-inductive"
 
 [[rule]]
 id = "S-match"
 layer = "static"
 status = "checked"
+summary = "match 依主语的静态视图要求穷尽，按源码顺序选第一条成功臂，普通 let 解构须覆盖全部输入。"
+doc = "spec/semantics.md#s-match"
 
 [[rule]]
 id = "S-app"
 layer = "static"
 status = "checked"
+summary = "纯箭头调用必须纯且终止，被调用者是重载集时先选定唯一目标再按普通应用检查。"
+doc = "spec/semantics.md#s-app"
 
 [[rule]]
 id = "S-overload"
 layer = "static"
 status = "checked"
+summary = "封闭重载集按元数、精确输入、已核验上行、精化基底三阶段无回溯选定唯一目标，选定后不回退。"
+doc = "spec/semantics.md#s-overload"
 
 [[rule]]
 id = "S-operator"
 layer = "static"
 status = "checked"
+summary = "运算符出现点按登记分组后展开为对目标的普通调用，目标在登记处解析。"
+doc = "spec/semantics.md#s-operator"
 
 [[rule]]
 id = "S-safety"
 layer = "static"
 status = "checked"
+summary = "语言不允许运行时失败，原语前置条件须在静态检查时满足，宿主违约不属于语言结果。"
+doc = "spec/semantics.md#s-safety"
 
 [[rule]]
 id = "S-integer-model"
 layer = "static"
 status = "checked"
+summary = "Int 由 of_nat 与 neg_succ 两种互斥形式描述，整数加法与比较按给定方程定义归约。"
+doc = "spec/semantics.md#s-integer-model"
 
 [[rule]]
 id = "S-integer-division"
 layer = "static"
 status = "checked"
+summary = "整数 / 与 % 要求 Int.NonZero 除数，无法证明非零的调用在求值前静态拒绝。"
+doc = "spec/semantics.md#s-integer-division"
 
 [[rule]]
 id = "S-record-field"
 layer = "static"
 status = "checked"
+summary = "字段选择只查接收者实例契约中的字段，不回退到类型项。"
+doc = "spec/semantics.md#s-record-field"
 
 [[rule]]
 id = "S-static-unique"
 layer = "static"
 status = "documented"
+summary = "容器侧 type、module、static、fn 与 overload 共享名字域，禁止同域重复定义。"
+doc = "spec/semantics.md#s-static-unique"
 
 [[rule]]
 id = "S-receiver-scope"
 layer = "static"
 status = "documented"
+summary = "method、property、as type、as fn 绑定 self；类型名不可被实例成员、参数或局部绑定遮蔽。"
+doc = "spec/semantics.md#s-receiver-scope"
 
 [[rule]]
 id = "S-member-lookup"
 layer = "static"
 status = "documented"
+summary = "e.member 只查接收者当前静态视图中可见的实例成员，不换用类型项或父类型项。"
+doc = "spec/semantics.md#s-member-lookup"
 
 [[rule]]
 id = "S-static-no-inheritance"
 layer = "static"
 status = "documented"
+summary = "子类型关系只传递实例契约，容器侧成员不沿 <: 继承或回退。"
+doc = "spec/semantics.md#s-static-no-inheritance"
 
 [[rule]]
 id = "S-generic-placement"
 layer = "static"
 status = "documented"
+summary = "泛型参数归属其声明位置，分支自有参数写在分支名后。"
+doc = "spec/semantics.md#s-generic-placement"
 
 [[rule]]
 id = "S-index"
 layer = "static"
 status = "documented"
+summary = "分支定义头中的 <: 可指定所属家族的索引实例，无法确定时须显式给出。"
+doc = "spec/semantics.md#s-index"
 
 [[rule]]
 id = "S-nested-ctor"
 layer = "static"
 status = "documented"
+summary = "嵌套归纳分支没有本体构造器，值经内部普通分支构造。"
+doc = "spec/semantics.md#s-nested-ctor"
 
 [[rule]]
 id = "S-sibling-path"
 layer = "static"
 status = "documented"
+summary = "不能沿兄弟分支拼接子类型路径。"
+doc = "spec/semantics.md#s-sibling-path"
 
 [[rule]]
 id = "S-path-shadow"
 layer = "static"
 status = "documented"
+summary = "嵌套路径上的字段不得遮蔽已累计的公共字段。"
+doc = "spec/semantics.md#s-path-shadow"
 
 [[rule]]
 id = "S-open-self"
 layer = "static"
 status = "documented"
+summary = "派生成员中的 Self 只提供完整接收者类型身份，不提供构造器或容器侧成员。"
+doc = "spec/semantics.md#s-open-self"
 
 [[rule]]
 id = "S-static-capture"
 layer = "static"
 status = "documented"
+summary = "类型中的 static 与 fn 不绑定实例，读取实例数据须显式传入接收者。"
+doc = "spec/semantics.md#s-static-capture"
 
 [[rule]]
 id = "S-principal-type"
 layer = "static"
 status = "documented"
+summary = "固定上下文与层级实例下，完成展开的项有唯一主类型，按定义相等比较。"
+doc = "spec/semantics.md#s-principal-type"
 
 [[rule]]
 id = "S-type-item-membership"
 layer = "static"
 status = "documented"
+summary = "类型项的归属只能约束其宇宙，不能声明为某个结构类型的值。"
+doc = "spec/semantics.md#s-type-item-membership"
 
 [[rule]]
 id = "S-applied-family"
 layer = "static"
 status = "documented"
+summary = "Functor 等结构描述整个类型族，类型族的应用不自动获得结构归属。"
+doc = "spec/semantics.md#s-applied-family"
 
 [[rule]]
 id = "S-data-not-structure"
 layer = "static"
 status = "documented"
+summary = "数据值不是函子或 Monad 等结构本身。"
+doc = "spec/semantics.md#s-data-not-structure"
 
 [[rule]]
 id = "S-family-obj"
 layer = "static"
 status = "documented"
+summary = "结构契约中的 obj 是普通字段，与数据族的对应须由共享参数或显式证据表达。"
+doc = "spec/semantics.md#s-family-obj"
 
 [[rule]]
 id = "S-hom-not-fn"
 layer = "static"
 status = "documented"
+summary = "一般范畴的 Hom 未必是函数，不能直接当函数调用。"
+doc = "spec/semantics.md#s-hom-not-fn"
 
 [[rule]]
 id = "S-explicit-adapter"
 layer = "static"
 status = "documented"
+summary = "结构值由程序显式提供或按名字选取，不按载体、导入顺序或形状隐式选择。"
+doc = "spec/semantics.md#s-explicit-adapter"
 
 [[rule]]
 id = "S-structure-not-data-eq"
 layer = "static"
 status = "documented"
+summary = "两个具名结构值相等不推出提供它们的名义类型相等。"
+doc = "spec/semantics.md#s-structure-not-data-eq"
 
 [[rule]]
 id = "S-eq-refl"
 layer = "static"
 status = "documented"
+summary = "refl 与 Path.refl 要求两端在比较类型下定义相等，定义相等只用规定的计算规则。"
+doc = "spec/semantics.md#s-eq-refl"
 
 [[rule]]
 id = "S-universe"
 layer = "static"
 status = "documented"
+summary = "普通项使用分层宇宙 Type@<u>，裸 Type 表示待推断层级，具名声明统一泛化残余层级。"
+doc = "spec/semantics.md#s-universe"
 
 [[rule]]
 id = "S-universe-cumulativity"
 layer = "static"
 status = "documented"
+summary = "类型宇宙非累积，已确定的归属不能隐式提升或降低。"
+doc = "spec/semantics.md#s-universe-cumulativity"
 
 [[rule]]
 id = "D-lit"
 layer = "dynamic"
 status = "checked"
+summary = "字面量求值为自身，预设整数运算按数学整数计算，Str.same 逐 Unicode 标量比较。"
+doc = "spec/semantics.md#d-lit"
 
 [[rule]]
 id = "D-list-literals"
 layer = "dynamic"
 status = "documented"
+summary = "列表字面量展开为标准 List 构造项，每个元素表达式恰求值一次并保持次序。"
+doc = "spec/semantics.md#d-list-literals"
 
 [[rule]]
 id = "D-app"
 layer = "dynamic"
 status = "checked"
+summary = "应用先求值被调用者，再从左到右各求值一次实参，然后执行函数体。"
+doc = "spec/semantics.md#d-app"
 
 [[rule]]
 id = "D-record"
 layer = "dynamic"
 status = "checked"
+summary = "记录构造只求值独立字段的实参或默认值，派生成员在选择时按接收者计算。"
+doc = "spec/semantics.md#d-record"
 
 [[rule]]
 id = "D-nat-match"
 layer = "dynamic"
 status = "checked"
+summary = "match 先求值主语一次，按源码顺序选择第一条成功臂并只执行该臂。"
+doc = "spec/semantics.md#d-nat-match"
 
 [[rule]]
 id = "C-diag-text"
 layer = "contract"
 status = "checked"
+summary = "诊断文本当前固定为未规定，实现不得以文本差异判定符合性。"
+doc = "spec/conformance/README.md#观察层与要求强度"
 
 [[rule]]
 id = "C-uncovered"
 layer = "contract"
 status = "checked"
+summary = "未覆盖的规则可声明 unknown 或 checked，unknown 不算符合也不算违反。"
+doc = "spec/conformance/README.md#观察层与要求强度"
 
 [[rule]]
 id = "G-literals"
 layer = "syntax"
 status = "checked"
+summary = "数值字面量支持进制、小数、指数、下划线与后缀，字符串可带非关键字字母前缀。"
+doc = "spec/syntax.md#g-literals"
 
 [[rule]]
 id = "G-scope-declarations"
 layer = "syntax"
 status = "checked"
+summary = "仅模块允许全部容器声明，类型禁止 import 与嵌套 module，结果块禁止名义类型、static 与可见性。"
+doc = "spec/syntax.md#g-scope-declarations"
 
 [[rule]]
 id = "G-parameter-constraints"
 layer = "syntax"
 status = "checked"
+summary = "type/case 参数可带变型标记，fn/method 用名后隐式参数组，值绑定把隐式参数写在类型中。"
+doc = "spec/syntax.md#g-parameter-constraints"
 
 [[rule]]
 id = "G-relations"
 layer = "syntax"
 status = "checked"
+summary = "定义头可写一条简写判断与 where 判断列表，每条判断显式写出主语、关系与目标。"
+doc = "spec/syntax.md#g-relations"
 
 [[rule]]
 id = "S-container-scope"
 layer = "static"
 status = "documented"
+summary = "每个文件是一个模块，预加载 builtin 公开名字，导入只私有绑定模块名。"
+doc = "spec/semantics.md#s-container-scope"
 
 [[rule]]
 id = "S-visibility"
 layer = "static"
 status = "documented"
+summary = "可标注可见性的声明默认私有，case 继承所属类型的可见性，let 不参与外部查找。"
+doc = "spec/semantics.md#s-visibility"
 
 [[rule]]
 id = "S-definition-completeness"
 layer = "static"
 status = "documented"
+summary = "空体容器是完整定义，带注解而缺定义的 let/static/fn 须在同一作用域唯一补全。"
+doc = "spec/semantics.md#s-definition-completeness"
 
 [[rule]]
 id = "S-platform"
 layer = "static"
 status = "documented"
+summary = "最终程序选择一个平台，平台私有宿主模块只向选定目标提供运行时操作。"
+doc = "spec/semantics.md#s-platform"
 
 [[rule]]
 id = "S-member-defaults"
 layer = "static"
 status = "documented"
+summary = "field 默认值只在显式构造省略实参时采用，不得访问正在构造的实例。"
+doc = "spec/semantics.md#s-member-defaults"
 
 [[rule]]
 id = "S-member-specialization"
 layer = "static"
 status = "documented"
+summary = "只有继承来的独立 field 可特化为 field、property 或 method，特化后不可重开。"
+doc = "spec/semantics.md#s-member-specialization"
 
 [[rule]]
 id = "S-where"
 layer = "static"
 status = "checked"
+summary = "where 判断的主语只能是本声明的参数或当前定义本身。"
+doc = "spec/semantics.md#s-where"
 
 [[rule]]
 id = "S-parameter-constraints"
 layer = "static"
 status = "documented"
+summary = "参数约束限制合法实参，不向全局登记关系。"
+doc = "spec/semantics.md#s-parameter-constraints"
 
 [[rule]]
 id = "S-relation-completeness"
 layer = "static"
 status = "documented"
+summary = "显式父类型只能在子类型原定义头声明，并由字段、默认值、派生成员与证据满足。"
+doc = "spec/semantics.md#s-relation-completeness"
 
 [[rule]]
 id = "S-path-coherence"
 layer = "static"
 status = "documented"
+summary = "同一起点与终点的所有 coercion 必须属于一个已证明的语义等价类。"
+doc = "spec/semantics.md#s-path-coherence"
 
 [[rule]]
 id = "S-variance"
 layer = "static"
 status = "documented"
+summary = "参数默认不变，+/- 标记按极性核验；真依赖位置只接受定义相干的 <:_def 转换。"
+doc = "spec/semantics.md#s-variance"
 
 [[rule]]
 id = "G-axiom"
 layer = "syntax"
 status = "checked"
+summary = "axiom 与 primitive 是互斥来源修饰符，axiom fn 只接受纯箭头，只能有签名。"
+doc = "spec/syntax.md#g-axiom"
 
 [[rule]]
 id = "S-axiom"
 layer = "static"
 status = "documented"
+summary = "公设引入无定义归约的项，不能有非纯可调用签名，可执行代码不得读取公设值。"
+doc = "spec/semantics.md#s-axiom"
 
 [[rule]]
 id = "G-primitive"
 layer = "syntax"
 status = "checked"
+summary = "primitive 可修饰 type、fn 与 static 签名，primitive fn 可使用任意调用箭头。"
+doc = "spec/syntax.md#g-primitive"
 
 [[rule]]
 id = "S-primitive"
 layer = "static"
 status = "documented"
+summary = "只有标准库 builtin 模块可声明原语，原语按完整身份与签名登记。"
+doc = "spec/semantics.md#s-primitive"
 
 [[rule]]
 id = "G-membership"
 layer = "syntax"
 status = "checked"
+summary = "独立归属判断 F: C; 检查既有项，量化参数不接受 erased，不接受可见性或属性。"
+doc = "spec/syntax.md#g-membership"
 
 [[rule]]
 id = "S-membership-assertion"
 layer = "static"
 status = "documented"
+summary = "独立归属判断只检查已有项可按目标使用，不创建名字、关系或字段。"
+doc = "spec/semantics.md#s-membership-assertion"
 
 [[rule]]
 id = "S-implicit-parameter"
 layer = "static"
 status = "documented"
+summary = "确定没有推断来源的隐式参数在声明处警告，不改变应用的合法性。"
+doc = "spec/semantics.md#s-implicit-parameter"
 
 [[rule]]
 id = "S-generic-inference"
 layer = "static"
 status = "documented"
+summary = "每次应用独立求解隐式实参，局部约束须给出唯一解，可按位置补传。"
+doc = "spec/semantics.md#s-generic-inference"
 
 [[rule]]
 id = "S-equality"
 layer = "static"
 status = "documented"
+summary = "相等在确定载体下比较全部独立字段与分支，可见性不改变相等。"
+doc = "spec/semantics.md#s-equality"
 
 [[rule]]
 id = "S-view-elimination"
 layer = "static"
 status = "documented"
+summary = "当前视图的观察与消去必须保持该视图下的相等，不能恢复隐藏子类型身份。"
+doc = "spec/semantics.md#s-view-elimination"
 
 [[rule]]
 id = "S-record-projection"
 layer = "static"
 status = "documented"
+summary = "as super 与 refines 声明单一基础字段并登记 R <: A，只有 refines 授权精化引入。"
+doc = "spec/semantics.md#s-record-projection"
 
 [[rule]]
 id = "S-refinement"
 layer = "static"
 status = "documented"
+summary = "A when C 展开为 builtin.Refined，其 valid 字段擦除，when (C) 归约为 Unit 或 Empty。"
+doc = "spec/semantics.md#s-refinement"
 
 [[rule]]
 id = "S-condition-evidence"
 layer = "static"
 status = "documented"
+summary = "具名条件绑定成功证据或反证，证据搜索限于条件结构、取反对偶与字面量相等转换。"
+doc = "spec/semantics.md#s-condition-evidence"
 
 [[rule]]
 id = "S-refinement-intro"
 layer = "static"
 status = "documented"
+summary = "目标为 refines 记录时，基础值按字段类型检查，其余字段由条件证据合成。"
+doc = "spec/semantics.md#s-refinement-intro"
 
 [[rule]]
 id = "S-refinement-pattern"
 layer = "static"
 status = "documented"
+summary = "直接声明基础字段的记录可用基础值模式匹配，只观察该字段。"
+doc = "spec/semantics.md#s-refinement-pattern"
 
 [[rule]]
 id = "S-refinement-coverage"
 layer = "static"
 status = "documented"
+summary = "字段类型归约为 Empty 的缺口可由空消去补齐覆盖。"
+doc = "spec/semantics.md#s-refinement-coverage"
 
 [[rule]]
 id = "S-id"
 layer = "static"
 status = "documented"
+summary = "a ~= b 形成 builtin.Id，Id.inductor 在 refl 上定义归约，不提供 K 或 UIP。"
+doc = "spec/semantics.md#s-id"
 
 [[rule]]
 id = "S-path"
 layer = "static"
 status = "documented"
+summary = "a ~~ b 形成 builtin.Path，路径、维度类型与运输要求 Kan 载体。"
+doc = "spec/semantics.md#s-path"
 
 [[rule]]
 id = "S-associated-function"
 layer = "static"
 status = "documented"
+summary = "关联函数由所属类型以 fn 声明，经 T.f(args) 调用，身份由声明路径确定。"
+doc = "spec/semantics.md#s-associated-function"
 
 [[rule]]
 id = "S-builtin-mltt"
 layer = "static"
 status = "documented"
+summary = "依赖函数、依赖对与标准归纳族遵循 MLTT 的形成、引入与消去规则。"
+doc = "spec/semantics.md#s-builtin-mltt"
 
 [[rule]]
 id = "D-builtin-mltt"
 layer = "dynamic"
 status = "documented"
-
-[[rule]]
-id = "D-os-path"
-layer = "dynamic"
-status = "documented"
-
-[[rule]]
-id = "D-os-result"
-layer = "dynamic"
-status = "documented"
+summary = "函数应用按 β 代入，投影与归纳消去器在构造子上计算，中性项保持中性。"
+doc = "spec/semantics.md#d-builtin-mltt"
 
 [[rule]]
 id = "S-interpretation"
 layer = "static"
 status = "documented"
+summary = "as type 与 as fn 为类型位置与被调用位置各补全至多一次依赖函数应用。"
+doc = "spec/semantics.md#s-interpretation"
 
 [[rule]]
 id = "D-interpretation"
 layer = "dynamic"
 status = "documented"
+summary = "隐式解释先对接收者求值一次，再执行已选定的解释函数应用。"
+doc = "spec/semantics.md#d-interpretation"
 
 [[rule]]
 id = "S-default-match"
 layer = "static"
 status = "documented"
+summary = "match P; 为当前视图的裸条件指定静态构造头的模式，沿 cases 逐层特化。"
+doc = "spec/semantics.md#s-default-match"
 
 [[rule]]
 id = "S-if"
 layer = "static"
 status = "documented"
+summary = "if 展开为普通匹配，裸条件补全默认模式，元组条件按从左到右嵌套消去。"
+doc = "spec/semantics.md#s-if"
 
 [[rule]]
 id = "D-if"
 layer = "dynamic"
 status = "documented"
+summary = "直接元组匹配只在抵达分量时求值该分量，失配后跳过剩余分量。"
+doc = "spec/semantics.md#d-if"
 
 [[rule]]
 id = "S-dimension-context"
 layer = "static"
 status = "documented"
+summary = "层级、维度、面假设与项上下文相互独立，维度不能作为普通值。"
+doc = "spec/dimensions.md#s-dimension-context维度只作结构参数"
 
 [[rule]]
 id = "S-boundary-scope"
 layer = "static"
 status = "documented"
+summary = "边界面条件只能引用本组维度，右侧可引用外层维度。"
+doc = "spec/dimensions.md#s-boundary-scope边界的绑定与形成"
 
 [[rule]]
 id = "S-boundary-compatible"
 layer = "static"
 status = "documented"
+summary = "维度类型体须为 Kan 类型，边界在交集面上定义相等。"
+doc = "spec/dimensions.md#s-boundary-compatible"
 
 [[rule]]
 id = "S-dimension-intro"
 layer = "static"
 status = "documented"
+summary = "维度抽象在期望 Extension 类型下检查体与各面边界定义相等。"
+doc = "spec/dimensions.md#s-dimension-intro"
 
 [[rule]]
 id = "S-dimension-apply"
 layer = "static"
 status = "documented"
+summary = "维度应用按序消耗维度，部分应用按面格同态生成稳定的结果类型。"
+doc = "spec/dimensions.md#s-dimension-apply全应用和稳定的部分应用"
 
 [[rule]]
 id = "D-dimension"
 layer = "dynamic"
 status = "documented"
+summary = "维度抽象满足 β、η、部分应用展开与边界计算等式。"
+doc = "spec/dimensions.md#d-dimension"
 
 [[rule]]
 id = "G-holes"
 layer = "syntax"
 status = "checked"
+summary = "_ 是推断占位，@{} 是独立的显式未完成项。"
+doc = "spec/syntax.md#g-holes"
 
 [[rule]]
 id = "S-holes"
 layer = "static"
 status = "documented"
+summary = "显式洞保留未完成义务，含洞的程序不能作为完成定义或可运行产物接受。"
+doc = "spec/semantics.md#s-holes"
 
 [[rule]]
 id = "G-purity"
 layer = "syntax"
 status = "checked"
+summary = "调用箭头有纯 ->、运行时 ~> 与纯度多态 -[p]->，三者同优先级右结合。"
+doc = "spec/syntax.md#g-purity"
 
 [[rule]]
 id = "S-purity"
 layer = "static"
 status = "documented"
+summary = "Purity 只有 Pure 与 Runtime，纯核心中禁止调用非纯箭头，非纯类型不参与立方结构。"
+doc = "spec/semantics.md#s-purity"
 
 [[rule]]
 id = "S-termination"
 layer = "static"
 status = "documented"
+summary = "纯箭头必须可证终止，未证递归或调用 ~> 引入 Runtime 纯度。"
+doc = "spec/semantics.md#s-termination"
 
 [[rule]]
 id = "D-ref"
 layer = "dynamic"
 status = "documented"
+summary = "Ref.new 分配独立可变单元，get 与 set 按实际求值顺序读写共享状态。"
+doc = "spec/semantics.md#d-ref"
 
 [[rule]]
 id = "G-task"
 layer = "syntax"
 status = "checked"
+summary = "task { ... } 构造纯任务块，await 是高于全部二元运算符的硬关键字前缀。"
+doc = "spec/syntax.md#g-task"
 
 [[rule]]
 id = "S-task"
 layer = "static"
 status = "documented"
+summary = "task 块按从左到右展开为 task.Task.bind 与 done，await 不得跨越闭包或声明边界。"
+doc = "spec/semantics.md#s-task"
 
 [[rule]]
 id = "D-platform"
 layer = "dynamic"
 status = "documented"
+summary = "程序实例先绑定平台私有操作，宿主逐次核对授权、通道与资源句柄。"
+doc = "spec/semantics.md#d-platform"
 
 [[rule]]
 id = "D-task"
 layer = "dynamic"
 status = "documented"
+summary = "并发工作由启动它的作用域负责，执行器保证取消、竞争与不可中断清理的顺序。"
+doc = "spec/semantics.md#d-task"
 
 [[rule]]
 id = "D-machine"
 layer = "dynamic"
 status = "documented"
+summary = "Machine.simulate 纯折叠状态，run_machine 在 ~> 边界逐轮驱动事件与命令。"
+doc = "spec/semantics.md#d-machine"
 
 [[rule]]
 id = "S-erased-parameter"
 layer = "static"
 status = "documented"
+summary = "erased 承诺参数或字段的运行时数量为 0，运行时计算不得读取擦除绑定。"
+doc = "spec/semantics.md#s-erased-parameter"
 
 [[rule]]
 id = "S-erasure"
 layer = "static"
 status = "documented"
+summary = "自动擦除在完整检查后按实现分析运行时需求，求最小不动点。"
+doc = "spec/semantics.md#s-erasure"
 
 [[rule]]
 id = "D-erasure"
 layer = "dynamic"
 status = "documented"
+summary = "擦除只省去数量为 0 的值，不改变求值次数、顺序或副作用。"
+doc = "spec/semantics.md#d-erasure"
