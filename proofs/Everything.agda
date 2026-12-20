@@ -92,6 +92,7 @@ import Task.Cancellation
 import Task.Desugar
 import Task.Machine
 import Task.Ownership
+import Task.Pending
 import Task.Race
 import Task.Release
 import Task.Resumption
