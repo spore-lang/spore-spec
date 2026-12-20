@@ -1,4 +1,5 @@
-import os;
-fn bad(fs: os.FileRead, b: Bool) ~> Int {
-    if h: (b, os.Result[os.Path].Ok { ... } = os.current_dir(fs)) { 1 } else { 0 }
+type Outcome { cases { case Ok { pub field value: Int; } case Err; } }
+fn read_next(cell: Ref[Int]) ~> Outcome { Outcome.Ok { value: Ref.get(cell) } }
+fn bad(cell: Ref[Int], b: Bool) ~> Int {
+    if h: (b, Outcome.Ok { ... } = read_next(cell)) { 1 } else { 0 }
 }

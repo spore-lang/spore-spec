@@ -1,5 +1,2 @@
-import os;
-fn has_cwd(fs: os.FileRead) ~> Bool {
-    if os.Result[os.Path].Ok { ... } = os.current_dir(fs) { true } else { false }
-}
-fn bad(fs: os.FileRead, h: when (has_cwd(fs))) ~> Int { 0 }
+fn read_flag(cell: Ref[Bool]) ~> Bool { Ref.get(cell) }
+fn bad(cell: Ref[Bool], h: when (read_flag(cell))) ~> Int { 0 }

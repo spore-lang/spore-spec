@@ -154,19 +154,22 @@ test("container substitution rechecks duplicate input groups before selection", 
 });
 
 test("qualified access preserves the overload without exporting it from the client", () => {
-  const os = parse(
+  const fs = parse(
     `
-    fn open_text(fs: FileRead, text: Str) -> Result[Directory] { Directory.open(fs, Path.from_text(text)) }
-    pub overload open_dir { Directory.open; open_text; }
+    fn open_text(handle: FileRead, text: Str) -> Result[Directory] { open_path(handle, Path.from_text(text)) }
+    pub overload open_dir { open_path; open_text; }
     `,
   ).operatorBindings();
-  const root = parse(example("directory", "static/accept")).operatorBindings(
-    new Map([["os", os.exports]]),
-  );
-  const set = os.exports.get("open_dir");
-  assert.ok(!root.exports.has("os"));
+  const root = parse(`
+    import fs;
+    fn from_path(handle: fs.FileRead, path: fs.Path) ~> fs.Result[fs.Directory] { fs.open_dir(handle, path) }
+    fn current(handle: fs.FileRead) ~> fs.Result[fs.Directory] { fs.open_dir(handle, ".") }
+    fn configured(handle: fs.FileRead, result: fs.Result[Str]) ~> fs.Result[fs.Directory] { result.and_then(text => fs.open_dir(handle, text)) }
+  `).operatorBindings(new Map([["fs", fs.exports]]));
+  const set = fs.exports.get("open_dir");
+  assert.ok(!root.exports.has("fs"));
   assert.ok(!root.exports.has("open_dir"));
-  assert.ok(!os.exports.has("open_text"));
+  assert.ok(!fs.exports.has("open_text"));
   assert.deepEqual([...root.calls.values()], [set, set, set]);
   const facts = signatures(set, ["FileRead", "Path"], ["FileRead", "Str"]);
   const lower = checkCalls(root, facts);
@@ -179,14 +182,13 @@ test("qualified access preserves the overload without exporting it from the clie
     new Map([["api", root.exports]]),
   );
   assert.equal(client.calls.size, 0);
-  const bare = parse("import os; static x = open_dir(fs, path);").operatorBindings(
-    new Map([["os", os.exports]]),
+  const bare = parse("import fs; static x = open_dir(handle, path);").operatorBindings(
+    new Map([["fs", fs.exports]]),
   );
   assert.equal(bare.calls.size, 0);
-  assert.throws(
-    () => parse(negative("as-callback")).operatorBindings(new Map([["os", os.exports]])),
-    /direct call/,
-  );
+  const localDir = parse(example("directory", "static/accept")).operatorBindings();
+  assert.equal(localDir.calls.size, 3);
+  assert.throws(() => parse(negative("as-callback")).operatorBindings(), /direct call/);
 });
 
 test("local shadowing changes direct calls but leaves operator targets at the declaration site", () => {

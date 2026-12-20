@@ -1,9 +1,10 @@
-import os;
-static Ready = os.Result[os.Path] when (os.Result[os.Path].Ok { ... } = self);
-fn wrong(fs: os.FileRead) ~> Ready {
-    if os.Result[os.Path].Ok { ... } = os.current_dir(fs) {
-        os.current_dir(fs)
+type Outcome { cases { case Ok { pub field value: Int; } case Err; } }
+fn read_next(cell: Ref[Int]) ~> Outcome { Outcome.Ok { value: Ref.get(cell) } }
+static Ready = Outcome when (Outcome.Ok { ... } = self);
+fn wrong(cell: Ref[Int]) ~> Ready {
+    if Outcome.Ok { ... } = read_next(cell) {
+        read_next(cell)
     } else {
-        os.Result[os.Path].Ok { value: os.Path.from_text("/") }
+        Outcome.Ok { value: 0 }
     }
 }

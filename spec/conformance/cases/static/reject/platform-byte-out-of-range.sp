@@ -1,2 +1,1 @@
-import os;
-static invalid: List[os.Byte] = [0, 256];
+static invalid: List[Byte] = [0, 256];
