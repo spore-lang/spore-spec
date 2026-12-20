@@ -66,6 +66,22 @@ pub primitive type Int {
 
     ## Returns the Euclidean remainder of `x` by `y`, from zero up to but excluding the absolute value of `y`.
     pub primitive fn remainder(x: Int, y: Int.NonZero) -> Int;
+
+    ## Proves that a positive integer is nonzero. Use the result explicitly when dividing.
+    pub fn nonzero_of_pos(x: Int, erased h: when (x > 0)) -> when (Int.is_nonzero(x));
+
+    ## Checks the Euclidean equation and both remainder bounds for this dividend and nonzero divisor.
+    pub fn division_valid(x: Int, d: Int.NonZero) -> Bool;
+
+    ## Extracts the equation from evidence of a successful division check.
+    pub fn division_equation(
+        x: Int, d: Int.NonZero, erased h: when (Int.division_valid(x, d))
+    ) -> when (x == d.value * (x / d) + x % d);
+
+    ## Extracts the nonnegative lower bound and strict upper bound on the remainder.
+    pub fn remainder_bounds(
+        x: Int, d: Int.NonZero, erased h: when (Int.division_valid(x, d))
+    ) -> when (x % d >= 0, x % d < (if d.value < 0 { -d.value } else { d.value }));
 }
 
 ## A byte value from zero up to but excluding 256. Host byte channels carry `List[Byte]`.

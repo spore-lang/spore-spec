@@ -155,7 +155,7 @@ fn no_arguments() -> List[Str] { [] }
 
 `Int.NonZero` 是 `Int when Int.is_nonzero(self)` 的透明别名。按 [S-refinement-intro](#s-refinement-intro) 和 [S-condition-evidence](#s-condition-evidence) 检查同一稳定除数的证据。非零常量、已有的精化值，以及 `if Int.is_nonzero(y)`、[`if y != 0` 的成功分支和 `if y == 0`、`if 0 = y` 的失败分支](conformance/cases/static/accept/nonzero-negation.sp)中的 y 都可使用。求值一次后保存的 y 供检查与计算共享。裸 `y: Int` 不能单独满足要求。基础子集可直接判定闭整数除数，无需用户写出精化类型。
 
-`1 / 0`、`1 % 0` 和无法证明除数非零的调用在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。已满足前提但操作数尚未确定的项可保持中性。闭整数的计算见 [D-lit](#d-lit)。
+`1 / 0`、`1 % 0` 和无法证明除数非零的调用在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。已满足前提但操作数尚未确定的项可保持中性。对非零除数 d，`Int.division_valid(x, d)` 同时判定商余方程和余数的两个界。给定这一次检查为真的证据，`Int.division_equation` 和 `Int.remainder_bounds` 分别提取用整数 `==` 表达的方程证据与范围证据。[显式引理](conformance/cases/dynamic/ok/division-evidence.sp)不引入公设，也不允许对中性实参无条件假定检查成功。闭整数的计算见 [D-lit](#d-lit)。
 
 #### S-purity
 
@@ -839,7 +839,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 4. 目标为 `Empty` 时，可将已知反证应用于同条件的正证据。每一步只使用目标及局部证据中出现的有限条件结构。展开透明定义遵守纯性与终止性，拆分只访问已有组，组合只构造目标的子式，同一目标和候选组合不重复尝试。算术蕴含或新的领域定理通过显式引理提供。
 5. 同一优先级有多个候选项时，按定义相等合并。仍有多个不同的项则报告歧义，调用者可以传具名证据或显式构造 `.valid`。组合和提取均生成证明函数，不将逻辑等价登记为定义相等。只有正证据及其反证等规定的目标使用这项搜索，任意数据型字段由程序给出。
 
-在 [S-integer-model](#s-integer-model) 下，`Int.succ_nonneg`、`Int.succ_lt_succ` 和 `Int.add_one_le_of_lt` 是带证明体的函数。搜索不会自动调用它们。[字节自增](conformance/cases/dynamic/ok/byte-successor.sp)先从 `x.valid` 取出 `x.value >= 0`，显式调用前两个引理。第二个引理的上界 `255 + 1` 定义归约到 `256`，两份局部证据可组合成结果的 `valid`。只有原范围、给出[较弱的上界](conformance/cases/static/reject/byte-successor-weak-bound.sp)或[另一个值的上界](conformance/cases/static/reject/byte-successor-other-subject.sp)均不足以完成检查。对中性的 i、n，`when (i < n)` 与 `when (i + 1 <= n)` 也不能[直接互换](conformance/cases/static/reject/integer-neutral-bound.sp)。
+在 [S-integer-model](#s-integer-model) 下，`Int.succ_nonneg`、`Int.succ_lt_succ` 和 `Int.add_one_le_of_lt` 是带证明体的函数。搜索不会自动调用它们。显式调用 `Int.nonzero_of_pos` 可把正数证据转换为非零证据；检查器不从正数条件自动补齐除法的前提。[字节自增](conformance/cases/dynamic/ok/byte-successor.sp)先从 `x.valid` 取出 `x.value >= 0`，显式调用前两个引理。第二个引理的上界 `255 + 1` 定义归约到 `256`，两份局部证据可组合成结果的 `valid`。只有原范围、给出[较弱的上界](conformance/cases/static/reject/byte-successor-weak-bound.sp)或[另一个值的上界](conformance/cases/static/reject/byte-successor-other-subject.sp)均不足以完成检查。对中性的 i、n，`when (i < n)` 与 `when (i + 1 <= n)` 也不能[直接互换](conformance/cases/static/reject/integer-neutral-bound.sp)。
 
 经过函数边界后，组合证明可以重新消去纯且可证终止的条件。原控制流仍先保存已到达的主语。生成的类型或证明只能引用运行时计算的稳定结果，不能重跑原调用、提前执行短路的后续项或假定证据一定擦除。
 

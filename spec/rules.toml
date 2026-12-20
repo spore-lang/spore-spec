@@ -191,7 +191,7 @@ doc = "spec/semantics.md#s-integer-model"
 id = "S-integer-division"
 layer = "static"
 status = "checked"
-summary = "整数 / 与 % 要求 Int.NonZero 除数，无法证明非零的调用在求值前静态拒绝。"
+summary = "整数 / 与 % 要求 Int.NonZero 除数，商余方程与余数界可由显式引理从核验证据提取。"
 doc = "spec/semantics.md#s-integer-division"
 
 [[rule]]
