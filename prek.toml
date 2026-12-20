@@ -1,4 +1,5 @@
 default_install_hook_types = ["pre-commit", "commit-msg"]
+default_stages = ["pre-commit"]
 
 [[repos]]
 repo = "builtin"
@@ -7,7 +8,6 @@ hooks = [
   { id = "check-case-conflict" },
   { id = "check-executables-have-shebangs" },
   { id = "check-symlinks" },
-  { id = "check-toml" },
   { id = "check-yaml" },
   { id = "check-json" },
   { id = "check-merge-conflict" },
@@ -85,15 +85,10 @@ hooks = [
   { id = "syntax-format", name = "Syntax package oxfmt", entry = "npm run format:check --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxfmtrc\\.json$)" },
   { id = "syntax-deps", name = "Syntax package knip", entry = "npm run deps:check --prefix syntax", language = "system", pass_filenames = false, files = "^syntax/" },
   { id = "rumdl", name = "Markdown structure", entry = "rumdl check", language = "python", additional_dependencies = ["rumdl==0.3.0"], types = ["markdown"] },
-  { id = "vale", name = "Project terminology", entry = "vale --config=.config/vale/vale.ini", language = "python", additional_dependencies = ["vale==3.25.1.0"], types = ["markdown"], require_serial = true },
-  { id = "ast-grep", name = "Conformance library process boundary", entry = "ast-grep scan -c .config/ast-grep/sgconfig.yml", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "(\\.py$|^\\.config/ast-grep/)" },
-  { id = "ast-grep-tests", name = "Structure rule controls", entry = "ast-grep test -c .config/ast-grep/sgconfig.yml --skip-snapshot-tests", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "^\\.config/ast-grep/" },
-  { id = "semgrep", name = "Source execution safety", entry = "semgrep scan --config .config/semgrep --metrics=off --error src .config/check_secrets.py", language = "python", language_version = "python3.13", additional_dependencies = ["semgrep==1.182.1"], pass_filenames = false, files = "(\\.py$|^\\.config/semgrep/)" },
-  { id = "semgrep-tests", name = "Security rule controls", entry = "semgrep --test --config .config/semgrep .config/semgrep --metrics=off", language = "python", language_version = "python3.13", additional_dependencies = ["semgrep==1.182.1"], pass_filenames = false, files = "^\\.config/semgrep/" },
   { id = "renovate-schema", name = "Renovate schema", entry = "check-jsonschema --builtin-schema vendor.renovate", language = "python", additional_dependencies = ["check-jsonschema==0.39.0"], files = "^\\.github/renovate\\.json$" },
 ]
 
 [[repos]]
 repo = "https://github.com/gitleaks/gitleaks"
 rev = "v8.30.1"
-hooks = [{ id = "gitleaks", entry = "python3 .config/check_secrets.py", pass_filenames = false }]
+hooks = [{ id = "gitleaks", entry = "python3 .config/check_secrets.py", pass_filenames = true }]

@@ -79,6 +79,10 @@ select = [
   "C4",
   "FA",
   "RUF",
+  "S102",
+  "S307",
+  "S602",
+  "S605",
 ]
 
 [tool.ruff.lint.isort]
@@ -112,6 +116,11 @@ extend-ignore-re = [
 
 [tool.typos.default.extend-words]
 arbitre = "arbitre"
+
+[tool.typos.default.extend-identifiers]
+SporeLab = "Spore Lab"
+SporeSpec = "Spore Spec"
+Github = "GitHub"
 
 [tool.uv]
 default-groups = ["test"]

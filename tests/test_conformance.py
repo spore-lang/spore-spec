@@ -10,10 +10,14 @@ import pytest
 from spore_spec.catalog import digest_files, grammar_digest
 from spore_spec.conformance.evidence import (
     check_evidence_files,
+    collect_evidence_paths,
+    evidence_path,
+    list_evidence_files,
     load_implementation,
     record_observation,
+    record_passing,
 )
-from spore_spec.conformance.verdict import judge
+from spore_spec.conformance.verdict import failed, judge
 from spore_spec.models import (
     Binding,
     CaseLoadError,
@@ -22,6 +26,7 @@ from spore_spec.models import (
     Layer,
     Observation,
     ObservationStatus,
+    Verdict,
 )
 
 
@@ -315,3 +320,166 @@ def test_evidence_rejects_invalid_status_layer_and_path_traversal(tmp_path: Path
     assert [v.status for v in verdicts] == ["fail", "fail"]
     assert "invalid case id" in verdicts[0].detail
     assert "unknown result status" in verdicts[1].detail
+
+
+def test_judge_covers_syntax_static_dynamic_and_contract_edge_branches() -> None:
+    impl = _impl()
+    plain_impl = Implementation(name="bare", version="0.1.0", choices={})
+    syntax_reject = CaseSpec("s-rej", "syntax/reject", ())
+    syntax_accept = CaseSpec("s-acc", "syntax/accept", ())
+    static_reject = CaseSpec("st-rej", "static/reject", ())
+    static_accept = CaseSpec("st-acc", "static/accept", ())
+    dyn_no_val = CaseSpec("dyn", "dynamic/ok", (), bindings=(Binding("x", type_name="Int"),))
+
+    assert judge(syntax_accept, _obs(layer=cast(Layer, "bogus")), impl).status == "fail"
+    assert judge(syntax_reject, _obs(layer="syntax", status="ok"), impl).status == "fail"
+    assert judge(syntax_accept, _obs(layer="syntax", status="rejected"), impl).status == "fail"
+
+    assert judge(static_reject, _obs(layer="static", status="rejected"), impl).status == "pass"
+    assert judge(static_reject, _obs(layer="static", status="ok"), impl).status == "fail"
+    assert (
+        judge(
+            static_reject,
+            _obs(layer="static", status="rejected", observed={"accepted": True}),
+            impl,
+        ).status
+        == "fail"
+    )
+    assert judge(static_accept, _obs(layer="static", status="rejected"), impl).status == "fail"
+    assert (
+        judge(
+            static_accept, _obs(layer="static", status="ok", observed={"accepted": False}), impl
+        ).status
+        == "fail"
+    )
+    assert (
+        judge(static_accept, _obs(layer="static", status="ok", binding="extra"), impl).status
+        == "fail"
+    )
+    assert judge(static_accept, _obs(layer="static", status="ok"), impl).status == "pass"
+
+    assert (
+        judge(dyn_no_val, _obs(layer="dynamic", status="ok", observed={"value": "1"}), impl).status
+        == "fail"
+    )
+    assert (
+        judge(
+            CaseSpec("no-choice", "static/reject", (), requirement="implementation-defined"),
+            _obs(layer="contract", observed={"choice": "unknown"}),
+            impl,
+        ).status
+        == "fail"
+    )
+    assert (
+        judge(
+            CaseSpec(
+                "missing-choice",
+                "static/reject",
+                (),
+                requirement="implementation-defined",
+                choice="C-uncovered",
+            ),
+            _obs(layer="contract", observed={"choice": "unknown"}),
+            plain_impl,
+        ).status
+        == "fail"
+    )
+    assert not failed([Verdict("a", "syntax", "pass")])
+    assert failed([Verdict("a", "syntax", "fail")])
+
+
+def test_evidence_loading_recording_and_validation_edges(tmp_path: Path) -> None:
+    impls = tmp_path / "impls"
+    impls.mkdir()
+    with pytest.raises(CaseLoadError, match="missing implementation catalog"):
+        load_implementation("absent", impls)
+    (impls / "good.toml").write_text(
+        'name = "good"\nversion = "1"\n[choices]\nC-uncovered = "unknown"\n',
+        encoding="utf-8",
+    )
+    assert load_implementation("good", impls).choices == {"C-uncovered": "unknown"}
+
+    with pytest.raises(ValueError, match="invalid layer"):
+        evidence_path(_obs(layer=cast(Layer, "bogus")), tmp_path)
+
+    obs = _obs(case_id="demo", layer="static", observed={"type": "Int"})
+    passing = Verdict("demo", "static", "pass", "", obs)
+    failing = Verdict("demo", "static", "fail", "bad", obs)
+    no_obs = Verdict("demo", "static", "pass")
+    ev_root = tmp_path / "ev"
+    assert list_evidence_files(ev_root) == []
+    assert record_passing([passing, failing, no_obs], ev_root) == (1, 0)
+    assert record_passing([passing], ev_root) == (0, 1)
+    assert len(list_evidence_files(ev_root)) == 1
+    assert collect_evidence_paths([ev_root]) == list_evidence_files(ev_root)
+
+    empty_file = tmp_path / "static" / "demo" / "empty.json"
+    empty_file.parent.mkdir(parents=True)
+    empty_file.write_text('{"observations": []}\n', encoding="utf-8")
+    empty_verdicts = check_evidence_files([empty_file], cases=[], implementations_root=impls)
+    assert len(empty_verdicts) == 1
+    assert (empty_verdicts[0].layer, empty_verdicts[0].status) == ("static", "fail")
+
+    spec = CaseSpec("known", "static/accept", ())
+    mixed = tmp_path / "mixed.json"
+    mixed.write_text(
+        json.dumps(
+            {
+                "observations": [
+                    {
+                        "subject": {
+                            "case": "unknown-id",
+                            "source_sha256": "aa",
+                            "grammar_sha256": "bb",
+                        },
+                        "claim": {"layer": "static", "kind": "accept", "binding": None},
+                        "result": {"status": "ok", "observed": {}},
+                        "checker": {"name": "good", "revision": "1"},
+                    },
+                    {
+                        "subject": {
+                            "case": "known",
+                            "source_sha256": "stale",
+                            "grammar_sha256": "bb",
+                        },
+                        "claim": {"layer": "static", "kind": "accept", "binding": None},
+                        "result": {"status": "ok", "observed": {}},
+                        "checker": {"name": "good", "revision": "1"},
+                    },
+                    {
+                        "subject": {"case": "known", "source_sha256": "aa", "grammar_sha256": "bb"},
+                        "claim": {"layer": "bogus", "kind": "accept"},
+                        "result": {"status": "ok", "observed": {}},
+                        "checker": {"name": "good", "revision": "1"},
+                    },
+                    {
+                        "subject": {"case": "known", "source_sha256": "aa", "grammar_sha256": "bb"},
+                        "claim": {"layer": "static", "kind": "bogus"},
+                        "result": {"status": "ok", "observed": {}},
+                        "checker": {"name": "good", "revision": "1"},
+                    },
+                    {
+                        "subject": {"case": "known", "source_sha256": "aa", "grammar_sha256": "bb"},
+                        "claim": {"layer": "static", "kind": "accept"},
+                        "result": {"status": "ok", "observed": ["not-dict"]},
+                        "checker": {"name": "good", "revision": "1"},
+                    },
+                    {
+                        "subject": {"case": "known", "source_sha256": "aa", "grammar_sha256": "bb"},
+                        "claim": {"layer": "static", "kind": "accept", "binding": 123},
+                        "result": {"status": "ok", "observed": {}},
+                        "checker": {"name": "good", "revision": "1"},
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    verdicts = check_evidence_files([mixed], cases=[spec], implementations_root=impls)
+    assert [v.status for v in verdicts] == ["fail", "uncovered", "fail", "fail", "fail", "fail"]
+    assert "unknown case" in verdicts[0].detail
+    assert "stale hashes" in verdicts[1].detail
+    assert "unknown claim layer" in verdicts[2].detail
+    assert "unknown claim kind" in verdicts[3].detail
+    assert "observed must be an object" in verdicts[4].detail
+    assert "claim binding must be a string" in verdicts[5].detail

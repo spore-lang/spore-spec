@@ -1,8 +1,0 @@
-extends: substitution
-message: "Use '%s' instead of '%s'."
-level: error
-ignorecase: false
-swap:
-  SporeLab: Spore Lab
-  SporeSpec: Spore Spec
-  Github: GitHub

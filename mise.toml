@@ -21,11 +21,6 @@ depends = ["setup:python", "setup:syntax"]
 usage = 'flag "-h --help" help="Show help"'
 run = 'if [ "${CI:-}" != "true" ]; then uvx --isolated prek install --prepare-hooks --hook-type pre-commit --hook-type commit-msg; fi'
 
-[tasks.build]
-description = "Build Python source and wheel distributions"
-usage = 'flag "-h --help" help="Show help"'
-run = "uv build --clear"
-
 [tasks.check]
 description = "Run read-only formatting, static analysis, and task validation gates"
 depends = ["setup:python", "setup:syntax"]
@@ -88,7 +83,7 @@ env = { COVERAGE_FILE = ".artifacts/quality/.coverage" }
 usage = 'flag "-h --help" help="Show help"'
 run = [
   "mkdir -p .artifacts/quality",
-  "uv run --frozen pytest --cov=spore_spec --cov-branch --cov-report=xml:.artifacts/quality/coverage.xml",
+  "uv run --frozen pytest --cov=spore_spec --cov-branch --cov-fail-under=90 --cov-report=xml:.artifacts/quality/coverage.xml",
   "node --test --experimental-test-coverage syntax/*.test.mjs",
 ]
 
