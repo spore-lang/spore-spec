@@ -96,7 +96,7 @@ test("only adjacent standalone doc lines attach to an exported declaration", () 
     "## Public type.",
     "pub type Public {",
     "    ## Callable.",
-    "    pub fn f() { pub static local = 1; 0 }",
+    "    pub fn f() { let local = 1; 0 }",
     "}",
   ].join("\n");
   const { module, declarations } = documentation(source);

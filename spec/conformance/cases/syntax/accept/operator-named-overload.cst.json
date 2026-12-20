@@ -23,7 +23,7 @@
               ]
             },
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "OverloadDecl",
@@ -216,86 +216,76 @@
       "n": "ModuleItem",
       "c": [
         {
-          "n": "VisibleDecl",
+          "n": "OperatorDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "OperatorFixity",
               "c": [
                 {
-                  "n": "OperatorDecl",
+                  "n": "infixlKw",
+                  "c": [
+                    "infixl",
+                    {
+                      "n": "keywordBoundary",
+                      "c": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "n": "colon",
+              "c": [
+                ":"
+              ]
+            },
+            {
+              "n": "naturalLiteral",
+              "t": "60"
+            },
+            {
+              "n": "operatorLiteral",
+              "t": "\"+\""
+            },
+            {
+              "n": "defineSign",
+              "c": [
+                "="
+              ]
+            },
+            {
+              "n": "OperatorTarget",
+              "c": [
+                {
+                  "n": "Expr",
                   "c": [
                     {
-                      "n": "OperatorFixity",
+                      "n": "Expression",
                       "c": [
                         {
-                          "n": "infixlKw",
-                          "c": [
-                            "infixl",
-                            {
-                              "n": "keywordBoundary",
-                              "c": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "n": "colon",
-                      "c": [
-                        ":"
-                      ]
-                    },
-                    {
-                      "n": "naturalLiteral",
-                      "t": "60"
-                    },
-                    {
-                      "n": "operatorLiteral",
-                      "t": "\"+\""
-                    },
-                    {
-                      "n": "defineSign",
-                      "c": [
-                        "="
-                      ]
-                    },
-                    {
-                      "n": "OperatorTarget",
-                      "c": [
-                        {
-                          "n": "Expr",
+                          "n": "OperatorChain",
                           "c": [
                             {
-                              "n": "Expression",
+                              "n": "PrefixOperand",
                               "c": [
                                 {
-                                  "n": "OperatorChain",
+                                  "n": "TrailedExpr",
                                   "c": [
                                     {
-                                      "n": "PrefixOperand",
+                                      "n": "PrimaryExpr",
                                       "c": [
                                         {
-                                          "n": "TrailedExpr",
+                                          "n": "Atom",
                                           "c": [
                                             {
-                                              "n": "PrimaryExpr",
+                                              "n": "Atom_name",
                                               "c": [
                                                 {
-                                                  "n": "Atom",
+                                                  "n": "NameReference",
                                                   "c": [
                                                     {
-                                                      "n": "Atom_name",
-                                                      "c": [
-                                                        {
-                                                          "n": "NameReference",
-                                                          "c": [
-                                                            {
-                                                              "n": "ident",
-                                                              "t": "sum"
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
+                                                      "n": "ident",
+                                                      "t": "sum"
                                                     }
                                                   ]
                                                 }
@@ -312,12 +302,12 @@
                           ]
                         }
                       ]
-                    },
-                    ";"
+                    }
                   ]
                 }
               ]
-            }
+            },
+            ";"
           ]
         }
       ]
@@ -329,7 +319,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",

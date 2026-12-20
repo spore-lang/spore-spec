@@ -3,12 +3,12 @@ module values {
     type Box {
         field value: Int = { let seed = base; seed };
         method get() -> Int { let result = self.value; result }
-        module helpers {
+        type Helpers {
             static amount = 2;
             type Unit;
         }
         fn make() -> Box {
-            let value = helpers.amount;
+            let value = Helpers.amount;
             Box { value: value }
         }
     }

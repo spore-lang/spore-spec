@@ -64,7 +64,7 @@ function checkPosition(expr, parent, env, report) {
   const head = ungroup(expr);
   const id = name(head);
   if (id === "Purity" && !env.has(id)) {
-    if (!["GenericParam", "TypeGenericParam"].includes(parent))
+    if (!["GenericParam", "TypeGenericParam", "QuantifierParam"].includes(parent))
       report(expr, "E_PURITY_SORT", "Purity classifies static purity parameters only");
     else if (actuals(head).length)
       report(head, "E_PURITY_LEVEL", "Purity does not take universe level arguments");

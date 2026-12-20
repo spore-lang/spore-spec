@@ -3,4 +3,6 @@ module Outer { pub type Unit; pub type Flag { cases { case On; case Off; } } }
 type Derived[A] <: Base[A];
 
 type Indexed[A] { cases { case Empty <: Indexed[A]; } }
-static result = { module Local; type Marker; Marker {} };
+module Local;
+type Marker;
+static result = { Marker {} };

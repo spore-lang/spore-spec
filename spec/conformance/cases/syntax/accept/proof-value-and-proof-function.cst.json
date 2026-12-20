@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "TypeDecl",
@@ -62,13 +62,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "same"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "same"
                                             },
                                             {
                                               "n": "colon",
@@ -289,13 +284,8 @@
                                               ]
                                             },
                                             {
-                                              "n": "ValueBinder",
-                                              "c": [
-                                                {
-                                                  "n": "ident",
-                                                  "t": "again"
-                                                }
-                                              ]
+                                              "n": "ident",
+                                              "t": "again"
                                             },
                                             {
                                               "n": "colon",
@@ -545,7 +535,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "StaticDecl",

@@ -24,18 +24,8 @@ export function recordRules(declaration, fields, report = fail) {
     while (["OperatorChain", "PrefixOperand"].includes(name.kind) && name.children.length === 1)
       name = name.children[0];
     const field = name.kind === "ident" && fields.get(name.text);
-    if (
-      !field ||
-      field.fixed ||
-      field.erased ||
-      !field.isPublic ||
-      child(child(field.declaration, "ValueBinder"), "LevelParams")
-    ) {
-      report(
-        name,
-        "E_RECORD_FIELD",
-        "expected a public, non-erased, independent field name without levels",
-      );
+    if (!field || field.fixed || field.erased || !field.isPublic) {
+      report(name, "E_RECORD_FIELD", "expected a public, non-erased, independent field name");
       continue;
     }
     if (refines) {

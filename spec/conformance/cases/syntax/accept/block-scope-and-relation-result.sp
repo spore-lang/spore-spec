@@ -1,1 +1,1 @@
-static value = { fn f(x: Int) { x } static n = 1; module local {} A <: B };
+static value = { fn f(x: Int) { x } let n = 1; A <: B };

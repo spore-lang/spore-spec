@@ -275,11 +275,10 @@ test("level binders precede names while level arguments remain on references", (
     ),
   );
   for (const source of [
-    "type@<u> T[A: Type@<u>] { field@<v> map: [B: Type@<v>] -> B -> B; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
+    "type@<u> T[A: Type@<u>] { property@<v> map: [B: Type@<v>] -> B -> B = [B] => x => x; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
     "static@<u> value: [A: Type@<u>] -> A -> A = [A] => x => x;",
     "fn f() { let@<u> id = [A: Type@<u>] => (x: A) => x; id@<0>[Int](1) }",
     "axiom fn@<u> refl[A: Type@<u>](x: A) -> (x ~= x);",
-    "static record = T { @<u> map: [A: Type@<u>] => (x: A) => x };",
     "type@<u> F[A: Type@<u>] <: G[A]; @<u>[A: Type@<u>] F[A]: C[A];",
   ])
     assert.ok(recognize(source).accepted, source);
@@ -295,8 +294,10 @@ test("old declaration positions and non-name level binders are rejected", () => 
     "type T<u>;",
     "type T@<u>;",
     "type T { field f<u>: A; }",
+    "type T { field@<u> f: [A: Type@<u>] -> A -> A; }",
     "static record = T { f<u>[A]: x };",
     "static record = T { f@<u>[A]: x };",
+    "static record = T { @<u> f: [A: Type@<u>] => a => a };",
     "type<u> F[A] <: G[A];",
     "fn@<0> f() { 0 }",
     "fn@<_> f() { 0 }",
@@ -390,20 +391,24 @@ test("list literals compose with calls, operators, and generic arguments", () =>
   }
 });
 
-test("let is local to executable blocks and instance members require type scopes", () => {
+test("let is local to executable blocks and only modules admit all container items", () => {
   const contexts = [
-    ["module root", (item) => item, false, false],
-    ["nested module", (item) => `module helpers { ${item} }`, false, false],
-    ["type", (item) => `type T { ${item} }`, false, true],
-    ["type with cases", (item) => `type T { cases {} ${item} }`, false, true],
-    ["branch type", (item) => `type T { cases { case C { ${item} } } }`, false, true],
-    ["function body", (item) => `fn f() { ${item} 0 }`, true, false],
-    ["method body", (item) => `type T { method f() { ${item} 0 } }`, true, false],
-    ["initializer block", (item) => `static value = { ${item} 0 };`, true, false],
+    ["module root", (item) => item, true, false, false],
+    ["nested module", (item) => `module helpers { ${item} }`, true, false, false],
+    ["type", (item) => `type T { ${item} }`, false, false, true],
+    ["type with cases", (item) => `type T { cases {} ${item} }`, false, false, true],
+    ["branch type", (item) => `type T { cases { case C { ${item} } } }`, false, false, true],
+    ["function body", (item) => `fn f() { ${item} 0 }`, false, true, false],
+    ["method body", (item) => `type T { method f() { ${item} 0 } }`, false, true, false],
+    ["initializer block", (item) => `static value = { ${item} 0 };`, false, true, false],
   ];
   // These are recognition checks. S-primitive checks the originating module after parsing.
-  for (const [name, wrap, local, instance] of contexts) {
+  for (const [name, wrap, isModule, local, instance] of contexts) {
+    const container = isModule || instance;
     for (const [item, expected] of [
+      ["import task;", isModule],
+      ["module inner;", isModule],
+      ["pub module inner;", isModule],
       ["let x = 1;", local],
       ["let x: Int;", local],
       ["let (let x, _) = pair;", local],
@@ -415,14 +420,29 @@ test("let is local to executable blocks and instance members require type scopes
       ["pub method f() { 1 }", instance],
       ["field same: (x: Int) -> (x ~= x);", instance],
       ["pub method same() -> (1 ~= 1) { proof }", instance],
+      ["cases { case A; }", instance],
+      ["pub cases { case A; }", false],
+      ['@doc("x") cases { case A; }', false],
       ["axiom static witness: (1 ~= 1);", true],
-      ["pub axiom fn reflexive[A](x: A) -> (x ~= x);", true],
-      ["primitive static truth: Bool;", true],
-      ["pub primitive fn negate(x: Bool) -> Bool;", true],
-      ["static x = 1;", true],
+      ["pub axiom fn reflexive[A](x: A) -> (x ~= x);", container],
+      ["axiom fn bad() ~> Int;", false],
+      ["axiom fn bad[p: Purity]() -[p]-> Int;", false],
+      ["primitive static truth: Bool;", container],
+      ["pub primitive fn negate(x: Bool) -> Bool;", container],
+      ["primitive fn alloc() ~> Int;", container],
+      ["static x = 1;", container],
+      ["pub static x = 1;", container],
       ["fn identity(x: Int) { x }", true],
-      ["type Inner;", true],
-      ["module inner;", true],
+      ["pub fn identity(x: Int) { x }", container],
+      ["type Inner;", container],
+      ["pub type Inner;", container],
+      ['infixl:60 "++" = add;', true],
+      ['pub infixl:60 "++" = add;', false],
+      ['@doc("x") infixl:60 "++" = add;', false],
+      ["F: C;", container],
+      ["pub F: C;", false],
+      ['@doc("x") F: C;', false],
+      ["[erased A: Type] F[A]: C[A];", false],
     ]) {
       assert.equal(recognize(wrap(item)).accepted, expected, `${name}: ${item}`);
     }
@@ -432,8 +452,8 @@ test("let is local to executable blocks and instance members require type scopes
 test("nested declarations establish their own scope while their expressions allow local lets", () => {
   const parsed = recognize(`
     module outer {
+      module helpers { static limit = { let n = 1; n }; }
       type Box {
-        module helpers { static limit = { let n = 1; n }; }
         field value: Int = { let n = helpers.limit; n };
         fn make() { let n = helpers.limit; Box { value: n } }
         method get() { let n = self.value; n }
@@ -551,8 +571,8 @@ test("source modifiers retain the declaration kind, signature and visibility", (
         const [item] = parsed.sourceTree().children;
         const declaration = visibility ? item.children[1] : item;
         if (visibility) assert.equal(item.children[0].kind, "Visibility");
-        assert.ok(nodes(parsed.cst()).some((node) => node.n === "ModifiedDecl_" + kind));
         const semanticKind = source === "axiom" ? "Axiom" : "Primitive";
+        assert.ok(nodes(parsed.cst()).some((node) => node.n === `${semanticKind}Decl_${kind}`));
         assert.equal(declaration.kind, semanticKind + "Decl");
         const [modifier] = declaration.children;
         assert.equal(modifier.kind, "SourceModifier");
@@ -789,12 +809,7 @@ test("explicit fields keep declaration, parameter and construction roles distinc
   const fields = nodes(parsed.tree).filter((node) => node.n === "InstanceField");
   assert.equal(fields.length, 2);
   assert.deepEqual(
-    fields.map(
-      (node) =>
-        nodes(node)
-          .find((child) => child.n === "ValueBinder")
-          .c.find((child) => child.n === "ident").t,
-    ),
+    fields.map((node) => node.c.find((child) => child.n === "ident").t),
     ["data", "apply"],
   );
   assert.equal(recognize("type Box { field apply[A]: A -> A; }").accepted, false);
@@ -816,12 +831,17 @@ test("cases preserve explicit emptiness and nested case declarations", () => {
   assert.equal(nodes(tree).filter((node) => node.n === "CaseDecl").length, 3);
   assert.deepEqual(nodes(tree).find((node) => node.n === "CasesBlock").c, ["cases"]);
   assert.notDeepEqual(shape("type T { cases { case A; } }"), shape("type T { type A; }"));
+  for (const source of ["static sealed = 2;", "type T { cases {} cases {} }"]) {
+    assert.ok(recognize(source).accepted, source); // Duplicate cases blocks are static checks.
+  }
   for (const source of [
-    "static sealed = 2;",
-    "type T { cases {} cases {} }",
-    "pub cases { case A; }",
+    "cases { case A; }",
+    "module M { cases { case A; } }",
+    "static x = { cases { case A; } 1 };",
+    "type T { pub cases { case A; } }",
+    'type T { @doc("x") cases { case A; } }',
   ]) {
-    assert.ok(recognize(source).accepted, source); // Ownership and visibility are static checks.
+    assert.equal(recognize(source).accepted, false, source);
   }
 });
 

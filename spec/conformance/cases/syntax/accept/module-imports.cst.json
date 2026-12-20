@@ -33,7 +33,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "ModuleDecl",
@@ -91,7 +91,7 @@
                                   "n": "VisibleDecl",
                                   "c": [
                                     {
-                                      "n": "ContainerDecl",
+                                      "n": "ModuleDeclItem",
                                       "c": [
                                         {
                                           "n": "StaticDecl",

@@ -8,7 +8,7 @@
           "n": "VisibleDecl",
           "c": [
             {
-              "n": "ContainerDecl",
+              "n": "ModuleDeclItem",
               "c": [
                 {
                   "n": "FnDecl",
@@ -358,13 +358,8 @@
                                                                                                                           "n": "FieldInit",
                                                                                                                           "c": [
                                                                                                                             {
-                                                                                                                              "n": "ValueBinder",
-                                                                                                                              "c": [
-                                                                                                                                {
-                                                                                                                                  "n": "ident",
-                                                                                                                                  "t": "previous"
-                                                                                                                                }
-                                                                                                                              ]
+                                                                                                                              "n": "ident",
+                                                                                                                              "t": "previous"
                                                                                                                             },
                                                                                                                             {
                                                                                                                               "n": "colon",
