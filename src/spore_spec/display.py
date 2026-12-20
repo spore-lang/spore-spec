@@ -208,7 +208,7 @@ def _session_meta() -> str:
     try:
         pkg = version("spore-spec")
     except PackageNotFoundError:
-        pkg = "0.1.0"
+        pkg = "(source tree)"
     return f"platform {sys.platform} -- Python {platform.python_version()}, spore-spec {pkg}"
 
 
