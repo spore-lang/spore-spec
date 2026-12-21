@@ -68,14 +68,30 @@ path-induction C d p = primTransp (λ r → C (p r) (λ s → p (r ∧ s))) i0 d
 
 path-induction-refl : (C : (x : A) → Path a x → Set j) (d : C a (constant a)) →
                       Path (path-induction C d (constant a)) d
-path-induction-refl {a = a} C d r = primTransp (λ _ → C a (constant a)) r d
+path-induction-refl {a = a} C d = path-transport-refl {a = a} (λ _ → C a (constant a)) d
 
 module Functions {i j} {A : Set i} {B : A → Set j} {f g : (a : A) → B a} where
+  id-pointwise : Id f g → (a : A) → Id (f a) (g a)
+  id-pointwise p a = transport (λ h → Id (f a) (h a)) p refl
+
   function-path : ((a : A) → Path (f a) (g a)) → Path f g
   function-path h r a = h a r
+
+  pointwise : Path f g → (a : A) → Path (f a) (g a)
+  pointwise p a r = p r a
+
+  pointwise-function : (h : (a : A) → Path (f a) (g a)) → Id (pointwise (function-path h)) h
+  pointwise-function h = refl
+
+  function-pointwise : (p : Path f g) → Id (function-path (pointwise p)) p
+  function-pointwise p = refl
 
   endpoints₀ : (h : (a : A) → Path (f a) (g a)) → Id (function-path h i0) f
   endpoints₀ h = refl
 
   endpoints₁ : (h : (a : A) → Path (f a) (g a)) → Id (function-path h i1) g
   endpoints₁ h = refl
+
+id-pointwise-refl : {B : A → Set j} (f : (x : A) → B x) (x : A) →
+                    Id (Functions.id-pointwise {B = B} {f = f} refl x) refl
+id-pointwise-refl f x = refl

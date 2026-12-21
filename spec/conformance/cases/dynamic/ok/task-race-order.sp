@@ -7,7 +7,7 @@ static Ticket = task.Ticket[Int, Reply];
 # The script assigns distinct numbers to operations. Only the original
 # tickets can be returned, even if the same request is issued again.
 fn find(ts: List[Ticket], n: Int) -> task.Poll[Int, Reply] {
-    List.inductor[Ticket](_ => task.Poll[Int, Reply], task.Poll[Int, Reply].Pending {},
+    List.induct[Ticket](_ => task.Poll[Int, Reply], task.Poll[Int, Reply].Pending {},
         (t, _, rest) => if t.request == n {
             task.Poll[Int, Reply].Ready {
                 completed: task.Completed[Int, Reply] { ticket: t, reply: n },

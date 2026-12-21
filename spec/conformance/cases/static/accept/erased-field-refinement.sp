@@ -12,7 +12,7 @@ type Checked[A: Type, a: A, b: A] {
 }
 
 fn flip[A: Type, a: A, b: A](c: Checked[A, a, b]) -> Checked[A, b, a] {
-    Checked[A, b, a] { value: c.value, eq: symm(c.eq) }
+    Checked[A, b, a] { value: c.value, eq: Id.reverse(c.eq) }
 }
 
 type Base { pub erased field valid: (1 ~= 1); }

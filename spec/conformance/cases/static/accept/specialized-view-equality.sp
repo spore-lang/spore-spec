@@ -8,4 +8,4 @@ fn as_reader(s: Stored) -> Reader { s }
 fn bind_once(s: Stored) -> (as_reader(s) ~= Reader { read: s.read }) { refl(as_reader(s)) }
 fn lift(x: Stored, y: Stored, p: x.stored ~= y.stored) -> (
     as_reader(x) ~= as_reader(y)
-) { congr_arg[Int, Reader, x.stored, y.stored](n => Reader { read: () => n }, p) }
+) { Id.map[Int, Reader, x.stored, y.stored](n => Reader { read: () => n }, p) }

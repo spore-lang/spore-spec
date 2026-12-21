@@ -4,6 +4,7 @@ module PathRules where
 
 open import Agda.Primitive using (Level; Setω)
 open import Agda.Builtin.Equality renaming (_≡_ to Id)
+open import Agda.Builtin.Sigma using (Σ; _,_)
 
 -- An interface shared by the intrinsic (without-K) semantics and the
 -- separate no-glue cubical interpretation. A path operation in a
@@ -46,6 +47,38 @@ module Derived (R : Rules) where
   round-path : (p : Path a b) → Path (id-to-path (path-to-id p)) p
   round-path {a = a} p = induction (λ _ q → Path (id-to-path (path-to-id q)) q)
     (congruence id-to-path (transport-refl (Id a) refl)) p
+
+  IsContr : Set i → Set i
+  IsContr X = Σ X (λ center → (x : X) → Path center x)
+
+  IsProp : Set i → Set i
+  IsProp X = (x y : X) → Path x y
+
+  IsSet : Set i → Set i
+  IsSet X = {x y : X} → IsProp (Path x y)
+
+  IdProp : Set i → Set i
+  IdProp X = (x y : X) → Id x y
+
+  IdSet : Set i → Set i
+  IdSet X = {x y : X} → IdProp (Id x y)
+
+  contr→prop : IsContr A → IsProp A
+  contr→prop (center , h) x y = transport (λ z → Path z y) (h x) (h y)
+
+  -- The round trips are paths, not judgmental identities.
+  private
+    retract-prop : {X Y : Set i} (f : X → Y) (g : Y → X) →
+                   ((x : X) → Path (g (f x)) x) → IsProp Y → IsProp X
+    retract-prop f g back h x y =
+      transport (λ z → Path z y) (back x)
+        (transport (Path (g (f x))) (back y) (congruence g (h (f x) (f y))))
+
+  set→id-set : IsSet A → IdSet A
+  set→id-set h p q = path-to-id (retract-prop id-to-path path-to-id round-id h p q)
+
+  id-set→set : IdSet A → IsSet A
+  id-set→set h = retract-prop path-to-id id-to-path round-path (λ p q → id-to-path (h p q))
 
   funext : {B : A → Set j} {f g : (x : A) → B x} →
            ((x : A) → Id (f x) (g x)) → Id f g

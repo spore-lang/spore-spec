@@ -5,6 +5,7 @@ module Cartesian.Substitution where
 open import Foundation
 open import Cartesian.Faces
 open import Cartesian.Extension
+import Cartesian.Cover
 open import PathRules using (Rules; module Derived)
 
 private
@@ -60,6 +61,24 @@ restrict-out (at x b) σ ρ h = test-out (σ x) b ρ h
 restrict-out (meet p q) σ ρ (a , b) = restrict-out p σ ρ a , restrict-out q σ ρ b
 restrict-out (join p q) σ ρ (inl a) = inl (restrict-out p σ ρ a)
 restrict-out (join p q) σ ρ (inr a) = inr (restrict-out q σ ρ a)
+
+-- A family application pulls formal walls back along its actual arguments.
+-- The predicate is on the complete fibre, including any further applications.
+module Applied {I X : Set} (eq : (x y : X) → Dec (x ≡ y))
+               (σ : I → Dim X) (wall : Face I) (ambient : Face X)
+               (P : {V : Set} → (X → Dim V) → Set i)
+               (stable : ∀ {V W} {ρ : X → Dim V} (τ : V → Dim W) → P ρ → P (τ · ρ))
+               (rename : ∀ {V} {ρ τ : X → Dim V} → (∀ x → ρ x ≡ τ x) → P ρ → P τ) where
+  module C = Cartesian.Cover X eq
+  module Check = C.Intersections P stable rename ambient (act σ wall)
+
+  Required = ∀ {V : Set} (ρ : X → Dim V) → Holds ambient ρ → Holds wall (ρ · σ) → P ρ
+
+  sound : Check.Checked → Required
+  sound ok ρ h p = Check.sound ok ρ h (restrict-in wall σ ρ p)
+
+  complete : Required → Check.Checked
+  complete all = Check.complete (λ ρ h p → all ρ h (restrict-out wall σ ρ p))
 
 -- Pull back the formal diagram as well as its sides. The ambient
 -- environment is unchanged. No new boundary is inferred from a value.

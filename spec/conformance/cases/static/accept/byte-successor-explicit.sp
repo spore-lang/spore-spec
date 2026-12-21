@@ -1,5 +1,5 @@
 fn lower(a: Bool, b: Bool, erased h: when (a, b)) -> when (a) {
-    Bool.inductor(
+    Bool.induct(
         t => (erased _: when (t, b)) -> when (t),
         (erased bad) => match bad {},
         (erased _) => (),
@@ -8,7 +8,7 @@ fn lower(a: Bool, b: Bool, erased h: when (a, b)) -> when (a) {
 }
 
 fn join(a: Bool, b: Bool, p: when (a), q: when (b)) -> when (a, b) {
-    Bool.inductor(t => when (t) -> when (t, b), bad => bad, _ => q, a)(p)
+    Bool.induct(t => when (t) -> when (t, b), bad => bad, _ => q, a)(p)
 }
 
 fn inc_explicit(x: Byte, h: when (x.value < 255)) -> Byte {

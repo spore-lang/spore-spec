@@ -1,6 +1,6 @@
 static positive = Int.of_nat(Nat.Succ { previous: Nat.Zero {} });
 static negative = Int.neg_succ(Nat.Zero {});
-static negative_branch = Int.inductor(_ => Int, Int.of_nat, Int.of_nat, -7);
+static negative_branch = Int.induct(_ => Int, Int.of_nat, Int.of_nat, -7);
 static cross_zero = Int.add(negative, 1);
 static negative_order = Int.le(-7, -3);
 static strict_order = Int.lt(-1, 0);
