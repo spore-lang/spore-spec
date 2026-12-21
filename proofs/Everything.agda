@@ -43,6 +43,7 @@ import Erasure.Cleanup
 import Erasure.Closure
 import Erasure.Constraints
 import Erasure.Demand
+import Erasure.Guarded
 import Erasure.Layout
 import Erasure.Partial
 import Erasure.Saturation
