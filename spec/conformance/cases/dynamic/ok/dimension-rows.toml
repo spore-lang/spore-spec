@@ -1,0 +1,6 @@
+rules = ["S-boundary-compatible", "S-dimension-intro", "S-dimension-apply", "D-dimension"]
+
+[[binding]]
+name = "last"
+type = "Int"
+value = "8"
