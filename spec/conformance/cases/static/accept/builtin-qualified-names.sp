@@ -8,7 +8,7 @@ static constant_path: Path[Int, 1, 1] = Path.refl(1);
 fn@<u> join_ids[A: Type@<u>, a: A, b: A, c: A](
     p: Id[A, a, b], q: builtin.Id[A, b, c]
 ) -> builtin.Id[A, a, c] {
-    builtin.compose(p, q)
+    builtin.Id.compose(p, q)
 }
 
 fn@<u, v> extensional_id[
@@ -20,21 +20,21 @@ fn@<u, v> extensional_id[
 fn@<u> join_paths[A: Type@<u>, a: A, b: A, c: A](
     p: Path[A, a, b], q: builtin.Path[A, b, c]
 ) -> builtin.Path[A, a, c] {
-    builtin.path_compose(p, q)
+    builtin.Path.compose(p, q)
 }
 
 fn@<u> merge_paths[A: Type@<u>, a: A, b: A](
-    unique_a: builtin.UniquePath[A], p: Path[A, a, b], q: builtin.Path[A, a, b]
+    unique_a: builtin.is_set(A), p: Path[A, a, b], q: builtin.Path[A, a, b]
 ) -> (p ~~ q) {
-    builtin.path_squash(unique_a, p, q)
+    builtin.Path.by_uniqueness(unique_a, p, q)
 }
 
 fn@<u> reverse_path[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> builtin.Path[A, b, a] {
-    builtin.path_symm(p)
+    builtin.Path.reverse(p)
 }
 
 fn@<u, v> carry_value[A: Type@<u>, a: A, b: A](
     F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
 ) -> F(b) {
-    builtin.path_transport(F, p, value)
+    builtin.Path.transport(F, p, value)
 }

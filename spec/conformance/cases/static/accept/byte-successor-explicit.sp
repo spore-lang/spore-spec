@@ -2,7 +2,7 @@
 fn both(a: Bool, b: Bool) -> Bool { if a, b { true } else { false } }
 
 fn lower(a: Bool, b: Bool, erased h: when (both(a, b))) -> when (a) {
-    Bool.inductor(
+    Bool.induct(
         t => (erased _: when (both(t, b))) -> when (t),
         (erased bad) => match bad {},
         (erased _) => (),
@@ -11,10 +11,10 @@ fn lower(a: Bool, b: Bool, erased h: when (both(a, b))) -> when (a) {
 }
 
 fn join(a: Bool, b: Bool, p: when (a), q: when (b)) -> when (both(a, b)) {
-    Bool.inductor(
+    Bool.induct(
         t => when (t) -> when (both(t, b)),
         bad => match bad {},
-        _ => Bool.inductor(
+        _ => Bool.induct(
             t => when (t) -> when (both(true, t)), bad => bad, proof => proof, b
         )(q),
         a

@@ -1,5 +1,5 @@
 @doc.module("""
-Spore preloads these basic types, dependent inductors, identity proofs and cubical paths.
+Spore preloads these basic types, dependent eliminators, identity proofs and cubical paths.
 Write `a ~= b` for `Id` and `a ~~ b` for `Path`.
 """)
 
@@ -12,7 +12,7 @@ pub primitive type Int {
     pub primitive fn neg_succ(n: Nat) -> Int;
 
     ## Eliminates an integer into a dependent family. Each branch receives a natural number.
-    pub primitive fn@<v> inductor(
+    pub primitive fn@<v> induct(
         C: Int -> Type@<v>,
         nonnegative: (n: Nat) -> C(Int.of_nat(n)),
         negative: (n: Nat) -> C(Int.neg_succ(n)),
@@ -99,7 +99,7 @@ pub type HandleResult[A: Type] {
 ## The type of the empty tuple. Its only value is `()`.
 pub type Unit {
     ## Performs dependent induction on a unit value by returning the base case supplied for `()`.
-    pub fn@<v> inductor(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x);
+    pub fn@<v> induct(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x);
 }
 
 ## A type with no constructors. An empty match on an inhabitant yields a term of any target type.
@@ -107,7 +107,7 @@ pub type Empty {
     cases {}
 
     ## Eliminates `x: Empty` into `C(x)` without requiring any constructor branches.
-    pub fn@<v> inductor(C: Empty -> Type@<v>, x: Empty) -> C(x);
+    pub fn@<v> induct(C: Empty -> Type@<v>, x: Empty) -> C(x);
 }
 
 ## Pairs a value with erased evidence that it satisfies the type family `P`.
@@ -136,7 +136,7 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     }
 
     ## Passes the payload to `at_left` or `at_right` according to the branch of the sum.
-    pub fn@<i, j, w> inductor[X: Type@<i>, Y: Type@<j>](
+    pub fn@<i, j, w> induct[X: Type@<i>, Y: Type@<j>](
         C: Either[X, Y] -> Type@<w>,
         at_left: (x: X) -> C(Either[X, Y].Left { value: x }),
         at_right: (y: Y) -> C(Either[X, Y].Right { value: y }),
@@ -158,7 +158,7 @@ pub type Bool {
     Returns `at_false` for `false` and `at_true` for `true`.
     The result type may depend on the input Boolean.
     """)
-    pub fn@<v> inductor(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b);
+    pub fn@<v> induct(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b);
 }
 ## The preloaded value `Bool.False {}`.
 pub static false: Bool = Bool.False {};
@@ -195,7 +195,7 @@ pub type Nat {
     In `step(k, ih)`, `k` is the predecessor and `ih` has type `C(k)`.
     For example, starting at 2 and adding 3 per successor gives 8 after two successors.
     """)
-    pub fn@<v> inductor(
+    pub fn@<v> induct(
         C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
         step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
     ) -> C(n);
@@ -246,22 +246,27 @@ pub type@<u> List[A: Type@<u>] {
 
     ```spore
     fn length(xs: List[Int]) -> Int {
-        List.inductor[Int](_ => Int, 0, (_, _, ih) => 1 + ih, xs)
+        List.induct[Int](_ => Int, 0, (_, _, ih) => 1 + ih, xs)
     }
     ```
     """)
-    pub fn@<i, v> inductor[X: Type@<i>](
+    pub fn@<i, v> induct[X: Type@<i>](
         C: List[X] -> Type@<v>, empty: C(List[X].Empty {}),
         item: (x: X, tail: List[X], ih: C(tail)) -> C(List[X].Item { value: x, rest: tail }),
         xs: List[X]
     ) -> C(xs);
+
+    ## Compatibility alias for packages pinned before the rename.
+    @deprecated("Use `List.induct` instead.")
+    pub static@<i, v> inductor = List.induct@<i, v>;
 }
 
-## A well-founded tree. Each node has a label `a` and immediate subtrees indexed by `B(a)`.
+## A well-founded tree. The label `a` determines the indices `B(a)` of its children.
+## For example, `Empty` gives a leaf, while `Bool` gives a node with two children.
 pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     cases {
         ## Constructs a node from a label and all its immediate subtrees.
-        case Sup {
+        case Node {
             ## The node label, which determines the type of subtree indices.
             pub field label: A;
             ## Looks up an immediate subtree by its index.
@@ -273,17 +278,17 @@ pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     Applies `step` to each node.
     The step receives the label, the subtree function and a function giving the induction result at each subtree index.
     """)
-    pub fn@<i, j, w> inductor[X: Type@<i>, Y: X -> Type@<j>](
+    pub fn@<i, j, w> induct[X: Type@<i>, Y: X -> Type@<j>](
         C: W[X, Y] -> Type@<w>,
         step: (label: X, children: Y(label) -> W[X, Y], ih: (index: Y(label)) -> C(children(index)))
-            -> C(W[X, Y].Sup { label: label, children: children }),
+            -> C(W[X, Y].Node { label: label, children: children }),
         tree: W[X, Y]
     ) -> C(tree);
 }
 
 @doc("""
 The identity type from a to b in A, written `a ~= b`.
-Its Kan structure allows transport along paths while `Id.inductor` computes definitionally at reflexivity.
+Its Kan structure allows transport along paths while `Id.induct` computes definitionally at reflexivity.
 """)
 pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     @doc("""
@@ -302,12 +307,45 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
 
     Fix the starting point `a` and let the endpoint `x` vary together with the witness.
     A motive defined only on loops cannot be passed directly.
-    Use `builtin.transport` when only the endpoint matters.
+    Use `builtin.Id.transport` when only the endpoint matters.
     """)
-    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+    pub primitive fn@<u, v> induct[A: Type@<u>, a: A, b: A](
         motive[x: A]: (witness: Id[A, a, x]) -> Type@<v>,
         base: motive(Id.refl(a)), proof: Id[A, a, b]
     ) -> motive(proof);
+
+    @doc("""
+    Transports a value of `F(a)` to `F(b)` along an identity proof.
+    Transport along `Id.refl(a)` returns the original value by definition.
+    """)
+    pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+        F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
+    ) -> F(b);
+
+    ## Reverses an identity proof, deriving `b ~= a` from `a ~= b`.
+    pub fn@<u> reverse[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a);
+
+    ## Composes two identity proofs, first p and then q, to obtain a proof from a to c.
+    pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c);
+
+    ## Applies f to both endpoints of an identity proof to obtain `f(a) ~= f(b)`.
+    pub fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
+        f: A -> B, p: a ~= b
+    ) -> (f(a) ~= f(b));
+
+    ## Any two values of A have an identity proof.
+    pub fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
+
+    ## Any two identity proofs with the same endpoints in A are identical.
+    pub fn@<u> is_set(A: Type@<u>) -> Type@<u>;
+
+    ## Uses evidence of `Id.is_set(A)` to prove that p and q with the same endpoints are identical.
+    pub fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
+        unique: Id.is_set(A), p: a ~= b, q: a ~= b
+    ) -> (p ~= q);
+
+    ## Converts an `Id` proof into a cubical path with the same endpoints.
+    pub fn@<u> to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b];
 }
 
 @doc("""
@@ -315,38 +353,6 @@ Constructs an identity proof using the module shorthand.
 This transparent alias unfolds to `Id.refl` at the selected universe level.
 """)
 pub static@<u> refl = Id.refl@<u>;
-
-@doc("""
-Transports a value of `F(a)` to `F(b)` along an identity proof.
-Transport along `Id.refl(a)` returns the original value by definition.
-""")
-pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
-    F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
-) -> F(b);
-
-## Reverses an identity proof, deriving `b ~= a` from `a ~= b`.
-pub fn@<u> symm[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a);
-
-## Composes two identity proofs, first p and then q, to obtain a proof from a to c.
-pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c);
-
-## Applies f to both endpoints of an identity proof to obtain `f(a) ~= f(b)`.
-pub fn@<u, v> congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
-    f: A -> B, p: a ~= b
-) -> (f(a) ~= f(b));
-
-## Requires an identity proof between any two values of A.
-pub static@<u> Subsingleton: [A: Type@<u>] -> Type@<u> =
-    [A] => (a: A, b: A) -> (a ~= b);
-
-## Requires any two identity proofs with the same endpoints in A to be identical.
-pub static@<u> UniqueId: [A: Type@<u>] -> Type@<u> =
-    [A] => [a: A, b: A] -> (p: a ~= b, q: a ~= b) -> (p ~= q);
-
-## Uses evidence of `UniqueId[A]` to prove that p and q with the same endpoints are identical.
-pub fn@<u> squash[A: Type@<u>, a: A, b: A](
-    unique: UniqueId[A], p: a ~= b, q: a ~= b
-) -> (p ~= q);
 
 @doc("""
 A cubical path from a to b, written `a ~~ b`.
@@ -358,73 +364,75 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
 
     @doc("""
     Performs dependent induction on a path and returns `motive(path)`.
-    See `Path.inductor_refl` for computation at reflexivity.
+    See `Path.induct_refl` for computation at reflexivity.
     """)
-    pub primitive fn@<u, v> inductor[A: Type@<u>, a: A, b: A](
+    pub primitive fn@<u, v> induct[A: Type@<u>, a: A, b: A](
         motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>,
         base: motive(Path.refl(a)), path: Path[A, a, b]
     ) -> motive(path);
 
     @doc("""
-    Witnesses `Path.inductor(motive, base, Path.refl(a)) ~~ base` for any motive.
+    Witnesses `Path.induct(motive, base, Path.refl(a)) ~~ base` for any motive.
     A constant path also works when the endpoints are definitionally equal.
 
     In general, this computation needs an explicit path witness.
-    The computation rule for `builtin.Id.inductor` holds definitionally.
+    The computation rule for `builtin.Id.induct` holds definitionally.
     The counterexample shows why `Path.refl(d)` alone would require an additional definitional equality.
     """)
-    pub primitive fn@<u, v> inductor_refl[A: Type@<u>, a: A](
+    pub primitive fn@<u, v> induct_refl[A: Type@<u>, a: A](
         motive[x: A]: (witness: Path[A, a, x]) -> Type@<v>, base: motive(Path.refl(a))
-    ) -> (Path.inductor[A, a, a](motive, base, Path.refl(a)) ~~ base);
+    ) -> (Path.induct[A, a, a](motive, base, Path.refl(a)) ~~ base);
+
+    ## Uses the cubical Kan operation to transport a value of `F(a)` to `F(b)` along p.
+    pub primitive fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+        F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
+    ) -> F(b);
+
+    ## Gives a path from the result of transport along a constant path to the original value.
+    pub primitive fn@<u, v> transport_refl[A: Type@<u>, a: A](
+        F: A -> Type@<v>, value: F(a)
+    ) -> Path[F(a), Path.transport[A, a, a](F, Path.refl(a), value), value];
+
+    ## Reverses a path to go from b to a.
+    pub fn@<u> reverse[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a];
+
+    ## Follows p and then q to construct a path from a to c.
+    pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
+        p: Path[A, a, b], q: Path[A, b, c]
+    ) -> Path[A, a, c];
+
+    ## Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`.
+    pub fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
+        f: A -> B, p: Path[A, a, b]
+    ) -> Path[B, f(a), f(b)];
+
+    ## Uses evidence of `is_set(A)` to construct a path from p to q.
+    pub fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
+        unique: is_set(A), p: Path[A, a, b], q: Path[A, a, b]
+    ) -> Path[Path[A, a, b], p, q];
+
+    ## Transports reflexivity along a path to obtain an `Id` proof with the same endpoints.
+    pub fn@<u> to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b];
 }
 
-## Requires a path between any two paths with the same endpoints in A.
-pub static@<u> UniquePath: [A: Type@<u>] -> Type@<u> =
-    [A] => [a: A, b: A] -> (p: a ~~ b, q: a ~~ b) -> (p ~~ q);
+## A center in A together with a path from the center to every value.
+pub fn@<u> is_contr(A: Type@<u>) -> Type@<u>;
 
-## Uses evidence of `UniquePath[A]` to construct a path from p to q.
-pub fn@<u> path_squash[A: Type@<u>, a: A, b: A](
-    unique: UniquePath[A], p: Path[A, a, b], q: Path[A, a, b]
-) -> Path[Path[A, a, b], p, q];
+## Any two values of A are connected by a path.
+pub fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
 
-## Reverses a path to go from b to a.
-pub fn@<u> path_symm[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a];
-
-## Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`.
-pub fn@<u, v> path_congr_arg[A: Type@<u>, B: Type@<v>, a: A, b: A](
-    f: A -> B, p: Path[A, a, b]
-) -> Path[B, f(a), f(b)];
+## Any two paths with the same endpoints in A are connected by a path.
+pub fn@<u> is_set(A: Type@<u>) -> Type@<u>;
 
 ## Assembles paths at each input into a path between dependent functions.
 pub fn@<u, v> function_path_from_pointwise[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g];
 
-## Uses the cubical Kan operation to transport a value of `F(a)` to `F(b)` along p.
-pub primitive fn@<u, v> path_transport[A: Type@<u>, a: A, b: A](
-    F: A -> Type@<v>, p: Path[A, a, b], value: F(a)
-) -> F(b);
-
-## Gives a path from the result of transport along a constant path to the original value.
-pub primitive fn@<u, v> path_transport_refl[A: Type@<u>, a: A](
-    F: A -> Type@<v>, value: F(a)
-) -> Path[F(a), path_transport[A, a, a](F, Path.refl(a), value), value];
-
-## Follows p and then q to construct a path from a to c.
-pub fn@<u> path_compose[A: Type@<u>, a: A, b: A, c: A](
-    p: Path[A, a, b], q: Path[A, b, c]
-) -> Path[A, a, c];
-
-## Converts an `Id` proof into a cubical path with the same endpoints.
-pub fn@<u> id_to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b];
-
-## Transports reflexivity along a path to obtain an `Id` proof with the same endpoints.
-pub fn@<u> path_to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b];
-
 @doc("""
 Derives identity of dependent functions from pointwise identity.
-`id_to_path` converts each proof to a path. `function_path_from_pointwise` assembles
-a path between the functions, and `path_to_id` turns it into an identity proof.
+`Id.to_path` converts each proof to a path. `function_path_from_pointwise` assembles
+a path between the functions, and `Path.to_id` turns it into an identity proof.
 """)
 pub fn@<u, v> funext[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)

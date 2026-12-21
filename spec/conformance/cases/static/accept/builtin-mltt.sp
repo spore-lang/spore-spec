@@ -9,43 +9,43 @@ fn@<u, v> rebuild_pair[A: Type@<u>, B: A -> Type@<v>](
 }
 
 fn@<v> from_empty[C: builtin.Empty -> Type@<v>](e: builtin.Empty) -> C(e) {
-    builtin.Empty.inductor(C, e)
+    builtin.Empty.induct(C, e)
 }
 
 fn@<u, v> fold_list[A: Type@<u>, B: Type@<v>](
     empty: B, item: (A, B) -> B, xs: builtin.List[A]
 ) -> B {
-    builtin.List.inductor@<u, v>[A](_ => B, empty, (x, tail, result) => item(x, result), xs)
+    builtin.List.induct@<u, v>[A](_ => B, empty, (x, tail, result) => item(x, result), xs)
 }
 
 static one: builtin.Nat = builtin.Nat.Succ { previous: builtin.Nat.Zero {} };
-static rebuilt: builtin.Nat = builtin.Nat.inductor(
+static rebuilt: builtin.Nat = builtin.Nat.induct(
     n => builtin.Nat, builtin.Nat.Zero {}, (n, k) => builtin.Nat.Succ { previous: k }, one
 );
 static succ_beta: builtin.Id[builtin.Nat, rebuilt, one] = builtin.refl(one);
 
 fn@<k> identity_type[T: Type@<k>](x: T, y: T) -> Type@<k> { Id[T, x, y] }
 
-fn@<u, v> apply_id_inductor[A: Type@<u>, a: A, b: A](
+fn@<u, v> apply_id_induct[A: Type@<u>, a: A, b: A](
     C[x: A]: (q: builtin.Id[A, a, x]) -> Type@<v>,
     base: C(builtin.refl(a)), p: builtin.Id[A, a, b]
-) -> C(p) { builtin.Id.inductor(C, base, p) }
+) -> C(p) { builtin.Id.induct(C, base, p) }
 
-fn@<u, v> id_inductor_at_refl[A: Type@<u>, a: A](
+fn@<u, v> id_induct_at_refl[A: Type@<u>, a: A](
     C[x: A]: (q: builtin.Id[A, a, x]) -> Type@<v>,
     base: C(builtin.refl(a))
-) -> builtin.Id[C(builtin.refl(a)), builtin.Id.inductor[A, a, a](C, base, builtin.refl(a)), base] {
+) -> builtin.Id[C(builtin.refl(a)), builtin.Id.induct[A, a, a](C, base, builtin.refl(a)), base] {
     refl(base)
 }
 
 fn@<u, v> transport_at_refl[A: Type@<u>, a: A](F: A -> Type@<v>, v: F(a)) -> (
-    builtin.transport[A, a, a](F, builtin.refl(a), v) ~= v
+    builtin.Id.transport[A, a, a](F, builtin.refl(a), v) ~= v
 ) { builtin.refl(v) }
 
-fn@<u> squash_ids[A: Type@<u>, a: A, b: A](
-    unique_a: builtin.UniqueId[A], p: a ~= b, q: a ~= b
+fn@<u> merge_ids[A: Type@<u>, a: A, b: A](
+    unique_a: builtin.Id.is_set(A), p: a ~= b, q: a ~= b
 ) -> (p ~= q) {
-    builtin.squash[A, a, b](unique_a, p, q)
+    builtin.Id.by_uniqueness[A, a, b](unique_a, p, q)
 }
 
 fn@<u, v> extensional_id[

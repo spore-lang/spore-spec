@@ -625,14 +625,14 @@ doc = "spec/semantics.md#s-refinement-coverage"
 id = "S-id"
 layer = "static"
 status = "documented"
-summary = "a ~= b 形成 builtin.Id，Id.inductor 在 refl 上定义归约，不提供 K 或 UIP。"
+summary = "a ~= b 形成 builtin.Id，Id.induct 在 refl 上定义归约，不提供 K 或 UIP。"
 doc = "spec/semantics.md#s-id"
 
 [[rule]]
 id = "S-path"
 layer = "static"
 status = "documented"
-summary = "a ~~ b 形成 builtin.Path，路径、维度类型与运输要求 Kan 载体。"
+summary = "a ~~ b 形成 builtin.Path，路径、维度类型和 Path.transport 要求 Kan 载体；is_set 以路径表达唯一性。"
 doc = "spec/semantics.md#s-path"
 
 [[rule]]
@@ -646,7 +646,7 @@ doc = "spec/semantics.md#s-associated-function"
 id = "S-builtin-mltt"
 layer = "static"
 status = "documented"
-summary = "依赖函数、依赖对与标准归纳族遵循 MLTT 的形成、引入与消去规则。"
+summary = "依赖函数、依赖对与标准归纳族遵循 MLTT 的形成、引入与消去规则；标准归纳族以 induct 命名依赖消去器。"
 doc = "spec/semantics.md#s-builtin-mltt"
 
 [[rule]]
