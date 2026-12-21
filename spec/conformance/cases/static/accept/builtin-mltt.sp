@@ -51,5 +51,5 @@ fn@<u> merge_ids[A: Type@<u>, a: A, b: A](
 fn@<u, v> extensional_id[
     A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
 ](h: (x: A) -> (f(x) ~= g(x))) -> (f ~= g) {
-    builtin.funext[A, B, f, g](h)
+    builtin.Id.funext[A, B, f, g](h)
 }

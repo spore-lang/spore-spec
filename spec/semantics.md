@@ -173,7 +173,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 - **纯逻辑与立方隔离边界。** 为保持纯核心逻辑自洽，运行时箭头 `A ~> B`（以及未确定为 `Pure` 的 `A -[p]-> B`）虽然位于 `Type@<u \/ v>` 中（允许放入 `List`、`Option`、`Either` 和能力记录等容器），但遵守四条硬性隔离规则：
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
-  2. `builtin.funext` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
+  2. `Id.funext`、`Path.funext`、`Id.pointwise`、`Path.pointwise` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
   4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
 - **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
@@ -476,7 +476,9 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin` 和 `task` 两个约定模块。
 
-每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path` 和 `funext` 等也能直接使用。两族的运输与转换写作 `Id.transport`、`Path.transport`、`Id.to_path` 和 `Path.to_id`。`builtin` 以 `pub static@<u> refl = Id.refl@<u>;` 提供透明别名，预加载的 `refl(a)` 按定义展开为 `Id.refl(a)`。常值路径写作 `Path.refl(a)`。
+每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。`builtin` 不公开单字母顶层标识符，双字母标识符须单独审核，目前仅有 `Id`。例如良基树名为 `WellFoundedTree`，[不预加载 `W`](conformance/cases/static/reject/builtin-single-letter.sp)。此限制不适用于用户声明、局部绑定或运算符。
+
+除了 `Int`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path` 等也能直接使用。两族的运输与转换写作 `Id.transport`、`Path.transport`、`Id.to_path` 和 `Path.to_id`。预加载的 `refl` 和 `funext` 分别是 `Id.refl` 和 `Id.funext` 的透明别名。常值路径写作 `Path.refl(a)`，函数路径写作 `Path.funext(h)`。
 
 [运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
@@ -524,7 +526,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 `primitive type` 按普通类型声明绑定层级、参数与成员名。`Int` 与 `Str` 在[核心契约](contracts/builtin.sp)中声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
-给定 `T: Type@<k>` 和 `x, y: T`，`builtin.Id[T, x, y]` 与 `builtin.Path[T, x, y]` 都属于 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查，原语类型的正文不产生空记录构造或记录 η。`Id.refl` 和 `Id.induct` 按 [S-id](#s-id) 登记。`Path.induct`、`Path.induct_refl`、`Path.transport` 和 `Path.transport_refl` 按 [S-path](#s-path) 登记。`Path.refl`、`Id.to_path`、`Path.to_id` 和 `funext` 都按 `builtin` 中对应的纯函数体计算。
+给定 `T: Type@<k>` 和 `x, y: T`，`builtin.Id[T, x, y]` 与 `builtin.Path[T, x, y]` 都属于 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查，原语类型的正文不产生空记录构造或记录 η。`Id.refl` 和 `Id.induct` 按 [S-id](#s-id) 登记。`Path.induct`、`Path.induct_refl`、`Path.transport` 和 `Path.transport_refl` 按 [S-path](#s-path) 登记。`Path.refl`、`Id.to_path`、`Path.to_id` 和两族的[函数外延性操作](#s-equality)都按 `builtin` 中对应的纯函数体计算。
 
 #### S-visibility
 
@@ -735,7 +737,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-builtin-mltt
 
-对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的良基树 `W[A, B]` 只有一个构造子 `Node`，其 `label: A` 决定直接子树的索引类型 `B(label)`。当它是 `Empty` 时节点是叶子，当它是 `Bool` 时节点有两棵子树。`W.induct` 的步骤按索引取得对应子树的归纳结果。同一类型 `Id` 的归纳动机可取任意 `Type@<v>` 中的类型。
+对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的良基树 `WellFoundedTree[A, B]` 只有一个构造子 `Node`，其 `label: A` 决定直接子树的索引类型 `B(label)`。当它是 `Empty` 时节点是叶子，当它是 `Bool` 时节点有两棵子树。`WellFoundedTree.induct` 的步骤按索引取得对应子树的归纳结果。同一类型 `Id` 的归纳动机可取任意 `Type@<v>` 中的类型。
 
 [标准归纳族](contracts/builtin.sp)按族提供 `induct`。它们共用命名约定，不共用一个固定签名。普通归纳声明可直接用 [match](#s-match) 消去，不要求声明者先写 `induct`，也不隐式新增同名成员。为兼容已发布的包，旧名 `List.inductor` 是 `List.induct` 的弃用透明别名，没有独立的计算规则。
 
@@ -783,7 +785,12 @@ u \/ (u + 1)                 = u + 1
 
 若 `S <: T` 且 x、y 在 S 下相等，则它们经 `coerce_{S <: T}` 后在 T 下也相等；T 下相等不推出 S 下相等。coercion 不修改被投影前的源值。普通记录比较 T 的全部独立 field，包括私有字段、函数和证明。归纳类型还须保留该根下的分支，并比较对应分支的全部独立 field。可见性只决定谁能使用名字，同一 T 下的相等不随调用位置变化。`property` 与 `method` 按定义从这些分量计算，不独立参与比较。父视图不比较子类型额外 field，但必须比较转换为父 field 的派生值。例如 StoredReader 只需比较 stored，Reader 则比较 read 的函数值。Unit 没有 field，所有 Unit 视图相等。两个具名结构值的相等不推出提供它们的名义类型相等。
 
-函数 field 按普通函数值比较，代码地址和隐藏接收者的名义类型均不参与比较。函数之间的 `Id` 沿求值映到具体参数上的 `Id`。反过来，给定依赖函数 f、g 之间的逐点证明 `h: (x: A) -> (f(x) ~= g(x))`，`funext(h)` 先用 `Id.to_path` 逐点转换，再用 `function_path_from_pointwise` 构造函数路径 `@i => x => Id.to_path(h(x))@i`，最后用 `Path.to_id` 得到 `f ~= g`。[该定理的展开](conformance/cases/static/accept/funext-unfolds.sp)遵循普通函数的定义归约，无需函数外延性公设。`==` 按作用域解析为普通运算符，含函数 field 的记录不会因此获得一般运行时相等判定器。依赖 field 须先对齐类型。
+函数 field 按普通函数值比较，代码地址和隐藏接收者的名义类型均不参与比较。`==` 按作用域解析为普通运算符，含函数 field 的记录不会因此获得一般运行时相等判定器。依赖 field 须先对齐类型。
+
+对依赖纯函数 `f, g: (x: A) -> B(x)`，用两族各自的 `.funext` 从逐点证据构造函数相等，用 `.pointwise` 在输入 `x` 处取证据：
+
+- `Path.funext(h)` 展开为 `@i => x => h(x)@i`，`Path.pointwise(p)(x)` 展开为 `@i => p@i(x)`。由维度和纯函数的 β、η，[两个方向的复合](conformance/cases/static/accept/funext-pointwise.sp)都与原证据定义相等。比较时须使用新鲜维度，不能[仅凭相同端点判定两条函数路径相等](conformance/cases/static/reject/funext-distinct-paths.sp)。
+- `Id.funext(h)` 先用 `Id.to_path` 逐点转换，再用 `Path.funext` 构造函数路径，最后用 `Path.to_id` 得到 `f ~= g`。[该定理的展开](conformance/cases/static/accept/funext-unfolds.sp)遵循普通函数的定义归约，无需函数外延性公设。`Id.pointwise(p)(x)` 用 `Id.map` 将证明映到在 `x` 处的求值，遇到 `refl(f)` 时按定义得到 `refl(f(x))`。
 
 该相等必须满足自反、对称、传递与合同性：接受 T 的合法观察／函数必须把 T 下相等的输入映射到结果类型下相等的输出。不能经隐藏子类型测试、向下恢复、类型反射或不一致的 coercion 重新观察父相等忽略的信息。派生成员的合同性由其定义对当前视图相等的保持给出。例如 `Flag` 只有一个私有字段 `bit: Bool`，公开属性 `enabled` 返回它。字段不同的两个 Flag 在模块内外都不能用 `refl` 判等。隐藏字段名不会使它们变成同一个值。[重建](conformance/cases/static/accept/private-field-reconstruction.sp)与[反例](conformance/cases/static/reject/private-field-equality.sp)分别检验这两点。依赖替换必须保留比较类型，不能把父相等当成更精细类型中的替换证据。
 
@@ -925,7 +932,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.induct` 的 Item 分支接收首项、原尾部和尾部的归纳结果，`W.induct` 的 `Node` 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.induct(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.induct` 保持中性。
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.induct` 的 Item 分支接收首项、原尾部和尾部的归纳结果，`WellFoundedTree.induct` 的 `Node` 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.induct(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.induct` 保持中性。
 
 ### D-lit
 

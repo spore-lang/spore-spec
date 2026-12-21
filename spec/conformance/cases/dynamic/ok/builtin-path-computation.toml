@@ -14,3 +14,8 @@ value = "8"
 name = "applied"
 type = "Int"
 value = "4"
+
+[[binding]]
+name = "at_input"
+type = "Int"
+value = "8"

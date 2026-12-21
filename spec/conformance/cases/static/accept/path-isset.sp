@@ -11,7 +11,7 @@ fn@<u> paths_equal[A: Type@<u>, a: A, b: A](
 fn@<u, v> extensional[A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)](
     h: (x: A) -> (f(x) ~~ g(x))
 ) -> (f ~~ g) {
-    function_path_from_pointwise[A, B, f, g](h)
+    Path.funext[A, B, f, g](h)
 }
 
 fn@<u, v> carry[A: Type@<u>, a: A, b: A](

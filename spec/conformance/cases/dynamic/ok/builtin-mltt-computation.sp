@@ -22,19 +22,19 @@ static from_nat: Int = builtin.Nat.induct(n => Int, 2, (n, ih) => ih + 3, two);
 fn Arity(label: builtin.Bool) -> Type@<0> {
     builtin.Bool.induct(b => Type@<0>, builtin.Empty, builtin.Unit, label)
 }
-static leaf: builtin.W[builtin.Bool, Arity] = builtin.W[builtin.Bool, Arity].Node {
+static leaf: builtin.WellFoundedTree[builtin.Bool, Arity] = builtin.WellFoundedTree[builtin.Bool, Arity].Node {
     label: builtin.false, children: e => match e {}
 };
-static root: builtin.W[builtin.Bool, Arity] = builtin.W[builtin.Bool, Arity].Node {
+static root: builtin.WellFoundedTree[builtin.Bool, Arity] = builtin.WellFoundedTree[builtin.Bool, Arity].Node {
     label: builtin.true, children: u => leaf
 };
 fn count_step(
-    label: builtin.Bool, children: Arity(label) -> builtin.W[builtin.Bool, Arity],
+    label: builtin.Bool, children: Arity(label) -> builtin.WellFoundedTree[builtin.Bool, Arity],
     ih: Arity(label) -> Int
 ) -> Int {
     builtin.Bool.induct(b => (Arity(b) -> Int) -> Int, f => 1, f => 1 + f(()), label)(ih)
 }
-static from_tree: Int = builtin.W.induct[builtin.Bool, Arity](t => Int, count_step, root);
+static from_tree: Int = builtin.WellFoundedTree.induct[builtin.Bool, Arity](t => Int, count_step, root);
 
 fn digits(xs: List[Int]) -> Int {
     List.induct[Int](ys => Int, 0, (x, tail, ih) => x + 10 * ih, xs)

@@ -263,14 +263,14 @@ pub type@<u> List[A: Type@<u>] {
 
 ## A well-founded tree. The label `a` determines the indices `B(a)` of its children.
 ## For example, `Empty` gives a leaf, while `Bool` gives a node with two children.
-pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
+pub type@<u, v> WellFoundedTree[A: Type@<u>, B: A -> Type@<v>] {
     cases {
         ## Constructs a node from a label and all its immediate subtrees.
         case Node {
             ## The node label, which determines the type of subtree indices.
             pub field label: A;
             ## Looks up an immediate subtree by its index.
-            pub field children: B(label) -> W[A, B];
+            pub field children: B(label) -> WellFoundedTree[A, B];
         }
     }
 
@@ -279,10 +279,10 @@ pub type@<u, v> W[A: Type@<u>, B: A -> Type@<v>] {
     The step receives the label, the subtree function and a function giving the induction result at each subtree index.
     """)
     pub fn@<i, j, w> induct[X: Type@<i>, Y: X -> Type@<j>](
-        C: W[X, Y] -> Type@<w>,
-        step: (label: X, children: Y(label) -> W[X, Y], ih: (index: Y(label)) -> C(children(index)))
-            -> C(W[X, Y].Node { label: label, children: children }),
-        tree: W[X, Y]
+        C: WellFoundedTree[X, Y] -> Type@<w>,
+        step: (label: X, children: Y(label) -> WellFoundedTree[X, Y], ih: (index: Y(label)) -> C(children(index)))
+            -> C(WellFoundedTree[X, Y].Node { label: label, children: children }),
+        tree: WellFoundedTree[X, Y]
     ) -> C(tree);
 }
 
@@ -332,6 +332,20 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     pub fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
         f: A -> B, p: a ~= b
     ) -> (f(a) ~= f(b));
+
+    @doc("""
+    Derives identity of dependent functions from pointwise identity.
+    `Id.to_path` converts each proof to a path. `Path.funext` assembles
+    a path between the functions, and `Path.to_id` turns it into an identity proof.
+    """)
+    pub fn@<u, v> funext[
+        A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+    ](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
+
+    ## Applies a proof of function identity at each input.
+    pub fn@<u, v> pointwise[
+        A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+    ](p: f ~= g) -> (x: A) -> (f(x) ~= g(x));
 
     ## Any two values of A have an identity proof.
     pub fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
@@ -406,6 +420,16 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
         f: A -> B, p: Path[A, a, b]
     ) -> Path[B, f(a), f(b)];
 
+    ## Assembles paths at each input into a path between dependent functions.
+    pub fn@<u, v> funext[
+        A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+    ](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g];
+
+    ## Evaluates a path between dependent functions at each input.
+    pub fn@<u, v> pointwise[
+        A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
+    ](p: f ~~ g) -> (x: A) -> (f(x) ~~ g(x));
+
     ## Uses evidence of `is_set(A)` to construct a path from p to q.
     pub fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
         unique: is_set(A), p: Path[A, a, b], q: Path[A, a, b]
@@ -424,19 +448,8 @@ pub fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
 ## Any two paths with the same endpoints in A are connected by a path.
 pub fn@<u> is_set(A: Type@<u>) -> Type@<u>;
 
-## Assembles paths at each input into a path between dependent functions.
-pub fn@<u, v> function_path_from_pointwise[
-    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
-](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g];
-
-@doc("""
-Derives identity of dependent functions from pointwise identity.
-`Id.to_path` converts each proof to a path. `function_path_from_pointwise` assembles
-a path between the functions, and `Path.to_id` turns it into an identity proof.
-""")
-pub fn@<u, v> funext[
-    A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
-](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
+## Short for `Id.funext`. For a path between functions use `Path.funext`.
+pub static@<u, v> funext = Id.funext@<u, v>;
 
 # Preloaded overload sets (`add`, `multiply`, `same`) and operator declarations
 # live in `spec/grammar/prelude.sp` as the single normative source.
