@@ -48,6 +48,7 @@ const SOURCE_NODES = new Set([
   "CtorBody",
   "MatchExpr",
   "MatchArm",
+  "MatchGuard",
   "IfExpr",
   "TaskExpr",
   "AwaitExpr",

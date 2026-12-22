@@ -191,7 +191,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 [`task { ... }` 与 `await`](syntax.md#g-task) 是面向标准模块 `task.Task` 的表层语法糖，不引入新的语言内核原语、有栈协程或续延类型。
 
-- **作用域边界。** `await` 只能直接出现在所属 `task { ... }` 块的可执行表达式中；在块外使用（见[块外 await](conformance/cases/static/reject/await-outside-task.sp)）一律静态拒绝。`await` 不得跨越[闭包 lambda](conformance/cases/static/reject/await-across-lambda.sp)、嵌套 `fn`／`method`／`static`／`type` 声明、类型注解、`when` 精化条件、具名条件 `if h: ...` 或 `decreases` 度量边界。嵌套 `task { ... }` 块内的 `await` 归属于内层块。
+- **作用域边界。** `await` 只能直接出现在所属 `task { ... }` 块的可执行表达式中；在块外使用（见[块外 await](conformance/cases/static/reject/await-outside-task.sp)）一律静态拒绝。`await` 不得跨越[闭包 lambda](conformance/cases/static/reject/await-across-lambda.sp)、嵌套 `fn`／`method`／`static`／`type` 声明、类型注解、`when` 精化条件、匹配臂守卫、具名条件 `if h: ...` 或 `decreases` 度量边界。嵌套 `task { ... }` 块内的 `await` 归属于内层块。
 - **从左到右展开。** 通过边界检查后，按同一期望协议 `(Req, Reply)` 将 `task { ... }` 内的表达式从左到右展开为普通 `task.Task.bind` 与 `task.Task.done` 调用（类似 ANF 提升）：
   - `let x = await t; rest` 展开为 `task.Task.bind(t, x => <rest>)`；`await t; rest` 展开为 `task.Task.bind(t, _ => <rest>)`。
   - 复合表达式中的多个 `await`（如 `await a + await b`、`f(await a, await b)`）按源码从左到右依次绑定新鲜局部变量后再求值原表达式。
@@ -281,13 +281,15 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 普通解构 `let P = e; body` 按单臂 `match e { P => body }` 检查和执行。若有注解，先在所给类型下检查 e，再用该静态视图匹配。P 必须覆盖所有可能输入，允许按索引和 [S-refinement-coverage](#s-refinement-coverage) 排除不可能分支。仍有缺口时静态拒绝，无隐式失败或额外运行时断言。例如 [Both 的解构](conformance/cases/dynamic/ok/let-covered.sp) 依赖两个分量的证据，[只有左边成立](conformance/cases/static/reject/let-partial-tuple.sp) 不足以通过。成功后模式绑定只在余下块中可见。
 
-按源码顺序选择第一条成功的匹配臂。模式可以重叠，重叠臂的结果不要求相等；兄弟分支的类型互斥与匹配臂的重叠是不同判断。兜底只覆盖剩余输入，不扩大合法模式范围。完全不可达臂的诊断政策及带 guard 的覆盖规则仍见待定设计，不能把任意条件视作覆盖所有输入。
+按源码顺序选择第一条成功的匹配臂。模式可以重叠，重叠臂的结果不要求相等；兄弟分支的类型互斥与匹配臂的重叠是不同判断。兜底只覆盖剩余输入，不扩大合法模式范围。完全不可达臂的诊断政策仍见待定设计。
+
+`P when C => e` 在 P 的成功环境中按匿名 [S-if](#s-if) 检查 C，在 C 的成功环境中检查 e。模式及守卫中新引入的名字不能重复，只作用于本臂后续部分。守卫的纯度计入整个匹配，所有臂均须通过静态检查。检查穷尽时仅使用不带守卫的臂，照常排除不可能输入。即使条件恒真或看似互补，也[不能单靠守卫补齐覆盖](conformance/cases/static/reject/guard-only.sp)。无条件臂可以分别覆盖各构造子，不必使用通配符。
 
 模式中的新绑定逐处写 `let name`，如 `T.C { value: let x }`、`(let left, let right)`。绑定只在成功分支可见。构造头引用已有类型，`_` 不绑定。对 MLTT 归纳类型，若整个匹配在动机 `C(s)` 下检查，构造子分支按该分支的值 `c` 检查为 `C(c)`，字段可依赖前面的字段。空分支集合容许空匹配消去到期望类型。[MLTT 基础](#s-builtin-mltt)
 
 对原语整数字面量匹配，若整个匹配在动机 `C(s)` 下检查，字面量分支 `k` 按 `C(k)` 检查。残余 `_` 分支由内核原语字面量消去保证主语不等于已列字面量，对每个已列的 k，证据类型 `when (k = s)` 在该分支归约为 `builtin.Empty`。
 
-在检查每个子模式时使用该位置的期望类型。遇到直接声明 `as super` 或 `refines` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和每条先前模式失败的反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
+在检查每个子模式时使用该位置的期望类型。遇到直接声明 `as super` 或 `refines` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和先前无守卫臂的模式失败反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
 
 #### S-default-match
 
@@ -838,7 +840,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 单次运行条件可以包含运行时调用，证据只提及保存的稳定结果。在具名元组匹配中，首项先保存主语，其后各项须能在前序成功模式下进入整组证据类型。将带运行时调用的后续计算置于嵌套 `if` 的首项，可以保留原来的短路位置。无名元组匹配允许后续分量进行运行时调用，已到达的成功臂可以逐项使用稳定结果。只有在公共环境中良构的整组类型才产生公共反证。
 
-`match s { p₁ => …, p₂ => …, _ => … }` 按源码顺序为第 i 臂提供 `when (pᵢ = s)` 及每个 j < i 的 `when (pⱼ = s) -> Empty`。反证关闭于相应模式的局部绑定之上。兜底中可用 `_` 作为证据实参取得前面各模式的反证。所有证据须从该静态视图的合法匹配导出。
+`match s { p₁ => …, p₂ => …, _ => … }` 按源码顺序为第 i 臂提供 `when (pᵢ = s)` 及每个 j < i 且无守卫的臂的 `when (pⱼ = s) -> Empty`。守卫成功时，本臂正文还能使用相应的[条件证据](conformance/cases/dynamic/ok/match-when.sp)。带守卫的臂失败不蕴含其模式失败，也[不向下一臂提供守卫证据](conformance/cases/static/reject/guard-evidence.sp)。反证关闭于相应模式的局部绑定之上。兜底中可用 `_` 作为证据实参取得先前无守卫臂的模式反证。所有证据须从该静态视图的合法匹配导出。
 
 目标和稳定主语确定后，按下列顺序搜索。仅为条件证据、相应反证和 `builtin.Empty` 搜索证明，透明展开后具有同一 `Unit` / `Empty` 决策树的类型适用相同规则。对未知 `P(x)` 或一般数据不进行这项搜索。内核按普通项检查每个结果。
 
@@ -1043,7 +1045,7 @@ lambda 捕获当前词法环境成为闭包。按 [S-container-scope](#s-contain
 
 ### D-nat-match
 
-本规则覆盖一般记录、归纳分支与字面量的 `match` 动态求值（保留既有规则 ID）。`match` 先求值主语一次，按源码顺序检查模式，选择第一条成功臂；只在该臂建立绑定并求值结果，后续臂不执行。Nat 加法一类程序靠对 `previous` 的结构递归减小。
+本规则覆盖一般记录、归纳分支与字面量的 `match` 动态求值（保留既有规则 ID）。`match` 先求值主语一次，按源码顺序检查模式，选择第一条成功臂；模式失配就跳过该臂的守卫。模式成功后按 [D-if](#d-if) 的顺序短路求值守卫；失败则丢弃本臂的局部绑定，保留已发生的操作及主语已求值的分量，继续尝试下一臂。只有模式和可选守卫都成功，才求值该臂结果，后续臂不执行。Nat 加法一类程序靠对 `previous` 的结构递归减小。
 
 ### D-if
 

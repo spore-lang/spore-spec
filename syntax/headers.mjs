@@ -377,10 +377,17 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "MatchArm") {
-      const bound = [];
-      for (const part of node.children.slice(0, -1)) {
-        visit(part, env, enclosing, heads);
-        for (const id of patternBinders(part)) bound.push(id.text);
+      const pattern = node.children[0];
+      visit(pattern, env, enclosing, heads);
+      const bound = Array.from(patternBinders(pattern), (id) => id.text);
+      const guard = child(node, "MatchGuard");
+      if (guard) {
+        for (const condition of matchComponents(guard)) {
+          visit(condition, hideBindings(env, bound), enclosing, shadow(heads, bound));
+          if (condition.kind === "Condition_match") {
+            for (const id of patternBinders(condition.children[0])) bound.push(id.text);
+          }
+        }
       }
       const inner = hideBindings(env, bound);
       checkPurityHeader(node, inner, reject);

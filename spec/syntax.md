@@ -410,7 +410,7 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
 
 具名形式 `if h: C` 将本次匹配的证据绑定在两个分支中。冒号左侧是一个名字，右侧与匿名形式共用文法。紧跟 `=` 的元组模式优先作为完整模式处理，例如 `if h: (0, _) = pair`。
 
-绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。guard、assert 和循环的退出及运行边界尚未确定。
+绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。匹配臂可写 `P when C => result`，不用 `if` 作守卫。C 沿用后缀精化的条件文法，显式模式条件与多项条件加括号，不能省略臂的模式。这里的 `when` 不引入 `self`，也不形成精化类型。assert 和循环的退出及运行边界尚未确定。
 
 ### G-patterns
 
@@ -422,7 +422,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 }
 ```
 
-记录模式的 `...` 忽略其余字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。普通解构 `let P = e;` 的穷尽性见 [S-match](semantics.md#s-match)。模式中的已有值比较、替代模式和 guard 仍见待定设计。
+记录模式的 `...` 忽略其余字段，`(R) { ..., }`、`R { x: let x, ..., }` 均可识别。裸 `true`、`false` 和其他名字不是绑定模式。普通解构 `let P = e;` 的穷尽性见 [S-match](semantics.md#s-match)。守卫只跟在完整的匹配臂模式后，不进入子模式、普通解构或默认模式。模式中的已有值比较和替代模式仍见待定设计。
 
 ### G-level
 
