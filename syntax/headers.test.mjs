@@ -462,7 +462,7 @@ test("an implicit input without a source warns even when supplied", () => {
   accepts("fn apply[p: Purity](f: () -[p]-> Int) -[p]-> Int { f() }");
   accepts("type Tagged[b: Bool]; fn get[b: Bool](x: Tagged[b]) -> Bool { b }");
   accepts("fn f[A, a: A](x: Id[A, a, a]) -> A { a }");
-  accepts("fn reverse[A, a: A, b: A](p: a ~= b) -> (b ~= a) { symm(p) }");
+  accepts("fn reverse[A, a: A, b: A](p: a ~= b) -> (b ~= a) { Id.reverse(p) }");
   warns("fn unused[p: Purity]() -[p]-> Int { 0 }");
   const blocked = check("fn disconnected[A, n: A](x: Int) -> Int { x }");
   assert.equal(blocked.status, "ok");

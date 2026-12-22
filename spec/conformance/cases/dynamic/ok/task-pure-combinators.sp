@@ -77,7 +77,7 @@ static sequenced: Int = match task.Task.sequence[DemoReq, DemoReply, Int]([
     task.Task.done[DemoReq, DemoReply, Int](20),
 ]) {
     task.Task[DemoReq, DemoReply, List[Int]].Done { value: let xs } =>
-        List.inductor[Int](_ => Int, 0, (x, _, acc) => x + acc, xs),
+        List.induct[Int](_ => Int, 0, (x, _, acc) => x + acc, xs),
     _ => 0,
 };
 

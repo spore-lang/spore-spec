@@ -1,1 +1,1 @@
-fn normalize[A,B](source: RoundTrip[A,B]) -> Idempotent[B] { Idempotent[B] { run: value => source.encode(source.decode(value)), idempotent: value => congr_arg(source.encode, source.round_trip(source.decode(value))) } }
+fn normalize[A,B](source: RoundTrip[A,B]) -> Idempotent[B] { Idempotent[B] { run: value => source.encode(source.decode(value)), idempotent: value => Id.map(source.encode, source.round_trip(source.decode(value))) } }

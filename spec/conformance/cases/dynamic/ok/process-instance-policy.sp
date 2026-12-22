@@ -64,7 +64,7 @@ fn score(out: Outcome) -> Int {
     match out {
         Outcome.Denied {} => 0,
         Outcome.Exited { code: let n, bytes: let bytes } =>
-            List.inductor[Byte](_ => Int, n, (b, _, rest) => b.value + rest, bytes),
+            List.induct[Byte](_ => Int, n, (b, _, rest) => b.value + rest, bytes),
     }
 }
 

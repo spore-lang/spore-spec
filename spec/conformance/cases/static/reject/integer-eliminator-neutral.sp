@@ -1,3 +1,3 @@
-fn rebuild(x: Int) -> (Int.inductor(_ => Int, Int.of_nat, Int.neg_succ, x) ~= x) {
+fn rebuild(x: Int) -> (Int.induct(_ => Int, Int.of_nat, Int.neg_succ, x) ~= x) {
     refl(x)
 }
