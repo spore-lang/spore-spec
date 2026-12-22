@@ -1,7 +1,11 @@
 min_version = "2026.1.0"
 
 [tools]
+ast-grep = "0.51.0"
 node = "26"
+tombi = "1.9.0"
+uv = "0.13.5"
+vale = "3.25.1"
 
 [tasks."setup:python"]
 hide = true
@@ -36,7 +40,7 @@ depends = ["setup:python", "setup:syntax"]
 usage = 'flag "-h --help" help="Show help"'
 run = [
   "uv run --frozen --group dev ruff format",
-  "git ls-files --cached --others --exclude-standard -z '*.toml' | xargs -0 uvx --from tombi==1.9.0 tombi format --offline",
+  "git ls-files --cached --others --exclude-standard -z '*.toml' | xargs -0 tombi format --offline",
   "npm run format --prefix syntax",
 ]
 
