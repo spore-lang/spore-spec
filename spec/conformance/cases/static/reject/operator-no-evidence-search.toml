@@ -1,1 +1,1 @@
-rules = ["S-operator", "S-refinement-intro"]
+rules = ["S-operator", "S-overload", "S-refinement-intro"]

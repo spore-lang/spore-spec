@@ -172,7 +172,9 @@ function scopeVisitor(reference, reserved) {
       visit(pattern, scope, instance);
       if (kind === "Condition_match") visit(children.at(-1), scope, instance);
       patternBindings(pattern, scope);
-      if (kind === "MatchArm") visit(children.at(-1), scope, instance);
+      if (kind === "MatchArm") {
+        for (const part of children.slice(1)) visit(part, scope, instance);
+      }
       return;
     }
     // Explicit parameters scope over a block and result, not the full

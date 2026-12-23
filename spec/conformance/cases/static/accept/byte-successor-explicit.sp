@@ -1,24 +1,14 @@
-# Same transparent test as Byte. The private name is not in scope.
-fn both(a: Bool, b: Bool) -> Bool { if a, b { true } else { false } }
-
-fn lower(a: Bool, b: Bool, erased h: when (both(a, b))) -> when (a) {
-    Bool.inductor(
-        t => (erased _: when (both(t, b))) -> when (t),
+fn lower(a: Bool, b: Bool, erased h: when (a, b)) -> when (a) {
+    Bool.induct(
+        t => (erased _: when (t, b)) -> when (t),
         (erased bad) => match bad {},
         (erased _) => (),
         a
     )(h)
 }
 
-fn join(a: Bool, b: Bool, p: when (a), q: when (b)) -> when (both(a, b)) {
-    Bool.inductor(
-        t => when (t) -> when (both(t, b)),
-        bad => match bad {},
-        _ => Bool.inductor(
-            t => when (t) -> when (both(true, t)), bad => bad, proof => proof, b
-        )(q),
-        a
-    )(p)
+fn join(a: Bool, b: Bool, p: when (a), q: when (b)) -> when (a, b) {
+    Bool.induct(t => when (t) -> when (t, b), bad => bad, _ => q, a)(p)
 }
 
 fn inc_explicit(x: Byte, h: when (x.value < 255)) -> Byte {

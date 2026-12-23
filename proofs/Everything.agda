@@ -22,6 +22,7 @@ import Cartesian.Checking
 import Cartesian.Cover
 import Cartesian.Extension
 import Cartesian.Faces
+import Cartesian.Filling
 import Cartesian.Substitution
 
 import Data.CheckClosure
@@ -43,6 +44,7 @@ import Erasure.Cleanup
 import Erasure.Closure
 import Erasure.Constraints
 import Erasure.Demand
+import Erasure.Guarded
 import Erasure.Layout
 import Erasure.Partial
 import Erasure.Saturation

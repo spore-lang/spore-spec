@@ -11,7 +11,7 @@ fn cleanup_ticket() ~> (: Int, : Int, : Int) {
     let releases = Ref.new(0);
     let send = (t: Ticket) => {
         let queue = Ref.get(pending);
-        Ref.set(pending, List.inductor[Ticket](
+        Ref.set(pending, List.induct[Ticket](
             _ => List[Ticket], [t],
             (u, _, rest) => List[Ticket].Item { value: u, rest: rest }, queue,
         ))

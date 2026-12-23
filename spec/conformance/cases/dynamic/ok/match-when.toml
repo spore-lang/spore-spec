@@ -1,0 +1,16 @@
+rules = ["G-patterns", "G-if-match-subject", "S-match", "S-condition-evidence", "D-nat-match", "D-if", "D-ref"]
+
+[[binding]]
+name = "divided"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "zero"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "retry"
+type = "() ~> Int"
+value = "13"

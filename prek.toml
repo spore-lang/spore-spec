@@ -44,8 +44,8 @@ hooks = [{ id = "ty" }]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
 rev = "v1.9.0"
 hooks = [
-  { id = "tombi-format", args = ["--check"], exclude = "(^|/)uv\\.lock$" },
-  { id = "tombi-lint", args = ["--error-on-warnings"], exclude = "(^|/)uv\\.lock$" },
+  { id = "tombi-format", args = ["--check"], exclude = "(^|/)(uv|mise)\\.lock$" },
+  { id = "tombi-lint", args = ["--error-on-warnings"], exclude = "(^|/)(uv|mise)\\.lock$" },
 ]
 
 [[repos]]
@@ -77,6 +77,16 @@ rev = "66d020624b6d3e318c3e5c26acab29458998b74d"  # frozen: v0.6.0
 hooks = [{ id = "zendev-message-check" }]
 
 [[repos]]
+repo = "https://github.com/python-jsonschema/check-jsonschema"
+rev = "5cd68003238a7d47422b94d96a5fa492667cc92c"  # frozen: 0.40.0
+hooks = [{ id = "check-renovate" }]
+
+[[repos]]
+repo = "https://github.com/rvben/rumdl-pre-commit"
+rev = "1f6f8de598174a974d62541e46694dfa52d6b563"  # frozen: v0.4.3
+hooks = [{ id = "rumdl-check" }]
+
+[[repos]]
 repo = "local"
 hooks = [
   { id = "deptry", name = "Python dependency declarations", entry = "uv run --frozen --group dev deptry src", language = "system", pass_filenames = false, files = "(\\.py$|pyproject\\.toml$)" },
@@ -84,11 +94,9 @@ hooks = [
   { id = "syntax-lint", name = "Syntax package oxlint", entry = "npm run lint --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxlintrc\\.json$)" },
   { id = "syntax-format", name = "Syntax package oxfmt", entry = "npm run format:check --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxfmtrc\\.json$)" },
   { id = "syntax-deps", name = "Syntax package knip", entry = "npm run deps:check --prefix syntax", language = "system", pass_filenames = false, files = "^syntax/" },
-  { id = "rumdl", name = "Markdown structure", entry = "rumdl check", language = "python", additional_dependencies = ["rumdl==0.3.0"], types = ["markdown"] },
-  { id = "vale", name = "Project terminology", entry = "vale --config=.config/vale/vale.ini", language = "python", additional_dependencies = ["vale==3.25.1.0"], types = ["markdown"], require_serial = true },
-  { id = "ast-grep", name = "Conformance library process boundary", entry = "ast-grep scan -c .config/ast-grep/sgconfig.yml", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "(\\.py$|^\\.config/ast-grep/)" },
-  { id = "ast-grep-tests", name = "Structure rule controls", entry = "ast-grep test -c .config/ast-grep/sgconfig.yml --skip-snapshot-tests", language = "python", additional_dependencies = ["ast-grep-cli==0.51.0"], pass_filenames = false, files = "^\\.config/ast-grep/" },
-  { id = "renovate-schema", name = "Renovate schema", entry = "check-jsonschema --builtin-schema vendor.renovate", language = "python", additional_dependencies = ["check-jsonschema==0.39.0"], files = "^\\.github/renovate\\.json$" },
+  { id = "vale", name = "Project terminology", entry = "vale --config=.config/vale/vale.ini", language = "system", types = ["markdown"], require_serial = true },
+  { id = "ast-grep", name = "Conformance library process boundary", entry = "ast-grep scan -c .config/ast-grep/sgconfig.yml", language = "system", pass_filenames = false, files = "(\\.py$|^\\.config/ast-grep/)" },
+  { id = "ast-grep-tests", name = "Structure rule controls", entry = "ast-grep test -c .config/ast-grep/sgconfig.yml --skip-snapshot-tests", language = "system", pass_filenames = false, files = "^\\.config/ast-grep/" },
 ]
 
 [[repos]]

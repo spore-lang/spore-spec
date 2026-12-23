@@ -30,7 +30,7 @@ doc = "spec/syntax.md#g-operator-tokens"
 id = "G-patterns"
 layer = "syntax"
 status = "checked"
-summary = "模式支持记录、元组、分组、非负整数、通配符与显式 let 绑定，零字段构造器须写 {}。"
+summary = "模式支持记录、元组、分组、非负整数、通配符与显式 let 绑定，只有完整匹配臂可附加 when 守卫。"
 doc = "spec/syntax.md#g-patterns"
 
 [[rule]]
@@ -65,7 +65,7 @@ doc = "spec/syntax.md#g-lambda-arrow"
 id = "G-if-match-subject"
 layer = "syntax"
 status = "checked"
-summary = "if C { a } else { b } 是唯一两路条件，最后的 else 必需，控制主语外层不含裸记录或块。"
+summary = "if C { a } else { b } 是唯一两路条件，最后的 else 必需，匹配臂守卫只写 when C。"
 doc = "spec/syntax.md#g-if-match-subject"
 
 [[rule]]
@@ -149,7 +149,7 @@ doc = "spec/semantics.md#s-inductive"
 id = "S-match"
 layer = "static"
 status = "checked"
-summary = "match 依主语的静态视图要求穷尽，按源码顺序选第一条成功臂，普通 let 解构须覆盖全部输入。"
+summary = "match 只用无守卫臂检查静态视图下的穷尽性，普通 let 解构须覆盖全部输入。"
 doc = "spec/semantics.md#s-match"
 
 [[rule]]
@@ -191,7 +191,7 @@ doc = "spec/semantics.md#s-integer-model"
 id = "S-integer-division"
 layer = "static"
 status = "checked"
-summary = "整数 / 与 % 要求 Int.NonZero 除数，无法证明非零的调用在求值前静态拒绝。"
+summary = "整数 / 与 % 要求 Int.NonZero 除数，商余方程与余数界可由显式引理从核验证据提取。"
 doc = "spec/semantics.md#s-integer-division"
 
 [[rule]]
@@ -387,7 +387,7 @@ doc = "spec/semantics.md#d-record"
 id = "D-nat-match"
 layer = "dynamic"
 status = "checked"
-summary = "match 先求值主语一次，按源码顺序选择第一条成功臂并只执行该臂。"
+summary = "match 按顺序选择模式与守卫都成功的第一臂，失败后复用主语已求值的部分。"
 doc = "spec/semantics.md#d-nat-match"
 
 [[rule]]
@@ -597,7 +597,7 @@ doc = "spec/semantics.md#s-refinement"
 id = "S-condition-evidence"
 layer = "static"
 status = "documented"
-summary = "具名条件绑定成功证据或反证，证据搜索限于条件结构、取反对偶与字面量相等转换。"
+summary = "具名条件绑定成功证据或反证，守卫成功证据仅在本臂可用，守卫失败不反证模式。"
 doc = "spec/semantics.md#s-condition-evidence"
 
 [[rule]]
@@ -625,14 +625,14 @@ doc = "spec/semantics.md#s-refinement-coverage"
 id = "S-id"
 layer = "static"
 status = "documented"
-summary = "a ~= b 形成 builtin.Id，Id.inductor 在 refl 上定义归约，不提供 K 或 UIP。"
+summary = "a ~= b 形成 builtin.Id，Id.induct 在 refl 上定义归约，不提供 K 或 UIP。"
 doc = "spec/semantics.md#s-id"
 
 [[rule]]
 id = "S-path"
 layer = "static"
 status = "documented"
-summary = "a ~~ b 形成 builtin.Path，路径、维度类型与运输要求 Kan 载体。"
+summary = "a ~~ b 形成 builtin.Path，路径、维度类型和 Path.transport 要求 Kan 载体；is_set 以路径表达唯一性。"
 doc = "spec/semantics.md#s-path"
 
 [[rule]]
@@ -646,7 +646,7 @@ doc = "spec/semantics.md#s-associated-function"
 id = "S-builtin-mltt"
 layer = "static"
 status = "documented"
-summary = "依赖函数、依赖对与标准归纳族遵循 MLTT 的形成、引入与消去规则。"
+summary = "依赖函数、依赖对与标准归纳族遵循 MLTT 的形成、引入与消去规则；标准归纳族以 induct 命名依赖消去器。"
 doc = "spec/semantics.md#s-builtin-mltt"
 
 [[rule]]
@@ -709,7 +709,7 @@ doc = "spec/dimensions.md#s-boundary-scope边界的绑定与形成"
 id = "S-boundary-compatible"
 layer = "static"
 status = "documented"
-summary = "维度类型体须为 Kan 类型，边界在交集面上定义相等。"
+summary = "维度类型体须为 Kan 类型；投射按实际坐标限制，边界在交集面上定义相等。"
 doc = "spec/dimensions.md#s-boundary-compatible"
 
 [[rule]]
@@ -730,7 +730,7 @@ doc = "spec/dimensions.md#s-dimension-apply全应用和稳定的部分应用"
 id = "D-dimension"
 layer = "dynamic"
 status = "documented"
-summary = "维度抽象满足 β、η、部分应用展开与边界计算等式。"
+summary = "维度抽象满足 β、η 和部分应用展开，减弱结果类型不取消原边界计算。"
 doc = "spec/dimensions.md#d-dimension"
 
 [[rule]]
@@ -786,7 +786,7 @@ doc = "spec/syntax.md#g-task"
 id = "S-task"
 layer = "static"
 status = "documented"
-summary = "task 块按从左到右展开为 task.Task.bind 与 done，await 不得跨越闭包或声明边界。"
+summary = "task 块按从左到右展开为 task.Task.bind 与 done，await 不得跨越闭包、守卫或声明边界。"
 doc = "spec/semantics.md#s-task"
 
 [[rule]]

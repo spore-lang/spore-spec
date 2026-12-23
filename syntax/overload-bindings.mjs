@@ -191,6 +191,10 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
         }
         continue;
       }
+      if (part.n === "MatchGuard") {
+        for (const test of part.c) visitTest(test, nested, part);
+        continue;
+      }
       const value = visit(part, nested, node);
       if (part === node.c[0]) base = value;
       if (part.n === "TupleTypeField") {

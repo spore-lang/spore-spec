@@ -48,7 +48,7 @@ fn dashboard(url: Str, path: Str) -> task.Task[AppReq, AppReply, Str] {
 
 fn batch(urls: List[Str]) -> task.Task[AppReq, AppReply, List[Str]] {
     task.Task.all[AppReq, AppReply, Str](
-        List.inductor[Str](
+        List.induct[Str](
             _ => List[task.Task[AppReq, AppReply, Str]],
             [],
             (u, _, acc) => List[task.Task[AppReq, AppReply, Str]].Item { value: fetch(u), rest: acc },

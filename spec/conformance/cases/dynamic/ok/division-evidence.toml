@@ -1,0 +1,11 @@
+rules = ["S-condition-evidence", "S-integer-division", "S-refinement-intro", "D-lit", "D-app"]
+
+[[binding]]
+name = "quotient"
+type = "Int"
+value = "-3"
+
+[[binding]]
+name = "negative"
+type = "Bool"
+value = "true"
