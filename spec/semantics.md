@@ -66,7 +66,7 @@ fn no_arguments() -> List[Str] { [] }
 
 ### S-array
 
-[核心契约](contracts/builtin.sp)中的 `Array[A]` 是与 A 同层的普通记录类型，公开字段为 `length: Int` 和 `get_or: (index: Int, fallback: A) -> A`。`Array.from_list[A]` 将 `List[A]` 转为 `Array[A]`，不增加原语或隐式转换。[列表字面量](#s-list-literals)[不能直接赋给数组](conformance/cases/static/reject/array-list-literal.sp)。即使下标已知有效，[备用值](conformance/cases/static/reject/array-fallback.sp)仍须符合 A。
+[核心契约](contracts/builtin.sp)中的 `Array[A]` 是[与 A 同层](conformance/cases/static/accept/array-index.sp)的普通记录类型，公开字段为 `length: Int` 和 `get_or: (index: Int, fallback: A) -> A`。`Array.from_list[A]` 将 `List[A]` 转为 `Array[A]`，不增加原语或隐式转换。[列表字面量](#s-list-literals)[不能直接赋给数组](conformance/cases/static/reject/array-list-literal.sp)。即使下标已知有效，[备用值](conformance/cases/static/reject/array-fallback.sp)仍须符合 A。
 
 ### 绑定与应用
 
@@ -967,7 +967,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 令 `a = Array.from_list[A](xs)`。若 xs 依次包含 n 个元素，则 `a.length` 为 n，重复元素也计入长度。`a.get_or(i, d)` 在 `0 ≤ i < n` 时返回从零编号的第 i 个元素，否则返回 d。下标按数学整数解释，不截断或回绕。该规律只约束 `from_list` 的结果，不约束自行构造的记录。
 
-[闭项的定义归约](conformance/cases/static/accept/array-index.sp)与[运行时取值](conformance/cases/dynamic/ok/array-lookup.sp)一致。按 [D-app](#d-app) 求值实参，命中时也求值备用值。存储表示不影响元素次序、闭包捕获或求值次数。
+[运行时取值](conformance/cases/dynamic/ok/array-lookup.sp)按 [D-app](#d-app) 求值实参，命中时也求值备用值。存储表示不影响元素次序、闭包捕获或求值次数。
 
 ### D-ref
 

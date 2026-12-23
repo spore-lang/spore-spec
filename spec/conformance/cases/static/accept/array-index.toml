@@ -1,5 +1,9 @@
-rules = ["S-array", "S-list-literals", "S-eq-refl", "D-array"]
+rules = ["S-array", "S-list-literals", "S-universe"]
 
 [[binding]]
 name = "xs"
 type = "Array[Int]"
+
+[[binding]]
+name = "kinds"
+type = "Array[Type@<0>]"

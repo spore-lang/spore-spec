@@ -14,3 +14,6 @@ fn shift(n: Int) -> (Int -> Int) { x => x + n }
 static functions = Array.from_list[Int -> Int]([shift(11), shift(20)]);
 static captured = functions.get_or(1, shift(0))(22);
 static empty = Array.from_list[Int]([]).get_or(0, 9);
+
+static xs = Array.from_list[Int]([4, 8, 4]);
+static ordered = (xs.length, xs.get_or(0, 0), xs.get_or(1, 0), xs.get_or(2, 0), xs.get_or(3, 5));
