@@ -3,6 +3,7 @@ min_version = "2026.1.0"
 [tools]
 ast-grep = "0.51.0"
 node = "26"
+prek = "0.6.1"
 tombi = "1.9.0"
 uv = "0.13.5"
 vale = "3.25.1"
@@ -23,7 +24,7 @@ alias = "install"
 description = "Install locked dependencies and Git hooks"
 depends = ["setup:python", "setup:syntax"]
 usage = 'flag "-h --help" help="Show help"'
-run = 'if [ "${CI:-}" != "true" ]; then uvx --isolated prek install --prepare-hooks --hook-type pre-commit --hook-type commit-msg; fi'
+run = 'if [ "${CI:-}" != "true" ]; then prek install --prepare-hooks --hook-type pre-commit --hook-type commit-msg; fi'
 
 [tasks.check]
 description = "Run read-only formatting, static analysis, and task validation gates"
@@ -31,7 +32,7 @@ depends = ["setup:python", "setup:syntax"]
 usage = 'flag "-h --help" help="Show help"'
 run = [
   "mise tasks validate",
-  "git ls-files --cached --others --exclude-standard -z | xargs -0 uvx --isolated prek run --files",
+  "git ls-files --cached --others --exclude-standard -z | xargs -0 prek run --files",
 ]
 
 [tasks.format]
