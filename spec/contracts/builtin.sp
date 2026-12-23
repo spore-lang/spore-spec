@@ -277,6 +277,15 @@ pub type@<u> List[A: Type@<u>] {
     pub static@<i, v> inductor = List.induct@<i, v>;
 }
 
+## An immutable sequence with zero-based indexing.
+pub type@<u> Array[A: Type@<u>] {
+    pub field length: Int;
+    pub field get_or: (index: Int, fallback: A) -> A;
+
+    ## Preserves the order and multiplicity of the input elements.
+    pub fn@<i> from_list[X: Type@<i>](xs: List[X]) -> Array[X];
+}
+
 ## A well-founded tree. The label `a` determines the indices `B(a)` of its children.
 ## For example, `Empty` gives a leaf, while `Bool` gives a node with two children.
 pub type@<u, v> WellFoundedTree[A: Type@<u>, B: A -> Type@<v>] {

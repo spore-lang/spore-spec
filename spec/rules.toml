@@ -125,6 +125,13 @@ summary = "列表字面量总是构造标准 List[A]，元素类型由期望类�
 doc = "spec/semantics.md#s-list-literals"
 
 [[rule]]
+id = "S-array"
+layer = "static"
+status = "documented"
+summary = "Array[A] 是带长度和取值函数的记录；from_list 显式转换列表，备用值须符合元素类型。"
+doc = "spec/semantics.md#s-array"
+
+[[rule]]
 id = "S-field-unique"
 layer = "static"
 status = "checked"
@@ -368,6 +375,13 @@ layer = "dynamic"
 status = "documented"
 summary = "列表字面量展开为标准 List 构造项，每个元素表达式恰求值一次并保持次序。"
 doc = "spec/semantics.md#d-list-literals"
+
+[[rule]]
+id = "D-array"
+layer = "dynamic"
+status = "documented"
+summary = "Array.from_list 保持长度和次序；get_or 按从零开始的整数下标取值，越界返回备用值。"
+doc = "spec/semantics.md#d-array"
 
 [[rule]]
 id = "D-app"

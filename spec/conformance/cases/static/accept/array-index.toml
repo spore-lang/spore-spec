@@ -1,0 +1,5 @@
+rules = ["S-array", "S-list-literals", "S-eq-refl", "D-array"]
+
+[[binding]]
+name = "xs"
+type = "Array[Int]"

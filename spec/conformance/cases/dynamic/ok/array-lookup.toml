@@ -1,0 +1,16 @@
+rules = ["S-array", "D-array", "D-list-literals", "D-app", "D-ref", "D-record"]
+
+[[binding]]
+name = "observe"
+type = "() ~> (: Int, : Int, : Int, : Int, : Int, : Int)"
+value = "(2, 1, 2, 7, 8, 3)"
+
+[[binding]]
+name = "captured"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "empty"
+type = "Int"
+value = "9"

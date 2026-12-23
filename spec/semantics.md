@@ -64,6 +64,10 @@ fn no_arguments() -> List[Str] { [] }
 
 本规则与 D-list-literals 登记为 `documented`；符合性案例描述类型和结果要求，不表示本仓库已经实现推断、标准库装配或 MLTT 内核验证。
 
+### S-array
+
+[核心契约](contracts/builtin.sp)中的 `Array[A]` 是与 A 同层的普通记录类型，公开字段为 `length: Int` 和 `get_or: (index: Int, fallback: A) -> A`。`Array.from_list[A]` 将 `List[A]` 转为 `Array[A]`，不增加原语或隐式转换。[列表字面量](#s-list-literals)[不能直接赋给数组](conformance/cases/static/reject/array-list-literal.sp)。即使下标已知有效，[备用值](conformance/cases/static/reject/array-fallback.sp)仍须符合 A。
+
 ### 绑定与应用
 
 #### S-principal-type
@@ -958,6 +962,12 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 ```
 
 递归展开尾部，保持元素在结果中的次序，每个元素表达式恰出现一次。展开后使用普通构造项的检查、求值与归约规则，字面量不另设计算公理。空列表没有元素求值；`[f(x)]` 的展开只包含一次 `f(x)`，不能因语法糖额外调用它。运行层的纯度约束仍由相应规则负责，字面量不授予在纯证明求值中执行宿主操作的能力。
+
+### D-array
+
+令 `a = Array.from_list[A](xs)`。若 xs 依次包含 n 个元素，则 `a.length` 为 n，重复元素也计入长度。`a.get_or(i, d)` 在 `0 ≤ i < n` 时返回从零编号的第 i 个元素，否则返回 d。下标按数学整数解释，不截断或回绕。该规律只约束 `from_list` 的结果，不约束自行构造的记录。
+
+[闭项的定义归约](conformance/cases/static/accept/array-index.sp)与[运行时取值](conformance/cases/dynamic/ok/array-lookup.sp)一致。按 [D-app](#d-app) 求值实参，命中时也求值备用值。存储表示不影响元素次序、闭包捕获或求值次数。
 
 ### D-ref
 

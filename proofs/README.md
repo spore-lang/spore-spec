@@ -29,6 +29,7 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 ## 验证边界
 
 - [Cubical.Identity](Cubical/Identity.agda) 验证 `Path.funext` 与 `Path.pointwise` 的两个复合都按定义等于输入。该模型把路径归纳定义为运输，因而可从常值族的运输计算律推出归纳的反身计算律；这不为源码中的 `Path.induct` 增加定义归约。
+- [Data.Array](Data/Array.agda) 验证 `Array.from_list` 的列表遍历模型：下标等于前缀长度时取出紧随其后的元素；负下标和从列表长度起的所有下标都返回备用值。不涉及实参求值次序或原生存储布局。
 - [PathRules.Derived](PathRules.agda) 在给定路径规则的前提下，从可缩性推出任意两点间存在路径，并用两次桥接的往返路径在 `is_set(A)` 和 `Id.is_set(A)` 之间显式转换。这里没有断言任意 A 都满足唯一性，也不把两种证据视为定义相等。
 - 证明覆盖模型层推导，不等同于对任意编译器前端、解释器或原生目标代码的整体翻译验证。
 - 清理零泄漏、进程回收与实例隔离依赖宿主履约前提；不覆盖操作系统强制终止或跨共享设备干扰。
