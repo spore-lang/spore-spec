@@ -26,6 +26,7 @@ import Cartesian.Filling
 import Cartesian.Glue
 import Cartesian.Substitution
 
+import Data.Array
 import Data.CheckClosure
 import Data.Decision
 import Data.Dickson
