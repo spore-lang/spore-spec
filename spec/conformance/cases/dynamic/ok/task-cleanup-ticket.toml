@@ -1,0 +1,6 @@
+rules = ["D-task", "D-ref", "S-task"]
+
+[[binding]]
+name = "cleanup_ticket"
+type = "() ~> (: Int, : Int, : Int)"
+value = "(1, 70717, 5)"
