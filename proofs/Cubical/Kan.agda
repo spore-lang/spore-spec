@@ -50,16 +50,12 @@ id-on-wall : (X : I → Set i) (a b : (r : I) → X r)
              Id (compose-id X a b i1 wall cap) (wall i1 itIsOne)
 id-on-wall X a b wall cap = refl
 
--- A homogeneous box in the universe has a type in the same universe as
--- its faces. No equivalence-to-path constructor is used.
-fhcom : (φ : I) (wall : (r : I) → Partial φ (Set i)) →
-        Sub (Set i) φ (wall i0) → Set i
-fhcom = hcom
-
-fhcom-on-wall : (wall : (r : I) → Partial i1 (Set i))
-                (cap : Sub (Set i) i1 (wall i0)) →
-                Id (fhcom i1 wall cap) (wall i1 itIsOne)
-fhcom-on-wall = on-wall
+-- This checks only a specialization of Agda's own hcom in the
+-- no-glue fragment. Cartesian.Glue derives the universe rule separately.
+universe-on-wall : (wall : (r : I) → Partial i1 (Set i))
+                   (cap : Sub (Set i) i1 (wall i0)) →
+                   Id (hcom i1 wall cap) (wall i1 itIsOne)
+universe-on-wall = on-wall
 
 -- Degeneration for a constant family on the full extent.
 stationary : (x : A) → Id (primTransp (λ _ → A) i1 x) x

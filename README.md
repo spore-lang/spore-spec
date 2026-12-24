@@ -12,6 +12,7 @@
 | [Ohm 文法](spec/grammar/spore.ohm) | 源码接受与拒绝；文法名 `Spore`，入口 `Module` |
 | [文法预设](spec/grammar/prelude.sp) | 预加载重载（`add`/`multiply`/`same`）与预设运算符结合性 |
 | [结构维度](spec/dimensions.md) | 维度表达式、边界绑定与部分应用契约 |
+| [Cartesian 合成与 Glue](spec/glue.md) | 内核的局部等价、宇宙合成和类型路径的计算条件 |
 | [语义](spec/semantics.md) | 静态合法性（`S-*`）、动态行为（`D-*`）与跨层性质 |
 | [规则登记表](spec/rules.toml) | 规则的结构化权威索引：稳定 ID（`G-*`/`S-*`/`D-*`/`C-*`）、所属层、状态（`checked`/`documented`）、单句规范摘要 `summary` 与正文锚点 `doc`；格式见 [rules.schema.json](spec/conformance/schema/rules.schema.json)，`spore-spec check` 校验锚点 |
 | [核心契约](spec/contracts/) | `builtin` 与 `task` 模块的签名存根，语义正文引用的核心类型、构造器与函数签名以此为准 |

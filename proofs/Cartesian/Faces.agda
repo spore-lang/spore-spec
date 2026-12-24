@@ -87,10 +87,63 @@ generalize (join p q) σ (inr h) = inr (generalize q σ h)
 data Cof (X : Set) : Set where
   surface : Face X → Cof X
   diagonal : Dim X → Dim X → Cof X
+  both either : Cof X → Cof X → Cof X
 
 restrict : (X → Dim Y) → Cof X → Cof Y
 restrict σ (surface φ) = surface (act σ φ)
 restrict σ (diagonal r s) = diagonal (act-dim σ r) (act-dim σ s)
+restrict σ (both φ ψ) = both (restrict σ φ) (restrict σ ψ)
+restrict σ (either φ ψ) = either (restrict σ φ) (restrict σ ψ)
+
+restrict-compose : (τ : Y → Dim Z) (σ : X → Dim Y) (φ : Cof X) →
+                   restrict τ (restrict σ φ) ≡ restrict (τ · σ) φ
+restrict-compose τ σ (surface φ) = cong surface (act-compose τ σ φ)
+restrict-compose τ σ (diagonal r s) = cong₂ diagonal (act-assoc τ σ r) (act-assoc τ σ s)
+restrict-compose τ σ (both φ ψ) = cong₂ both (restrict-compose τ σ φ) (restrict-compose τ σ ψ)
+restrict-compose τ σ (either φ ψ) = cong₂ either (restrict-compose τ σ φ) (restrict-compose τ σ ψ)
+
+Active : Cof X → (X → Dim V) → Set
+Active (surface φ) σ = Holds φ σ
+Active (diagonal r s) σ = act-dim σ r ≡ act-dim σ s
+Active (both φ ψ) σ = Active φ σ × Active ψ σ
+Active (either φ ψ) σ = Active φ σ ⊎ Active ψ σ
+
+-- Alignment of composition in Glue needs a face throughout a line.
+-- Test a fresh variable, including when both endpoints satisfy the face.
+Throughout : Cof (I +ᵈ X) → (X → Dim V) → Set
+Throughout φ σ = Active φ (lift σ)
+
+private
+  replace : (ρ : I → Dim V) → Dim (I +ᵈ V) → Dim V
+  replace ρ = act-dim (merge ρ var)
+
+  specialize-dim : (ρ : I → Dim V) (σ : X → Dim V) (r : Dim (I +ᵈ X)) →
+                   replace ρ (act-dim (lift σ) r) ≡ act-dim (merge ρ σ) r
+  specialize-dim ρ σ (end b) = refl
+  specialize-dim ρ σ (var (bound i)) = refl
+  specialize-dim ρ σ (var (free x)) with σ x
+  ... | end b = refl
+  ... | var y = refl
+
+at-coordinate : (φ : Cof (I +ᵈ X)) (ρ : I → Dim V) (σ : X → Dim V) →
+                Throughout φ σ → Active φ (merge ρ σ)
+at-coordinate (surface φ) ρ σ h = instantiate φ ρ σ (generalize φ σ h)
+at-coordinate (diagonal r s) ρ σ h =
+  trans (sym (specialize-dim ρ σ r)) (trans (cong (replace ρ) h) (specialize-dim ρ σ s))
+at-coordinate (both φ ψ) ρ σ (p , q) = at-coordinate φ ρ σ p , at-coordinate ψ ρ σ q
+at-coordinate (either φ ψ) ρ σ (inl p) = inl (at-coordinate φ ρ σ p)
+at-coordinate (either φ ψ) ρ σ (inr q) = inr (at-coordinate ψ ρ σ q)
+
+-- A wall on the two endpoints alone cannot be used for alignment.
+ends-not-throughout : ¬ Throughout (surface both-ends) (var {X = NoVar})
+ends-not-throughout (inl ())
+ends-not-throughout (inr ())
+
+-- A diagonal between free coordinates can become active even under
+-- the binder. This must not require specializing the bound coordinate.
+identified : (r : Dim V) →
+             Throughout {I = ⊤} (diagonal (var (free false)) (var (free true))) (λ _ → r)
+identified r = refl
 
 equal-ends : (r : Dim X) (σ : X → Dim Y) →
              restrict σ (diagonal r r) ≡ diagonal (act-dim σ r) (act-dim σ r)
