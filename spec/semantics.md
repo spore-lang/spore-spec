@@ -763,7 +763,9 @@ u \/ (u + 1)                 = u + 1
 
 声明头的 `@<u, v>` 只绑定宇宙层级，与名字后的 `[]` 和 `()` 项参数分开。引用处用 `@<...>` 实例化；省略时层级待推断，并且不会被读成维度投射。`static@<u> X = @i => x;` 时，`X@<0>` 指定层级，结果仍是路径；`X@0` 投射到端点 0；`X@<0>@1` 先定层级再投射。
 
-维度表达式只有端点 0、1 和维度名字。表面 `@[...]` 只接受这些名字上的端点等式，以及它们的 `&`／`|` 组合。内核另使用对角 cofibration `r = s` 支持同端点 Kan 退化，该约束不进入源码面条件。Cartesian-Minimal 含 `coe`、`hcom` 与宇宙上的 `fhcom`。`V`／`Glue`、单价性和全局 UIP 均不在这组规则中。
+`Type@<u>` 可作路径的载体。给定 `p: Int ~~ Ref[Int]`，可以[取出右端的类型](conformance/cases/static/accept/dimension-line-projection.sp)。但把 `p@i` 当作随维度变化的载体还要检查纤维，右端的 `Ref[Int]` 就不满足要求。因此不能[沿 p 在恒等类型族里做路径运输](conformance/cases/static/reject/path-non-kan-fibre.sp)。这个例子只假定 p，不构造这样的路径。
+
+[Cartesian 内核](glue.md)以 `coe`、`hcom` 和 `Glue` 为基础，在满足闭包条件的宇宙中推导合成与等价生成的类型路径。`Type@<u>` 的形成规则本身不提供这些闭包条件。`Id.to_path`／`Path.to_id` 只转换相等证据。对任意 `p: Bool ~~ Bool`，不能仅凭两端相同就[把沿 `Path.to_id(p)` 的运输归约为恒等](conformance/cases/static/reject/path-loop-not-refl.sp)。[反身实例](conformance/cases/dynamic/ok/path-loop-transport.sp)的求值结果不增加转换规则。
 
 固定起点 `a: A`，给定动机 `C[x: A]: (q: a ~~ x) -> Type@<v>`、基例 `d: C(Path.refl(a))` 和 `p: a ~~ b`，`Path.induct[A, a, b](C, d, p)` 具有类型 `C[b](p)`。反身情形由 `Path.induct_refl[A, a](C, d)` 见证 `Path.induct[A, a, a](C, d, Path.refl(a)) ~~ d`，一般不能用 [`Path.refl(d)`](conformance/cases/static/reject/path-induction-refl-not-defeq.sp) 代替。
 

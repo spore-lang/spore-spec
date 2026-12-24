@@ -2,7 +2,7 @@
 
 这里用 Agda 研究 Spore 的元理论和运行时语义。例如，[纯核心一致性定理](Consistency.agda)证明，在模型的空上下文中无法构造空类型的项。用户写在 `.sp` 文件里的证明由 Spore 编译器直接检查，不会翻译成 Agda。
 
-模型还覆盖纯度隔离、结构化任务与取消清理、平台资源与进程，以及 `--cubical=no-glue` 下的路径。具体定理与前提见各 `.agda` 模块文件头。
+模型还覆盖纯度隔离、结构化任务与取消清理、平台资源与进程，以及路径和 [Glue](../spec/glue.md)。具体定理与前提见各 `.agda` 模块文件头。
 
 ## 运行
 
@@ -17,12 +17,14 @@ mise run test:proofs
 ```sh
 agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
+agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
 ```
 
 ## 入口与结构
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
-- [Cubical/Everything.agda](Cubical/Everything.agda) — 立方原语入口，验证路径、Kan 运输、身份桥接与纯任务运输。
+- [Cubical/Everything.agda](Cubical/Everything.agda) 在 `--cubical=no-glue` 下验证路径、Kan 运输、身份桥接与纯任务运输。
+- [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
 
@@ -36,4 +38,7 @@ agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces
 - [Erasure.Guarded](Erasure/Guarded.agda) 研究有兜底臂的有序匹配。主语只求值一次。守卫失败时，下一臂复用主语，不继承本臂的绑定，也不撤销已经发生的操作。`preserves` 证明，擦除成功证据的存储位置、把逐臂试探改为直接跳转，保留了请求顺序和返回值。对同一应答函数和初始状态，`Runs.same-outcome` 证明两边完成的执行即使暂停次数不同，请求、应答、结果和最终状态也相同。不涉及证据推断、按需读取的元组分量或无限执行。
 - [Cartesian.Substitution.Applied](Cartesian/Substitution.agda) 证明：若完整纤维上的判断在代入和逐点相等的重命名下稳定，则按实际坐标拉回面、检查每个可达交集的通用点，等价于检查所有满足原面条件的代入。它不证明某个编译器的 Kan 判定满足这些前提。
 - [Cartesian.Filling](Cartesian/Filling.agda) 在单个维度环境中，从给定的 `coe` 和各纤维的 `hcom` 推导依赖合成与填充，验证取值、代入后同端点退化和侧面计算。不假设任意类型都配备这些操作，也未证明操作在不同环境之间的自然性。
-- 运行时箭头 `~>` 上不建立一般函数外延性或立方填充；完整 Cartesian `coe`/`hcom`/`fhcom` 与全局 Canonicity 仍超出当前模型范围。
+- [Cartesian.Faces](Cartesian/Faces.agda) 在内核面条件上验证代入的复合，并证明新鲜坐标上成立的条件可以特化到任意坐标。两端都成立的条件仍可能不满足这一前提。
+- [Cartesian.Glue](Cartesian/Glue.agda) 沿用单个维度环境。`Align` 在给定候选合成与相容的局部合成时，通过增加一个侧面保留局部计算。`Derive` 以类型编码、等价、恒等等价、Glue 形成及面限制为参数，推出类型路径端点。在给定侧面反向转换等价、同端点律与侧面相容性时，还推出宇宙填充的侧面和对角计算。这里用 Agda 的等式表达这些条件，不证明 Spore 转换检查器的归约。
+- [Cubical.Glue](Cubical/Glue.agda) 用 Agda 内建 Glue 在 De Morgan 模型中验证一般的运输计算路径、等价与类型路径的双向往返，以及经 `Path.to_id` 运输的一致性。布尔取反的两个闭例用 `refl` 检查实际归约。`distinct-loops` 由此排除从恒等自环到取反自环的路径。该模型用到区间反转和交、并，不能据此为 Cartesian 维度添加这些操作。
+- 完整 Cartesian Glue 的 Kan 结构、各类构造的代入自然性和全局规范性仍需证明。这里也没有在运行时箭头 `~>` 上建立一般函数外延性或立方填充。

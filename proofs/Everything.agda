@@ -23,6 +23,7 @@ import Cartesian.Cover
 import Cartesian.Extension
 import Cartesian.Faces
 import Cartesian.Filling
+import Cartesian.Glue
 import Cartesian.Substitution
 
 import Data.CheckClosure

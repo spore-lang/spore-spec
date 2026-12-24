@@ -68,12 +68,14 @@ usage = 'flag "-h --help" help="Show help"'
 run = "npm test"
 
 [tasks."test:proofs"]
-description = "Check the typed core, semantic proofs, and no-glue path model with Agda"
+description = "Check the typed core, Cartesian rules, path model and Glue computation with Agda"
 tools = { "github:agda/agda" = "2.9.0" }
 usage = 'flag "-h --help" help="Show help"'
 run = [
   "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda",
   "agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda",
+  # Only the entry module enables Glue. Do not pass that option to its no-glue dependencies.
+  "agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda",
 ]
 
 [tasks.test]

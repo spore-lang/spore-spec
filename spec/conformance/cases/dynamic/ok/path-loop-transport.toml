@@ -1,0 +1,11 @@
+rules = ["S-id", "S-path", "D-builtin-mltt", "D-erasure"]
+
+[[binding]]
+name = "via_id"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "constant_family"
+type = "Bool"
+value = "false"

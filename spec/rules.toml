@@ -734,6 +734,41 @@ summary = "维度抽象满足 β、η 和部分应用展开，减弱结果类型
 doc = "spec/dimensions.md#d-dimension"
 
 [[rule]]
+id = "D-kan"
+layer = "dynamic"
+status = "documented"
+summary = "coe 与 hcom 在同端点恢复初值，hcom 在给定侧面计算为侧面值，方程在维度代入下稳定。"
+doc = "spec/glue.md#d-kan"
+
+[[rule]]
+id = "S-glue"
+layer = "static"
+status = "documented"
+summary = "Glue 用局部等价替换基底类型，面上限制为局部类型，交集上完整的等价数据须定义相等。"
+doc = "spec/glue.md#s-glue"
+
+[[rule]]
+id = "D-glue"
+layer = "dynamic"
+status = "documented"
+summary = "Glue 的引入、消去、转换与合成遵守局部面上的计算规则，整条线上成立的面保留局部类型的计算。"
+doc = "spec/glue.md#d-glue"
+
+[[rule]]
+id = "D-universe-composition"
+layer = "dynamic"
+status = "documented"
+summary = "在对 Glue 封闭的 Kan 类型宇宙中，hcom 由侧面的反向转换等价和对角面的恒等等价推导。"
+doc = "spec/glue.md#d-universe-composition"
+
+[[rule]]
+id = "S-univalence"
+layer = "static"
+status = "documented"
+summary = "在满足闭包条件的宇宙内，等价与类型路径显式互转，运输计算与两个往返均由路径见证。"
+doc = "spec/glue.md#s-univalence"
+
+[[rule]]
 id = "G-holes"
 layer = "syntax"
 status = "checked"
