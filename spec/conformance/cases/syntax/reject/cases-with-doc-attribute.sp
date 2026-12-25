@@ -1,1 +1,1 @@
-type T { @doc("branches") cases { case A; } }
+type T { @doc("branches") cases { A; } }

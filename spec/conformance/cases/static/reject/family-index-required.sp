@@ -1,1 +1,1 @@
-type Indexed { cases { case Missing[n: Nat] <: Indexed[n]; } }
+type Indexed { cases { Missing[n: Nat] <: Indexed[n]; } }

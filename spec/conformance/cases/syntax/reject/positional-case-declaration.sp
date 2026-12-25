@@ -1,1 +1,1 @@
-type Box[A] { cases { case Pack(value: A); } }
+type Box[A] { cases { Pack(value: A); } }

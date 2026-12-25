@@ -1,1 +1,1 @@
-type T { cases { case C :> Existing; } }
+type T { cases { C :> Existing; } }

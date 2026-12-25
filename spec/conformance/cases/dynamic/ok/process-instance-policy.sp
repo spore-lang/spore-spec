@@ -2,7 +2,7 @@ import task;
 
 # A sequential mock host. It accepts one exact invocation and echoes raw input.
 type Tool {
-    cases { case Filter; case Other; }
+    cases { Filter; Other; }
 }
 type Command {
     pub field tool: Tool;
@@ -11,8 +11,8 @@ type Command {
 }
 type Outcome {
     cases {
-        case Denied;
-        case Exited { pub field code: Int; pub field bytes: List[Byte]; }
+        Denied;
+        Exited { pub field code: Int; pub field bytes: List[Byte]; }
     }
 }
 fn Reply(cmd: Command) -> Type { Outcome }

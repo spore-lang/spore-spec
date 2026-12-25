@@ -35,7 +35,7 @@ test("where subjects refer only to this binder and its parameters in declaration
   for (const subject of ["Base", "F", "F[U,T]", "F[T,T]", "F[T]", "F@<v,u>[T,U]", "T[U]"]) {
     rejects(start + subject + " <: Base;", "E_WHERE_SUBJECT");
   }
-  const prefix = "type 树[T] { cases { case 叶 where ";
+  const prefix = "type 树[T] { cases { 叶 where ";
   const issue = rejects(prefix + "树[T]: Type; } }", "E_WHERE_SUBJECT");
   assert.equal(issue.start, Buffer.byteLength(prefix));
   assert.equal(issue.end, Buffer.byteLength(prefix + "树[T]"));
@@ -43,10 +43,10 @@ test("where subjects refer only to this binder and its parameters in declaration
 
 test("case headers can reference outer parameters only in targets", () => {
   accepts(
-    "type@<u> Outer[T] { cases { case Item[U] where U: Type@<u>, Item[U] <: Base[T]; } } type Base[X];",
+    "type@<u> Outer[T] { cases { Item[U] where U: Type@<u>, Item[U] <: Base[T]; } } type Base[X];",
   );
-  rejects("type Outer[T] { cases { case Item where T: Type; } }", "E_WHERE_SUBJECT");
-  const family = "type P; type Other; type Choice { cases { case Item[T] where T <: P; } }";
+  rejects("type Outer[T] { cases { Item where T: Type; } }", "E_WHERE_SUBJECT");
+  const family = "type P; type Other; type Choice { cases { Item[T] where T <: P; } }";
   rejects(family + "static item = Choice.Item[Other];", "E_HEADER_BOUND");
 });
 
@@ -85,19 +85,19 @@ test("only a universe may constrain a type, branch or applied family", () => {
     "type A: C { pub field x: Int; }",
     "type A: Type where A: C { pub static x: Int = 1; }",
     "type A[T: Type] where A[T]: C;",
-    "type A { cases { case K: C; } }",
-    "type A { cases { case K[T] where K[T]: C; } }",
+    "type A { cases { K: C; } }",
+    "type A { cases { K[T] where K[T]: C; } }",
     "type A: (Int -> Type);",
     "type A: Int;",
     "type A[T: Type]: T;",
     "type Type; type A: Type;",
-    "type K { cases { case Left; } } type A: K.Left;",
+    "type K { cases { Left; } } type A: K.Left;",
     "type Monoid[T: Type] { pub field unit: T; } type A: Monoid[A] { pub static unit = A {}; }",
   ]) {
     rejects(prefix + declaration, "E_TYPE_UNIVERSE");
   }
   accepts(prefix + "type A: Type@<0> where A <: C { pub static named: C = C { x: 1 }; }");
-  accepts("type F[A: Type]: Type { cases { case K: Type; } }");
+  accepts("type F[A: Type]: Type { cases { K: Type; } }");
   accepts(
     "type Ops { pub field f: Int -> Int; } type A { pub fn f(x: Int) { x } pub static ops: Ops = Ops { f: A.f }; }",
   );
@@ -182,11 +182,8 @@ test("only inherited fields remain open, including through cases and diamonds", 
   const ambiguous =
     fixed + "type R <: Open { property x: Int = 4; } type C where C <: Fixed, C <: R;";
   assert.equal(check(ambiguous).status, "unknown");
-  accepts("type Root { field n: Int; cases { case Leaf { property n: Int = 1; } } }");
-  rejects(
-    "type Root { property n: Int = 1; cases { case Leaf { field n: Int; } } }",
-    "E_MEMBER_FIXED",
-  );
+  accepts("type Root { field n: Int; cases { Leaf { property n: Int = 1; } } }");
+  rejects("type Root { property n: Int = 1; cases { Leaf { field n: Int; } } }", "E_MEMBER_FIXED");
   rejects("type T { field n: Int; property n: Int = 0; }", "E_HEADER_DUPLICATE");
   rejects("type T { property n: Int = 1; fn n() { 1 } }", "E_HEADER_DUPLICATE");
 });
@@ -295,7 +292,7 @@ test("specialized signatures respect local binders and all declared views", () =
 });
 
 test("case and type specializations keep the type and visibility of a public field", () => {
-  const family = "type X[A] { pub field v: A; cases { case L; case R[B] { pub field tag: B; } } } ";
+  const family = "type X[A] { pub field v: A; cases { L; R[B] { pub field tag: B; } } } ";
   rejects(family + "type Item: X[Int].L { pub static v: Int = 1; }", "E_TYPE_UNIVERSE");
   accepts(family + "type View <: X[Int].L;");
   accepts(
@@ -303,8 +300,8 @@ test("case and type specializations keep the type and visibility of a public fie
   );
   rejects(family + "type S <: X[Str].L { pub property v: Int = 1; }", "E_RELATION_INCOMPLETE");
   for (const source of [
-    'type Root { pub field n: Int; cases { case Leaf { pub property n: Str = "bad"; } } }',
-    "type Root { pub field n: Int; cases { case Leaf { property n: Int = 1; } } }",
+    'type Root { pub field n: Int; cases { Leaf { pub property n: Str = "bad"; } } }',
+    "type Root { pub field n: Int; cases { Leaf { property n: Int = 1; } } }",
     "type Base { pub field n: Int; } type Child <: Base { property n: Int = 1; }",
     "type Base { pub field f: () -> Int; } type Child <: Base { pub(package.internal) method f() { 1 } }",
   ]) {
@@ -324,7 +321,7 @@ test("independent named values can share implementations but cannot redefine a n
 });
 
 test("even compatible, repeated or sibling structure judgments are rejected independently", () => {
-  const root = "type K { cases { case Left; case Right; } } type C; type D <: C; ";
+  const root = "type K { cases { Left; Right; } } type C; type D <: C; ";
   for (const clauses of ["X: K.Left, X: K.Right", "X: D, X: C", "X: C, X: D", "X: C, X: C"]) {
     const { status, diagnostics } = check(root + "type X where " + clauses + ";");
     assert.equal(status, "rejected");
@@ -339,7 +336,7 @@ test("level arguments constrain the same declaration or parameter", () => {
   accepts("type A: Type@<1> { field X: Type@<0>; }");
   rejects("type A where A: Type@<0> { field X: Type@<0>; }", "E_HEADER_LEVEL");
   rejects(
-    "type K { cases { case@<u> A[T] where T: Type@<u>; } } static x = K.A@<1>[Int];",
+    "type K { cases { @<u> A[T] where T: Type@<u>; } } static x = K.A@<1>[Int];",
     "E_HEADER_BOUND",
   );
   accepts("type@<u> F[T] where T: Type@<u>, F[T]: Type@<u>; static a = F@<0>[Int];");
@@ -374,7 +371,7 @@ test("local declarations shadow outer names and incomplete evidence is reported"
 
 test("interpretations infer direct projections and check explicit signatures by position", () => {
   accepts(`type Choice {
-    cases { case Left { as type: Type@<0> = Int; } }
+    cases { Left { as type: Type@<0> = Int; } }
     pub field carrier: Type@<0>;
     pub field op: (carrier, carrier) -> carrier;
     as type = carrier;
@@ -822,13 +819,13 @@ test("erased fields cannot fulfill ordinary fields or serve as projection bases"
 });
 
 test("duplicate cases blocks and non-pure axioms are rejected by headers", () => {
-  rejects("type T { cases { case A; } cases { case B; } }", "E_CASES_DUPLICATE");
+  rejects("type T { cases { A; } cases { B; } }", "E_CASES_DUPLICATE");
   rejects("type T { cases {} cases {} }", "E_CASES_DUPLICATE");
   rejects("axiom static f: Int ~> Int;", "E_AXIOM_PURITY");
   rejects("axiom static f: [A: Type] -> A ~> A;", "E_AXIOM_PURITY");
   rejects("axiom fn f() -> (Int ~> Int);", "E_AXIOM_PURITY");
   rejects("axiom static f: [p: Purity] -> (Int -[p]-> Int);", "E_AXIOM_PURITY");
-  accepts("type T { cases { case A { cases { case B; } } } }");
+  accepts("type T { cases { A { cases { B; } } } }");
   accepts("axiom static eq: Id[Int ~> Int, f, f];");
 });
 
@@ -927,15 +924,14 @@ test("default match heads, syntax placement, overrides, and chained when groupin
     "pub match Bool.True {};",
     "module M { match T {}; }",
     "fn f() { match T { n: 0 }; 0 }",
-    "type T { cases { match T.C {}; case C; } }",
+    "type T { cases { match T.C {}; C; } }",
     "type T { pub(package) match T {}; }",
     "type T { match = flag; }",
-    "type T { cases { case C { match 0 = code; } } }",
+    "type T { cases { C { match 0 = code; } } }",
     "type T { match T {} }",
     "static Byte = Int when self >= 0 when self < 256;",
     "fn f() -> Int when self >= 0 when self < 256 { 0 }",
     "type Good: Int when self >= 0 when self < 256 {}",
-    "static as = 1;",
     "type T { as Type = Int; }",
     "type T { as Int -> Int = f; }",
     "static result = s as T;",
@@ -943,16 +939,17 @@ test("default match heads, syntax placement, overrides, and chained when groupin
     assert.equal(parser.match(bad).accepted, false, bad);
 
   for (const ok of [
+    "static as = 1;",
     "static Byte = (Int when self >= 0) when self < 256;",
     "fn f() -> (Int when self >= 0) when self < 256 { 0 }",
     "type Good: (Int when self >= 0) when self < 256 {}",
-    "type A { type Local { match _; } cases { case C; } match _; }",
+    "type A { type Local { match _; } cases { C; } match _; }",
   ])
     assert.equal(parser.match(ok).accepted, true, ok);
 
   for (const src of [
-    "type A { match A.B.C {}; cases { case B { cases { case C { match _; } } } } }",
-    "type A { cases { case B { match A.B {}; } } match A.B {}; }",
+    "type A { match A.B.C {}; cases { B { cases { C { match _; } } } } }",
+    "type A { cases { B { match A.B {}; } } match A.B {}; }",
   ])
     rejects(src, "E_MATCH_OVERRIDE");
 });

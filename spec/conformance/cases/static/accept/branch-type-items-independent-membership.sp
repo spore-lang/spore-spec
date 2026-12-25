@@ -1,8 +1,8 @@
-type Kind { pub field name: Str; cases { case Left; case Right; } }
+type Kind { pub field name: Str; cases { Left; Right; } }
 type Item {
     cases {
-        case A { pub static kind: Kind.Left = Kind.Left { name: "A" }; }
-        case B { pub static kind: Kind.Right = Kind.Right { name: "B" }; }
+        A { pub static kind: Kind.Left = Kind.Left { name: "A" }; }
+        B { pub static kind: Kind.Right = Kind.Right { name: "B" }; }
     }
 }
 static a: Kind = Item.A.kind;

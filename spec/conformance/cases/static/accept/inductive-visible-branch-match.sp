@@ -1,4 +1,4 @@
-type Choice { cases { case A; case B; } }
+type Choice { cases { A; B; } }
 type TaggedA <: Choice.A { pub field tag: Int; }
 
 fn tag(value: Choice) -> Int { match value { Choice.A {} => 1, Choice.B {} => 2 } }

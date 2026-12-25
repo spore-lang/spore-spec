@@ -1,7 +1,7 @@
 type Expr[A: Type] {
     cases {
-        case Number <: Expr[Int] { pub field n: Int; }
-        case Bit <: Expr[Bool] { pub field b: Bool; }
+        Number <: Expr[Int] { pub field n: Int; }
+        Bit <: Expr[Bool] { pub field b: Bool; }
     }
     match Expr.Number { n: 0 };
 }

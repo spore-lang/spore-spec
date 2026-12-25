@@ -1,8 +1,8 @@
 import task;
 type Request {
     cases {
-        case Bytes;
-        case Tick;
+        Bytes;
+        Tick;
     }
 }
 fn Reply(q: Request) -> Type {

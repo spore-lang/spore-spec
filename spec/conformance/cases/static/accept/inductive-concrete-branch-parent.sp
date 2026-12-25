@@ -1,3 +1,3 @@
-type Closed { cases { case A; case B; } }
+type Closed { cases { A; B; } }
 type Wrapped <: Closed.A;
 static value: Closed = Wrapped {};

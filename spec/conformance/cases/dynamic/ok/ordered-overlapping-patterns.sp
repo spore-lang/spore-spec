@@ -1,1 +1,1 @@
-type Choice { cases { case Some { pub field value: Int; } case None; } } fn read(value: Choice) -> Int { match value { Choice.Some { value: 0 } => 10, Choice.Some { value: let x } => x, Choice.None {} => -1 } } static result: Int = read(Choice.Some { value: 0 });
+type Choice { cases { Some { pub field value: Int; } None; } } fn read(value: Choice) -> Int { match value { Choice.Some { value: 0 } => 10, Choice.Some { value: let x } => x, Choice.None {} => -1 } } static result: Int = read(Choice.Some { value: 0 });

@@ -1,1 +1,1 @@
-type Bad { pub field x: Int; cases { case Item; } refines x; }
+type Bad { pub field x: Int; cases { Item; } refines x; }

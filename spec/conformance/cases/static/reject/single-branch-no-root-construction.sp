@@ -1,1 +1,1 @@
-type One { cases { case Only; } } static wrong = One {};
+type One { cases { Only; } } static wrong = One {};

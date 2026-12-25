@@ -10,7 +10,37 @@
 
 注释从 `#` 到行末，视同空白。行结束包括 LF、CRLF、CR、U+2028、U+2029；CRLF 是一次换行。字符串内的空白、换行和 `#` 都是内容。
 
-硬关键字为 `type module cases case let static fn field method property axiom primitive pub when if else match import where as prefix infix infixl infixr await`。`sealed`、`inductive`、`law`、`def`、`impl`、`self`、`Self`、`Type`、`max`、`true`、`false` 是普通名字，绑定与上下文角色由后续检查决定。`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
+### 关键字与名字
+
+**硬关键字**在所有位置都保留，不能用作标识符或字符串前缀。只匹配完整的词，例如 `if` 是关键字，`iffy` 是名字。
+
+| 用途 | 硬关键字 |
+| --- | --- |
+| 容器、绑定与成员 | `type`、`module`、`let`、`static`、`fn`、`field`、`method`、`property` |
+| 条件、匹配与等待 | `if`、`else`、`match`、`when`、`await` |
+| 导入 | `import` |
+
+**上下文关键字（软关键字）**只在特定语法结构中起标记作用。识别不查询名字绑定。在其他位置它们可以是标识符，也可以作为普通字符串的字母前缀。
+
+| 词 | 作为标记的位置 |
+| --- | --- |
+| `pub` | 可指定[可见性](#g-scope-declarations)的声明前，可带作用域路径 |
+| `axiom`、`primitive` | [签名](#g-axiom)的 `fn`、`static` 前；`primitive` 还可用于 [`type` 前](#g-primitive) |
+| `where` | 类型或分支头的[判断列表](#g-relations)前 |
+| `as` | 类型或分支正文中引出[`as type`、`as fn`](#g-interpretation) 或 [`as super`](#g-record-rules) |
+| `prefix`、`infix`、`infixl`、`infixr` | [运算符登记](#g-precedence)的开头 |
+| `cases` | [类型或分支的直接成员](#g-scope-declarations)，后接 `{ ... }` |
+| `erased` | [可调用参数的绑定名或实例字段的 `field` 前](#g-parameter-constraints) |
+| `decreases` | 有定义体的函数或方法头末尾，后接递减度量 |
+| `overload` | [具名重载声明或匿名候选集](#g-overload)的开头 |
+| `refines`、`super` | [记录规则](#g-record-rules)中的 `refines f;`、`as super = f;` 等 |
+| `task` | 任务表达式 `task { ... }` 的开头 |
+
+例如，`pub(client) fn f() -> T;` 限制名字的可见性，`pub(client): T;` 则检查调用结果的归属。同样，`prefix:70 "!" = negate;` 登记运算符，`prefix: Int;` 只检查名为 `prefix` 的项。两种[归属判断](#g-membership)都不引入新名字。
+
+`cases: T;` 也是归属判断；`cases { case; cases; }` 声明名为 `case` 和 `cases` 的两个分支。`case` 只是**普通名字**，和 `sealed`、`inductive`、`law`、`def`、`impl`、`max` 一样没有关键字角色。`self`、`Self`、`Type`、`Purity`、`Pure`、`Runtime`、`true`、`false` 在词法上也是普通名字，具体含义由名字解析或静态检查确定。
+
+`_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
 
 隐式 Self 不具备构造和静态成员能力，static/fn 不沿子类型关系继承，成员查找也不能更换接收者回退；这些约束见 [成员与类型项](semantics.md#成员与类型项)。识别 `Self { ... }` 或 `Child.member` 的表达式结构不表示通过这些静态检查。
 
@@ -36,7 +66,7 @@ pub type Distance {
 
 ### 声明属性
 
-[可见性声明](#g-scope-declarations)及 `case` 分支可以带文档属性。导入、运算符优先级登记、独立归属判断、`cases` 分组及结果块内的局部声明均不接受属性或可见性修饰。把 `##` 正文写在第一条属性上方，所有属性放在 `pub` 和来源修饰符之前。调用必须有圆括号，参数为一个静态文本字面量。`@doc` 和 `@doc.module` 可用[块字符串](#块字符串)。单行形式使用 `\"` 和 `\\` 表示引号和反斜线。属性名与 `@` 紧连。表达式、带前缀的字符串和其他属性名不符合文法。表达式里的维度、层级和洞仍按原来的规则解析。
+[可见性声明](#g-scope-declarations)及分支声明可以带文档属性。导入、运算符优先级登记、独立归属判断、`cases` 分组及结果块内的局部声明均不接受属性或可见性修饰。把 `##` 正文写在第一条属性上方，所有属性放在 `pub` 和来源修饰符之前。调用必须有圆括号，参数为一个静态文本字面量。`@doc` 和 `@doc.module` 可用[块字符串](#块字符串)。单行形式使用 `\"` 和 `\\` 表示引号和反斜线。属性名与 `@` 紧连。表达式、带前缀的字符串和其他属性名不符合文法。表达式里的维度、层级和洞仍按原来的规则解析。
 
 | 属性 | 含义 |
 | --- | --- |
@@ -46,7 +76,7 @@ pub type Distance {
 | `@since("版本")` | 记录接口首次提供的版本 |
 | `@deprecated("迁移说明")` | 提示替代接口或迁移方法 |
 
-文档提取时，空白内容、重复正文和重复属性会产生诊断。`@doc.example` 可以列出多个不同的引用。分支属性直接写在 `case` 声明上。`@doc.module` 与文件开头的独立文档块不能并用。`@doc` 始终归属声明。
+文档提取时，空白内容、重复正文和重复属性会产生诊断。`@doc.example` 可以列出多个不同的引用。分支属性写在分支的层级参数或名字之前。`@doc.module` 与文件开头的独立文档块不能并用。`@doc` 始终归属声明。
 
 属性只提供文档信息。移除属性不改变名称解析、可见性、类型、计算或证明，也不会把普通定义变成公设或原语。
 
@@ -69,7 +99,7 @@ pub type Distance {
 | `1e2e3` | `1` | `2` | `e3` |
 | `1em2e3` | `1` | 无 | `em2e3` |
 
-普通字符串是可选的非关键字字母前缀紧邻双引号，例如 `sql"text"`、`中文"内容"`。前缀不可含数字或下划线，也不能是硬关键字；`if"p" { a } else { b }` 从关键字 `if` 开始。字符串允许原始换行、任意字符转义和转义换行；词法规则不跳过内部空白或注释。CST 保留完整源码拼写，不解释前缀、后缀或转义。
+普通字符串是可选的非硬关键字的字母前缀紧邻双引号，例如 `sql"text"`、`中文"内容"`。前缀不可含数字或下划线，也不能是硬关键字；`if"p" { a } else { b }` 从关键字 `if` 开始。字符串允许原始换行、任意字符转义和转义换行；词法规则不跳过内部空白或注释。CST 保留完整源码拼写，不解释前缀、后缀或转义。
 
 ### 块字符串
 
@@ -91,9 +121,9 @@ static example = """"
 
 每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。导入只接受 `import`、单个模块名和分号。例如 `import task;` 后可用 `task.Task` 访问成员。`import task.Task;`、`pub import task;`、改名和通配形式均为语法错误。[模块作用域](semantics.md#s-container-scope)
 
-声明按直接所在的作用域识别。只有文件模块与嵌套 `module` 使用全量的 `ModuleItem`（允许 `import`、嵌套 `module`、`type`、`static`、`fn`、`axiom`、`primitive`、`overload`、运算符登记与独立归属判断）。类型和分支使用 `TypeItem`（在实例成员、`cases`、`as`、`refines`、`match P;` 之外允许嵌套 `type`、`static`、`fn`、`axiom`、`primitive fn|static`、`overload`、运算符登记与归属判断，但不允许 `import` 或嵌套 `module`）。结果块使用 `BlockItem`（仅允许局部 `let`、局部 `fn`、局部 `overload`／运算符登记、局部纯逻辑 `axiom` 及表达式语句 `Expr;`，语法禁止在结果块中直接声明 `type`、`module`、`import`、`static`、`primitive`、`cases`、归属判断、可见性或文档属性）。`let` 只出现在可执行结果块中；`field`、`property`、`method`、`cases` 只出现在类型或分支中。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
+声明按直接所在的作用域识别。只有文件模块与嵌套 `module` 使用全量的 `ModuleItem`（允许 `import`、嵌套 `module`、`type`、`static`、`fn`、`axiom`、`primitive`、`overload`、运算符登记与独立归属判断）。类型和分支使用 `TypeItem`（在实例成员、`cases`、`as`、`refines`、`match P;` 之外允许嵌套 `type`、`static`、`fn`、`axiom`、`primitive fn|static`、`overload`、运算符登记与归属判断，但不允许 `import` 或嵌套 `module`）。结果块使用 `BlockItem`（仅允许局部 `let`、局部 `fn`、局部 `overload`／运算符登记、局部纯逻辑 `axiom` 及表达式语句 `Expr;`，语法禁止在结果块中直接声明 `type`、`module`、`import`、`static`、`primitive`、`cases`、归属判断、可见性或文档属性）。`let` 只出现在可执行结果块中；`field`、`property`、`method`、`cases` 分组只出现在类型或分支中。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
-函数声明头使用单个名字。类型的容器侧函数在 `type` 或 `case` 正文中写作 `fn f`，调用时使用 `T.f(args)`。[关联函数](semantics.md#s-associated-function)
+函数声明头使用单个名字。类型的容器侧函数在类型或分支正文中写作 `fn f`，调用时使用 `T.f(args)`。[关联函数](semantics.md#s-associated-function)
 
 嵌套声明重新确定作用域：类型成员的函数体、property 定义体、字段默认值或 static 初值中的结果块均可写局部 `let`。非空结果块可用表达式给出结果，也可以仅含声明或语句。
 
@@ -103,7 +133,7 @@ static example = """"
 | `module m { ... }` / `module m;` | 没有类型能力的嵌套容器，分号表示空体 |
 | `type T { ... }` / `type T;` | 新类型的容器侧绑定，分号表示空体 |
 | `type T { cases { ... } }` | 显式分支集合，无本体记录构造器 |
-| `cases { case A; case B { cases { case C; } } }` | 透明分支分组，可嵌套分支 |
+| `cases { A; B { cases { C; } } }` | 透明分支分组，可嵌套分支 |
 | `let x: T = e;` / `let x = e;` | 结果块中的局部词法绑定 |
 | `let x: T;` | 结果块中待补定义的词法声明 |
 | `let (let x, _) = pair;` | 结果块中必须带初值的模式绑定 |
@@ -132,15 +162,27 @@ static example = """"
 
 实例 field 可以有默认值；证明要求使用普通 field。`field p: [X] -> P;` 与 `field p: [X] -> () -> P;` 保留证据值族／零参证据函数的区别。`let x;`、没有初值的模式绑定、`static` 模式绑定均拒绝；旧 `def fn`、`let fn`、`static let` 写法不再使用。
 
-`type`、`case`、`module` 共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
+类型、分支和模块共享参数化的 `ContainerBody<item> = ScopeBody<item> | ";"`，类型与分支传入 `TypeItem`，模块传入 `ModuleItem`。末尾分号等价于空 `{}`，完整保留参数、归属子句、关系子句及分支索引；不产生待补类型体的义务。
 
-`type` 和 `case` 共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: Type@<u>` 约束宇宙，`type A <: C` 表示子类型。多条判断写作 `type A where A: Type, A <: C, A <: D { ... }`。分支也可以写 `case K where K: Type, K <: Base;`。详见 [G-relations](#g-relations)。
+类型和分支共用定义头。名字及参数之后可以写一条简写判断，再写一个可选的 `where` 列表。`type A: Type@<u>` 约束宇宙，`type A <: C` 表示子类型。多条判断写作 `type A where A: Type, A <: C, A <: D { ... }`。分支也可以写 `K where K: Type, K <: Base;`。详见 [G-relations](#g-relations)。
 
-每个类型正文至多一个 `cases { ... }`；内部只接受 `case` 分支声明，不接受 type、let/static 别名、field、property、method、fn 或 module。每个 case 的正文按类型成员规则检查，可以再含一个 cases。普通类型没有 cases 时是记录；显式 `cases {}` 是无值类型，不能与省略 cases 合并。cases 必须写花括号，不能写 `cases;`。
+在类型或分支的直接正文中，`cases` 后接花括号才引出分支组。组内每项都是分支声明：可选文档属性、`TypeBinder`、可选的定义头子句和 `where` 列表，最后是分号或类型正文。分支名前不写 `case`、`type` 或 `pub`。分支正文可以再含一个 `cases`。索引写作 `Nil <: Vec[A, zero];`，层级参数写作 `@<u> Pack[A: Type@<u>] { field value: A; }`。
 
-cases 在 CST 中保留，只允许直接出现在 `type` 或 `case` 正文中，不引入名字、文档属性、可见性或词法作用域；`case` 不接受 `pub` 修饰符，直接继承所属类型的可见性。重复 `cases` 块及重复分支名由静态规则检查，见 [S-inductive](semantics.md#s-inductive)。索引分支保留 `case Nil <: Vec[A, zero];` 的定义头子句，用于既有的所属索引约束。
+`cases` 与 `match` 都只在组首标记一次。前者声明分支，后者用模式消去分支：
 
-旧 `inductive type`、cases 内的 `type`、独立 `law` 及 `case C = Existing` 声明不再使用。`inductive`、`law` 和 `sealed` 现在可以作普通名字；case 是关键字。
+```spore
+type Flag { cases { Off; On; } }
+fn enabled(x: Flag) -> Bool {
+    match x { Flag.Off {} => false, Flag.On {} => true }
+}
+
+type Never { cases {} }
+fn absurd(x: Never) -> Int { match x {} }
+```
+
+没有分支组的普通类型是记录。`type T;` 与 `type T {}` 都能构造空记录，不能替代 `type T { cases {} }`。`cases;` 不合法。CST 保留 `CasesBlock` 及各个 `CaseDecl`，包括空组。分组本身不引入名字、文档属性、可见性或词法作用域。分支直接继承所属类型的可见性。重复分组和重复分支名由 [S-inductive](semantics.md#s-inductive) 检查。
+
+不接受旧的 `inductive type`、`cases { case C; }`、`cases { type C; }`、`cases { C = Existing; }` 或独立 `law` 声明。
 
 `type T = expression;` 已移除。类型值与其他值使用同一绑定语法：局部名字写 `let T = expression;`，容器侧名字写 `static T = expression;`。
 
@@ -170,7 +212,7 @@ cases 在 CST 中保留，只允许直接出现在 `type` 或 `case` 正文中�
 
 ## G-parameter-constraints
 
-`TypeBinder = LevelParams? ident TypeGenericParams?` 专用于 `type` 与 `case` 声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
+`TypeBinder = LevelParams? ident TypeGenericParams?` 专用于类型与分支的声明头，允许在隐式参数名前可选写出变型标记 `+`（协变）或 `-`（逆变），如 `type@<u> Box[+A: Type@<u>]`、`type Sink[-A]`；省略标记表示不变，具体检查规则见 [S-variance](semantics.md#s-variance)。变型符号采用 `Variance = ("+" | "-") ~opChar`，避免与多字符自定义符号或列表字面量 `[+x]` 冲突。
 
 `fn` 与 `method` 使用 `NameBinder = LevelParams? ident GenericParams?`，不接受 `+`／`-` 变型标记。`property`、`static`、`let` 及带来源修饰符的 `static` 使用 `ValueBinder = LevelParams? ident`；实例 `field` 与记录构造字段初始化只绑定普通标识符 `ident`（不支持独立的字段层级参数），名字后均不能附带 `[...]`，隐式参数写在冒号右侧的函数类型中。文法中的 `TypeGenericParams`、`QuantifierParams` 与 `GenericParams` 均为非空 `[...]`。在 `fn f[A: Type, n: Nat](x: Vec[A, n])` 中，A 和 n 是隐式参数，x 是显式参数。类型与值都可以放在显式或隐式参数组中。确定没有推断来源时在[声明处警告](semantics.md#s-implicit-parameter)，调用者可以按位置补传。
 
@@ -186,7 +228,7 @@ cases 在 CST 中保留，只允许直接出现在 `type` 或 `case` 正文中�
 
 ## G-relations
 
-`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:` 或 `<:` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
+类型或分支头中的 `where` 引出至少一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:` 或 `<:` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
 
 主语是名字引用，可带层级实参与一组隐式实参。`where` 引用已有绑定，主语的归属和作用域见 [S-where](semantics.md#s-where)。下例中 `T` 是参数，`Box[T]` 是当前定义的类型项。
 
@@ -365,7 +407,7 @@ static value = -a ** b; # 即 -(a ** b)
 
 ### G-interpretation
 
-在 `type` 或 `case` 的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。注解和定义体与 `property` 一样绑定当前实例 `self`。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
+在类型或分支的直接正文中，用 `as type = e;` 或 `as fn = e;` 声明一条[解释](semantics.md#s-interpretation)。注解和定义体与 `property` 一样绑定当前实例 `self`。这两种解释在 `as` 后使用小写硬关键字 `type` 或 `fn`，再跟可选的 `: T`、必写的 `= e` 和分号。声明随所属类型可见，不接受 `pub`、来源修饰符或独立参数组。模块、结果块和 `cases` 列表均不接受该声明。
 
 ```spore
 type Step {
@@ -392,7 +434,7 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = 
 
 ### G-default-match
 
-`type` 和 `case` 的直接正文只用 `match P;` 声明默认模式，例如 `match Bool.True {};` 或 `match Status { code: 0 };`。P 沿用 [Pattern](#g-patterns)。分号必写，不能另给主语，不能加可见性修饰符。声明与 `field`、`property`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。
+类型和分支的直接正文只用 `match P;` 声明默认模式，例如 `match Bool.True {};` 或 `match Status { code: 0 };`。P 沿用 [Pattern](#g-patterns)。分号必写，不能另给主语，不能加可见性修饰符。声明与 `field`、`property`、`method` 并列，不能写在文件顶层、模块、可执行块或 `cases` 分支列表中。
 
 [带表达式的声明](conformance/cases/syntax/reject/default-match-projection.sp)和[只有表达式的声明](conformance/cases/syntax/reject/default-match-delegation.sp)均不通过文法。条件中的 `if P = e` 和 `when (P = e)` 保持显式主语。[S-default-match](semantics.md#s-default-match) 检查静态构造头、禁止绑定和归纳家族内的唯一性。
 
@@ -400,7 +442,7 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = 
 
 控制主语的外层不含裸记录、块、控制表达式、lambda 和函数类型，复杂主语用括号进入完整表达式。支持 `else if` 链，最后一个 `else` 必须存在，没有 `elif` 别名。结果块须非空。末尾表达式给出结果，只有声明或语句时返回 `()`。例如 `{ f() }` 取调用结果，`{ f(); }` 丢弃它。
 
-`if C { a } else { b }` 是唯一的两路条件。C 可以是 `P = e`、省略模式的 `e` 或递归的元组匹配 `(C1, C2)`，不加 case。元组分量内部可以写 `P = e`，仅在匹配位置引入成功绑定。控制主语外层的 e 使用上述表达式边界，模式 P 使用下述 Pattern。`if` 允许省略多元组的最外层括号。结构比较将 `if a, b` 和 `if (a, b)` 归为同一元组，保留嵌套层次、元数及各分量有无显式模式的区别。`match` 不能引导这种条件，`match C { a } else { b }` 语法拒绝。
+`if C { a } else { b }` 是唯一的两路条件。C 可以是 `P = e`、省略模式的 `e` 或递归的元组匹配 `(C1, C2)`，不加分支标记。元组分量内部可以写 `P = e`，仅在匹配位置引入成功绑定。控制主语外层的 e 使用上述表达式边界，模式 P 使用下述 Pattern。`if` 允许省略多元组的最外层括号。结构比较将 `if a, b` 和 `if (a, b)` 归为同一元组，保留嵌套层次、元数及各分量有无显式模式的区别。`match` 不能引导这种条件，`match C { a } else { b }` 语法拒绝。
 
 ```spore
 fn value_or(input: Option[Int], fallback: Int) -> Int {
@@ -428,7 +470,7 @@ fn first(pair: (: Int, : Int)) -> Int {
 
 层级包括名字、洞 `_`、十进制自然数、`+` 自然数偏移、合层 `\/` 和分组。声明与引用都允许普通名字 `max`，合层不再使用单词 `max`。`+` 高于 `\/`；`@<u + 1 \/ v>` 与 `@<(u + 1) \/ v>` 同构。层级不是运行时数值，不接受后缀、科学记数法、函数调用或变量偏移。层级和泛型列表均非空，允许尾逗号。
 
-声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`case`、`property`、`method`、`static` 和 `let` 共用这个顺序（实例 `field` 与构造字段不绑定独立层级参数），带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。独立归属判断的层级组位于量化参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>` 以及字段层级 `field@<u> f`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
+声明头把层级参数写在关键字后、名字前：`fn@<u> keep[A: Type@<u>]`、`type@<u, v> T`、`static@<u> Reflexivity`、`type@<u> Box[T: Type@<u>] <: Container[T]`。`fn`、`type`、`property`、`method`、`static` 和 `let` 共用这个顺序（实例 `field` 与构造字段不绑定独立层级参数），带来源修饰符时仍写 `axiom fn@<u> f` 或 `primitive static@<u> T`。分支没有前导关键字，层级参数直接写在名字前，如 `cases { @<u> Leaf[A: Type@<u>]; }`。独立归属判断的层级组位于量化参数前。尖括号里只能是层级名字，不能绑定数字、洞或层级表达式。拒绝旧声明 `fn f<u>`、`fn f@<u>` 以及字段层级 `field@<u> f`。表达式、注解和模式里的层级实参仍写 `@<...>`，因此 `Foo<u>` 不是层级应用，`Type@<u>` 才是。省略 `@<...>` 表示待推断的层级，不表示省略了维度。`>` 仍单独结束层级实参：`F@<u>>x` 等同于 `F@<u> > x`。
 
 ### G-dimension
 

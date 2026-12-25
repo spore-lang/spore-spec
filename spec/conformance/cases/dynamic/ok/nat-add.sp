@@ -1,7 +1,7 @@
 type Nat {
     cases {
-        case Zero {}
-        case Succ { field previous: Nat; }
+        Zero {}
+        Succ { field previous: Nat; }
     }
 }
 

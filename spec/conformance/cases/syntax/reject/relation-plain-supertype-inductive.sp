@@ -1,2 +1,2 @@
-type Message { pub field id: Int; cases { case Text { pub field text: Str; } case Binary { pub field data: Str; } case Ping; } }
+type Message { pub field id: Int; cases { Text { pub field text: Str; } Binary { pub field data: Str; } Ping; } }
 type Identified :> Message { field id: Int; }

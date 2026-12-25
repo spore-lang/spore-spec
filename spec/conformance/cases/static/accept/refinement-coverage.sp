@@ -1,7 +1,7 @@
 type List[A: Type] {
     cases {
-        case End;
-        case Item { pub field value: A; pub field rest: List[A]; }
+        End;
+        Item { pub field value: A; pub field rest: List[A]; }
     }
 }
 static NonEmpty = List[Int] when (List[Int].Item { ... } = self);

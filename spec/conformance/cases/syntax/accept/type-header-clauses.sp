@@ -10,4 +10,4 @@ where
     pub method render() -> Str { "Box" }
 }
 type Child where Child <: Parent, Child <: Other;
-type Vec[A, n: Nat] { cases { case Nil where Nil <: Vec[A, zero], Nil <: Empty; } }
+type Vec[A, n: Nat] { cases { Nil where Nil <: Vec[A, zero], Nil <: Empty; } }

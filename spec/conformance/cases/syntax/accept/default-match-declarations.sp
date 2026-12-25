@@ -1,5 +1,5 @@
 type Switch {
-    cases { case Off; case On; }
+    cases { Off; On; }
     match Switch.On {};
 }
 type Status { pub field code: Int; match Status { code: 0 }; }

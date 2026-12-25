@@ -15,8 +15,8 @@ module values {
 }
 type Choice {
     cases {
-        case Some <: values.Box;
-        case Extra {
+        Some <: values.Box;
+        Extra {
             field label: Str;
             method read() -> Str { self.label }
         }

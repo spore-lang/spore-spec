@@ -40,7 +40,7 @@ const value = (source) => nodes(shape(source)).find((node) => node.n === "Initia
 
 test("a property binds levels on its name and implicit parameters in its type", () => {
   const declaration = "property@<u> keep: [A: Type@<u>] -> A -> A = a => a;";
-  const source = `type 枝 { cases { case Tip { pub ${declaration} } } }`;
+  const source = `type 枝 { cases { Tip { pub ${declaration} } } }`;
   const parser = sharedParser;
   const match = parser.match(source);
   assert.ok(match.accepted, match.diagnostic?.message);
@@ -174,7 +174,7 @@ test("the reverse relation is reserved in every position", () => {
   for (const source of [
     "type A :> B;",
     "type A where A :> B;",
-    "type T { cases { case C :> B; } }",
+    "type T { cases { C :> B; } }",
     "type T[A :> B];",
     "fn f(A :> B) { A }",
     "static f = (A :> B) => A;",
@@ -196,7 +196,7 @@ test("where is contextual and every entry requires one complete judgment", () =>
     "type F[T, U] where T: Type, U: Type, F[T, U]: Named, F[T, U] <: C[T];",
     "type@<u> F[T] where F@<u>[T]: (A <: B);",
     "type A: B when p where A <: C;",
-    "type Family { cases { case C[n: Nat] where C[n] <: Family, C[n] <: Other; } }",
+    "type Family { cases { C[n: Nat] where C[n] <: Family, C[n] <: Other; } }",
   ])
     assert.ok(recognize(source).accepted, source);
   for (const source of [
@@ -213,8 +213,8 @@ test("where is contextual and every entry requires one complete judgment", () =>
     "type A where A: B,, A <: C;",
     "type A whereElse A: B;",
     "type A where f(): B;",
-    "type T { cases { case A <: B <: C; } }",
-    "type T { cases { case A where A: B, :> C; } }",
+    "type T { cases { A <: B <: C; } }",
+    "type T { cases { A where A: B, :> C; } }",
   ])
     assert.equal(recognize(source).accepted, false, source);
 });
@@ -235,7 +235,7 @@ test("impl is an ordinary name and relations are not separate declarations", () 
   const tree = nodes(
     shape(`
     fn relation[T <: Base](value: T) { T <: Base }
-    type Vec[A, n: Nat] { cases { case Nil <: Vec[A, zero]; } }
+    type Vec[A, n: Nat] { cases { Nil <: Vec[A, zero]; } }
     static proof: (Local <: Base) = evidence;
     static impl = 1;
     static text = impl"text";
@@ -275,7 +275,7 @@ test("level binders precede names while level arguments remain on references", (
     ),
   );
   for (const source of [
-    "type@<u> T[A: Type@<u>] { property@<v> map: [B: Type@<v>] -> B -> B = [B] => x => x; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { case@<v> C[B: Type@<v>]; } }",
+    "type@<u> T[A: Type@<u>] { property@<v> map: [B: Type@<v>] -> B -> B = [B] => x => x; method@<v> keep[B: Type@<v>](x: B) -> B { x } cases { @<v> C[B: Type@<v>]; } }",
     "static@<u> value: [A: Type@<u>] -> A -> A = [A] => x => x;",
     "fn f() { let@<u> id = [A: Type@<u>] => (x: A) => x; id@<0>[Int](1) }",
     "axiom fn@<u> refl[A: Type@<u>](x: A) -> (x ~= x);",
@@ -397,7 +397,7 @@ test("let is local to executable blocks and only modules admit all container ite
     ["nested module", (item) => `module helpers { ${item} }`, true, false, false],
     ["type", (item) => `type T { ${item} }`, false, false, true],
     ["type with cases", (item) => `type T { cases {} ${item} }`, false, false, true],
-    ["branch type", (item) => `type T { cases { case C { ${item} } } }`, false, false, true],
+    ["branch type", (item) => `type T { cases { C { ${item} } } }`, false, false, true],
     ["function body", (item) => `fn f() { ${item} 0 }`, false, true, false],
     ["method body", (item) => `type T { method f() { ${item} 0 } }`, false, true, false],
     ["initializer block", (item) => `static value = { ${item} 0 };`, false, true, false],
@@ -420,9 +420,9 @@ test("let is local to executable blocks and only modules admit all container ite
       ["pub method f() { 1 }", instance],
       ["field same: (x: Int) -> (x ~= x);", instance],
       ["pub method same() -> (1 ~= 1) { proof }", instance],
-      ["cases { case A; }", instance],
-      ["pub cases { case A; }", false],
-      ['@doc("x") cases { case A; }', false],
+      ["cases { A; }", instance],
+      ["pub cases { A; }", false],
+      ['@doc("x") cases { A; }', false],
       ["axiom static witness: (1 ~= 1);", true],
       ["pub axiom fn reflexive[A](x: A) -> (x ~= x);", container],
       ["axiom fn bad() ~> Int;", false],
@@ -482,10 +482,7 @@ test("container semicolons are empty definitions and preserve headers", () => {
     assert.deepEqual(shape(`${head};`), shape(`${head} {}`));
     assert.notDeepEqual(recognize(`${head};`).tree, recognize(`${head} {}`).tree);
   }
-  assert.deepEqual(
-    shape("type T { cases { case C[A]; } }"),
-    shape("type T { cases { case C[A] {} } }"),
-  );
+  assert.deepEqual(shape("type T { cases { C[A]; } }"), shape("type T { cases { C[A] {} } }"));
   assert.notDeepEqual(shape("type T { cases {} }"), shape("type T;"));
   assert.notDeepEqual(shape("type T;"), shape("static T = ();"));
 });
@@ -495,7 +492,7 @@ test("type values use ordinary bindings and declarations retain missing definiti
     "type T = Int;",
     "pub type T[A] = F[A];",
     "module M = Other;",
-    "type T { cases { case C = Other; } }",
+    "type T { cases { C = Other; } }",
   ]) {
     assert.equal(recognize(source).accepted, false, source);
   }
@@ -628,8 +625,6 @@ test("axiom and primitive value bindings require one complete signature", () => 
       assert.equal(parser.match(input).accepted, false, input);
     }
     for (const input of [
-      "static " + source + " = 1;",
-      "static text = " + source + '"text";',
       "fn f() { " + source + " let p: P; p }",
       "type T { " + source + " field p: P; }",
       "type T { cases { " + source + " static p: P; } }",
@@ -776,10 +771,31 @@ test("when keeps the arm arrow and lambda arrow distinct from a pattern conditio
   assert.equal(count("Lambda"), 1);
 });
 
-test("type and case replace the inductive modifier without reserving its old spelling", () => {
+test("contextual declaration words can name callees and prefix a single string literal", () => {
+  for (const word of [
+    "pub",
+    "axiom",
+    "primitive",
+    "where",
+    "as",
+    "prefix",
+    "infix",
+    "infixl",
+    "infixr",
+  ]) {
+    const input = `fn ${word}(x: Int) { x } fn f() { ${word}(1); ${word}"text" }`;
+    const parsed = recognize(input);
+    assert.ok(parsed.accepted, input);
+    const tree = nodes(parsed.tree);
+    assert.equal(tree.filter((n) => n.n === "ident" && n.t === word).length, 2);
+    assert.equal(tree.find((n) => n.n === "stringLiteral").t, `${word}"text"`);
+  }
+});
+
+test("cases is contextual and branches bind names without a marker", () => {
   for (const source of [
     "pub type T { cases {} }",
-    "type T { cases { case\n# boundary\nC; } }",
+    "type T { cases\n# boundary\n{ case; cases; } }",
     "type T { type Nested { cases {} } }",
     "static inductive = 1; static law = 2; static inductiveness = 3;",
     'static text = inductive"text";',
@@ -793,8 +809,8 @@ test("type and case replace the inductive modifier without reserving its old spe
     "inductive fn f() { 1 }",
     "inductive inductive type T;",
     "inductive pub type T;",
-    "static case = 1;",
-    'static text = case"text";',
+    "type T { cases { case A; } }",
+    "type T { cases { case@<u> A; } }",
     "type T { law p -> P; }",
   ]) {
     assert.equal(recognize(source).accepted, false, source);
@@ -823,23 +839,23 @@ test("explicit fields keep declaration, parameter and construction roles distinc
 
 test("cases preserve explicit emptiness and nested case declarations", () => {
   const tree = shape(
-    "type T { cases {} cases { case A: Kind.Left; case B { cases { case Leaf; } } } type Helper; }",
+    "type T { cases {} cases { A: Kind.Left; B { cases { Leaf; } } } type Helper; }",
   );
-  assert.equal(recognize("type T { cases { pub case A; } }").accepted, false);
+  assert.equal(recognize("type T { cases { pub A; } }").accepted, false);
   assert.equal(nodes(tree).filter((node) => node.n === "CasesBlock").length, 3);
   assert.equal(nodes(tree).filter((node) => node.n === "TypeDecl").length, 2);
   assert.equal(nodes(tree).filter((node) => node.n === "CaseDecl").length, 3);
   assert.deepEqual(nodes(tree).find((node) => node.n === "CasesBlock").c, ["cases"]);
-  assert.notDeepEqual(shape("type T { cases { case A; } }"), shape("type T { type A; }"));
+  assert.notDeepEqual(shape("type T { cases { A; } }"), shape("type T { type A; }"));
   for (const source of ["static sealed = 2;", "type T { cases {} cases {} }"]) {
     assert.ok(recognize(source).accepted, source); // Duplicate cases blocks are static checks.
   }
   for (const source of [
-    "cases { case A; }",
-    "module M { cases { case A; } }",
-    "static x = { cases { case A; } 1 };",
-    "type T { pub cases { case A; } }",
-    'type T { @doc("x") cases { case A; } }',
+    "cases { A; }",
+    "module M { cases { A; } }",
+    "static x = { cases { A; } 1 };",
+    "type T { pub cases { A; } }",
+    'type T { @doc("x") cases { A; } }',
   ]) {
     assert.equal(recognize(source).accepted, false, source);
   }
@@ -847,15 +863,15 @@ test("cases preserve explicit emptiness and nested case declarations", () => {
 
 test("branch headers preserve membership, parent declarations and family indices", () => {
   const source =
-    "type Vec[A: Type, n: Nat] { cases { case Nil <: Vec[A, Zero {}]; case Reused <: Existing; case Classified: Kind.Left; } } static next = 1;";
+    "type Vec[A: Type, n: Nat] { cases { Nil <: Vec[A, Zero {}]; Reused <: Existing; Classified: Kind.Left; } } static next = 1;";
   const tree = shape(source);
   const branches = nodes(tree).find((node) => node.n === "CasesBlock");
   assert.equal(nodes(branches).filter((node) => node.n === "CaseDecl").length, 3);
   assert.equal(nodes(branches).filter((node) => node.n === "TypeHeaderClause").length, 3);
   assert.equal(nodes(tree).filter((node) => node.n === "StaticDecl").length, 1);
   assert.notDeepEqual(
-    shape("type T { cases { case C <: Base; } }"),
-    shape("type T { cases { case C: Base; } }"),
+    shape("type T { cases { C <: Base; } }"),
+    shape("type T { cases { C: Base; } }"),
   );
   for (const declaration of [
     "let C = Base;",
@@ -864,7 +880,7 @@ test("branch headers preserve membership, parent declarations and family indices
     "module M;",
     "fn f() { 1 }",
     "type C = Base;",
-    "case C -> T;",
+    "C -> T;",
   ]) {
     assert.equal(recognize(`type T { cases { ${declaration} } }`).accepted, false, declaration);
   }
@@ -873,11 +889,11 @@ test("branch headers preserve membership, parent declarations and family indices
 test("cases are transparent to enclosing operator fixities", () => {
   assert.ok(
     shape(
-      'type T { cases { case A: X ++ Y; case B: X ++ Y { infixr:70 "++" = inner; } } infixl:60 "++" = outer; }',
+      'type T { cases { A: X ++ Y; B: X ++ Y { infixr:70 "++" = inner; } } infixl:60 "++" = outer; }',
     ),
   );
   assert.throws(
-    () => shape('type T { cases { case A { infixl:60 "++" = inner; } case B: X ++ Y; } }'),
+    () => shape('type T { cases { A { infixl:60 "++" = inner; } B: X ++ Y; } }'),
     /undeclared operator/,
   );
 });
@@ -1094,8 +1110,8 @@ test("type and case binders accept + and - variance without affecting functions 
     "type@<u> Box[+A: Type@<u>];",
     "type Sink[-A] { field accept: A -> (:); }",
     "type Mapper[-In, +Out] { field run: In -> Out; }",
-    "type Vec[+A, n: Nat] { cases { case Nil <: Vec[A, nat_zero]; case Cons[k: Nat] <: Vec[A, nat_succ(k)] { field head: A; field tail: Vec[A, k]; } } }",
-    "type Family { cases { case Branch[+A]; } }",
+    "type Vec[+A, n: Nat] { cases { Nil <: Vec[A, nat_zero]; Cons[k: Nat] <: Vec[A, nat_succ(k)] { field head: A; field tail: Vec[A, k]; } } }",
+    "type Family { cases { Branch[+A]; } }",
     "static xs = [+x, -y]; static app = Box[+Int];",
   ]) {
     assert.ok(recognize(source).accepted, source);

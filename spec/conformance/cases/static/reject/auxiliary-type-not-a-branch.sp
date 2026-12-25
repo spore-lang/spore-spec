@@ -1,1 +1,1 @@
-type Root { type Helper; cases { case A; } } static wrong: Root = Root.Helper {};
+type Root { type Helper; cases { A; } } static wrong: Root = Root.Helper {};

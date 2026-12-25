@@ -1,1 +1,1 @@
-type X[A] { cases { case L; case R; } } static wrong = X[Int].L.R {};
+type X[A] { cases { L; R; } } static wrong = X[Int].L.R {};

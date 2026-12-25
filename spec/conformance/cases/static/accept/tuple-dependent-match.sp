@@ -1,4 +1,4 @@
-type Maybe { cases { case None; case Some { pub field value: Int; } } }
+type Maybe { cases { None; Some { pub field value: Int; } } }
 static Positive = Maybe when (Maybe.Some { value: let n } = self, n > 0);
 fn choose(x: Maybe) -> Int {
     if (Maybe.Some { value: let n } = x, n > 0) { n } else { 0 }

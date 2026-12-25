@@ -74,7 +74,7 @@ function identity(decl, signature) {
     ["TypeBinder", "NameBinder", "ValueBinder"].includes(n.kind),
   );
   const keyword = decl.children.find((n) => n.kind.endsWith("Kw") && n.kind !== "primitiveKw");
-  const kind = keyword?.kind.slice(0, -2) ?? "membership";
+  const kind = decl.kind === "CaseDecl" ? "case" : keyword.kind.slice(0, -2);
   const name = child(binder ?? binding, "ident")?.text ?? signature;
   const origin =
     decl.kind === "AxiomDecl"
@@ -131,7 +131,7 @@ export function publicDocumentation(source, module) {
         visit(declared, declared.start, prefix, ownerVisibility);
       } else if (access) {
         const end = signatureEnd(declared);
-        const signature = slice((visibility ?? child(declared, "caseKw")).start, end).trimEnd();
+        const signature = slice((visibility ?? child(declared, "TypeBinder")).start, end).trimEnd();
         const info = identity(declared, signature);
         const name = prefix + info.name;
         declarations.push({

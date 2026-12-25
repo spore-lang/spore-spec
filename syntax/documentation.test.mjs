@@ -23,7 +23,7 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       "pub type T {",
       "  cases {",
       "    ## A leaf.",
-      "    case Leaf {",
+      "    Leaf {",
       "      ## Its payload.",
       "      pub field value: T;",
       "    }",
@@ -42,7 +42,7 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
       ]),
       [
         ["pub type T {", "A choice.\n\n  Example"],
-        ["case Leaf {", "A leaf."],
+        ["Leaf {", "A leaf."],
         ["pub field value: T;", "Its payload."],
         ["pub(pkg.tools) static name = other.name;", "Alias."],
       ],
@@ -53,11 +53,13 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
 test("documented cases inherit visibility through nested case groups", () => {
   const source = `pub(pkg) type Tree {
     cases {
-      @doc("A node.") case Node { cases { @doc("A leaf.") case Leaf; } }
+      @doc("A node.") Node { cases { @doc("A leaf.") @<u> Leaf; } }
     }
   }
-  type Hidden { cases { @doc("Private.") case Secret; } }`;
+  type Hidden { cases { @doc("Private.") Secret; } }`;
   const { declarations } = documentation(source);
+  assert.equal(declarations[2].kind, "case");
+  assert.deepEqual(declarations[2].tokens, ["@<", "u", ">", "Leaf"]);
   assert.deepEqual(
     declarations.map(({ name, signature, visibility, docstring }) => [
       name,
@@ -67,8 +69,8 @@ test("documented cases inherit visibility through nested case groups", () => {
     ]),
     [
       ["Tree", "pub(pkg) type Tree", "pub(pkg)", null],
-      ["Tree.Node", "case Node", "pub(pkg)", "A node."],
-      ["Tree.Node.Leaf", "case Leaf", "pub(pkg)", "A leaf."],
+      ["Tree.Node", "Node", "pub(pkg)", "A node."],
+      ["Tree.Node.Leaf", "@<u> Leaf", "pub(pkg)", "A leaf."],
     ],
   );
   assert.deepEqual(

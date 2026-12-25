@@ -1,7 +1,7 @@
 type Vec[A: Type, n: Nat] {
     cases {
-        case Nil <: Vec[A, Nat.Zero {}];
-        case Cons[k: Nat] <: Vec[A, Nat.Succ { previous: k }] { field head: A; field tail: Vec[A, k]; }
+        Nil <: Vec[A, Nat.Zero {}];
+        Cons[k: Nat] <: Vec[A, Nat.Succ { previous: k }] { field head: A; field tail: Vec[A, k]; }
     }
 }
 static xs: Vec[Int, Nat.Succ { previous: Nat.Zero {} }] =

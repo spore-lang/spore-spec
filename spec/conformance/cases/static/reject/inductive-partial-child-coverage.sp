@@ -1,2 +1,2 @@
-type Parent { cases { case A; case B; } }
-type Child <: Parent { cases { case A <: Parent.A; case Extra; } }
+type Parent { cases { A; B; } }
+type Child <: Parent { cases { A <: Parent.A; Extra; } }

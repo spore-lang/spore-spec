@@ -1,1 +1,1 @@
-type Choice { cases { case Branch; } } static value: Choice = Choice.Branch {};
+type Choice { cases { Branch; } } static value: Choice = Choice.Branch {};

@@ -1,4 +1,4 @@
-type Flag { cases { case On; case Off; } }
+type Flag { cases { On; Off; } }
 fn pick() -> Type@<0> { Flag.On }
 type Gate {
     pub field flag: Flag;

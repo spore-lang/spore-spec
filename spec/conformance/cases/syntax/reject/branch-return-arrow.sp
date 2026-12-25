@@ -1,1 +1,1 @@
-type T { cases { case C[A] -> T[A]; } }
+type T { cases { C[A] -> T[A]; } }

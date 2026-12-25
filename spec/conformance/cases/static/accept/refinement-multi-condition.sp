@@ -1,7 +1,7 @@
 type Option[A: Type] {
     cases {
-        case None;
-        case Some { pub field value: A; }
+        None;
+        Some { pub field value: A; }
     }
 }
 fn byte_range(x: Int) -> Bool { if x >= 0, x < 256 { true } else { false } }
