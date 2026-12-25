@@ -281,7 +281,7 @@ type Ready <: Display {
 后缀 `A when C` 在条件内引入 `self: A`，形成精化。后缀 `when` 比中缀运算符结合得松，比箭头结合得紧。`A when p -> B when q` 读作 `(A when p) -> (B when q)`，`x => A when p` 读作 `x => (A when p)`。精化整个函数类型写 `(A -> B) when q`。C 复用[两路条件](#g-if-match-subject)的语法。括号外的逗号属于外围列表。
 
 - 省略模式写 `A when e`。e 可含完整的中缀链。用箭头表达式作条件时加括号，声明头中的复杂主语也须分组。`when` 不能无括号连续串接：`Int when self >= 0 when self < 256` 语法拒绝，嵌套精化写作 `(A when C1) when C2`。
-- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。模式中的 `let` 可在后续条件中使用。
+- 显式指定模式写 `A when (P = e)`。这对括号必需，里面的 e 使用完整的 Expr。模式中的 `let` 不绑定同一元组中的其他主语。
 - 元组匹配写 `A when (C1, C2)`，可带尾逗号。`A when (C1,)` 匹配一元组。`A when (a, b)` 与 `A when ((a, b))` 形成相同的一层精化。`A when (a, b).0` 的主语仍是字段选择。
 
 在 `static x: Int when (47 = self) = 47;` 中，括号内的 `=` 分隔模式与主语，括号外的 `=` 引入初值。即使裸条件也能读作模式，`static x: Int when Flag.On {} = 47;` 的初值仍是 `47`。`=>` 连接匹配臂的模式与结果，或 lambda 的参数与函数体。`when (_ => true)` 将整个 lambda 读作裸条件，是否有默认匹配由静态检查决定。
@@ -446,13 +446,16 @@ T 与 e 都使用完整的 `Expr`。`as fn: (A -> B) = f;` 与 `as fn: A -> B = 
 
 ```spore
 fn value_or(input: Option[Int], fallback: Int) -> Int {
-    if (Option.Some { value: let x } = input, x > 0) { x } else { fallback }
+    match input {
+        Option.Some { value: let x } when x > 0 => x,
+        _ => fallback,
+    }
 }
 ```
 
 具名形式 `if h: C` 将本次匹配的证据绑定在两个分支中。冒号左侧是一个名字，右侧与匿名形式共用文法。紧跟 `=` 的元组模式优先作为完整模式处理，例如 `if h: (0, _) = pair`。
 
-绑定的成功作用域和短路见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。匹配臂可写 `P when C => result`，不用 `if` 作守卫。C 沿用后缀精化的条件文法，显式模式条件与多项条件加括号，不能省略臂的模式。这里的 `when` 不引入 `self`，也不形成精化类型。assert 和循环的退出及运行边界尚未确定。
+绑定的成功作用域和主语求值顺序见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。匹配臂可写 `P when C => result`，不用 `if` 作守卫。C 沿用后缀精化的条件文法，显式模式条件与多项条件加括号，不能省略臂的模式。这里的 `when` 不引入 `self`，也不形成精化类型。assert 和循环的退出及运行边界尚未确定。
 
 ### G-patterns
 

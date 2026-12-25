@@ -230,14 +230,13 @@ module TupleReplay where
   from-pair (zero , _) = 7
   from-pair (suc _ , _) = 8
 
-  short retry strict-pair guard : List (Row ℕ pair)
-  short = zero-first ∷ fallback ∷ []
+  direct retry strict-pair guard : List (Row ℕ pair)
+  direct = zero-first ∷ fallback ∷ []
   retry = zero-first ∷ retry-arm ∷ fallback ∷ []
   strict-pair = capture pair from-pair ∷ []
   guard = guard-arm ∷ fallback ∷ []
 
-  -- The same result for every saved pair, despite different demands.
-  same-value : (v : Values pair) → ordered short v ≡ hit (from-pair v)
+  same-value : (v : Values pair) → ordered direct v ≡ hit (from-pair v)
   same-value (zero , _) = refl
   same-value (suc _ , _) = refl
 
@@ -249,7 +248,7 @@ module TupleReplay where
     in Σ ℕ λ n →
        (fst outcome ++ (n ∷ []) ≡ observed) ×
        (snd outcome ≡ hit n) ×
-       Prefix 1 (fst outcome) ×
+       (fst outcome ≡ all 1 pair (values id sources)) ×
        (snd outcome ≡ ordered rows (values id sources))
 
   verify : (rows : List (Row ℕ pair)) {observed : List ℕ} {n : ℕ} →

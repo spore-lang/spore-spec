@@ -357,22 +357,15 @@ function collect(root, reject) {
       return;
     }
     if (node.kind === "IfExpr") {
-      let success = env;
-      let nested = heads;
-      for (const condition of matchComponents(node)) {
-        visit(condition, success, enclosing, nested);
-        if (condition.kind !== "Condition_match") continue;
-        const bound = Array.from(patternBinders(condition.children[0]), (id) => id.text);
-        success = hideBindings(success, bound);
-        nested = shadow(nested, bound);
-      }
       const evidence = names(child(node, "NamedCondition"));
-      visit(
-        node.children.at(-3),
-        hideBindings(success, evidence),
-        enclosing,
-        shadow(nested, evidence),
-      );
+      const bound = [...evidence];
+      for (const condition of matchComponents(node)) {
+        visit(condition, env, enclosing, heads);
+        if (condition.kind === "Condition_match") {
+          for (const id of patternBinders(condition.children[0])) bound.push(id.text);
+        }
+      }
+      visit(node.children.at(-3), hideBindings(env, bound), enclosing, shadow(heads, bound));
       visit(node.children.at(-1), hideBindings(env, evidence), enclosing, shadow(heads, evidence));
       return;
     }
@@ -382,8 +375,10 @@ function collect(root, reject) {
       const bound = Array.from(patternBinders(pattern), (id) => id.text);
       const guard = child(node, "MatchGuard");
       if (guard) {
+        const guardEnv = hideBindings(env, bound);
+        const guardHeads = shadow(heads, bound);
         for (const condition of matchComponents(guard)) {
-          visit(condition, hideBindings(env, bound), enclosing, shadow(heads, bound));
+          visit(condition, guardEnv, enclosing, guardHeads);
           if (condition.kind === "Condition_match") {
             for (const id of patternBinders(condition.children[0])) bound.push(id.text);
           }

@@ -13,9 +13,8 @@ private
     A : Set i
     S : Signature
 
--- A dependent product of pure matches. The empty product succeeds.
--- Later components may use earlier bindings. The outer evidence type
--- is small even when the subjects are large.
+-- A pure decision tree on saved values. Later pattern refinements may
+-- depend on earlier bindings, but the subject is already complete.
 data ProductMatch (i : Level) : Set (lsuc i) where
   finish : ProductMatch i
   test   : {B : Set i} → Choice B → (B → ProductMatch i) → ProductMatch i
@@ -133,25 +132,14 @@ module Saved {i j k} {S : Signature} {X : Set i}
     same (ordinary (done x) g b)
   once (ask c h) g b = step c (λ r → once (h r) g b)
 
--- A direct tuple subject in an unnamed match may have runtime components.
--- The next projection is only reached under a successful binding.
-data TupleSubject (S : Signature) (i : Level) : Set (lsuc i) where
-  end : TupleSubject S i
-  next : {B : Set i} → Tree S (Choice B) → (B → TupleSubject S i) → TupleSubject S i
+-- Even when the first value determines failure, the second action
+-- precedes the failure continuation. Saved.once applies to the whole pair.
+pair : {B : Set j} → Tree S A → Tree S B → Tree S (A × B)
+pair t u = t >>= λ a → u >>= λ b → done (a , b)
 
-check : TupleSubject S i → Tree S Bool
-check end = done true
-check (next t more) = t >>= λ where
-  miss → done false
-  (hit b) → check (more b)
-
-skipped : {B : Set i} (more : B → TupleSubject S i) →
-          check (next (done miss) more) ≡ done false
-skipped more = refl
-
-continued : {B : Set i} (b : B) (more : B → TupleSubject S i) →
-            check (next (done (hit b)) more) ≡ check (more b)
-continued b more = refl
+failed-first : {B : Set j} (u : Tree S B) →
+               pair (done false) u ≡ (u >>= λ b → done (false , b))
+failed-first u = refl
 
 
 -- Here a branch result cannot be given at the other index. The motive

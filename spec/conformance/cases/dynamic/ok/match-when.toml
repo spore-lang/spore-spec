@@ -13,4 +13,4 @@ value = "0"
 [[binding]]
 name = "retry"
 type = "() ~> Int"
-value = "13"
+value = "134"

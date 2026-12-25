@@ -26,7 +26,6 @@ const RESET_BOUNDARIES = new Set([
   "WhereClause",
   "FunctionType",
   "TupleType",
-  "NamedCondition",
   "MatchGuard",
 ]);
 

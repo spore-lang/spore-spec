@@ -3,12 +3,12 @@ rules = ["S-match", "S-if", "D-if", "D-ref", "D-erasure"]
 [[binding]]
 name = "direct"
 type = "() ~> Int"
-value = "1"
+value = "12"
 
 [[binding]]
 name = "explicit"
 type = "() ~> Int"
-value = "1"
+value = "12"
 
 [[binding]]
 name = "stored"
@@ -18,7 +18,7 @@ value = "12"
 [[binding]]
 name = "fallback"
 type = "() ~> Int"
-value = "1"
+value = "12"
 
 [[binding]]
 name = "retry"

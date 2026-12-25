@@ -1,4 +1,4 @@
-rules = ["S-if", "D-if"]
+rules = ["S-match", "S-if", "D-nat-match", "D-if"]
 
 [[binding]]
 name = "found"

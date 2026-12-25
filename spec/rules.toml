@@ -156,7 +156,7 @@ doc = "spec/semantics.md#s-inductive"
 id = "S-match"
 layer = "static"
 status = "checked"
-summary = "match 只用无守卫臂检查静态视图下的穷尽性，普通 let 解构须覆盖全部输入。"
+summary = "match 在各臂之外检查主语，只用无守卫臂检查穷尽性，普通 let 解构须覆盖全部输入。"
 doc = "spec/semantics.md#s-match"
 
 [[rule]]
@@ -198,7 +198,7 @@ doc = "spec/semantics.md#s-integer-model"
 id = "S-integer-division"
 layer = "static"
 status = "checked"
-summary = "整数 / 与 % 要求 Int.NonZero 除数，商余方程与余数界可由显式引理从核验证据提取。"
+summary = "整数 / 与 % 按普通精化规则要求 Int.NonZero 除数，不另行否决有证明的调用。"
 doc = "spec/semantics.md#s-integer-division"
 
 [[rule]]
@@ -401,7 +401,7 @@ doc = "spec/semantics.md#d-record"
 id = "D-nat-match"
 layer = "dynamic"
 status = "checked"
-summary = "match 按顺序选择模式与守卫都成功的第一臂，失败后复用主语已求值的部分。"
+summary = "match 先求值完整主语，按顺序选择模式与守卫都成功的第一臂，失败后复用主语。"
 doc = "spec/semantics.md#d-nat-match"
 
 [[rule]]
@@ -604,21 +604,21 @@ doc = "spec/semantics.md#s-record-projection"
 id = "S-refinement"
 layer = "static"
 status = "documented"
-summary = "A when C 展开为 builtin.Refined，其 valid 字段擦除，when (C) 归约为 Unit 或 Empty。"
+summary = "A when C 展开为 builtin.Refined，其 valid 字段擦除，when (C) 与选取 Unit 或 Empty 的匹配定义相等。"
 doc = "spec/semantics.md#s-refinement"
 
 [[rule]]
 id = "S-condition-evidence"
 layer = "static"
 status = "documented"
-summary = "具名条件绑定成功证据或反证，守卫成功证据仅在本臂可用，守卫失败不反证模式。"
+summary = "条件证据指向一次保存的主语，守卫失败不反证模式，多个证明按优先级和稳定次序选择。"
 doc = "spec/semantics.md#s-condition-evidence"
 
 [[rule]]
 id = "S-refinement-intro"
 layer = "static"
 status = "documented"
-summary = "目标为 refines 记录时，基础值按字段类型检查，其余字段由条件证据合成。"
+summary = "目标为 refines 记录时，基础值按字段类型检查，证据字段按条件证据顺序补齐。"
 doc = "spec/semantics.md#s-refinement-intro"
 
 [[rule]]
@@ -632,7 +632,7 @@ doc = "spec/semantics.md#s-refinement-pattern"
 id = "S-refinement-coverage"
 layer = "static"
 status = "documented"
-summary = "字段类型归约为 Empty 的缺口可由空消去补齐覆盖。"
+summary = "字段类型归约为显式无构造子的类型时可由空消去补齐覆盖。"
 doc = "spec/semantics.md#s-refinement-coverage"
 
 [[rule]]
@@ -688,21 +688,21 @@ doc = "spec/semantics.md#d-interpretation"
 id = "S-default-match"
 layer = "static"
 status = "documented"
-summary = "match P; 为当前视图的裸条件指定静态构造头的模式，沿 cases 逐层特化。"
+summary = "match P; 为裸条件指定静态模式，沿 cases 逐层特化，元组按各分量的静态视图组合。"
 doc = "spec/semantics.md#s-default-match"
 
 [[rule]]
 id = "S-if"
 layer = "static"
 status = "documented"
-summary = "if 展开为普通匹配，裸条件补全默认模式，元组条件按从左到右嵌套消去。"
+summary = "if 展开为普通匹配，裸条件补全默认模式，元组各分量主语都在匹配前的环境中检查。"
 doc = "spec/semantics.md#s-if"
 
 [[rule]]
 id = "D-if"
 layer = "dynamic"
 status = "documented"
-summary = "直接元组匹配只在抵达分量时求值该分量，失配后跳过剩余分量。"
+summary = "元组从左到右严格求值一次再匹配，只有选中的分支执行。"
 doc = "spec/semantics.md#d-if"
 
 [[rule]]
@@ -793,7 +793,7 @@ doc = "spec/syntax.md#g-holes"
 id = "S-holes"
 layer = "static"
 status = "documented"
-summary = "显式洞保留未完成义务，含洞的程序不能作为完成定义或可运行产物接受。"
+summary = "证据占位符按确定的次序合成，显式洞保留未完成义务，不能作为完成定义或可运行产物接受。"
 doc = "spec/semantics.md#s-holes"
 
 [[rule]]
@@ -835,7 +835,7 @@ doc = "spec/syntax.md#g-task"
 id = "S-task"
 layer = "static"
 status = "documented"
-summary = "task 块按从左到右展开为 task.Task.bind 与 done，await 不得跨越闭包、守卫或声明边界。"
+summary = "task 块按从左到右展开为 task.Task.bind 与 done，具名条件主语可暂停，await 不得跨越闭包、守卫或声明边界。"
 doc = "spec/semantics.md#s-task"
 
 [[rule]]

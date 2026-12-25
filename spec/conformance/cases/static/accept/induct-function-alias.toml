@@ -1,0 +1,1 @@
+rules = ["S-builtin-mltt", "S-termination", "S-purity"]

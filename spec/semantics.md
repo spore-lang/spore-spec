@@ -26,7 +26,7 @@
 
 类型注解与类型值使用普通表达式语法；注解是否得到合法类型仍须静态检查。类型别名在结果块中使用 `let T = expression;`，在容器侧使用 `static T = expression;`，不产生新名义类型。`static X = n + 1;` 可以只是普通值绑定；名字大写不改变其类型。
 
-元组的表面结构、参数列表和元数由 [G-tuples](syntax.md#g-tuples) 规定。`()`、`(a,)`、`(a, b)` 构造对应元数的元组表达式，不能仅凭注解上下文或额外分组就将它们视为元组类型。零元组类型写作 `(:)`，单元素类型写作 `(: A,)`，多元素类型写作 `(: A, : B)`，依赖字段可以命名。`(:): Type@<0>`、`(): (:)`，零元组记号固定指向标准库声明。`(:)` 展开为普通空记录类型 `builtin.Unit`，`()` 展开为 `builtin.Unit {}`。空记录 η 给出任意 `x: (:)` 与 `()` 的定义相等，局部同名类型仍有自己的声明身份。分组 `(a)` 不创建元组。元组作为值构造时从左到右严格求值各分量。直接用元组模式消去元组表达式时按 [S-match](#s-match) 和 [D-if](#d-if) 逐分量匹配。
+元组的表面结构、参数列表和元数由 [G-tuples](syntax.md#g-tuples) 规定。`()`、`(a,)`、`(a, b)` 构造对应元数的元组表达式，不能仅凭注解上下文或额外分组就将它们视为元组类型。零元组类型写作 `(:)`，单元素类型写作 `(: A,)`，多元素类型写作 `(: A, : B)`，依赖字段可以命名。`(:): Type@<0>`、`(): (:)`，零元组记号固定指向标准库声明。`(:)` 展开为普通空记录类型 `builtin.Unit`，`()` 展开为 `builtin.Unit {}`。空记录 η 给出任意 `x: (:)` 与 `()` 的定义相等，局部同名类型仍有自己的声明身份。分组 `(a)` 不创建元组。元组从左到右严格求值各分量。即使直接用元组模式消去，也先构造整个主语，再按 [S-match](#s-match) 和 [D-if](#d-if) 匹配。
 
 内置 `Unit` 与用户另外声明的同名 nominal 记录是独立结构；无隐式转换。函数实参数量与元组元数分开：零参调用 `f()` 不等于 `f(())`，一个元组实参不会自动拆成多个实参。模式中的 `_` 不引入绑定；新名字模式必须写 `let name`；命名的零字段构造器必须用花括号。
 
@@ -34,7 +34,7 @@
 
 表达式 `_` 请求推断器根据上下文求解；`@{}` 则明确保留待完成义务。显式 hole 可以记录当前位置的上下文与预期类型，但不能仅因类型可推断就自动填为一个实现。每次出现独立，不参与名字解析，也不跨位置统一。当前没有命名 Hole 或内部载荷语法；工具可按源码位置标识目标，但不得据此共享解。
 
-在普通统一确定期望类型后，若表达式 `_` 的目标是条件证据、其反证或 `builtin.Empty`，按 [S-condition-evidence](#s-condition-evidence) 合成。例如 `use_nonzero(x, _)` 的第二个实参可以取自当前匹配臂。未解或歧义的请求使完整程序被拒绝。`@{}` 始终保留义务。
+在普通统一确定期望类型后，若表达式 `_` 的目标是条件证据、其反证或显式无构造子的类型，按 [S-condition-evidence](#s-condition-evidence) 合成。例如 `use_nonzero(x, _)` 的第二个实参可以取自当前匹配臂。未解请求使完整程序被拒绝；多个合法证明按该规则选取，不改变普通统一的唯一性要求。`@{}` 始终保留义务。
 
 含显式 hole 的稿件可以通过语法识别并作为未完成文档保存；它不能作为完成的定义、可运行产物或已检查证明被接受。实现尚不支持这些义务时可以报告 `unknown`，但不能用 hole 构造任意类型的已验证项。该规则为 `documented`；当前语法检查器不实现求解、完整性检查或证明验收。
 
@@ -159,7 +159,7 @@ fn no_arguments() -> List[Str] { [] }
 
 `Int.NonZero` 是 `Int when Int.is_nonzero(self)` 的透明别名。按 [S-refinement-intro](#s-refinement-intro) 和 [S-condition-evidence](#s-condition-evidence) 检查同一稳定除数的证据。非零常量、已有的精化值，以及 `if Int.is_nonzero(y)`、[`if y != 0` 的成功分支和 `if y == 0`、`if 0 = y` 的失败分支](conformance/cases/static/accept/nonzero-negation.sp)中的 y 都可使用。求值一次后保存的 y 供检查与计算共享。裸 `y: Int` 不能单独满足要求。基础子集可直接判定闭整数除数，无需用户写出精化类型。
 
-`1 / 0`、`1 % 0` 和无法证明除数非零的调用在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。已满足前提但操作数尚未确定的项可保持中性。对非零除数 d，`Int.division_valid(x, d)` 同时判定商余方程和余数的两个界。给定这一次检查为真的证据，`Int.division_equation` 和 `Int.remainder_bounds` 分别提取用整数 `==` 表达的方程证据与范围证据。[显式引理](conformance/cases/dynamic/ok/division-evidence.sp)不引入公设，也不允许对中性实参无条件假定检查成功。闭整数的计算见 [D-lit](#d-lit)。
+没有非零证据的调用（包括普通的 `1 / 0`、`1 % 0`）在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。在[矛盾的分支环境](conformance/cases/static/accept/divisor-unreachable.sp)中，非零条件归约为 `Empty` 时可使用该环境中的空类型证明，与其他精化相同。不得因除数已知为零而对直接调用另加否决，也不为零除数定义计算结果。可执行性仍须核验[安全前提](#s-safety)。已满足前提但操作数尚未确定的项可保持中性。对非零除数 d，`Int.division_valid(x, d)` 同时判定商余方程和余数的两个界。给定这一次检查为真的证据，`Int.division_equation` 和 `Int.remainder_bounds` 分别提取用整数 `==` 表达的方程证据与范围证据。[显式引理](conformance/cases/dynamic/ok/division-evidence.sp)不引入公设，也不允许对中性实参无条件假定检查成功。闭整数的计算见 [D-lit](#d-lit)。
 
 #### S-purity
 
@@ -195,11 +195,11 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 [`task { ... }` 与 `await`](syntax.md#g-task) 是面向标准模块 `task.Task` 的表层语法糖，不引入新的语言内核原语、有栈协程或续延类型。
 
-- **作用域边界。** `await` 只能直接出现在所属 `task { ... }` 块的可执行表达式中；在块外使用（见[块外 await](conformance/cases/static/reject/await-outside-task.sp)）一律静态拒绝。`await` 不得跨越[闭包 lambda](conformance/cases/static/reject/await-across-lambda.sp)、嵌套 `fn`／`method`／`static`／`type` 声明、类型注解、`when` 精化条件、匹配臂守卫、具名条件 `if h: ...` 或 `decreases` 度量边界。嵌套 `task { ... }` 块内的 `await` 归属于内层块。
+- **作用域边界。** `await` 只能直接出现在所属 `task { ... }` 块的可执行表达式中；在块外使用（见[块外 await](conformance/cases/static/reject/await-outside-task.sp)）一律静态拒绝。`await` 不得跨越[闭包 lambda](conformance/cases/static/reject/await-across-lambda.sp)、嵌套 `fn`／`method`／`static`／`type` 声明、类型注解、`when` 精化条件、匹配臂守卫或 `decreases` 度量边界。具名条件的[主语可以暂停](conformance/cases/static/accept/await-in-named-condition.sp)，证据只引用 `bind` 保存的结果。嵌套 `task { ... }` 块内的 `await` 归属于内层块。
 - **从左到右展开。** 通过边界检查后，按同一期望协议 `(Req, Reply)` 将 `task { ... }` 内的表达式从左到右展开为普通 `task.Task.bind` 与 `task.Task.done` 调用（类似 ANF 提升）：
   - `let x = await t; rest` 展开为 `task.Task.bind(t, x => <rest>)`；`await t; rest` 展开为 `task.Task.bind(t, _ => <rest>)`。
   - 复合表达式中的多个 `await`（如 `await a + await b`、`f(await a, await b)`）按源码从左到右依次绑定新鲜局部变量后再求值原表达式。
-  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。[直接元组匹配中的 `await`](conformance/cases/dynamic/ok/task-tuple-order.sp) 同样留在抵达相应分量的路径上。
+  - 块尾的 `await t` 直接展开为 `t`，普通末尾表达式 `e` 展开为 `task.Task.done(e)`；`if`／`match` 各臂按分支内展开，避免提前求值未进入分支中的任务。[元组主语中的 `await`](conformance/cases/dynamic/ok/task-tuple-order.sp) 按构造顺序全部展开在选择匹配臂之前；匹配失败不重复提交。
 - **纯度与良基性。** 展开后的结果仍是普通纯表达式；若块内所有表达式均为纯计算，整个 `task { ... }` 具有纯箭头 `->`，可参与静态分析、模拟与证明。`Task[Req, Reply, A]` 是良基归纳类型（[层级](conformance/cases/static/accept/runtime-universes.sp)为 `Type@<u \/ v \/ (w + 1)>`），不允许在纯函数中构造[无限递归任务](conformance/cases/static/reject/task-infinite-pure.sp)；长期无界交互程序须改为纯状态机 `task.Machine` 配合 `~>` 驱动 `task.run_machine`。
 - **结构化清理与并发契约。** `task.Cleanup[Req, Reply]` 与 `task.Task` 在类型层分离，仅包含 `Done` 与 `Step`，不允许并发竞争或取消。`Task.Bracket` 将原子获取请求 `acquire`、使用体 `use`、不可中断清理 `release` 与外层续接 `next` 打包为单个构造节点；`Task.bind` 只延展 `Bracket`、`Race` 与 `All` 的 `next` 字段，静态保证清理与败者取消作用域不会被后续 `bind` 延后。参见[基础任务组合](conformance/cases/static/accept/task-basic.sp)。
 - **同一任务树使用一个协议。** 在同一平台内，将要组合的各项服务表示为共同请求类型 `Req` 的不同分支，由 `Reply(q)` 选择各自的应答类型。使用同一对 `(Req, Reply)` 才能直接 `bind`、`race` 或 `all`。`race` 的结果可区分两种类型，`all` 还要求各项产生相同的结果类型。见[共用协议](conformance/cases/dynamic/ok/task-shared-protocol.sp)与[混合协议拒绝](conformance/cases/static/reject/task-mixed-protocols.sp)。
@@ -285,7 +285,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 普通解构 `let P = e; body` 按单臂 `match e { P => body }` 检查和执行。若有注解，先在所给类型下检查 e，再用该静态视图匹配。P 必须覆盖所有可能输入，允许按索引和 [S-refinement-coverage](#s-refinement-coverage) 排除不可能分支。仍有缺口时静态拒绝，无隐式失败或额外运行时断言。例如 [Both 的解构](conformance/cases/dynamic/ok/let-covered.sp) 依赖两个分量的证据，[只有左边成立](conformance/cases/static/reject/let-partial-tuple.sp) 不足以通过。成功后模式绑定只在余下块中可见。
 
-按源码顺序选择第一条成功的匹配臂。模式可以重叠，重叠臂的结果不要求相等；兄弟分支的类型互斥与匹配臂的重叠是不同判断。兜底只覆盖剩余输入，不扩大合法模式范围。完全不可达臂的诊断政策仍见待定设计。
+主语在各臂之外形成，按源码顺序选择第一条成功的匹配臂。模式可以重叠，重叠臂的结果不要求相等；兄弟分支的类型互斥与匹配臂的重叠是不同判断。兜底只覆盖剩余输入，不扩大合法模式范围。完全不可达臂的诊断政策仍见待定设计。
 
 `P when C => e` 在 P 的成功环境中按匿名 [S-if](#s-if) 检查 C，在 C 的成功环境中检查 e。模式及守卫中新引入的名字不能重复，只作用于本臂后续部分。守卫的纯度计入整个匹配，所有臂均须通过静态检查。检查穷尽时仅使用不带守卫的臂，照常排除不可能输入。即使条件恒真或看似互补，也[不能单靠守卫补齐覆盖](conformance/cases/static/reject/guard-only.sp)。无条件臂可以分别覆盖各构造子，不必使用通配符。
 
@@ -304,7 +304,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 3. 归纳根声明的模式在声明处沿词法上的 `cases` 逐层特化，包括[嵌套分支](conformance/cases/dynamic/ok/default-match-family.sp)。任何已获得模式的分支都不得[重复声明或覆盖](conformance/cases/static/reject/default-match-override.sp)，即使模式相同。上层没有指定模式时，分支可以声明自己的模式，作用范围仅含该分支和它的词法子分支。普通嵌套 `type`、额外的子类型关系、`as super` 和 `refines` 不传播默认模式。
 4. 对每个分支注入 `ι: C -> T`，先代入 [S-index](#s-index) 核验的所属实例，再将 T 的模式限制到 C。例如在[带索引的 Expr](conformance/cases/static/accept/default-match-indexed.sp) 中，数字分支仍要检查字段 n，布尔分支直接失败。对任意 `x: C`，特化的成功条件与在 T 下用原模式匹配 `ι(x)` 一致。排除不相交的标签，已知命中的标签仍须检查剩余字段模式。若标签和索引已决定成败且没有剩余测试，直接取对应结果。不能因某个中性字段或开放索引尚不能判定就选择失败。保留原绑定身份与依赖结果族，不在 C 下重新解析兄弟分支名，也不把任意子类型当成可测试分支。
 
-元组的默认模式按分量的静态视图递归组成。每一项都须有唯一的默认模式，包含前项失败时会跳过的项。依赖分量在此前匹配成功的上下文中检查。零元组 `builtin.Unit` 的空模式恒成功，单元元组保留一层产品。透明别名和已保存的元组值使用同一规则。例如 `(: Bool, : Bool)` 的默认模式是 `(Bool.True {}, Bool.True {})`。普通记录仍须声明自己的模式，空记录也不借用 `Unit` 的规则。
+元组的默认模式按分量的静态视图递归组成。每一项都须有唯一的默认模式。依赖对的后项类型可引用已保存的前项投影；这不向构造表达式引入模式绑定。零元组 `builtin.Unit` 的空模式恒成功，单元元组保留一层产品。透明别名和已保存的元组值使用同一规则。例如 `(: Bool, : Bool)` 的默认模式是 `(Bool.True {}, Bool.True {})`。普通记录仍须声明自己的模式，空记录也不借用 `Unit` 的规则。
 
 裸条件先确定主语的静态类型，展开透明别名，只使用该视图已确定的有效模式。类型未知或没有模式时拒绝，不搜索父类型、隐藏子类型、同名构造器或转换函数。显式模式按普通规则检查。对业务判定可显式调用[具名谓词](conformance/cases/dynamic/ok/named-access-condition.sp)，或传入策略函数。
 
@@ -324,7 +324,7 @@ match read_status() { Status { code: 0 } => a, _ => b }
 
 若分支特化已确定结果，仍以新鲜局部变量绑定原主语一次，再进入选中的分支。进入类型的纯全计算可按普通绑定归约。[泛型分支证据](conformance/cases/static/accept/default-match-case-evidence.sp)中，`when (d)` 在 `Decision[P].Yes` 下归约为 `Unit`，在 `Decision[P].No` 下归约为 `Empty`。带字段测试的模式保留需要的消去。
 
-直接元组匹配按从左到右的顺序展开为嵌套消去。每个分量可显式写 `P = e` 或由 e 的静态视图补出模式，嵌套元组递归展开。分量主语先于本项新绑定检查。前序匹配的成功证据、绑定和索引精化只在后续分量与成功臂可用，全部成功才进入 a。例如 [先证明除数非零再求余](conformance/cases/dynamic/ok/tuple-dependent.sp)。同样的求值次序适用于显式元组模式和 [带臂匹配](#s-match)。各臂共享的主语表达式只在原词法环境中解析，各自的模式绑定不能改变它的指称。
+`if C1, C2` 与 `if (C1, C2)` 都展开为 `match (e1, e2) { (P1, P2) => a, _ => b }`。每项可显式写 `P = e` 或按静态视图补出模式，保留嵌套层次。所有分量主语都在原词法环境中检查，不能使用本次匹配引入的绑定、证据或索引精化。同名引用仍指向[外层变量](conformance/cases/static/accept/condition-outer-subject.sp)。只有整个模式成功，才在成功环境中检查 a。需要前项证据时写[嵌套条件](conformance/cases/dynamic/ok/tuple-dependent.sp)，需要模式绑定时也可写[匹配守卫](conformance/cases/dynamic/ok/conditional-bindings.sp)。
 
 失败时在匹配之前的环境中检查公共 b，并按 [S-condition-evidence](#s-condition-evidence) 提供可形成类型的整体反证。`else if` 在该失败环境中开始新的匹配。最终 `else` 必需，结果类型、覆盖及依赖消去均服从展开后的普通匹配规则。
 
@@ -821,7 +821,7 @@ u \/ (u + 1)                 = u + 1
 
 对 `A: Type@<u>` 和 `P: A -> Type@<v>`，标准记录 `builtin.Refined[A, P]` 保存 `pub field value: A` 及擦除字段 `pub erased field valid: P(value)`。用 `.value` 显式取得基础值；`.valid` 遵守 [S-erased-parameter](#s-erased-parameter)，只在类型、静态证明、擦除位置和空类型消去中使用，不在运行时保留载荷。P 可以是任意类型族，只有选择了函数族才需要在证明或类型中调用该字段，例如 `Refined[Int, x => (() -> Int)]`。需要保存运行时可读的依赖数据时，使用依赖元组 `(value: A, valid: P(value))` 或不带 `erased` 的普通记录。`Refined` 声明 `refines value;`。代入类型参数后，普通记录规则给出 `builtin.Refined[A, P] <: A` 及其投影 `r => r.value`。只有后缀 `when` 的展开需要引用标准记录的身份。
 
-前缀 `when (C1, …, Cn)` 在当前环境中形成条件成功的证据类型。按 [S-if](#s-if) 展开同一个元组匹配，成功叶取标准库的 `Unit`，失败叶取标准库的 `Empty`。显式模式直接匹配主语，裸条件按静态类型展开默认匹配规则。所有进入类型的计算（含主语、构造头及后续条件）须纯且可证明终止。使用处的同名绑定不会捕获展开所引用的标准定义。显式模式的 `let` 和索引精化只在该项的成功臂中可用，包括后续条件。持有整组证据不会将内部名字引入外层。
+前缀 `when (C1, …, Cn)` 在当前环境中形成条件成功的证据类型。按 [S-if](#s-if) 展开同一个元组匹配，成功叶取标准库的 `Unit`，失败叶取标准库的 `Empty`。显式模式直接匹配主语，裸条件按静态类型展开默认匹配规则。所有进入类型的计算（含主语、构造头及后续条件）须纯且可证明终止。使用处的同名绑定不会捕获展开所引用的标准定义。显式模式的 `let` 和索引精化不能用于构造同一主语的其他分量。持有整组证据不会将内部名字引入外层。即使判定尚中性，`when` 与下式也定义相等。
 
 后缀 `A when (C1, …, Cn)` 在新绑定 `self: A` 下形成同一个证据类型，再与基础值组成一层精化记录。前缀条件中的 `self` 引用已有的词法绑定。例如在方法里，`when (self.enabled)` 测试该接收者。`Unit when C` 的条件中 `self: Unit`，形成的记录有 `.value` 和 `.valid` 两个字段。`(A when C1) when C2` 形成两层，外层的 `self` 可以观察内层的 `.valid`。
 
@@ -842,25 +842,23 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 对求值一次后保存的主语 s，取 `F(v) = when (p = v)`，取普通匹配的结果族 `R(v)`。依赖消去使用动机 `M(v) = (F(v) -> F(s)) -> (F(s) -> F(v)) -> R(v)`。匹配臂按该臂中的 v 检查结果。对 `M(s)` 的结果依次应用两个恒等函数，得到 `R(s)`。在成功叶，前向函数作用于 `()` 得到 `F(s)`。在失败叶，反向函数给出 `F(s) -> Empty`。嵌套模式按实际决策树消去到能确定该模式成败的叶，原语整数字面量使用 [S-match](#s-match) 的残余消去。反证可以应用于同条件的正证据，得到可用空匹配消去的 `Empty`。要以它证明另一个判定（例如普通函数 `not` 的结果），还需相应的证据转换。
 
-对 `if h: (C1, …, Cn)`，每一步都在此前成功臂中确定该步的结果族。令该步的 F 在成功时返回余项的证据类型，在失败时返回 `Empty`。沿成功路径复合前向函数，在最后一步提升 `()` 得到整组证据。沿任一失败路径逐步限制整组证据，直到第一次失败得到 `Empty`。公共 `else` 因而得到整组的一个反证。未执行项的结果和成功模式绑定均不可用于公共失败分支。
-
-单次运行条件可以包含运行时调用，证据只提及保存的稳定结果。在具名元组匹配中，首项先保存主语，其后各项须能在前序成功模式下进入整组证据类型。将带运行时调用的后续计算置于嵌套 `if` 的首项，可以保留原来的短路位置。无名元组匹配允许后续分量进行运行时调用，已到达的成功臂可以逐项使用稳定结果。只有在公共环境中良构的整组类型才产生公共反证。
+对 `if h: (C1, …, Cn)`，s 是整个元组。任何分量都可以包含运行时调用；具名和匿名形式均先保存一次完整主语。成功臂可用整组证据及各分量的成功事实，公共 `else` 只得到整组反证，不得到成功模式绑定或某一分量的反证。纯局部别名在两臂中仍与原判定定义相等；[同组的运行时调用](conformance/cases/static/accept/named-condition-effects.sp)不改变纯分量的定义相等。运行时调用本身不能替换保存的结果，也不能把证据用于另一次调用。
 
 `match s { p₁ => …, p₂ => …, _ => … }` 按源码顺序为第 i 臂提供 `when (pᵢ = s)` 及每个 j < i 且无守卫的臂的 `when (pⱼ = s) -> Empty`。守卫成功时，本臂正文还能使用相应的[条件证据](conformance/cases/dynamic/ok/match-when.sp)。带守卫的臂失败不蕴含其模式失败，也[不向下一臂提供守卫证据](conformance/cases/static/reject/guard-evidence.sp)。反证关闭于相应模式的局部绑定之上。兜底中可用 `_` 作为证据实参取得先前无守卫臂的模式反证。所有证据须从该静态视图的合法匹配导出。
 
-目标和稳定主语确定后，按下列顺序搜索。仅为条件证据、相应反证和 `builtin.Empty` 搜索证明，透明展开后具有同一 `Unit` / `Empty` 决策树的类型适用相同规则。对未知 `P(x)` 或一般数据不进行这项搜索。内核按普通项检查每个结果。
+目标和稳定主语确定后，按下列顺序搜索。仅为条件证据、相应反证和显式声明 `cases {}` 的类型（包括 `builtin.Empty`）搜索证明，透明展开后具有同一 `Unit` / `Empty` 决策树的类型适用相同规则。对未知 `P(x)` 或一般数据不进行这项搜索。内核按普通项检查每个结果。
 
 1. 目标定义归约到标准 `Unit` 时取 `()`。否则先查类型直接吻合的函数参数、局部绑定和当前分支事实。没有解时才查直接字段证据。两层分别按 [S-eq-refl](#s-eq-refl) 比较类型和主语。填充普通（非擦除）目标位置时，不得选用 `erased` 绑定或 `erased field`；填充 `erased` 参数或 `erased field` 目标位置时，普通与 `erased` 证据均可选用。
    - 只从目标判定中实际使用的项出发，含已插入的投影。展开透明定义和纯别名，消去无用绑定，保留稳定投影 `r.f` 的来源，连续投影逐层记录。不得反向搜索所有满足 `r.f ≡ x` 的记录。
    - 对 r 的静态视图实例化参数，以新鲜变量表示独立字段。其他公开独立字段 h 的证据类型须自由出现 f，再以实际投影实例化并核验 `r.h`。不求值派生成员或递归搜索候选内部。只有本次请求取得的候选可参与后续组合。例如 `p.raw` 可引出 [`p.ok`](conformance/cases/static/accept/record-proof-source.sp)，[无关参数](conformance/cases/static/reject/record-unrelated-proof.sp)不能贡献证据。
-2. 缺少直接证据时，可将独立条件的正证据按分量顺序组合，或从元组成功证据中取出在目标作用域内独立良构的分量。对于依赖前一模式绑定的余项，只能在该绑定可用且指向同一主语的成功路径下构造或提取。一个组的反证不能拆为各项反证。
-3. 若透明定义展开为以元组匹配选择标准 `true`、`false` 的 Bool 测试，可用同一决策树在该测试的正证据与元组正证据之间转换。例如 `byte_range(x)` 的两个比较分别成功时可补出 `when (byte_range(x))`。[普通布尔消去的组合与提取](conformance/cases/static/accept/refinement-evidence-combinators.sp)展示对应证明项。对偶地，若测试展开为 `if C { false } else { true }`（如 `Int.is_nonzero`、`Bool` 取反和预设 `!=`），其正证据与 C 的反证 `when (C) -> Empty` 双向转换，其反证与 C 的正证据双向转换。对闭整数字面量 k，`Int.same(y, k)`（含预设 `y == k`）的正证据、反证分别与字面量模式 `k = y` 的正证据、反证互转，这组转换由 `Int.same` 的计算方程与 [S-match](#s-match) 的字面量消去导出，作为证明函数提供，不登记为定义相等。
+2. 缺少直接证据时，可将独立条件的正证据按分量顺序组合，或从元组成功证据中取出在目标作用域内独立良构的分量。分量必须引用同一稳定主语或它的投影。一个组的反证不能拆为各项反证。
+3. 若透明定义展开为以元组匹配选择标准 `true`、`false` 的 Bool 测试，可用同一决策树在该测试的正证据与元组正证据之间转换。例如 `byte_range(x)` 的两个比较分别成功时可补出 `when (byte_range(x))`。[普通布尔消去的组合与提取](conformance/cases/static/accept/refinement-evidence-combinators.sp)展示对应证明项。对偶地，若测试展开为 `if C { false } else { true }`（如 `Int.is_nonzero`、`Bool` 取反和预设 `!=`），其正证据与 C 的反证 `when (C) -> Empty` 双向转换，其反证与 C 的正证据双向转换。对闭整数字面量 k，`Int.same(y, k)`（含预设 `y == k` 及定义相等的透明展开）的正证据、反证分别与字面量模式 `k = y` 的正证据、反证互转，这组转换由 `Int.same` 的计算方程与 [S-match](#s-match) 的字面量消去导出，作为证明函数提供，不登记为定义相等。
 4. 目标为 `Empty` 时，可将已知反证应用于同条件的正证据。每一步只使用目标及局部证据中出现的有限条件结构。展开透明定义遵守纯性与终止性，拆分只访问已有组，组合只构造目标的子式，同一目标和候选组合不重复尝试。算术蕴含或新的领域定理通过显式引理提供。
-5. 同一优先级有多个候选项时，按定义相等合并。仍有多个不同的项则报告歧义，调用者可以传具名证据或显式构造 `.valid`。组合和提取均生成证明函数，不将逻辑等价登记为定义相等。只有正证据及其反证等规定的目标使用这项搜索，任意数据型字段由程序给出。
+5. 同一层按稳定顺序选取首个可用证明。直接证据中，先按声明次序查看未被遮蔽的参数和局部绑定，再按引入次序查看分支事实；字段按目标中投影来源的出现次序及各视图的字段声明次序查看。组合时各分量仍优先直接证据，再做提取和转换；矛盾优先使用显式反证。多个候选不使程序非法，未用证明可由 lint 提醒。调用者可传具名证据或显式构造 `.valid`。[选择首项](conformance/cases/static/accept/refinement-evidence-order.sp) 不使不同证明定义相等；组合、提取和转换均生成证明项，不将逻辑等价登记为定义相等。
 
 在 [S-integer-model](#s-integer-model) 下，`Int.succ_nonneg`、`Int.succ_lt_succ` 和 `Int.add_one_le_of_lt` 是带证明体的函数。搜索不会自动调用它们。显式调用 `Int.nonzero_of_pos` 可把正数证据转换为非零证据；检查器不从正数条件自动补齐除法的前提。[字节自增](conformance/cases/dynamic/ok/byte-successor.sp)先从 `x.valid` 取出 `x.value >= 0`，显式调用前两个引理。第二个引理的上界 `255 + 1` 定义归约到 `256`，两份局部证据可组合成结果的 `valid`。只有原范围、给出[较弱的上界](conformance/cases/static/reject/byte-successor-weak-bound.sp)或[另一个值的上界](conformance/cases/static/reject/byte-successor-other-subject.sp)均不足以完成检查。对中性的 i、n，`when (i < n)` 与 `when (i + 1 <= n)` 也不能[直接互换](conformance/cases/static/reject/integer-neutral-bound.sp)。
 
-经过函数边界后，组合证明可以重新消去纯且可证终止的条件。原控制流仍先保存已到达的主语。生成的类型或证明只能引用运行时计算的稳定结果，不能重跑原调用、提前执行短路的后续项或假定证据一定擦除。
+经过函数边界后，组合证明可以重新消去纯且可证终止的条件。原控制流仍先保存完整主语。生成的类型或证明只能引用运行时计算的稳定结果，不能重跑原调用、提前进入未选分支或假定证据一定擦除。
 
 #### S-refinement-intro
 
@@ -868,7 +866,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 1. 核验使用处有权提供全部独立字段。擦除不改变私有字段的可见性。按 f 的已知类型 A 检查 t，包括向[列表字面量和未标参的 lambda](conformance/cases/static/accept/record-refinement-context.sp)传递期望类型。只有这个已有输入能按确定的内层目标递归引入。
 2. 将检查后的基础值填入 f，其余每个独立字段各生成一个新鲜的 [`_`](#s-holes)，[不使用字段默认值](conformance/cases/static/reject/record-witness-default.sp)。例如 `Refined[A, P]` 展开为 `Refined[A, P] { value: t, valid: _ }`。派生成员和容器侧成员不产生构造参数。
-3. 按依赖顺序代入已知项，按 [S-condition-evidence](#s-condition-evidence) 补齐证据。未解字段不能充当证据，不枚举记录、函数、转换链或同类型的局部数据。每项须有唯一解。缺解、歧义或循环时指出字段和实例化后的目标。一般中性的 `P(t)` 要显式提供见证。最后以完整项复核类型、纯度、终止性、安全和擦除要求。
+3. 按依赖顺序代入已知项，按 [S-condition-evidence](#s-condition-evidence) 补齐证据。未解字段不能充当证据，不枚举记录、函数、转换链或同类型的局部数据。证明候选按上述顺序选择。缺解或循环时指出字段和实例化后的目标。一般中性的 `P(t)` 要显式提供见证。最后以完整项复核类型、纯度、终止性、安全和擦除要求。
 
 构造后投影得到传入的基础值。反过来，先投影再引入可能[优先采用局部证据](conformance/cases/static/accept/record-witness-priority.sp)，所得记录[不一定与原项定义相等](conformance/cases/static/reject/record-reintroduced-witness.sp)。[具名转换函数](conformance/cases/static/accept/record-explicit-construction.sp)不会参与自动引入。例如 [Digit](conformance/cases/dynamic/ok/record-projections.sp) 用 `decimal` 选择默认进制，[Packed](conformance/cases/static/accept/record-dependent-input.sp) 用 `pack` 推断依赖字段的载体。
 
@@ -886,7 +884,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 #### S-refinement-coverage
 
-先按 [S-match](#s-match) 检查展开后的模式。对每个缺口，代入分支已知的构造子、字段、索引及字面量残余事实。若当前模式绑定或已拆开的记录上可合法取得的直接独立字段 h 的类型定义归约为 `builtin.Empty`，则可补入 `match h {}`。此规则适用于[普通记录](conformance/cases/static/accept/record-dependent-input.sp)，无需声明投影或构造。不得取用无关记录的字段。已有臂优先顺序不变。
+先按 [S-match](#s-match) 检查展开后的模式。对每个缺口，代入分支已知的构造子、字段、索引及字面量残余事实。若当前模式绑定或已拆开的记录上可合法取得的直接独立字段 h 的类型定义归约为显式无构造子的类型（如 `builtin.Empty` 或[自定义空类型](conformance/cases/static/accept/empty-field-coverage.sp)），则可补入 `match h {}`。此规则适用于[普通记录](conformance/cases/static/accept/record-dependent-input.sp)，无需声明投影或构造。不得取用无关记录的字段。已有臂优先顺序不变。
 
 例如 [非空列表](conformance/cases/static/accept/refinement-coverage.sp) 的 `Item` 臂已经覆盖所有非空情形。剩下的 `End` 使条件匹配确定失败，故可用存储的空类型证据消去该分支。所有缺口都必须分别排除。若证据类型仍然中性、归约为 `Unit` 或只是可以证明与 `Empty` 等价，此规则均不能排除该情形。不得凭条件文字推断整数范围，也不得靠运行时断言补齐覆盖。
 
@@ -1057,13 +1055,13 @@ lambda 捕获当前词法环境成为闭包。按 [S-container-scope](#s-contain
 
 ### D-nat-match
 
-本规则覆盖一般记录、归纳分支与字面量的 `match` 动态求值（保留既有规则 ID）。`match` 先求值主语一次，按源码顺序检查模式，选择第一条成功臂；模式失配就跳过该臂的守卫。模式成功后按 [D-if](#d-if) 的顺序短路求值守卫；失败则丢弃本臂的局部绑定，保留已发生的操作及主语已求值的分量，继续尝试下一臂。只有模式和可选守卫都成功，才求值该臂结果，后续臂不执行。Nat 加法一类程序靠对 `previous` 的结构递归减小。
+本规则覆盖一般记录、归纳分支与字面量的 `match` 动态求值（保留既有规则 ID）。`match` 先求值主语一次，按源码顺序检查模式，选择第一条成功臂；模式失配就跳过该臂的守卫。模式成功后按 [D-if](#d-if) 求值守卫的完整主语；失败则丢弃本臂的局部绑定，保留已发生的操作及完整的匹配主语，继续尝试下一臂。只有模式和可选守卫都成功，才求值该臂结果，后续臂不执行。Nat 加法一类程序靠对 `previous` 的结构递归减小。
 
 ### D-if
 
-直接匹配元组表达式时，抵达一个分量才求值该分量，包括已抵达的 `_` 位置。当前分量失配后跳过本臂剩余分量。带多臂的 `match` 按源码顺序继续，复用本次匹配中已保存的分量，下一臂首次抵达的分量最多求值一次。兜底 `_` 不要求补齐已跳过的分量，绑定整个元组时则按序补齐。已有元组值直接取分量，不能重跑构造表达式。普通构造（包括先存入变量、作为参数传递或取投影）始终遵守 [D-erasure](#d-erasure)。因此 `if (false, tick())` 跳过调用，而 `let p = (false, tick()); if p` 已在绑定时执行调用。两者不能相互提升或内联。[运行次序](conformance/cases/dynamic/ok/tuple-order.sp)
+元组作为匹配主语时，先从左到右各求值一次全部分量，包括嵌套元组和 `_` 对应的位置，再匹配保存的值。模式失配可以停止检查剩余投影，但不跳过构造，也不在下一臂重跑构造表达式。即使只有兜底臂，也须按 [D-erasure](#d-erasure) 保留副作用。因此 `if (false, tick())` 和 `let p = (false, tick()); if p` 都执行一次 `tick()`。见[运行次序](conformance/cases/dynamic/ok/tuple-order.sp)。若可能失配的前项之后还有副作用，工具可发出提示；需要跳过后项时使用嵌套 `if` 或守卫。
 
-只执行 [S-if](#s-if) 展开得到的普通绑定和匹配。每个到达的匹配主语只求值一次，即使该分支的默认模式已静态确定成败。按顺序在首次匹配失败时转入原环境的失败分支，跳过后续分量和成功正文。具名条件在选中分支绑定其证据。额外的证明计算按 [S-condition-evidence](#s-condition-evidence) 使用纯全条件或稳定结果。只执行选中分支。归约中主语尚不足以决定所需模式时保留中性匹配，不能据此跳到兜底臂。`if` 不增加内核计算规则或运行时类型分派。
+只执行 [S-if](#s-if) 展开得到的普通绑定和匹配。每个到达的匹配主语只求值一次，即使该分支的默认模式已静态确定成败。整体匹配失败时转入原环境的失败分支，跳过成功正文。具名条件在选中分支绑定其证据。额外的证明计算按 [S-condition-evidence](#s-condition-evidence) 使用纯全条件或稳定结果。只执行选中分支。归约中主语尚不足以决定所需模式时保留中性匹配，不能据此跳到兜底臂。`if` 不增加内核计算规则或运行时类型分派。
 
 ## 跨层性质
 

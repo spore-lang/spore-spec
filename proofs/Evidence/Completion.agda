@@ -3,8 +3,7 @@
 module Evidence.Completion where
 
 open import Foundation
-open import Inference.Unique
-open import Inference.Overload using (Priority; prefer; no-fallback)
+open import Evidence.Decision using (Choice; hit; miss)
 open import Task.Tree
 
 private
@@ -13,29 +12,31 @@ private
     A : Set i
     S : Signature
 
--- The first argument is the recorded stable subject. There is no
--- operation to enumerate the environment looking for an unrelated record.
-module Evidence {i j} {X : Set i} (P : X → Set j)
-                (locals fields : (x : X) → P x → Set) where
-  search : (x : X) → Outcome (locals x) → Outcome (fields x) →
-           Outcome (Priority (locals x) (fields x))
-  search x = prefer
+-- Candidates have already passed visibility and erasure checks. Order is
+-- supplied by elaboration. The tail need not be equal to the first proof.
+select : List A → Choice A
+select [] = miss
+select (p ∷ _) = hit p
 
-  local-first : ∀ {x l f p} → Completed (search x l f) p →
-                (q : P x) → locals x q → p ≡ q
-  local-first {l = l} {f} = no-fallback {p = l} {q = f}
+module Evidence {i j} {X : Set i} (P : X → Set j) (x : X) where
+  search : List (P x) → List (P x) → Choice (P x)
+  search locals fields = select (locals ++ fields)
 
-  projected : ∀ {x l f p} → Completed (search x l f) p →
-              ((q : P x) → ¬ locals x q) → fields x p
-  projected {p = p} completed absent with sound completed
-  ... | inl local = abort (absent p local)
-  ... | inr (_ , field-proof) = field-proof
+  local-first : (p : P x) (ps fs : List (P x)) → search (p ∷ ps) fs ≡ hit p
+  local-first p ps fs = refl
+
+  projected : (p : P x) (fs : List (P x)) → search [] (p ∷ fs) ≡ hit p
+  projected p fs = refl
+
+  stable : (ps more : List (P x)) {p : P x} → select ps ≡ hit p → select (ps ++ more) ≡ hit p
+  stable [] more ()
+  stable (_ ∷ _) more selected = selected
 
 -- Exactly one chosen action per slot. A default is already a fixed
 -- choice. A synthesized proof needs the certificate for that goal.
 data Fill (S : Signature) (X : Set i) : Set (lsuc i) where
   given default : Tree S X → Fill S X
-  inferred : {P : X → Set} {o : Outcome P} {x : X} → Completed o x → Fill S X
+  inferred : {ps : List X} {x : X} → select ps ≡ hit x → Fill S X
 
 supply : Fill S A → Tree S A
 supply (given t) = t
