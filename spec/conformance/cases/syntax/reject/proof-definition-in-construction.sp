@@ -1,1 +1,1 @@
-static f = Functor[C,C] { def law identity[X] -> (X ~= X) { builtin.refl(C.id[X]) } };
+static x = Box { fn same() -> (1 ~= 1) { refl(1) } };

@@ -1,1 +1,1 @@
-static x = Box { static def fn get() -> Int { 1 } };
+static x = Box { static value: Int = 1; };

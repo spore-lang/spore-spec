@@ -1,1 +1,1 @@
-rules = ["S-where", "S-type-item-membership", "S-static-no-inheritance", "S-definition-completeness"]
+rules = ["S-static-no-inheritance", "S-member-lookup"]

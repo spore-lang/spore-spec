@@ -1,1 +1,1 @@
-rules = ["S-where", "S-applied-family"]
+rules = ["S-where"]
