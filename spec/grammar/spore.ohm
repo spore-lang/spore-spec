@@ -13,8 +13,6 @@ Spore {
   // 02. Hard keywords and names.
   typeKw = "type" keywordBoundary
   moduleKw = "module" keywordBoundary
-  casesKw = "cases" keywordBoundary
-  caseKw = "case" keywordBoundary
   letKw = "let" keywordBoundary
   staticKw = "static" keywordBoundary
   fnKw = "fn" keywordBoundary
@@ -38,7 +36,7 @@ Spore {
   awaitKw = "await" keywordBoundary
 
   keywordBoundary = ~identPart
-  keyword = typeKw | moduleKw | casesKw | caseKw | letKw | staticKw
+  keyword = typeKw | moduleKw | letKw | staticKw
           | fnKw | fieldKw | methodKw | axiomKw | primitiveKw | pubKw | whenKw
           | ifKw | elseKw | matchKw | importKw | propertyKw | whereKw | asKw
           | prefixKw | infixKw | infixlKw | infixrKw | awaitKw
@@ -209,8 +207,9 @@ Spore {
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
   TypeDecl = primitiveKw? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  casesKw = "cases" keywordBoundary
   CasesBlock = casesKw "{" CaseDecl* "}"
-  CaseDecl = Attribute* caseKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  CaseDecl = Attribute* TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   // One shorthand judgment may follow the binder. Every where entry names its subject.
   TypeHeaderClause = colon HeaderTargetExpr --membership
                    | relationOp HeaderTargetExpr --relation

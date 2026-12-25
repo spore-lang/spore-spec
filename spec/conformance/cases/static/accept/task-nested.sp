@@ -2,8 +2,8 @@ import task;
 
 type Ping {
     cases {
-        case Ask;
-        case Ready;
+        Ask;
+        Ready;
     }
 }
 

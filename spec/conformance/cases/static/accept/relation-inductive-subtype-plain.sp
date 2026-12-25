@@ -1,1 +1,1 @@
-type Base { field id: Int; } type Child <: Base { cases { case A; case B; } }
+type Base { field id: Int; } type Child <: Base { cases { A; B; } }

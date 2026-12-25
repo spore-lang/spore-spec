@@ -1,5 +1,5 @@
 type Choice {
-    cases { case Some { pub field value: Int; } }
+    cases { Some { pub field value: Int; } }
 }
 type TaggedSome <: Choice.Some { pub field tag: Str; }
 

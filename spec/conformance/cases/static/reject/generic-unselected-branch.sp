@@ -1,1 +1,1 @@
-type X[A] { field v: A; cases { case L; case R; } } static wrong: X[Int] = X[Int] { v: 1 };
+type X[A] { field v: A; cases { L; R; } } static wrong: X[Int] = X[Int] { v: 1 };

@@ -2,8 +2,8 @@ module fs {
     pub type Directory;
     pub type Result[A: Type] {
         cases {
-            case Ok { pub field value: A; }
-            case Err;
+            Ok { pub field value: A; }
+            Err;
         }
         pub method and_then[B: Type](f: A -> Result[B]) -> Result[B] {
             match self {

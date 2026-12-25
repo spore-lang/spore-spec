@@ -1,1 +1,1 @@
-type Expr[A: Type] { cases { case IntLit <: Expr[Int] { field value: Int; } } } static wrong: Expr[Bool] = Expr.IntLit { value: 1 };
+type Expr[A: Type] { cases { IntLit <: Expr[Int] { field value: Int; } } } static wrong: Expr[Bool] = Expr.IntLit { value: 1 };

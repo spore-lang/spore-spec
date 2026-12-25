@@ -2,8 +2,8 @@ import task;
 
 type DemoReq {
     cases {
-        case Read { pub field key: Int; }
-        case Close { pub field key: Int; }
+        Read { pub field key: Int; }
+        Close { pub field key: Int; }
     }
 }
 

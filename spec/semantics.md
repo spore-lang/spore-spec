@@ -18,7 +18,7 @@
 - **类型**包含预设的 `Int`、`Str`，函数类型 `A -> B`，以及普通记录类型和归纳分支类型。标准环境的 `Bool` 是 `builtin` 定义的归纳类型。
 - **值**：整数、布尔、字符串、闭包、记录，以及分支构造项。
 - **上下文**：名字到类型（静态）或名字到值（动态）的有限环境。
-- **Nat**：用户给出的 `type Nat { cases { ... } }`，在 `cases` 中声明 `case Zero;` 与 `case Succ { field previous: Nat; }`。无后缀的十进制整数字面量属于 `Int`，不自动变成 `Nat` 构造项。扩展数字写法的识别不决定其类型或后缀含义。
+- **Nat**：用户给出的 `type Nat { cases { ... } }`，在 `cases` 中声明 `Zero;` 与 `Succ { field previous: Nat; }`。无后缀的十进制整数字面量属于 `Int`，不自动变成 `Nat` 构造项。扩展数字写法的识别不决定其类型或后缀含义。
 
 ## 静态语义
 
@@ -255,19 +255,19 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 #### S-case-ctor
 
-直接正文没有 `cases` 的普通 `type` 或 `case` 提供记录构造形式 `T { fields }`。原语类型使用登记的引入规则，见 [S-primitive](#s-primitive)。构造实参只对应当前视图仍独立的 field。必填项须齐全，不能重复，不能额外给出 property 或 method，即使给出的值与定义相同。按依赖顺序检查各项的类型，已特化的成员使用其定义。基础子集尚不含默认值；扩展中的默认值按 S-member-defaults 检查。空记录写 `T {}`；`T` 单独出现是类型项，不是 T 的数据实例。
+直接正文没有 `cases` 的普通类型或分支提供记录构造形式 `T { fields }`。原语类型使用登记的引入规则，见 [S-primitive](#s-primitive)。构造实参只对应当前视图仍独立的 field。必填项须齐全，不能重复，不能额外给出 property 或 method，即使给出的值与定义相同。按依赖顺序检查各项的类型，已特化的成员使用其定义。基础子集尚不含默认值；扩展中的默认值按 S-member-defaults 检查。空记录写 `T {}`；`T` 单独出现是类型项，不是 T 的数据实例。
 
 正文显式列出 `cases` 时没有额外的本体构造器，实例必须来自已声明分支。即使只有一个分支，也不自动选择它。`type Never { cases {} }` 没有值；`type EmptyRecord;` 与 `type EmptyRecord {}` 是可构造的空记录。带公共字段的空 `cases` 也不会退化成记录。
 
 #### S-inductive
 
-`cases { ... }` 只能直接属于类型正文，内部用 `case` 声明分支。分支自己的正文也可包含一个 `cases` 块。每个直接分支 `T.C` 都获得到 T 的分支注入并继承公共实例要求。普通嵌套 type 位于 cases 外时只组织名字，不自动建立这种关系，也不计入分支集合。
+`cases { ... }` 只能直接属于类型或分支的正文，组内每项都声明一个新分支。每个直接分支 `T.C` 都获得到 T 的分支注入并继承公共实例要求。分组之外的嵌套 `type`只组织名字，不自动建立这种关系，也不计入分支集合。
 
-cases 是透明分组，不引入绑定、可见性或新的词法作用域；其中的类型直接进入所属类型的容器侧名字域。每个类型的直接正文至多有一个 cases 块，重复块即使为空也拒绝；分支名字不能重复，也不能与 cases 外的辅助类型或其他容器侧绑定重名。`case` 不接受 `pub` 修饰符，直接继承所属类型的可见性。文法共享声明入口；cases 的所属是静态义务。
+`cases` 是透明分组，不引入绑定、可见性或新的词法作用域；分支直接进入所属类型的容器侧名字域。每个类型或分支的直接正文至多有一个 `cases` 块，重复块即使为空也拒绝；分支名字不能重复，也不能与组外的辅助类型或其他容器侧绑定重名。分支不接受 `pub` 修饰符，直接继承所属类型的可见性。
 
 在每个固定的参数／索引实例下，归纳类型由所有可适用分支覆盖且分支互斥。分支没有 cases 时是普通记录分支，有 cases 时是嵌套归纳分支；只有前者具有直接记录构造形式。每个值在同一归纳根下有唯一的分支归属，不能通过新增外部关系让它同时落入两个兄弟分支。
 
-归纳子根的全部分支须被父根覆盖。覆盖检查依据已建立的关系与索引，不按分支名称或数量判断，也不自动复制分支命名空间。`case C;` 引入新分支。要声明它的父类型，须在这个分支的定义头写 `case C <: Existing;` 或等价的 `where` 判断。
+归纳子根的全部分支须被父根覆盖。覆盖检查依据已建立的关系与索引，不按分支名称或数量判断，也不自动复制分支命名空间。`cases` 中的 `C;` 引入新分支。要声明它的父类型，须在这个分支的定义头写 `C <: Existing;` 或等价的 `where` 判断。
 
 分支子类型可以增加字段和要求；父分支匹配接纳其子类型，向上使用不修改源值。匹配只提供当前分支视图的成员，不恢复隐藏的具体子类型。相等和重建采用[同一组分支与独立字段](#s-equality)。公共字段经多条路径到达同一要求时只保留一份一致解释，不生成重复成员。分支可被多个归纳根通过已核验关系接纳，但同一根内不得重叠；不能以先匹配哪个分支解决冲突。
 
@@ -297,7 +297,7 @@ cases 是透明分组，不引入绑定、可见性或新的词法作用域；�
 
 #### S-default-match
 
-在 `type` 或 `case` 的原正文中，[`match P;`](syntax.md#g-default-match) 为当前静态视图的裸条件指定一个模式。每个视图至多有一个有效模式。声明随类型可见，不引入名字，不接受单独的可见性标记、外部登记或局部替换。无论是否使用，都在声明处检查。
+在类型或分支的原正文中，[`match P;`](syntax.md#g-default-match) 为当前静态视图的裸条件指定一个模式。每个视图至多有一个有效模式。声明随类型可见，不引入名字，不接受单独的可见性标记、外部登记或局部替换。无论是否使用，都在声明处检查。
 
 1. 收集字段和分支后，在声明的词法环境、层级、参数和索引下按 [S-match](#s-match) 检查 P。整个模式匹配当前实例。可以嵌套观察公开分支和独立字段，遵守 [S-view-elimination](#s-view-elimination) 和[基础模式](#s-refinement-pattern)的限制。任何深度都禁止 `let`。要提取值或证据须在使用处写显式模式。
 2. 每个记录构造头须静态解析到一个固定的合法构造声明。允许分组、限定名、层级实参和族应用，方括号中的实参限于同样的静态名字路径或数字字面量。例如 [`Decision[P].Yes`](conformance/cases/static/accept/default-match-generic.sp) 在所有合法 P 下都指向同一分支。透明别名保留声明身份。参数可以作为族实参，但[参数本身不能充当构造头](conformance/cases/static/reject/default-match-parameter-head.sp)。不得读取实例来选择构造头或实参，也不能通过调用、条件、运算或位置解释计算构造头。仅有纯性和终止证明不足以允许[计算型构造头](conformance/cases/static/reject/default-match-computed-head.sp)。这些限制只针对默认模式。
@@ -419,18 +419,18 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 
 #### S-type-item-membership
 
-每个已应用的名义类型项及分支类型项的[主类型](#s-principal-type)是由[类型形成](#s-universe)确定的宇宙。定义头 `type Z: T`、`case Z: T` 或等价的 `where Z: T` 只能约束这个宇宙。T 必须在声明环境中按定义归约到适当的 `Type@<u>`。省略时推断层级，多次约束须一致。`type F[A: Type]: Type` 约束的是每个合法 A 下的 `F[A]`。不能用 `type Fin: Nat -> Type` 引入未绑定的参数。
+每个已应用的名义类型项及分支类型项的[主类型](#s-principal-type)是由[类型形成](#s-universe)确定的宇宙。定义头 `type Z: T`、分支头 `Z: T` 或等价的 `where Z: T` 只能约束这个宇宙。T 必须在声明环境中按定义归约到适当的 `Type@<u>`。省略时推断层级，多次约束须一致。`type F[A: Type]: Type` 约束的是每个合法 A 下的 `F[A]`。不能用 `type Fin: Nat -> Type` 引入未绑定的参数。
 
-普通记录、归纳根、分支、原语类型和应用后的类型族遵守同一规则。`type Nat: Monoid[Nat]`、`type A: Type where A: B`（B 为结构类型）及 `case K: Kind.Left` 都必须静态拒绝。即使目标为空记录、只有一个分支、每个字段都有默认值或[同名成员齐全](conformance/cases/static/reject/type-item-complete-structure.sp)，也不从 `static` 或 `fn` 自动构造另一份结构。实例子类型另按 [S-relation-completeness](#s-relation-completeness) 检查。
+普通记录、归纳根、分支、原语类型和应用后的类型族遵守同一规则。`type Nat: Monoid[Nat]`、`type A: Type where A: B`（B 为结构类型）及分支头 `K: Kind.Left` 都必须静态拒绝。即使目标为空记录、只有一个分支、每个字段都有默认值或[同名成员齐全](conformance/cases/static/reject/type-item-complete-structure.sp)，也不从 `static` 或 `fn` 自动构造另一份结构。实例子类型另按 [S-relation-completeness](#s-relation-completeness) 检查。
 
 在原正文中声明普通的具名结构值，即可同时提供多种结构。每个初值独立核验必填字段、合法默认值、分支选择和证明。调用者按名字选取，既不进行全局实例搜索，也不从期望结构回推某个成员。
 
 ```spore
-type Kind { cases { case Left; case Right; } }
+type Kind { cases { Left; Right; } }
 type Item {
     cases {
-        case A { pub static kind: Kind = Kind.Left {}; }
-        case B { pub static kind: Kind = Kind.Right {}; }
+        A { pub static kind: Kind = Kind.Left {}; }
+        B { pub static kind: Kind = Kind.Right {}; }
     }
 }
 static a: Kind = Item.A.kind;
@@ -536,7 +536,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-visibility
 
-模块导入项始终私有。`type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。`case` 继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
+模块导入项始终私有。`type`、`module`、`static`、`fn`、`overload`、`field`、`property`、`method` 声明均可标注可见性，默认私有。分支继承所属类型的可见性，不单独标注 `pub`。来源修饰符写在可见性之后；公开用 `pub`，受限公开用 `pub(package.internal)`。`pub fn f` 对应 `pub static f` 的函数绑定。`let` 不接受可见性标注，不参与外部成员查找；需要导出的类型值使用 `pub static T = expression;`。导入名字或扩大公开范围不改变类型的原始所有权。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
@@ -544,7 +544,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-definition-completeness
 
-`type T;`、`case C;`、`module m;` 都是完整的空体定义，等价于 `{}`，不等待后续补体。类型项的宇宙约束及实例要求仍须检查。没有额外要求的普通 `type T;` 定义空记录；无值类型须显式写 `type T { cases {} }`。再次定义同名容器是重复定义。
+`type T;`、`cases` 内的 `C;`、`module m;` 都是完整的空体定义，等价于 `{}`，不等待后续补体。类型项的宇宙约束及实例要求仍须检查。没有额外要求的普通 `type T;` 定义空记录；无值类型须显式写 `type T { cases {} }`。再次定义同名容器是重复定义。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
@@ -594,7 +594,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-where
 
-`type`／`case` 的 `where` 在声明的层级与参数作用域内解析。每条判断的主语须解析到本次声明绑定的参数，或当前类型／分支本身。参数按 [S-parameter-constraints](#s-parameter-constraints) 检查。当前定义用本地名及按声明顺序给出的自身参数指代，如 `F[T, U]` 或 `case Cons[k: Nat]` 中的 `Cons[k]`。省略层级组时沿用当前声明的层级参数。显式实参须对应当前定义，不能借此约束其他实例、未应用的族或无关的已有类型。例如 `type A where B <: C` 中，若 B 是外部类型，则拒绝该声明。
+类型／分支的 `where` 在声明的层级与参数作用域内解析。每条判断的主语须解析到本次声明绑定的参数，或当前类型／分支本身。参数按 [S-parameter-constraints](#s-parameter-constraints) 检查。当前定义用本地名及按声明顺序给出的自身参数指代，如 `F[T, U]` 或 `Cons[k: Nat]` 中的 `Cons[k]`。省略层级组时沿用当前声明的层级参数。显式实参须对应当前定义，不能借此约束其他实例、未应用的族或无关的已有类型。例如 `type A where B <: C` 中，若 B 是外部类型，则拒绝该声明。
 
 以当前定义为主语时，判断是定义必须满足的义务。检查器先收集参数约束，再在这些前提下核验当前类型项的[宇宙约束](#s-type-item-membership)和子类型关系，列表顺序不改变判断的角色。当前定义的义务不能充当其自身的证明。
 
@@ -602,7 +602,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-relation-completeness
 
-显式父类型只能在子类型自己的 `type` 或 `case` 原定义头声明。记录还可在同一原定义内用 [S-record-projection](#s-record-projection) 声明投影关系。简写 `type Child <: Parent` 与 `type Child where Child <: Parent` 建立相同的检查义务。关系必须由继承或已有的 field、合法默认值、派生成员和所需证据满足，否则报 `E_RELATION_INCOMPLETE`。不能用丢弃源观察的任意函数充当子类型。
+显式父类型只能在子类型自身的类型或分支定义头声明。记录还可在同一原定义内用 [S-record-projection](#s-record-projection) 声明投影关系。简写 `type Child <: Parent` 与 `type Child where Child <: Parent` 建立相同的检查义务。关系必须由继承或已有的 field、合法默认值、派生成员和所需证据满足，否则报 `E_RELATION_INCOMPLETE`。不能用丢弃源观察的任意函数充当子类型。
 
 `Child <: Parent` 在定义 Child 时继承 Parent 的实例契约。先检查 [成员特化](#s-member-specialization)，只有仍然独立的 field 进入 Child 的构造要求。已固定的成员不能被后代重开。
 
@@ -635,13 +635,13 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-variance
 
-`type` 与 `case` 的泛型参数默认**不变**（不写变型标记时，即使参数只出现在协变或逆变位置，也不会在不同参数实例间插入隐式 coercion）。要允许参数沿子类型关系提升或逆转，必须在声明头显式标注：`+A` 声明协变（`A <: B` 推出 `F[A] <: F[B]`），`-A` 声明逆变（`A <: B` 推出 `F[B] <: F[A]`）。变型标记只出现在 `type`／`case` 声明头的参数位置，不出现在 `fn`、`property`、`method`、`field` 或函数／lambda 参数组中。
+类型与分支的泛型参数默认**不变**（不写变型标记时，即使参数只出现在协变或逆变位置，也不会在不同参数实例间插入隐式 coercion）。要允许参数沿子类型关系提升或逆转，必须在声明头显式标注：`+A` 声明协变（`A <: B` 推出 `F[A] <: F[B]`），`-A` 声明逆变（`A <: B` 推出 `F[B] <: F[A]`）。变型标记只出现在类型或分支声明头的参数位置，不出现在 `fn`、`property`、`method`、`field` 或函数／lambda 参数组中。
 
 检查器依据成员的极性核验声明的 `+`／`-` 标记：
 
 - **协变（正）位置**：结果位置、元组与依赖对的分量、`Id` 和 `Path` 的载体、只读 `field` 和 `property` 的结果位置、`method` 的返回位置，以及归纳分支中对应的正位置。
 - **逆变（负）位置**：函数（包括函数值 property）与 `method` 的显式／隐式参数位置（包括函数型证明成员的输入参数，如 `field prop: (x: A) -> P(x)`），在负位置嵌套时极性反转（负中负为正）。
-- **不变位置**：未标 `+`／`-` 的泛型参数实参位置、受 `case` 索引等式约束的索引参数位置（如 `Vec[+A, n: Nat]` 中的 `n`），以及未来可能引入的可变位置。
+- **不变位置**：未标 `+`／`-` 的泛型参数实参位置、受分支索引等式约束的索引参数位置（如 `Vec[+A, n: Nat]` 中的 `n`），以及未来可能引入的可变位置。
 
 同一参数声明为 `+A` 却出现在负位置或不变位置，或声明为 `-A` 却出现在正位置或不变位置，均静态拒绝。
 
@@ -666,7 +666,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 泛型参数归属声明位置。父类型参数写在 `X[A].L`；分支类型自己声明的参数写在该类型名之后。`Fin[n: Nat]`、`Vec[A: Type, n: Nat]` 与 `Expr[A: Type]` 直接声明参数／索引，不用箭头伪装未绑定参数。
 
-分支使用外层绑定的参数；显式指向所属族的索引会约束该分支可出现的实例。例如 Vec[A,n] 中的 `case Nil <: Vec[A, nat_zero]` 要求 n 与 nat_zero 相符。分支自有参数仍写在分支名后，例如 `case Cons[k: Nat] <: Vec[A, nat_succ(k)]` 对应路径 `Vec[A, nat_succ(k)].Cons[k]`。部分路径 `Vec.Cons` 可由构造字段或期望类型补齐参数；这是推断，不是将参数移动为 `Vec.Cons[A,k]` 的别名。匹配分支时可用这些等式细化外层索引。
+分支使用外层绑定的参数；显式指向所属族的索引会约束该分支可出现的实例。例如 Vec[A,n] 中的 `Nil <: Vec[A, nat_zero]` 要求 n 与 nat_zero 相符。分支自有参数仍写在分支名后，例如 `Cons[k: Nat] <: Vec[A, nat_succ(k)]` 对应路径 `Vec[A, nat_succ(k)].Cons[k]`。部分路径 `Vec.Cons` 可由构造字段或期望类型补齐参数；这是推断，不是将参数移动为 `Vec.Cons[A,k]` 的别名。匹配分支时可用这些等式细化外层索引。
 
 #### S-implicit-parameter
 
@@ -704,7 +704,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-index
 
-cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `case Zero[k: Nat] <: Fin[Nat.Succ { previous: k }];`。在 `where` 中写成 `Zero[k] <: Fin[Nat.Succ { previous: k }]` 也按分支注入检查。其他目标适用 [S-relation-completeness](#s-relation-completeness)。索引约束的最终核心展开仍见待定设计。
+`cases` 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `Zero[k: Nat] <: Fin[Nat.Succ { previous: k }];`。在 `where` 中写成 `Zero[k] <: Fin[Nat.Succ { previous: k }]` 也按分支注入检查。其他目标适用 [S-relation-completeness](#s-relation-completeness)。索引约束的最终核心展开仍见待定设计。
 
 没有显式指定所属实例时，使用所属类型当前已固定的参数；不能根据分支参数的名字或位置猜测家族索引。无法确定时须显式给出，矛盾或歧义的所属实例均拒绝。表达式注解或构造位置写错索引同样不合法，不再使用分支专用的 `->` 返回注解。
 
@@ -714,7 +714,7 @@ cases 中的 `<:` 可以明确所属家族的索引，如 Fin[n: Nat] 中的 `ca
 
 本节用 A 表示展开[类型解释](#s-interpretation)后的注解。例如在 `s: Schema` 且 Schema 声明 `as type = carrier;` 时，`x: s` 对应的 A 是 `s.carrier`。层级约束作用于该投影的结果。
 
-普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在关键字后，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由[核心契约](contracts/builtin.sp)的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
+普通项使用分层类型宇宙 `Type@<u>`，统一容纳数据、类型族、命题与证明证据，不再设置独立的 `Prop` 宇宙。显式层级实参沿用 `@<...>`，声明层级参数写在名字前，例如 `fn@<u> f`、`type@<u> T`。省略层级实参组表示待推断，不默认填 0。`Type`／`Type@<u>` 是语言内建的宇宙形成构造，不由[核心契约](contracts/builtin.sp)的 `primitive static` 声明；在词法上 `Type` 仍是普通名字（不作硬关键字），其内建宇宙含义由名字与类型检查确定。
 
 **省略与泛化。** 在具名声明的形参约束中，每个省略层级的 `Type` 引入新鲜层级未知量。先用签名和定义的形成约束求解，按定义相等合并已确定相同的层级。对仍可任意取值、且定义对所有取值成立的独立形参层级，按首次出现顺序在显式层级参数后泛化。不能泛化相互冲突、受未解约束限制或只由正文引入的未知量。等价的显式签名可直接写出所有层级。裸 `Type` 始终表示 `Type@<_>`，即一个待解层级，不默认取 `Type@<0>`。省略约束的隐式参数 `[A]` 在上下文要求它为类型时同样得到 `A: Type@<_>`。这一泛化适用于所有可带层级参数的具名声明（`type`、`case`、`fn`、`method`、`property`、`static`、`let`），包括其注解和初值。层级多态的项用作一等值时在使用处以新鲜层级实例化，若这些层级只受所在具名声明的签名约束，就随该声明一起泛化，例如 [`static copy: [A] -> A -> A = identity;`](conformance/cases/static/accept/universe-inferred-generalization.sp)。只有在单态使用点仍未解的层级才报错。
 

@@ -1,16 +1,16 @@
 type Narrow <: Parent {
     cases {
-        case A <: Parent.A;
-        case B <: Parent.B { field extra: Int; }
+        A <: Parent.A;
+        B <: Parent.B { field extra: Int; }
     }
 }
 type Items {
     cases {
-        case A: Type { pub static kind: Kind.Left = Kind.Left {}; }
-        case B: Type { pub static kind: Kind.Right = Kind.Right {}; cases { case Leaf; } }
+        A: Type { pub static kind: Kind.Left = Kind.Left {}; }
+        B: Type { pub static kind: Kind.Right = Kind.Right {}; cases { Leaf; } }
     }
 }
 type Family[n: Nat]: Type {
-    cases { case C[k: Nat] where C[k] <: Family[Succ { previous: k }], C[k] <: Other[k]; }
+    cases { C[k: Nat] where C[k] <: Family[Succ { previous: k }], C[k] <: Other[k]; }
 }
 static following = 1;

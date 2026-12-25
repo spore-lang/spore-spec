@@ -1,1 +1,1 @@
-type Wrong { pub cases { case Branch; } }
+type Wrong { pub cases { Branch; } }

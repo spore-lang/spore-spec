@@ -2,11 +2,11 @@ import task;
 
 type AppReq {
     cases {
-        case Fetch { pub field url: Str; }
-        case Open { pub field path: Str; }
-        case Read { pub field fd: Int; }
-        case Close { pub field fd: Int; }
-        case Sleep { pub field ms: Int; }
+        Fetch { pub field url: Str; }
+        Open { pub field path: Str; }
+        Read { pub field fd: Int; }
+        Close { pub field fd: Int; }
+        Sleep { pub field ms: Int; }
     }
 }
 

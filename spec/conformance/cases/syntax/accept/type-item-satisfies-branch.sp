@@ -1,4 +1,4 @@
-type X[A] { field v: A; cases { case L; case R; } }
+type X[A] { field v: A; cases { L; R; } }
 type Z {
     pub static left: X[Int].L = X[Int].L { v: 1 };
     field data: Str;

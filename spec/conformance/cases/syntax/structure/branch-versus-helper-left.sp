@@ -1,1 +1,1 @@
-type T { cases { case C; } }
+type T { cases { C; } }

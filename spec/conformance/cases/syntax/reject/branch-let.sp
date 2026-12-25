@@ -1,1 +1,1 @@
-type T { cases { case C { let value = 1; } } }
+type T { cases { C { let value = 1; } } }

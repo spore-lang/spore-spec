@@ -1,7 +1,7 @@
 type Verdict {
     cases {
-        case Ok;
-        case Err {
+        Ok;
+        Err {
             pub field code: Int;
             match Verdict.Err { code: 0 };
         }

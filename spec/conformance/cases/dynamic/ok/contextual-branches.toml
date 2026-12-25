@@ -1,0 +1,11 @@
+rules = ["S-inductive", "S-case-ctor", "S-match", "D-record", "D-app", "D-nat-match"]
+
+[[binding]]
+name = "first"
+type = "Int"
+value = "0"
+
+[[binding]]
+name = "second"
+type = "Int"
+value = "42"

@@ -1,5 +1,5 @@
 type Root {
     pub static step: Int = 1;
-    cases { case Leaf; }
+    cases { Leaf; }
 }
 static wrong = Root.Leaf.step;

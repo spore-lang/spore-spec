@@ -1,1 +1,1 @@
-module Wrong { cases { case Branch; } }
+module Wrong { cases { Branch; } }

@@ -1,1 +1,1 @@
-type Wrong { cases { case A; } cases { case A; } }
+type Wrong { cases { A; } cases { A; } }

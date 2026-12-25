@@ -79,14 +79,14 @@ doc = "spec/syntax.md#g-record-rules"
 id = "G-interpretation"
 layer = "syntax"
 status = "checked"
-summary = "type 或 case 正文中的 as type = e; 与 as fn = e; 声明位置解释，并绑定 self。"
+summary = "类型或分支正文中的 as type = e; 与 as fn = e; 声明位置解释，并绑定 self。"
 doc = "spec/syntax.md#g-interpretation"
 
 [[rule]]
 id = "G-default-match"
 layer = "syntax"
 status = "checked"
-summary = "type 或 case 正文中的 match P; 声明默认模式，不带主语与可见性。"
+summary = "类型或分支正文中的 match P; 声明默认模式，不带主语与可见性。"
 doc = "spec/syntax.md#g-default-match"
 
 [[rule]]
@@ -100,7 +100,7 @@ doc = "spec/syntax.md#g-refinement-condition"
 id = "G-level"
 layer = "syntax"
 status = "checked"
-summary = "层级由名字、洞、自然数、+ 偏移、\\/ 合层与分组组成，声明头的层级参数写在关键字后。"
+summary = "层级由名字、洞、自然数、+ 偏移、\\/ 合层与分组组成，声明头的层级参数写在名字前。"
 doc = "spec/syntax.md#g-level"
 
 [[rule]]
@@ -422,21 +422,21 @@ doc = "spec/conformance/README.md#观察层与要求强度"
 id = "G-literals"
 layer = "syntax"
 status = "checked"
-summary = "数值字面量支持进制、小数、指数、下划线与后缀，字符串可带非关键字字母前缀。"
+summary = "数值字面量支持进制、小数、指数、下划线与后缀，字符串可带非硬关键字的字母前缀。"
 doc = "spec/syntax.md#g-literals"
 
 [[rule]]
 id = "G-scope-declarations"
 layer = "syntax"
 status = "checked"
-summary = "仅模块允许全部容器声明，类型禁止 import 与嵌套 module，结果块禁止名义类型、static 与可见性。"
+summary = "仅模块允许全部容器声明，类型和分支禁止 import 与嵌套 module，cases 分组直接列出分支，结果块禁止名义类型、static 与可见性。"
 doc = "spec/syntax.md#g-scope-declarations"
 
 [[rule]]
 id = "G-parameter-constraints"
 layer = "syntax"
 status = "checked"
-summary = "type/case 参数可带变型标记，fn/method 用名后隐式参数组，值绑定把隐式参数写在类型中。"
+summary = "类型和分支的参数可带变型标记，fn/method 用名后隐式参数组，值绑定把隐式参数写在类型中。"
 doc = "spec/syntax.md#g-parameter-constraints"
 
 [[rule]]
@@ -457,7 +457,7 @@ doc = "spec/semantics.md#s-container-scope"
 id = "S-visibility"
 layer = "static"
 status = "documented"
-summary = "可标注可见性的声明默认私有，case 继承所属类型的可见性，let 不参与外部查找。"
+summary = "可标注可见性的声明默认私有，分支继承所属类型的可见性，let 不参与外部查找。"
 doc = "spec/semantics.md#s-visibility"
 
 [[rule]]

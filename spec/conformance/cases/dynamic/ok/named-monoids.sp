@@ -7,7 +7,7 @@ type Monoid {
 }
 
 type Nat {
-    cases { case Zero; case Succ { pub field previous: Nat; } }
+    cases { Zero; Succ { pub field previous: Nat; } }
     pub fn add(x: Nat, y: Nat) -> Nat {
         match x {
             Nat.Zero {} => y,

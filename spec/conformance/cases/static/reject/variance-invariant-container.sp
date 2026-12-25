@@ -1,8 +1,8 @@
 type List[A] {
     pub field update: (A) -> List[A];
     cases {
-        case Empty;
-        case Item { pub field value: A; pub field rest: List[A]; }
+        Empty;
+        Item { pub field value: A; pub field rest: List[A]; }
     }
 }
 type Base { pub field value: Int; }

@@ -1,2 +1,2 @@
-type Vec[A: Type, n: Nat] { cases { case Nil <: Vec[A, Nat.Zero {}]; } }
+type Vec[A: Type, n: Nat] { cases { Nil <: Vec[A, Nat.Zero {}]; } }
 static wrong = Vec.Nil[Int] {};

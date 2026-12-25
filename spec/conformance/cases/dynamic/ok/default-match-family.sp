@@ -1,12 +1,12 @@
 type Reply {
     cases {
-        case Sent {
+        Sent {
             cases {
-                case Code { pub field n: Int; }
-                case Pending;
+                Code { pub field n: Int; }
+                Pending;
             }
         }
-        case Failed;
+        Failed;
     }
     match Reply.Sent.Code { n: 0 };
 }

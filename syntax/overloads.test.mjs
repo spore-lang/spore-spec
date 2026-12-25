@@ -122,7 +122,7 @@ test("parameters hide earlier overloads in subsequent dependent annotations", ()
 
 test("containers keep overloads on the defining type or branch", () => {
   const bindings = parse(`
-    type Flag { cases { case Yes { pub overload flip { Int.negate; } } } }
+    type Flag { cases { Yes { pub overload flip { Int.negate; } } } }
     type Params { pub field flip: Int; pub overload flip { Int.negate; } }
     static first = Flag.Yes.flip(1);
     static second = Params.flip(1);

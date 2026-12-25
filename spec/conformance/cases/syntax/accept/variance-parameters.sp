@@ -12,8 +12,8 @@ type Mapper[-In, +Out] {
 
 type Vec[+A, n: Nat] {
     cases {
-        case Nil <: Vec[A, nat_zero];
-        case Cons[k: Nat] <: Vec[A, nat_succ(k)] {
+        Nil <: Vec[A, nat_zero];
+        Cons[k: Nat] <: Vec[A, nat_succ(k)] {
             pub field head: A;
             pub field tail: Vec[A, k];
         }

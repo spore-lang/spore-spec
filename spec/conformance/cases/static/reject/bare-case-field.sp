@@ -1,1 +1,1 @@
-type Option[A] { cases { case Some { value: A; } } }
+type Option[A] { cases { Some { value: A; } } }

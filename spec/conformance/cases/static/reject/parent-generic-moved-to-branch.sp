@@ -1,1 +1,1 @@
-type X[A] { pub field v: A; cases { case L; } } static wrong = X.L[Int] { v: 1 };
+type X[A] { pub field v: A; cases { L; } } static wrong = X.L[Int] { v: 1 };

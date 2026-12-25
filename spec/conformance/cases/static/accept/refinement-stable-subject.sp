@@ -1,7 +1,7 @@
 type Outcome {
     cases {
-        case Ok { pub field value: Int; }
-        case Err;
+        Ok { pub field value: Int; }
+        Err;
     }
 }
 fn read_next(cell: Ref[Int]) ~> Outcome { Outcome.Ok { value: Ref.get(cell) } }

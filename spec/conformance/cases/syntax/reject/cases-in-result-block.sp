@@ -1,1 +1,1 @@
-static wrong = { cases { case Branch; } 1 };
+static wrong = { cases { Branch; } 1 };
