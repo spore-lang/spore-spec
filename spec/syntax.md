@@ -17,15 +17,18 @@
 | 用途 | 硬关键字 |
 | --- | --- |
 | 容器、绑定与成员 | `type`、`module`、`let`、`static`、`fn`、`field`、`method`、`property` |
-| 来源与可见性 | `axiom`、`primitive`、`pub` |
 | 条件、匹配与等待 | `if`、`else`、`match`、`when`、`await` |
-| 导入、约束与解释 | `import`、`where`、`as` |
-| 运算符登记 | `prefix`、`infix`、`infixl`、`infixr` |
+| 导入 | `import` |
 
 **上下文关键字（软关键字）**只在特定语法结构中起标记作用。识别不查询名字绑定。在其他位置它们可以是标识符，也可以作为普通字符串的字母前缀。
 
 | 词 | 作为标记的位置 |
 | --- | --- |
+| `pub` | 可指定[可见性](#g-scope-declarations)的声明前，可带作用域路径 |
+| `axiom`、`primitive` | [签名](#g-axiom)的 `fn`、`static` 前；`primitive` 还可用于 [`type` 前](#g-primitive) |
+| `where` | 类型或分支头的[判断列表](#g-relations)前 |
+| `as` | 类型或分支正文中引出[`as type`、`as fn`](#g-interpretation) 或 [`as super`](#g-record-rules) |
+| `prefix`、`infix`、`infixl`、`infixr` | [运算符登记](#g-precedence)的开头 |
 | `cases` | [类型或分支的直接成员](#g-scope-declarations)，后接 `{ ... }` |
 | `erased` | [可调用参数的绑定名或实例字段的 `field` 前](#g-parameter-constraints) |
 | `decreases` | 有定义体的函数或方法头末尾，后接递减度量 |
@@ -33,7 +36,9 @@
 | `refines`、`super` | [记录规则](#g-record-rules)中的 `refines f;`、`as super = f;` 等 |
 | `task` | 任务表达式 `task { ... }` 的开头 |
 
-例如，`cases: T;` 是归属判断；`cases { case; cases; }` 声明名为 `case` 和 `cases` 的两个分支。`case` 只是**普通名字**，和 `sealed`、`inductive`、`law`、`def`、`impl`、`max` 一样没有关键字角色。`self`、`Self`、`Type`、`Purity`、`Pure`、`Runtime`、`true`、`false` 在词法上也是普通名字，具体含义由名字解析或静态检查确定。
+例如，`pub(client) fn f() -> T;` 限制名字的可见性，`pub(client): T;` 则检查调用结果的归属。同样，`prefix:70 "!" = negate;` 登记运算符，`prefix: Int;` 只检查名为 `prefix` 的项。两种[归属判断](#g-membership)都不引入新名字。
+
+`cases: T;` 也是归属判断；`cases { case; cases; }` 声明名为 `case` 和 `cases` 的两个分支。`case` 只是**普通名字**，和 `sealed`、`inductive`、`law`、`def`、`impl`、`max` 一样没有关键字角色。`self`、`Self`、`Type`、`Purity`、`Pure`、`Runtime`、`true`、`false` 在词法上也是普通名字，具体含义由名字解析或静态检查确定。
 
 `_` 不属于普通名字：表达式中是洞，模式中是通配符，参数位置可表示匿名参数。层级参数与泛型参数的名字不可为 `_`。
 
@@ -223,7 +228,7 @@ fn absurd(x: Never) -> Int { match x {} }
 
 ## G-relations
 
-`where` 是硬关键字。`where` 后至少写一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:` 或 `<:` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
+类型或分支头中的 `where` 引出至少一条完整判断，条目之间用逗号分隔，末尾允许一个逗号。每条判断显式写出主语、一个 `:` 或 `<:` 和一个目标。换行与注释只充当空白。`type A: Type@<1> where A <: C {}` 也可以把宇宙归属移入列表，写成 `type A where A: Type@<1>, A <: C {}`。
 
 主语是名字引用，可带层级实参与一组隐式实参。`where` 引用已有绑定，主语的归属和作用域见 [S-where](semantics.md#s-where)。下例中 `T` 是参数，`Box[T]` 是当前定义的类型项。
 

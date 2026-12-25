@@ -1,0 +1,11 @@
+rules = ["S-container-scope", "S-operator", "S-app", "D-app"]
+
+[[binding]]
+name = "direct"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "notation"
+type = "Int"
+value = "42"

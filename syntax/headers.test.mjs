@@ -932,7 +932,6 @@ test("default match heads, syntax placement, overrides, and chained when groupin
     "static Byte = Int when self >= 0 when self < 256;",
     "fn f() -> Int when self >= 0 when self < 256 { 0 }",
     "type Good: Int when self >= 0 when self < 256 {}",
-    "static as = 1;",
     "type T { as Type = Int; }",
     "type T { as Int -> Int = f; }",
     "static result = s as T;",
@@ -940,6 +939,7 @@ test("default match heads, syntax placement, overrides, and chained when groupin
     assert.equal(parser.match(bad).accepted, false, bad);
 
   for (const ok of [
+    "static as = 1;",
     "static Byte = (Int when self >= 0) when self < 256;",
     "fn f() -> (Int when self >= 0) when self < 256 { 0 }",
     "type Good: (Int when self >= 0) when self < 256 {}",

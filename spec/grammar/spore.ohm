@@ -18,28 +18,18 @@ Spore {
   fnKw = "fn" keywordBoundary
   fieldKw = "field" keywordBoundary
   methodKw = "method" keywordBoundary
-  axiomKw = "axiom" keywordBoundary
-  primitiveKw = "primitive" keywordBoundary
-  pubKw = "pub" keywordBoundary
   whenKw = "when" keywordBoundary
   ifKw = "if" keywordBoundary
   elseKw = "else" keywordBoundary
   matchKw = "match" keywordBoundary
   importKw = "import" keywordBoundary
   propertyKw = "property" keywordBoundary
-  whereKw = "where" keywordBoundary
-  asKw = "as" keywordBoundary
-  prefixKw = "prefix" keywordBoundary
-  infixKw = "infix" keywordBoundary
-  infixlKw = "infixl" keywordBoundary
-  infixrKw = "infixr" keywordBoundary
   awaitKw = "await" keywordBoundary
 
   keywordBoundary = ~identPart
   keyword = typeKw | moduleKw | letKw | staticKw
-          | fnKw | fieldKw | methodKw | axiomKw | primitiveKw | pubKw | whenKw
-          | ifKw | elseKw | matchKw | importKw | propertyKw | whereKw | asKw
-          | prefixKw | infixKw | infixlKw | infixrKw | awaitKw
+          | fnKw | fieldKw | methodKw | propertyKw | importKw
+          | ifKw | elseKw | matchKw | whenKw | awaitKw
 
   identStart = letter | "_"
   identPart = alnum | "_"
@@ -106,7 +96,7 @@ Spore {
   // Otherwise it starts the suffix. Never rescan a suffix for another exponent.
   // Leading signs are prefix operators. Both neighbors of a fractional dot are digits.
 
-  // 05. Strings: optional non-keyword letters, immediately followed by a quote.
+  // 05. Strings: optional non-hard-keyword letters, immediately followed by a quote.
   stringStart = stringPrefix? "\""
   stringPrefix = ~keyword letter+
   // The lexical scan pairs equal-width delimiters and checks closing indentation.
@@ -196,6 +186,7 @@ Spore {
   attributeChar = "\\" ("\\" | "\"") --escape
                 | ~("\"" | "\\" | lineEnd) any --plain
   ScopeBody<item> = "{" item* "}"
+  pubKw = "pub" keywordBoundary
   Visibility = pubKw ("(" ScopePath ")")?
   ScopePath = ident ScopePathStep*
   ScopePathStep = "." ident
@@ -213,6 +204,7 @@ Spore {
   // One shorthand judgment may follow the binder. Every where entry names its subject.
   TypeHeaderClause = colon HeaderTargetExpr --membership
                    | relationOp HeaderTargetExpr --relation
+  whereKw = "where" keywordBoundary
   WhereClause = whereKw NonemptyTrailingList<WhereJudgment>
   WhereJudgment = WhereSubject TypeHeaderClause
   WhereSubject = NameReference ("[" NonemptyTrailingList<(PurityJoinExpr | Expr)> "]")?
@@ -225,8 +217,8 @@ Spore {
   DefaultMatchDecl = matchKw Pattern ";"
 
   // The position is explicit even when the result type is inferred.
+  asKw = "as" keywordBoundary
   AsDecl = asKw (typeKw | fnKw | superKw) ValueSignature? Initializer ";"
-  // Both words remain usable as identifiers outside these declarations.
   superKw = "super" keywordBoundary
   refinesKw = "refines" keywordBoundary
   RefinesDecl = refinesKw ident ";"
@@ -242,6 +234,8 @@ Spore {
             | SourceAxiom staticKw ValueBinder ValueSignature ";"    --value
   PrimitiveDecl = SourcePrimitive fnKw NameBinder FunctionSignature ";" --function
                 | SourcePrimitive staticKw ValueBinder ValueSignature ";" --value
+  axiomKw = "axiom" keywordBoundary
+  primitiveKw = "primitive" keywordBoundary
   SourceAxiom = axiomKw
   SourcePrimitive = primitiveKw
   AxiomFunctionSignature = TypedParams PureResultAnnotation<Expr>
@@ -289,6 +283,10 @@ Spore {
   OperatorOverload = overloadKw "{" OverloadCandidate+ "}"
   OverloadCandidate = Expr ";"
   overloadKw = "overload" keywordBoundary
+  prefixKw = "prefix" keywordBoundary
+  infixKw = "infix" keywordBoundary
+  infixlKw = "infixl" keywordBoundary
+  infixrKw = "infixr" keywordBoundary
   OperatorFixity = prefixKw | infixKw | infixlKw | infixrKw
   // The checker rejects reserved-operator redefinitions and conflicting fixities.
   // The same custom spelling may have one prefix entry and one infix entry.

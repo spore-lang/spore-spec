@@ -625,8 +625,6 @@ test("axiom and primitive value bindings require one complete signature", () => 
       assert.equal(parser.match(input).accepted, false, input);
     }
     for (const input of [
-      "static " + source + " = 1;",
-      "static text = " + source + '"text";',
       "fn f() { " + source + " let p: P; p }",
       "type T { " + source + " field p: P; }",
       "type T { cases { " + source + " static p: P; } }",
@@ -771,6 +769,27 @@ test("when keeps the arm arrow and lambda arrow distinct from a pattern conditio
   assert.equal(count("Condition_default"), 2);
   assert.equal(count("MatchArm"), 2);
   assert.equal(count("Lambda"), 1);
+});
+
+test("contextual declaration words can name callees and prefix a single string literal", () => {
+  for (const word of [
+    "pub",
+    "axiom",
+    "primitive",
+    "where",
+    "as",
+    "prefix",
+    "infix",
+    "infixl",
+    "infixr",
+  ]) {
+    const input = `fn ${word}(x: Int) { x } fn f() { ${word}(1); ${word}"text" }`;
+    const parsed = recognize(input);
+    assert.ok(parsed.accepted, input);
+    const tree = nodes(parsed.tree);
+    assert.equal(tree.filter((n) => n.n === "ident" && n.t === word).length, 2);
+    assert.equal(tree.find((n) => n.n === "stringLiteral").t, `${word}"text"`);
+  }
 });
 
 test("cases is contextual and branches bind names without a marker", () => {
