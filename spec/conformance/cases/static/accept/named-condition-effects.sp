@@ -10,3 +10,7 @@ fn stored(d: Int, cell: Ref[Bool]) ~> Int {
     let pair = (d != 0, Ref.get(cell));
     if h: pair { 12 / d } else { 0 }
 }
+fn unpacked(d: Int, cell: Ref[Bool]) ~> Int {
+    let (let ok, _) = (d != 0, Ref.get(cell));
+    if h: ok { 12 / d } else { 0 }
+}
