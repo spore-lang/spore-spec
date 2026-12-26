@@ -34,3 +34,4 @@ uv run --frozen spore-spec check [--write] [--examples <EXAMPLES_DIR>]
 - `mise run coverage` / `mise run benchmark`：覆盖率与结构判定基准。
 - `uv run --frozen --group quality mutmut run ...` / `npm run mutate --prefix syntax`：变异测试。
 - [静态检查工作流](.github/workflows/ci-static-checks.yml)通过官方 [jdx/arbitre](https://github.com/jdx/arbitre) Action 严格校验 GitHub Actions 工作流和引用的远程操作。本地可用 `arbitre --no-online --strict-exit` 离线检查。
+- 编程助手协作规范与仓内全仓审计流程见 [AGENTS.md](AGENTS.md) 及 [spore-spec-audit](.agents/skills/spore-spec-audit/SKILL.md)。

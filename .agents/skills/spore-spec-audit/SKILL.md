@@ -9,58 +9,52 @@ description: 对 spore-spec 仓库进行全仓非形式化质量与一致性审�
 
 ## 建立基线与边界
 
-开工前固定当前分支、commit、工作区脏状态与审查范围。本流程默认排除 `proofs/` 下 Agda 证明本身的正确性审查，但仍需检查规范正文与证明入口边界声明的一致性。
+开工前固定当前分支、commit、工作区脏状态与审查范围。本流程默认排除形式化证明本身的正确性审查，但仍需检查规范正文与证明入口边界声明的一致性。
 
-先按权威层级阅读入口文档，确立契约而非凭印象臆断：
+先从仓库根目录的入口文档（`README.md` 权威表、`CONTRIBUTING.md`、`mise.toml` 以及符合性套件说明与 Schema）定位当前的文法、规范正文、规则登记表、核心契约、符合性案例、检查器源码和门禁配置，不依赖记忆中的固定路径或旧模块名。
 
-- 权威范围与规则状态：[README.md](../../../README.md) 与 [规则登记表](../../../spec/rules.toml)
-- 套件约定与校验命令：[贡献指南](../../../CONTRIBUTING.md) 与 [mise.toml](../../../mise.toml)
-- 案例格式与接入协议：[符合性套件与协议](../../../spec/conformance/README.md) 与 [Schema](../../../spec/conformance/schema/)
-
-基线检查一律通过 `mise run` 执行，禁止只跑裸 `uv run pytest`（`syntax/node_modules` 未装配时 Python↔Node 桥接会批量误报 `ohm-js not found`）。使用非写入命令（禁止 `spore-spec check --write` 或 `mise run format`）：运行 `mise run test:syntax`、`mise run test:spec`、`mise run test:python`、`mise run check` 及覆盖率命令，记录实际执行的命令、通过/失败结果、耗时异常项与未运行项。
+基线检查一律通过 `mise.toml` 中定义的只读验证任务执行（不要在依赖未装配时裸跑底层测试命令，也不要执行带写入副作用的自动修复/重写命令），记录实际执行的命令、通过/失败结果、耗时异常项与未运行项。
 
 ## 维度一：语言设计一致性与完备性
 
-沿权威表逐层交叉核对，重点排查大重构后遗留的语义/语法漂移与“共享文法规则过宽”问题：
+沿仓库权威表逐层交叉核对，重点排查大重构后遗留的语义/语法漂移与“共享文法规则过宽”问题：
 
-- **文法与正文对齐（须用实测探针验证）**：对照 [spore.ohm](../../../spec/grammar/spore.ohm) 与 [syntax.md](../../../spec/syntax.md)，用脚本比对 `keyword`、`reservedOp` 等词法集合与正文枚举，并对 `VisibleDecl<ModuleDeclItem>`、`BlockItem`、`QuantifierParams`、`AxiomDecl`/`PrimitiveDecl` 等规则做定向 Ohm 探针，检查是否误放行非法修饰（如 `pub`/`@doc` 附着在 `cases`/运算符/归属断言上、块内 `type`/`pub`、`MembershipDecl` 带 `erased`、`axiom` 带 `~>` 等）。同时对所有 `spec/**/*.md` 内 `spore` 代码块做语法解析核验。
-- **规则登记表与正文对齐**：[rules.toml](../../../spec/rules.toml) 的 `summary`/`doc` 由 `spore-spec check` 校验锚点存在，仍需人工核对摘要与正文含义一致，并检查 `checked`/`documented` 状态是否与 [semantics.md](../../../spec/semantics.md)「覆盖范围」及仓库本地检查器范围一致；[核心契约](../../../spec/contracts/)应覆盖正文点名的核心声明。
-- **文法预设与跨文档权威对齐**：核对 [README.md](../../../README.md)、[semantics.md](../../../spec/semantics.md) 与 [prelude.sp](../../../spec/grammar/prelude.sp) 在预设运算符/重载表、核心语言契约与旧范式术语残留（如已移除的代数作用/效果措辞）上是否一致。
+- **文法与正文对齐（须用实测探针验证）**：对照正式文法定义与具体语法正文，用脚本比对保留字、保留运算符等词法集合与正文枚举，并对共享声明/块项/量词参数/修饰符规则做定向负例探针，检查是否误放行非法修饰或上下文越权组合；同时对规范文档内全部 Spore 代码块做语法解析核验。
+- **规则登记表与正文对齐**：除自动校验锚点存在外，人工核对每条规则的摘要与正文语义一致，检查规则覆盖状态是否与语义正文声明及本地检查器范围一致；核心契约存根应覆盖正文点名的核心声明。
+- **文法预设与跨文档权威对齐**：核对根文档、语义正文与规范预设文件在预设运算符/重载表、核心语言契约及已退役旧范式术语残留上是否一致。
 
-区分“明确冲突（正文自相矛盾或与文法/标准库不符）”与“待维护者拍板的设计取舍”，后者不得包装为代码 bug。
+区分“明确冲突（正文自相矛盾或与文法/预设不符）”与“待维护者拍板的设计取舍”，后者不得包装为代码 bug。
 
 ## 维度二：案例与单测的冗余和盲区
 
-结合脚本统计与抽样精读，同时审视 [spec/conformance/cases](../../../spec/conformance/cases/)、[tests/](../../../tests/)（Python）和 [syntax/](../../../syntax/)（Node）：
+结合脚本统计与抽样精读，同时审视符合性案例套件与仓库内全部测试栈：
 
-- **全目录正确盘点**：注意 `syntax/accept`（`.sp` + `.cst.json`）与 `syntax/reject`（仅 `.sp`）没有 `.toml` 清单，且 `syntax/structure/*.toml` 存在 `left`/`right` 与 `sources = [...]` 两种格式；统计重复与孤立文件时必须覆盖全部 `.sp` 并兼容两种结构字段，避免漏扫或误报孤立。
-- **规则覆盖与断言深度**：统计每条 `rules.toml` 规则的停层分布，重点排查：(a) `syntax/structure` 缺少 `rules` 字段及 `syntax/{accept,reject}` 零规则归属导致 `G-*` 覆盖统计失真；(b) `static/accept` 中缺少 `[[binding]]` 类型断言的比例；(c) 仅有单向（纯 reject 或纯 accept）覆盖的规则（注意 `S-implicit-parameter` 仅发警告不拒绝，0 reject 属设计预期，不可误报）；(d) `D-*` 规则是否仅覆盖纯组合子而漏测运行时驱动/取消/竞争路径。
-- **案例冗余与机器不可读上下文**：检测去除注释与空白后完全重复的 `.sp` 与 `.toml` 组合、`syntax/structure` 跨对重复的 `.sp`、`old-*`/`retired-*` 历史语法残留、`.cst.json` 金树体量膨胀，以及把包/模块编译上下文仅写在 `#` 注释里、导致协议层无法区分的案例（如 `primitive-*` 系列）。
-- **双栈测试重叠与性能浪费**：核查 `test:python`（如 `tests/test_cases.py`）与 `test:spec`（`spore-spec check`）的全仓重复跑批、`syntax/cst.test.mjs` 与 `cases/syntax/` 的逐字重复，以及单测中逐条启动冷 Node 子进程（`parse_file` 循环）或反复调用 `parse(..., grammar)` 重编译 Ohm 文法（而非共享 `createParser`）造成的耗时膨胀。
+- **全目录正确盘点**：先按符合性套件说明摸清各子目录的文件组织约定（如无清单的纯源码/金树目录、多文件对比结构等），统计重复与孤立文件时必须覆盖全部源码并兼容所有合法清单格式，避免漏扫或误报孤立。
+- **规则覆盖与断言深度**：统计规则登记表中每条规则的分层覆盖与停层分布，重点排查：(a) 缺少规则归属导致文法层覆盖统计失真的目录；(b) 静态接受案例中缺少类型/绑定断言的比例；(c) 仅有单向（纯拒绝或纯接受）覆盖的规则（注意核实仅发警告而不拒绝的规则是否属设计预期，避免误报）；(d) 动态语义规则是否仅覆盖纯组合子而漏测运行时驱动、取消或竞争路径。
+- **案例冗余与机器不可读上下文**：检测去除注释与空白后完全重复的源码与清单组合、跨结构对重复样本、历史退役语法残留、金树体量膨胀，以及把包/模块编译上下文仅写在注释里、导致协议层无法区分的案例。
+- **多栈测试重叠与性能浪费**：核查不同测试栈之间及单测与规范总检之间的全仓重复跑批、单测与符合性案例的逐字重复，以及单测中逐条拉起冷子进程或重复编译文法造成的耗时膨胀。
 
 提出删减或合并案例前，必须核实不会丢失独立的规则 ID、文法分支、CST 结构约束或边界回归价值。
 
 ## 维度三：验证与检查机制完备性
 
-核心原则：**解析通过、schema 合法或门禁全绿不等于核心语义与输入边界已被有效验证**。逐层追踪每条检查链路真正验证了什么、又静默放过了什么：
+核心原则：**解析通过、schema 合法或门禁全绿不等于核心语义与输入边界已被有效验证**。按当前代码布局逐层追踪每条检查链路真正验证了什么、又静默放过了什么：
 
-- **主校验链与过滤盲区**：拆解 [cli/spec.py](../../../src/spore_spec/cli/spec.py)、[syntax.py](../../../src/spore_spec/syntax.py) 与 [catalog.py](../../../src/spore_spec/catalog.py)：
-  - 核对 `run_spec_check` 的 `headers` 规则白名单与 `headers.mjs` 实际能力及 [conformance/README.md](../../../spec/conformance/README.md) 承诺的覆盖范围（实测对未纳入的 `static/reject`、`static/accept`、`dynamic/ok` 跑 `headers` 批处理）。
-  - 核查 `catalog.py` 对 `requirement` 枚举、`[[binding]]` 与 `.sp` 顶层绑定存在性（可对照 `cst.mjs` 的 `bindings` 模式）、`rules` 非空与去重、`static/reject` 非法 `binding`、`sources` 类型以及 `consistency` 字段的校验缺口。
-- **符合性判定与证据记录漏洞**：精读 [verdict.py](../../../src/spore_spec/conformance/verdict.py)、[evidence.py](../../../src/spore_spec/conformance/evidence.py) 与 [progress.py](../../../src/spore_spec/conformance/progress.py)，用反例输入直接验证：跨层观察（如向 `syntax/*` 提交 `static` 或向 `syntax/structure` 提交 `dynamic`）、非法 `status` 字符串、`syntax` 层 `observed.accepted` 与 `status` 不一致、多绑定案例缺失或错填 `binding` 名、`record_observation` 序列化丢失 `claim.binding`/`claim.kind` 或误把同案兄弟绑定标为 `stale`，以及外部 JSON 路径字段（`checker.name`/`case_id`/`layer`）的信任边界。
-- **孤立检查器与门禁退化**：核查 [syntax/](../../../syntax/) 中各模块是否真正接入 `cst.mjs`/`headers.mjs`（警惕 [knip.json](../../../syntax/knip.json) 将 `*.test.mjs` 设为入口导致纯测试玩具模块免于检出）；核对 [prek.toml](../../../prek.toml)、[.github/workflows](../../../.github/workflows/)、[.config](../../../.config/) 与 [pyproject.toml](../../../pyproject.toml) 中的动作版本一致率、覆盖率是否设阈值、`stryker.config.mjs` 动态行区间切片是否因重构塌缩，以及 `mutmut`/`import-linter`/`ast-grep`/`vale` 作用域是否过窄。
+- **主校验链与过滤盲区**：核对规范校验入口对各层案例的规则白名单与实际检查器能力及符合性文档承诺的覆盖范围（用实测批处理验证未被纳入的案例层）；核查案例目录加载器对必填字段枚举、声明绑定与源码顶层绑定存在性、规则非空与去重、跨层非法字段及一致性字段的校验缺口。
+- **符合性判定与证据记录漏洞**：精读判定器、证据记录与进度统计实现，用反例输入直接验证：跨层观察提交、非法状态值、观察载荷与状态字段矛盾、多绑定案例缺失或错填绑定名、序列化丢失绑定/类别字段或误把同案兄弟绑定标为过期，以及外部输入路径字段的信任边界。
+- **孤立检查器与门禁退化**：核查语法/辅助子模块是否真正接入生产检查入口（警惕测试文件把无用模块保活而躲过死代码检测）；核对本地钩子、CI 工作流、项目配置与质量门禁中的版本一致性、覆盖率阈值、变异测试目标范围以及静态规则作用域是否因重构退化或过窄。
 
 ## 维度四：工程架构、文档同步与仓库卫生
 
-- **代码结构与跨语言边界**：用复杂度工具（如 `uv run --frozen --group quality radon cc -s -a src/spore_spec`）与模块规模统计识别高复杂度热点函数（如 `inspect_cases`、`syntax/headers.mjs`）；核查 Python ↔ Node 桥接（[ohm.py](../../../src/spore_spec/ohm.py)、[cst.mjs](../../../syntax/cst.mjs)）的错误边界。
-- **协议与生态闭环**：核对 [spec/conformance/schema/](../../../spec/conformance/schema/) 与 `spore-conform list --json` 是否完整机器可读（排查只能靠 prose 约定而在外部实现适配器中按案例 ID 硬编码的上下文，如 `primitive-*`）。
-- **打包完整性与文档同步**：用临时目录执行 `uv build --out-dir <tmp>` 校验 wheel/sdist 内容是否与 [paths.py](../../../src/spore_spec/paths.py) 的资源定位一致（避免非 editable 安装即崩溃且不污染 `dist/`）；核查 [README.md](../../../README.md)、[CONTRIBUTING.md](../../../CONTRIBUTING.md)、[spec/conformance/README.md](../../../spec/conformance/README.md) 的同步状态。
-- **仓库卫生与 Git 边界**：区分受跟踪膨胀（如 `syntax/accept/*.cst.json` 总体积与单文件峰值）与本地残留产物（已删模块遗留的 `.pyc`、体量过大的 `.agents/` 工作树缓存、`mutants/`、`.artifacts/`）；检查 `.gitignore` 规则（如整目录忽略 `.agents/` 会导致仓库级 `.agents/skills/` 无法入库）。
+- **代码结构与跨语言边界**：结合静态复杂度分析与模块规模统计识别高复杂度热点函数；核查跨语言桥接层的错误传播与边界处理。
+- **协议与生态闭环**：核对符合性 Schema 与 CLI 机器输出是否完整自描述，排查需要外部实现适配器按案例名硬编码上下文的协议缺口。
+- **打包完整性与文档同步**：在临时目录构建分发包（不污染工作区），校验打包产物是否与运行时资源定位逻辑一致，避免非 editable 安装即崩溃；核查根文档、贡献指南与符合性说明之间的同步状态。
+- **仓库卫生与 Git 边界**：区分受跟踪产物膨胀（如大型金树总量与峰值）与本地残留缓存；检查忽略规则，确保仓库级 `.agents/skills/` 始终受版本控制且不被宽泛规则误忽略。
 
 ## 核实与交付
 
 每条发现报告前须尝试反驳（核查上游校验、已有单测与明确设计文档），区分“明确缺陷”“设计取舍/待拍板”“验证盲区”和“低风险清理”；合并同类模式而非逐条刷屏，给出精确 `file:line` 或可复现命令/脚本输出证据。
 
-按严重程度（`P0` 阻断性冲突/失效门禁、`P1` 高影响缺陷、静默放行漏洞或显著盲区、`P2` 中等维护成本、设计/文档漂移或中度冗余、`P3` 低风险清理）分组输出，并在结尾附：审查基线（分支/commit/脏状态）、实际执行检查与结果、误报排除记录，以及未覆盖边界（含默认跳过的 Agda 证明边界）。
+按严重程度（`P0` 阻断性冲突/失效门禁、`P1` 高影响缺陷、静默放行漏洞或显著盲区、`P2` 中等维护成本、设计/文档漂移或中度冗余、`P3` 低风险清理）分组输出，并在结尾附：审查基线（分支/commit/脏状态）、实际执行检查与结果、误报排除记录，以及未覆盖边界（含默认跳过的形式化证明边界）。
 
 当四个维度均有充分证据支撑、高优先级发现均已核实且修复方向可验证时停止；不要为了凑数量臆造发现或把个人风格偏好包装为缺陷。

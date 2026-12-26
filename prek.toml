@@ -54,17 +54,6 @@ rev = "v1.31.1"
 hooks = [{ id = "zizmor", args = ["--offline", "--strict-collection", "--min-severity", "medium"] }]
 
 [[repos]]
-repo = "https://github.com/lycheeverse/lychee"
-rev = "lychee-v0.24.2"
-hooks = [
-  {
-    id = "lychee",
-    files = "\\.md$",
-    args = ["--offline", "--scheme", "file", "--no-progress"],
-  },
-]
-
-[[repos]]
 repo = "https://github.com/crate-ci/typos"
 rev = "v1.51.1"
 hooks = [
@@ -94,6 +83,7 @@ hooks = [
   { id = "syntax-lint", name = "Syntax package oxlint", entry = "npm run lint --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxlintrc\\.json$)" },
   { id = "syntax-format", name = "Syntax package oxfmt", entry = "npm run format:check --prefix syntax", language = "system", pass_filenames = false, files = "^(syntax/|\\.oxfmtrc\\.json$)" },
   { id = "syntax-deps", name = "Syntax package knip", entry = "npm run deps:check --prefix syntax", language = "system", pass_filenames = false, files = "^syntax/" },
+  { id = "lychee", name = "Local documentation links", entry = "lychee --offline --scheme file --no-progress", language = "system", types = ["markdown"] },
   { id = "vale", name = "Project terminology", entry = "vale --config=.config/vale/vale.ini", language = "system", types = ["markdown"], require_serial = true },
   { id = "ast-grep", name = "Conformance library process boundary", entry = "ast-grep scan -c .config/ast-grep/sgconfig.yml", language = "system", pass_filenames = false, files = "(\\.py$|^\\.config/ast-grep/)" },
   { id = "ast-grep-tests", name = "Structure rule controls", entry = "ast-grep test -c .config/ast-grep/sgconfig.yml --skip-snapshot-tests", language = "system", pass_filenames = false, files = "^\\.config/ast-grep/" },
