@@ -1,4 +1,4 @@
 fn example() {
-    let (x,y): T;
+    let (let x, let y): T;
     ()
 }

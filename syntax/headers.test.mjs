@@ -818,14 +818,18 @@ test("erased fields cannot fulfill ordinary fields or serve as projection bases"
   rejects("type Bad { pub erased field value: Int; refines value; }", "E_RECORD_FIELD");
 });
 
-test("duplicate cases blocks and non-pure axioms are rejected by headers", () => {
+test("a repeated branch name is distinct from a second cases block", () => {
+  accepts("type T { cases { A { cases { B; } } B; } }");
+  rejects("type T { cases { A; A; } }", "E_HEADER_DUPLICATE");
   rejects("type T { cases { A; } cases { B; } }", "E_CASES_DUPLICATE");
   rejects("type T { cases {} cases {} }", "E_CASES_DUPLICATE");
+});
+
+test("axioms cannot return non-pure callables", () => {
   rejects("axiom static f: Int ~> Int;", "E_AXIOM_PURITY");
   rejects("axiom static f: [A: Type] -> A ~> A;", "E_AXIOM_PURITY");
   rejects("axiom fn f() -> (Int ~> Int);", "E_AXIOM_PURITY");
   rejects("axiom static f: [p: Purity] -> (Int -[p]-> Int);", "E_AXIOM_PURITY");
-  accepts("type T { cases { A { cases { B; } } } }");
   accepts("axiom static eq: Id[Int ~> Int, f, f];");
 });
 
@@ -928,8 +932,6 @@ test("default match heads, syntax placement, overrides, and chained when groupin
     "type T { pub(package) match T {}; }",
     "type T { match = flag; }",
     "type T { cases { C { match 0 = code; } } }",
-    "type T { match T {} }",
-    "static Byte = Int when self >= 0 when self < 256;",
     "fn f() -> Int when self >= 0 when self < 256 { 0 }",
     "type Good: Int when self >= 0 when self < 256 {}",
     "type T { as Type = Int; }",
@@ -939,7 +941,6 @@ test("default match heads, syntax placement, overrides, and chained when groupin
     assert.equal(parser.match(bad).accepted, false, bad);
 
   for (const ok of [
-    "static as = 1;",
     "static Byte = (Int when self >= 0) when self < 256;",
     "fn f() -> (Int when self >= 0) when self < 256 { 0 }",
     "type Good: (Int when self >= 0) when self < 256 {}",

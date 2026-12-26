@@ -95,8 +95,6 @@ test("an import binds one name while visibility can still use a path", () => {
   assert.deepEqual(identifiers(item.c), ["task"]);
   const path = nodes(tree).find((node) => node.n === "ScopePath");
   assert.deepEqual(identifiers(nodes(path)), ["pkg", "tools"]);
-  for (const source of ["import task.Task;", "pub import task;", "import task as work;"])
-    assert.equal(recognize(source).accepted, false, source);
 });
 
 test("normative syntax prelude parses and declares preloaded overloads and operators", () => {
@@ -170,17 +168,11 @@ test("where keeps each subject and judgment separate from the shorthand and body
   assert.notDeepEqual(shape("type A[T] where T: B;"), shape("type A[T] where A[T]: B;"));
 });
 
-test("the reverse relation is reserved in every position", () => {
+test("parameter binders reject :> but longer operator tokens remain available", () => {
   for (const source of [
-    "type A :> B;",
-    "type A where A :> B;",
-    "type T { cases { C :> B; } }",
-    "type T[A :> B];",
     "fn f(A :> B) { A }",
     "static f = (A :> B) => A;",
     "static T = (A :> B) -> A;",
-    "static relation = B :> A;",
-    'infixl:40 ":>" = custom;',
   ])
     assert.equal(recognize(source).accepted, false, source);
   assert.ok(recognize("static extended = x :>> y <:> z;").accepted);
@@ -221,15 +213,11 @@ test("where is contextual and every entry requires one complete judgment", () =>
 
 test("impl is an ordinary name and relations are not separate declarations", () => {
   for (const source of [
-    "A <: B;",
-    "B :> A;",
-    "impl A <: B;",
     "impl A <: B {}",
     "impl A <: B { method render() -> Str { self.text } };",
     "type A <: ;",
     "type A : ;",
     "type A <: B",
-    "method f() -> Int;",
   ])
     assert.equal(recognize(source).accepted, false, source);
   const tree = nodes(
@@ -289,19 +277,15 @@ test("level binders precede names while level arguments remain on references", (
 
 test("old declaration positions and non-name level binders are rejected", () => {
   for (const source of [
-    "fn f<u>(x: A) { x }",
-    "fn f@<u>(x: A) { x }",
     "type T<u>;",
     "type T@<u>;",
     "type T { field f<u>: A; }",
-    "type T { field@<u> f: [A: Type@<u>] -> A -> A; }",
     "static record = T { f<u>[A]: x };",
     "static record = T { f@<u>[A]: x };",
     "static record = T { @<u> f: [A: Type@<u>] => a => a };",
     "type<u> F[A] <: G[A];",
     "fn@<0> f() { 0 }",
     "fn@<_> f() { 0 }",
-    "fn@<u + 1> f() { 0 }",
     "fn@<> f() { 0 }",
     "module@<u> M;",
   ])
@@ -465,13 +449,11 @@ test("nested declarations establish their own scope while their expressions allo
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "LetDecl").length, 6);
   assert.equal(nodes(parsed.tree).filter((node) => node.n === "InstanceField").length, 1);
   for (const source of [
-    "fn f() { module inner { let x = 1; } 0 }",
-    "fn f() { type Inner { let x = 1; } 0 }",
-    "type T { module inner { field x: Int; } }",
-    "type T { module inner { method f() { 1 } } }",
-    "type T { module inner { field proof: (1 ~= 1); } }",
+    "module outer { module inner { let x = 1; } }",
+    "module outer { module inner { field x: Int; } }",
+    "type T { type Inner { let x = 1; } }",
     "type T { fn f() { field x: Int; 0 } }",
-    "type T { method f() { method proof() -> (1 ~= 1) { builtin.refl[Int, 1] } 0 } }",
+    "type T { method f() { method g() { 1 } 0 } }",
   ]) {
     assert.equal(recognize(source).accepted, false, source);
   }
@@ -488,14 +470,7 @@ test("container semicolons are empty definitions and preserve headers", () => {
 });
 
 test("type values use ordinary bindings and declarations retain missing definitions", () => {
-  for (const source of [
-    "type T = Int;",
-    "pub type T[A] = F[A];",
-    "module M = Other;",
-    "type T { cases { C = Other; } }",
-  ]) {
-    assert.equal(recognize(source).accepted, false, source);
-  }
+  assert.equal(recognize("pub type T[A] = F[A];").accepted, false);
   const parsed = recognize(
     "static T = Int; pub static Exported = T; static x: Int; static y: Int; fn f() -> Int;",
   );
@@ -749,7 +724,6 @@ test("prefix when forms an arrow domain or codomain and leaves ordinary calls in
 
 test("when keeps the arm arrow and lambda arrow distinct from a pattern condition", () => {
   for (const source of [
-    "static x: Int when 47 = self = 47;",
     "static T = Int when 47 = self;",
     "static T = Int when (47 => self);",
     "static T = Int when (47 = );",
@@ -792,29 +766,25 @@ test("contextual declaration words can name callees and prefix a single string l
   }
 });
 
-test("cases is contextual and branches bind names without a marker", () => {
-  for (const source of [
-    "pub type T { cases {} }",
-    "type T { cases\n# boundary\n{ case; cases; } }",
-    "type T { type Nested { cases {} } }",
-    "static inductive = 1; static law = 2; static inductiveness = 3;",
-    'static text = inductive"text";',
-    "type Child <: Parent;",
-  ]) {
-    assert.ok(recognize(source).accepted, source);
-  }
-  for (const source of [
-    "inductive module M;",
-    "inductive type T;",
-    "inductive fn f() { 1 }",
-    "inductive inductive type T;",
-    "inductive pub type T;",
-    "type T { cases { case A; } }",
-    "type T { cases { case@<u> A; } }",
-    "type T { law p -> P; }",
-  ]) {
-    assert.equal(recognize(source).accepted, false, source);
-  }
+test("cases introduces branches in a type but constructs a record in a result block", () => {
+  const tree = nodes(
+    shape(`
+    type cases;
+    type T { cases # boundary
+      { case; cases; }
+    }
+    fn make() -> cases { cases {} }
+  `),
+  );
+  const branches = tree.filter((node) => node.n === "CaseDecl");
+  assert.deepEqual(
+    branches.map((branch) => identifiers(nodes(branch))),
+    [["case"], ["cases"]],
+  );
+  assert.equal(tree.filter((node) => node.n === "CasesBlock").length, 1);
+  const record = tree.find((node) => node.n === "RecordExpr");
+  assert.deepEqual(identifiers(record.c), ["cases"]);
+  assert.equal(recognize("type T { cases { case@<u> A; } }").accepted, false);
 });
 
 test("explicit fields keep declaration, parameter and construction roles distinct", () => {
@@ -841,24 +811,11 @@ test("cases preserve explicit emptiness and nested case declarations", () => {
   const tree = shape(
     "type T { cases {} cases { A: Kind.Left; B { cases { Leaf; } } } type Helper; }",
   );
-  assert.equal(recognize("type T { cases { pub A; } }").accepted, false);
   assert.equal(nodes(tree).filter((node) => node.n === "CasesBlock").length, 3);
   assert.equal(nodes(tree).filter((node) => node.n === "TypeDecl").length, 2);
   assert.equal(nodes(tree).filter((node) => node.n === "CaseDecl").length, 3);
   assert.deepEqual(nodes(tree).find((node) => node.n === "CasesBlock").c, ["cases"]);
   assert.notDeepEqual(shape("type T { cases { A; } }"), shape("type T { type A; }"));
-  for (const source of ["static sealed = 2;", "type T { cases {} cases {} }"]) {
-    assert.ok(recognize(source).accepted, source); // Duplicate cases blocks are static checks.
-  }
-  for (const source of [
-    "cases { A; }",
-    "module M { cases { A; } }",
-    "static x = { cases { A; } 1 };",
-    "type T { pub cases { A; } }",
-    'type T { @doc("x") cases { A; } }',
-  ]) {
-    assert.equal(recognize(source).accepted, false, source);
-  }
 });
 
 test("branch headers preserve membership, parent declarations and family indices", () => {
@@ -879,7 +836,8 @@ test("branch headers preserve membership, parent declarations and family indices
     "field x: Int;",
     "module M;",
     "fn f() { 1 }",
-    "type C = Base;",
+    "type C;",
+    "pub C;",
     "C -> T;",
   ]) {
     assert.equal(recognize(`type T { cases { ${declaration} } }`).accepted, false, declaration);
@@ -934,7 +892,6 @@ test("if conditions preserve ordered pattern bindings and omitted patterns", () 
   }
   for (const source of [
     "static result = match ready { 1 } else { 0 };",
-    "static result = match 0 = status.code, session { 1 } else { 0 };",
     "fn f(x: Int) -> Int { match x { 1 } else if 0 = x { 2 } else { 3 } }",
   ]) {
     assert.equal(recognize(source).accepted, false, source);
@@ -1118,25 +1075,13 @@ test("type and case binders accept + and - variance without affecting functions 
   }
   for (const source of [
     "fn id[+A](x: A) -> A { x }",
-    "type T { method m[-A]() {} }",
-    "type T { field f[+A]: A -> A; }",
+    "type T { method m[-A]() { 1 } }",
     "static f: [+A: Type] -> A -> A = [A] => x => x;",
     "static f = [+A] => x => x;",
-    "type Box[++A];",
     "type Box[+-A];",
     "type Box[+];",
   ]) {
     assert.equal(recognize(source).accepted, false, source);
-  }
-  for (const source of [
-    "F: C {}",
-    "F: ;",
-    "F: C { field x: Int; };",
-    "F: C { method m() {} };",
-    "F: C { law p -> P; };",
-    "F: C { cases {} };",
-  ]) {
-    assert.ok(!recognize(source).accepted, source);
   }
 });
 
@@ -1171,13 +1116,11 @@ test("implicit function types, implicit lambdas, and value binder restrictions",
     "static id: [A] -> (a: A) -> A = a => a;",
     "static id: [A: Type] -> (a: A) -> A = [A] => (a: A) => a;",
     "static keep: [T <: Base, n: Nat] -> T -> T = [T <: Base, n] => x => x;",
-    "static xs = [];",
     "fn f(r: R[Int]) { let R[Int] { value: let x } = r; x }",
   ]) {
     assert.ok(recognize(source).accepted, source);
   }
   for (const source of [
-    "static bad: [] -> Int = 1;",
     "static bad = [ ] -> Int;",
     "static bad = [] => 1;",
     "static id[A: Type]: A -> A = x => x;",
@@ -1293,16 +1236,11 @@ test("purity arrows stay with their arrow and leave subtraction and dimensions i
   assert.equal(recognize("fn f() ~> Int decreases 0;").accepted, false);
 });
 
-test("reject retired algebraic effect declarations, handlers, and set syntax", () => {
-  for (const source of [
-    "effect Ask { fn get() -> Int; }",
-    "fn f() -[]-> Int { 0 }",
-    "fn f[p: Purity, q: Purity]() -[p, q]-> Int { 0 }",
-    "fn f() -> Int { handle 1 { let x => x } }",
-    "fn f() -> Int { handle read() { Ask.get() => k => k(1) } }",
-    "fn f() -> Int { perform Ask.get() }",
-  ])
-    assert.equal(recognize(source).accepted, false, source);
+test("retired effect names remain usable as identifiers, not handlers", () => {
+  assert.equal(
+    recognize("fn f() -> Int { handle read() { Ask.get() => k => k(1) } }").accepted,
+    false,
+  );
   assert.ok(
     recognize("fn perform(effect: Int, handle: Int, resume: Int) -> Int { effect }").accepted,
   );

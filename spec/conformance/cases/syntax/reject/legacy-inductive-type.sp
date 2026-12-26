@@ -1,1 +1,1 @@
-inductive type Choice { cases { type None; } }
+inductive type Choice { cases { None; } }

@@ -1,1 +1,1 @@
-static f = (R { x }) => x;
+static f = (R { x: let v }) => v;

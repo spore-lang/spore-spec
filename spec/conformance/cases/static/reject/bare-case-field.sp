@@ -1,1 +1,1 @@
-type Option[A] { cases { Some { value: A; } } }
+type Choice { cases { Named { value: Int; } } }

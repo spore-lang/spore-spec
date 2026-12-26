@@ -1,1 +1,1 @@
-postfix:90 "!" => f;
+postfix:90 "!" = f;

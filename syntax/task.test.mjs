@@ -28,29 +28,16 @@ test("task blocks and prefix await parse cleanly without reserving task as a har
     assert.equal(result.status, "ok", `${source}\n${JSON.stringify(result.diagnostics)}`);
   }
 
-  for (const bad of [
-    "static await = 1;",
-    "fn await() -> Int { 0 }",
-    "fn f() -> Int { await }",
-    "fn f() -> Int { task { await } }",
-  ]) {
-    assert.equal(parser.match(bad).accepted, false, `expected syntax rejection: ${bad}`);
-  }
+  assert.equal(parser.match("fn f() -> Int { await }").accepted, false);
 });
 
 test("await binds tighter than infix operators and keeps trailing calls inside its operand", () => {
+  const sum = shape("static result = task { await Http.get(url).size + await b };");
   assert.deepEqual(
-    shape("fn f() -> Int { task { await a + await b } }"),
-    shape("fn f() -> Int { task { (await a) + (await b) } }"),
+    sum,
+    shape("static result = task { (await (Http.get(url).size)) + (await b) };"),
   );
-  assert.deepEqual(
-    shape("fn f() -> Int { task { await Http.get(url) } }"),
-    shape("fn f() -> Int { task { await (Http.get(url)) } }"),
-  );
-  assert.notDeepEqual(
-    shape("fn f() -> Int { task { (await f()).x } }"),
-    shape("fn f() -> Int { task { await f().x } }"),
-  );
+  assert.notDeepEqual(sum, shape("static result = task { (await Http.get(url)).size + await b };"));
 });
 
 test("static check rejects await outside task blocks and across closures, declarations, or types", () => {

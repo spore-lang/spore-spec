@@ -1,1 +1,1 @@
-inductive cases { type C; }
+type T { inductive cases { C; } }

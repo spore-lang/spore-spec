@@ -1,1 +1,1 @@
-type = 1;
+static type = 1;
