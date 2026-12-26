@@ -4,10 +4,10 @@
 
 优先在隔离工作树中修改，保留无关改动；本地产物放入 `.artifacts/`，禁止提交密钥与未跟踪产物。`.agents/skills/` 纳入版本控制，`.agents/worktrees/` 仅作本地工作树。
 
-所有检查一律通过 [mise 任务](mise.toml) 执行（避免裸跑 `uv run pytest` 导致 `syntax/node_modules` 缺失误报），并仅报告实际运行过的结果：
+所有检查一律通过 [mise 任务](mise.toml) 执行（避免依赖未装配时裸跑底层测试命令造成误报），并仅报告实际运行过的结果：
 
 - `mise run check`：只读静态门禁与 `mise` 任务校验。
-- `mise run test`：依次运行 `test:python`、`test:spec`、`test:syntax` 与 `test:proofs`。
+- `mise run test`：运行 `mise.toml` 中定义的全部规范、文法、单测与形式化证明检查。
 
 ## 维护者 Skill
 
