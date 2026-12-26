@@ -117,14 +117,20 @@ function judgments(owner, reject) {
   return result;
 }
 
+// Only ordinary fn/static can split one binding across two declarations.
+function bindingPart(item) {
+  if (item.kind === "FnDecl") return child(item, "FnTail_declaration") ? "signature" : "definition";
+  if (item.kind === "StaticDecl")
+    return child(child(item, "NamedBinding").children.at(-1), "Initializer")
+      ? "definition"
+      : "signature";
+  return "complete";
+}
+
 function readMembers(owner, body, reject) {
   owner.overloads = new Set();
-  function define(name, item, type) {
-    if (owner.values.has(name)) {
-      reject(item, "E_HEADER_DUPLICATE", `duplicate definition of ${owner.name}.${name}`);
-    } else {
-      owner.values.set(name, { name, type, instances: new WeakMap() });
-    }
+  function define(name, type) {
+    owner.values.set(name, { name, type, instances: new WeakMap() });
   }
   for (const part of body?.children ?? []) {
     const item = declarationOf(part);
@@ -147,17 +153,14 @@ function readMembers(owner, body, reject) {
     } else if (item.kind === "OverloadDecl") {
       owner.overloads.add(child(item, "ident").text);
     } else if (item.kind === "StaticDecl") {
-      const binding = child(item, "NamedBinding");
-      const [binder, tail] = binding.children;
-      if (child(tail, "Initializer")) {
+      const [binder, tail] = child(item, "NamedBinding").children;
+      if (bindingPart(item) === "definition")
         define(
           child(binder, "ident").text,
-          item,
           tail.kind === "BindingTail_annotated" ? tail.children[1] : undefined,
         );
-      }
-    } else if (item.kind === "FnDecl" && !child(item, "FnTail_declaration")) {
-      define(signature(item).name, item, item);
+    } else if (item.kind === "FnDecl" && bindingPart(item) === "definition") {
+      define(signature(item).name, item);
     }
   }
 }
@@ -241,15 +244,11 @@ function collect(root, reject) {
       let scope = new Map(env);
       const items = members(node);
       const local = new Map();
-      const overloadNames = new Set(
-        items
-          .filter((item) => item.kind === "OverloadDecl")
-          .map((item) => child(item, "ident").text),
-      );
-      const declared = new Set();
+      const declared = new Map();
       for (const item of items) {
         // A let only hides the outer binding after its initializer.
-        if (item.kind === "LetDecl") continue;
+        if (["LetDecl", "InstanceField", "PropertyDecl", "MethodDecl"].includes(item.kind))
+          continue;
         // An ordinary binding may hide the universe or another outer type.
         const binding = child(item, "NamedBinding");
         const binder =
@@ -259,11 +258,13 @@ function collect(root, reject) {
           (["OverloadDecl", "ModuleDecl", "ImportDecl"].includes(item.kind)
             ? child(item, "ident")?.text
             : undefined);
-        if (!["InstanceField", "PropertyDecl", "MethodDecl"].includes(item.kind)) {
-          const key = name ?? child(child(item, "TypeBinder"), "ident")?.text;
-          if (overloadNames.has(key) && declared.has(key))
+        const key = name ?? child(child(item, "TypeBinder"), "ident")?.text;
+        if (key) {
+          const part = bindingPart(item);
+          const prior = declared.get(key);
+          if (prior && (prior === part || prior === "complete" || part === "complete"))
             reject(item, "E_HEADER_DUPLICATE", `duplicate declaration of ${key}`);
-          declared.add(key);
+          declared.set(key, prior ? "complete" : part);
         }
         if (name) {
           const tail = child(binding, "BindingTail_annotated");
@@ -280,14 +281,7 @@ function collect(root, reject) {
       for (const item of items) {
         if (item.kind !== "TypeDecl" && item.kind !== "CaseDecl") continue;
         const header = signature(item);
-        if (local.has(header.name)) {
-          reject(
-            child(item, "TypeBinder") ?? child(item, "NameBinder"),
-            "E_HEADER_DUPLICATE",
-            `duplicate declaration of ${header.name}`,
-          );
-          continue;
-        }
+        if (local.has(header.name)) continue;
         const body = child(item, "ScopeBody");
         const owner = {
           ...symbol(header.name),
@@ -638,15 +632,6 @@ function checkFixedMembers(owner, report) {
       if (local) {
         report(local.declaration, "E_MEMBER_FIXED", `${ancestor.name} already defines ${name}`);
       }
-    }
-  }
-  for (const [name, member] of owner.members) {
-    if (member.fixed && (owner.values.has(name) || owner.overloads.has(name))) {
-      report(
-        member.declaration,
-        "E_HEADER_DUPLICATE",
-        `duplicate definition of ${owner.name}.${name}`,
-      );
     }
   }
 }

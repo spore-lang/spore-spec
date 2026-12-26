@@ -24,7 +24,7 @@ function members(node) {
 }
 
 function declaredName(decl) {
-  if (decl.n === "ModuleDecl" || decl.n === "OverloadDecl") return identifier(decl);
+  if (["ModuleDecl", "OverloadDecl", "InstanceField"].includes(decl.n)) return identifier(decl);
   const binding = child(decl, "NamedBinding") ?? decl;
   return identifier(
     binding.c?.find((part) => ["NameBinder", "ValueBinder", "TypeBinder"].includes(part.n)),
@@ -135,9 +135,13 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       const nested = typeScope ? new Map(scope) : new Map([...scope, ...locals]);
       if (owner) nested.set(declaredName(owner), locals);
       for (const item of items) {
-        const inner = instanceMembers.has(unwrap(item).n) ? new Map(nested) : nested;
+        const decl = unwrap(item);
+        const inner = instanceMembers.has(decl.n) ? new Map(nested) : nested;
         if (inner !== nested) for (const name of instanceNames) inner.delete(name);
-        visit(item, inner, node);
+        if (decl.n === "InstanceField") {
+          // A field's type has a receiver, but its default does not.
+          for (const part of decl.c) visit(part, part.n === "Initializer" ? nested : inner, decl);
+        } else visit(item, inner, node);
         if (item.n === "LetDecl") {
           const name = declaredName(item);
           if (name) nested.delete(name);

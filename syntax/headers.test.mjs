@@ -163,7 +163,24 @@ test("only inherited fields remain open, including through cases and diamonds", 
   accepts("type Root { field n: Int; cases { Leaf { property n: Int = 1; } } }");
   rejects("type Root { property n: Int = 1; cases { Leaf { field n: Int; } } }", "E_MEMBER_FIXED");
   rejects("type T { field n: Int; property n: Int = 0; }", "E_HEADER_DUPLICATE");
-  rejects("type T { property n: Int = 1; fn n() { 1 } }", "E_HEADER_DUPLICATE");
+});
+
+test("instance names neither conflict with nor complete container declarations", () => {
+  accepts("type T { property n: Int = 1; fn n() { 1 } }");
+  accepts("type T { cases { A { static n = 1; method n() -> Int { 2 } } } }");
+  accepts("type T { fn n() -> Int; field n: Int; fn n() { 2 } }");
+  accepts("type T { fn n() { 2 } static n: () -> Int; }");
+  accepts("type T { property n: Int = 1; axiom fn n() -> Int; }");
+  rejects("type T { field n: Int; cases { n; } }", "E_OWNER_SHADOW");
+  for (const body of [
+    "method n() { 1 } property n: Int = 2;",
+    "type n; fn n() { 1 }",
+    "static n = 1; cases { n; }",
+    "axiom fn n() -> Int; fn n() { 2 }",
+    "fn n() -> Int; fn n() -> Int;",
+    "static n: Int; static n = 1; static n = 2;",
+  ])
+    rejects("type T { " + body + " }", "E_HEADER_DUPLICATE");
 });
 
 test("a bound method and a function property satisfy the same field signature", () => {

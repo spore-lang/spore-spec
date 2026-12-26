@@ -120,6 +120,18 @@ test("parameters hide earlier overloads in subsequent dependent annotations", ()
   assert.throws(() => parse("fn bad(add: add) -> Int { 0 }").operatorBindings(), /direct call/);
 });
 
+test("a field shadows an outer overload in a receiver scope but not in its default", () => {
+  const bindings = parse(`
+    pub overload offset { Int.negate; }
+    type T {
+      pub field offset: Int = offset(3);
+      pub method read() -> Int { offset }
+    }
+    static result = T {}.read();
+  `).operatorBindings();
+  assert.deepEqual([...bindings.calls.values()], [bindings.exports.get("offset")]);
+});
+
 test("containers keep overloads on the defining type or branch", () => {
   const bindings = parse(`
     type Flag { cases { Yes { pub overload flip { Int.negate; } } } }
@@ -130,9 +142,18 @@ test("containers keep overloads on the defining type or branch", () => {
   assert.equal(bindings.calls.size, 2);
   assert.equal(new Set(bindings.calls.values()).size, 2);
   assert.equal(parse(negative("not-inherited")).operatorBindings().calls.size, 0);
+  const shared = parse(`
+    type T {
+      pub overload foo { Int.negate; }
+      method foo() -> Int { 0 }
+      method use() -> Int { foo() }
+    }
+    static result = T.foo(2);
+  `);
+  assert.equal(shared.headers().status, "ok");
+  assert.equal(shared.operatorBindings().calls.size, 1);
   for (const source of [
     "type T { overload foo { Int.negate; } fn bar() -> Int { foo(2) } }",
-    "type T { overload foo { Int.negate; } method foo() -> Int { 0 } }",
     "fn a() -> Int { overload f { Int.negate; } fn f(x: Int) -> Int { x } f(1) }",
   ])
     assert.equal(parse(source).headers().status, "rejected", source);
