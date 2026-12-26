@@ -20,6 +20,8 @@ test("task blocks and prefix await parse cleanly without reserving task as a har
     "fn seq() -> Int { task { let a = await f(); let b = await g(a); a + b } }",
     "fn chain() -> Int { task { let x = (await fetch()).name; await a + await b } }",
     "fn ctrl() -> Int { task { if await ready() { await work() } else { 0 } } }",
+    "fn named() -> Int { task { if h: await ok() { 1 } else { 0 } } }",
+    "fn pair() -> Int { task { if h: (await a(), await b()) { 1 } else { 0 } } }",
     "fn matched() -> Int { task { match await tag() { 0 => await a(), _ => 1 } } }",
     "fn nested() -> Int { task { let inner = task { await step() }; await inner } }",
     "fn double_await() -> Int { task { await await nested() } }",
@@ -48,7 +50,7 @@ test("static check rejects await outside task blocks and across closures, declar
     "fn bad() -> Int { task { let x: await T = 1; x } }",
     "fn bad() -> Int { task { let x: Int when (await ok()) = 1; x } }",
     "fn bad() -> Int { task { match 1 { _ when await ok() => 1, _ => 0 } } }",
-    "fn bad() -> Int { task { if h: await ok() { 1 } else { 0 } } }",
+    "fn bad() -> Int { if h: await ok() { 1 } else { 0 } }",
     "fn bad(n: Nat) -> Int { task { fn inner(k: Nat) -> Int decreases k { await g() } 0 } }",
   ]) {
     const result = check(source);

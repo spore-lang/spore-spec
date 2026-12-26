@@ -1,4 +1,4 @@
 type Box { pub field value: Int; }
-fn bad(b: Box) -> Int {
-    if (Box { value: let n } = b, n > 0) { n } else { n }
+fn bad(b: Box, flag: Bool) -> Int {
+    if (Box { value: let n } = b, flag) { n } else { n }
 }

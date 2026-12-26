@@ -1,4 +1,4 @@
-import { patternBinders } from "./conditions.mjs";
+import { matchComponents, patternBinders } from "./conditions.mjs";
 
 // Resolve occurrences, not spellings. Selectors, record labels and binders do
 // not read a value. In particular the second name in Mapper.op is never free.
@@ -164,6 +164,17 @@ function scopeVisitor(reference, reserved) {
           bind(name, success);
           failure.add(name.text);
         } else visit(part, part === children.at(-1) ? failure : success, instance);
+      }
+      return;
+    }
+    if (kind === "TupleMatch" || kind === "OpenTupleMatch") {
+      const outer = new Set(scope);
+      for (const test of matchComponents(node)) {
+        if (test.kind === "Condition_match") {
+          visit(test.children[0], outer, instance);
+          visit(test.children.at(-1), outer, instance);
+          patternBindings(test.children[0], scope);
+        } else visit(test, outer, instance);
       }
       return;
     }

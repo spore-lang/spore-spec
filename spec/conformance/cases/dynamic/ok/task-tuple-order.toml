@@ -3,7 +3,7 @@ rules = ["S-task", "S-match", "D-task", "D-if", "D-ref"]
 [[binding]]
 name = "fallback"
 type = "() ~> Int"
-value = "13"
+value = "123"
 
 [[binding]]
 name = "retry"
@@ -13,4 +13,4 @@ value = "12"
 [[binding]]
 name = "guard"
 type = "() ~> Int"
-value = "13"
+value = "123"

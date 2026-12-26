@@ -114,27 +114,14 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
     if (set) link(target, set, declaration);
   }
 
-  // A binding takes effect after its own subject, before later components.
-  // Leave tests nested inside a subject to their own lexical scope.
-  function visitTest(test, success, parent) {
+  // Subjects resolve in the outer scope; only the successful arm sees binders.
+  function visitTest(test, scope, success, parent) {
     if (["Tuple", "NamedCondition"].includes(test.n)) {
-      for (const field of test.c) visitTest(field, success, test);
-    } else if (test.n === "Condition_match") {
-      const visitPair = (pattern, subject) => {
-        if (
-          pattern.n === "PatternTuple" &&
-          subject.n === "Tuple" &&
-          pattern.c.length === subject.c.length
-        ) {
-          pattern.c.forEach((p, i) => visitPair(p, subject.c[i]));
-          return;
-        }
-        visit(subject, success, test);
-        visit(pattern, success, test);
-        hidePattern(pattern, success);
-      };
-      visitPair(test.c[0], test.c.at(-1));
-    } else visit(test, success, parent);
+      for (const field of test.c) visitTest(field, scope, success, test);
+    } else {
+      visit(test, scope, parent);
+      if (test.n === "Condition_match") hidePattern(test.c[0], success);
+    }
   }
 
   function visit(node, scope, parent) {
@@ -163,7 +150,7 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       const success = new Map(scope);
       const failure = new Map(scope);
       for (const test of node.c.slice(0, -3)) {
-        visitTest(test, success, node);
+        visitTest(test, scope, success, node);
         if (test.n === "NamedCondition") {
           success.delete(identifier(test));
           failure.delete(identifier(test));
@@ -171,11 +158,6 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
       }
       visit(node.c.at(-3), success, node);
       visit(node.c.at(-1), failure, node);
-      return undefined;
-    }
-    if (node.n === "ConditionType" || node.n === "Refinement") {
-      const local = new Map(scope);
-      for (const part of node.c) visitTest(part, local, node);
       return undefined;
     }
     let nested = scope;
@@ -192,7 +174,9 @@ export function bindOverloads(tree, references, operators, defaults, modules = n
         continue;
       }
       if (part.n === "MatchGuard") {
-        for (const test of part.c) visitTest(test, nested, part);
+        const success = new Map(nested);
+        for (const test of part.c) visitTest(test, nested, success, part);
+        nested = success;
         continue;
       }
       const value = visit(part, nested, node);

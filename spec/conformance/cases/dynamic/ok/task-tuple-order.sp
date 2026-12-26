@@ -45,6 +45,6 @@ fn retry() ~> Int {
 
 fn guard() ~> Int {
     trace(task {
-        if (2 = await ask(1), 2 = await ask(2)) { 0 } else { await ask(3) }
+        if h: (2 = await ask(1), 2 = await ask(2)) { 0 } else { let refute = h; await ask(3) }
     })
 }

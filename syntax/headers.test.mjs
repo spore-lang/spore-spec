@@ -870,6 +870,8 @@ test("field projection rules, receivers, and owner shadowing are checked by head
     "match self.x {};",
     "static x = self;",
     "fn f() -> Int { self.x }",
+    "fn f() -> Int { if let self = 1, self == 1 { self } else { 0 } }",
+    "fn f() -> Int { match 1 { _ when (let self = 1, self == 1) => self, _ => 0 } }",
     "field y: Int = self.x;",
   ])
     rejects("type T { " + body + " }", "E_RECEIVER_SCOPE");
