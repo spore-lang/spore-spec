@@ -8,7 +8,6 @@ module Cartesian.Guarded where
 open import Foundation
 open import PathRules using (Rules)
 open import Task.Tree using (Signature; Command; Reply)
-open import Purity.Partial using (Step; halt; tick; send)
 open import Cartesian.Faces using (Dim; Cof; act-dim)
 open import Cartesian.Filling using (Box)
 open import Cartesian.Uniform
@@ -83,29 +82,6 @@ module Model (R : Rules) (S : Signature) (commands : IsSet (Command S)) where
   choose a b done = a
   choose a b delay = b
   choose a b (request _) = b
-
-  Next : Set i → Set i → Set i
-  Next A B = Node.Value (choose A B)
-
-  pack : ∀ {A B : Set i} → Step S A B → Next A B
-  pack (halt a) = done , λ _ → a
-  pack (tick b) = delay , λ _ → b
-  pack (send q k) = request q , k
-
-  unpack : ∀ {A B : Set i} → Next A B → Step S A B
-  unpack (done , k) = halt (k tt)
-  unpack (delay , k) = tick (k tt)
-  unpack (request q , k) = send q k
-
-  unpack-pack : ∀ {A B : Set i} (a : Step S A B) → unpack (pack a) ≡ a
-  unpack-pack (halt a) = refl
-  unpack-pack (tick b) = refl
-  unpack-pack (send q k) = refl
-
-  pack-unpack : ∀ {A B : Set i} (a : Next A B) → pack (unpack a) ≡ a
-  pack-unpack (done , k) = refl
-  pack-unpack (delay , k) = refl
-  pack-unpack (request q , k) = refl
 
   Stage : ℕ → (ℕ → Line X i) → Line X i
   Stage zero A = zero-line

@@ -18,6 +18,7 @@ mise run test:proofs
 agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
 agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
+agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda
 ```
 
 ## 入口与结构
@@ -25,6 +26,7 @@ agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interf
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
 - [Cubical/Everything.agda](Cubical/Everything.agda) 在 `--cubical=no-glue` 下验证路径、Kan 运输、身份桥接与纯任务运输。
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
+- [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。主证明仍在普通入口下独立检查。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
 
@@ -56,13 +58,19 @@ T(0)     = Cut
 T(n + 1) ≅ Step S A(n) T(n)
 ```
 
-[Guarded](Cartesian/Guarded.agda) 的 `pack` 和 `unpack` 与 [Purity.Partial.Step](Purity/Partial.agda) 双向往返。各层保持结果族的宇宙层级。证明以 [PathRules.Rules](PathRules.agda) 为参数，用其导出的纯函数外延性处理所有回复分支。没有假设 T 自带填充。
+[GuardedExamples.Presentation](Cartesian/GuardedExamples.agda) 的 `pack` 和 `unpack` 与 [Purity.Partial.Step](Purity/Partial.agda) 双向往返。各层保持结果族的宇宙层级。证明以 [PathRules.Rules](PathRules.agda) 为参数，用其导出的纯函数外延性处理所有回复分支。没有假设 T 自带填充。
 
 1. [Uniform](Cartesian/Uniform.agda) 的 `Tube` 为每个维度代入保留一个相容的 `Box`。目标坐标可以是自由变量。`Filler` 验证起点、侧面、代入后对角退化和继续代入的自然性。空侧面给出 `coe`，固定载体的填充在目标处给出 `hcom`。
 2. [Container](Cartesian/Container.agda) 的 `Split.at-wall` 把新鲜维度分别代成起点与任意坐标，证明活跃侧面的节点种类和命令与初值一致。因此可以逐个位置填充，无需比较回复或返回值是否相等。
-3. `stage-kan` 从各 A(n) 的填充构造各 T(n) 的填充。`stage-laws` 保持恒等与复合。若结果族的填充与重新代入相容，`Dimensions.substitute` 证明先代入再独立填充与先填充再代入一致，包括代入后才激活的侧面。
+3. [Guarded](Cartesian/Guarded.agda) 的 `stage-kan` 从各 A(n) 的填充构造各 T(n) 的填充。`stage-laws` 保持恒等与复合。若结果族的填充与重新代入相容，`Dimensions.substitute` 证明先代入再独立填充与先填充再代入一致，包括代入后才激活的侧面。
 4. 若结果的截短与维度代入、填充相容，`Time.square` 与 `Time.coherent` 把这两条性质提升到计算。`Time.Limit.solution` 同时给出所有深度的答案及相邻层的截短等式。以上结论不要求返回值或回复是集合。
 
-把所有层作为一个 Agda 记录 `Cone` 使用会产生额外义务。运输观察序列后，它携带的截短等式还须与目标记录的截短等式相等。[GuardedLimit](Cartesian/GuardedLimit.agda) 的 `Equality.required` 和 `enough` 刻画了这项义务。若各结果纤维都是集合，`Sets.kan` 证明整个记录的填充律。一般高阶纤维只得到逐层结论，不能自动丢弃截短证据。
+把所有层作为一个 Agda 记录 `Cone` 使用会产生额外义务。运输观察序列后，它携带的截短等式还须与目标记录的截短等式相等。[GuardedLimit](Cartesian/GuardedLimit.agda) 的 `Equality.required` 和 `enough` 刻画了这项义务。
 
-[GuardedExamples](Cartesian/GuardedExamples.agda) 检查了请求和静默步之后的布尔取反运输、维度合并时无限静默计算的侧面，以及布尔结果下的记录相等。模型未覆盖高阶可变存储、全部运行时递归的翻译或源码的定义相等。`S-purity` 与 `S-path` 的限制保持不变。
+[Coherence](Cartesian/Coherence.agda) 的 `Lifts f` 要求任意以 f(x) 为基点的自环都能从 x 处的自环映出。`Tower.Align` 自底向上调整观察之间的路径，使相邻层的方形交换。端点保持原样，路径本身可能改变。对函数分支，`Paths.realize` 通过逐点路径的图构造函数相等，并证明求值能恢复每条指定的路径。
+
+- `Higher.kan` 对整个记录证明起点、侧面和自然性，前提是结果截短映射能提升自环。`Higher.laws` 保持恒等和复合，`Restrict.substitute` 比较重新代入和独立填充的整条记录。
+- 若结果类型不随观察深度变化，截短为恒等映射，`Constant.Fill` 允许任意高阶结果。结果仍可随维度变化。若每层结果纤维都是集合，`Sets` 允许任意满足上述代入和填充条件的截短映射。
+- [Cubical.Guarded](Cubical/Guarded.agda) 检查返回小类型的计算记录可填充，且返回 Bool 的恒等与取反两条自环仍可区分。`not-automatic` 证明从单点映到 Bool 这个类型的常函数不能提升取反自环。这限定了该充分条件的适用范围。
+
+[GuardedExamples](Cartesian/GuardedExamples.agda) 还检查了请求和静默步之后的布尔取反运输、维度合并时无限静默计算的侧面，以及布尔结果下的记录相等。模型未覆盖高阶可变存储、全部运行时递归的翻译或源码的定义相等。`S-purity` 与 `S-path` 的限制保持不变。

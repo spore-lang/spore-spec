@@ -8,6 +8,7 @@ open import Foundation
 open import Cartesian.Faces using (Dim; Cof; var; bound; act-dim; restrict)
 open import Cartesian.Filling using (Box)
 open import Cartesian.Uniform
+open import Cartesian.Coherence using (Lifts; module Sum; module Functions)
 open import PathRules using (Rules; module Derived)
 open Box
 
@@ -50,57 +51,6 @@ module Lift (C : Container) where
 
   read : (a : Value Y) → fst a ≡ s → Pos C s → Y s
   read (_ , k) refl = k
-
-  -- Used only when forming a single record of all approximations.
-  -- Normalize funext at the constant equality before path induction.
-  private
-    cancel : {Y : Set i} {x y : Y} (p : x ≡ y) → trans (sym p) p ≡ refl
-    cancel refl = refl
-
-    functions : {P : Set} {Z : Set i} → (R : Rules) → IsSet Z → IsSet (P → Z)
-    functions {P = P} R unique {f} {g} p q =
-      trans (sym (recover p)) (trans (cong restore point-eq) (recover q))
-      where
-        point : ∀ {h} → f ≡ h → ∀ x → f x ≡ h x
-        point refl x = refl
-
-        point-eq : point p ≡ point q
-        point-eq = Derived.funext R (λ x → unique (point p x) (point q x))
-
-        loop : f ≡ f
-        loop = Derived.funext R (λ x → refl)
-
-        restore : ∀ {h} → (∀ x → f x ≡ h x) → f ≡ h
-        restore h = trans (sym loop) (Derived.funext R h)
-
-        recover : ∀ {h} (a : f ≡ h) → restore (point a) ≡ a
-        recover refl = cancel loop
-
-  sets : (R : Rules) → (∀ s → IsSet (Y s)) → IsSet (Value Y)
-  sets {Y = Y} R unique {x} {y} p q =
-    trans (sym (recover p)) (trans (cong decode agree-code) (recover q))
-    where
-      Fibre : Shape C → Set _
-      Fibre s = Pos C s → Y s
-
-      Code : Value Y → Set _
-      Code a = Σ (fst x ≡ fst a) λ e → subst Fibre e (snd x) ≡ snd a
-
-      encode : ∀ {a} → x ≡ a → Code a
-      encode refl = refl , refl
-
-      decode : ∀ {a} → Code a → x ≡ a
-      decode {._ , ._} (refl , refl) = refl
-
-      recover : ∀ {a} (e : x ≡ a) → decode (encode e) ≡ e
-      recover refl = refl
-
-      single : (a b : Code y) → a ≡ b
-      single (e , u) (d , v) with discrete C e d
-      ... | refl = cong (e ,_) (functions R (unique (fst y)) u v)
-
-      agree-code : encode p ≡ encode q
-      agree-code = single _ _
 
   -- Different proofs of membership in a face need not agree. Only the
   -- identification of the discrete shapes is proof independent.
@@ -157,6 +107,17 @@ module Lift (C : Container) where
              (f : ∀ s → Change d (A s) (B s)) where
     action : Change d (values A) (values B)
     apply action w e (s , k) = s , apply (f s) w e ∘ k
+
+    -- The discrete head contributes no loop. Lift the remaining
+    -- function path independently at every response, including none.
+    lift : (R : Rules) → ∀ w {t u} (e : link d w t u) →
+           (∀ s → Lifts (apply (f s) w e)) → Lifts (apply action w e)
+    lift R w {t} {u} e h =
+      Sum.lift (discrete C)
+        {Y = λ s → Pos C s → El (A s) (back d w) t}
+        {Z = λ s → Pos C s → El (B s) w u}
+        (λ s k → apply (f s) w e ∘ k)
+        (λ s → Functions.branches R {f = apply (f s) w e} (h s))
 
     module Compare {r φ} {b : Tube (values A) r φ}
                    {c : Tube (values B) (coord d r) (extent d φ)} (m : Matches action b c) where

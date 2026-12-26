@@ -19,6 +19,7 @@ import Arithmetic.Natural
 import Arithmetic.Primitive
 
 import Cartesian.Checking
+import Cartesian.Coherence
 import Cartesian.Container
 import Cartesian.Cover
 import Cartesian.Extension

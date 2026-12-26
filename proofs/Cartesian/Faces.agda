@@ -69,8 +69,14 @@ instantiate (join p q) ρ σ (inl h) = inl (instantiate p ρ σ h)
 instantiate (join p q) ρ σ (inr h) = inr (instantiate q ρ σ h)
 
 unembed : {r : Dim V} {b : Bool} → embed {I} r ≡ end b → r ≡ end b
-unembed {r = end b} refl = refl
-unembed {r = var x} ()
+unembed {V = V} {I = I} {r} p = trans (sym (left r)) (cong lower p)
+  where
+    lower : Dim (I +ᵈ V) → Dim V
+    lower = act-dim (merge (λ _ → end false) var)
+
+    left : ∀ d → lower (embed d) ≡ d
+    left (end _) = refl
+    left (var _) = refl
 
 -- Conversely, every constraint valid for a fresh prefix survives.
 generalize : (φ : Face (I +ᵈ X)) (σ : X → Dim V) →

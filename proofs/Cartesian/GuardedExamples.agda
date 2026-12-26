@@ -11,13 +11,42 @@ open import Cartesian.Uniform
 open import Cartesian.Guarded
 import Cartesian.GuardedLimit as Limit
 open import Cartesian.Container using (IsSet)
-open import Task.Tree using (signature)
+open import Task.Tree using (Signature; Command; signature)
+open import Purity.Partial using (Step; halt; tick; send)
 open import PathRules using (Rules; module Derived)
 open Box
 
 private
   variable
+    i : Level
     X Y : Set
+
+-- Compare a single layer with the existing machine semantics.
+module Presentation (R : Rules) (S : Signature) (commands : IsSet (Command S)) where
+  open Model R S commands
+
+  Next : Set i → Set i → Set i
+  Next A B = Node.Value (choose A B)
+
+  pack : ∀ {A B : Set i} → Step S A B → Next A B
+  pack (halt a) = done , λ _ → a
+  pack (tick b) = delay , λ _ → b
+  pack (send q k) = request q , k
+
+  unpack : ∀ {A B : Set i} → Next A B → Step S A B
+  unpack (done , k) = halt (k tt)
+  unpack (delay , k) = tick (k tt)
+  unpack (request q , k) = send q k
+
+  unpack-pack : ∀ {A B : Set i} (a : Step S A B) → unpack (pack a) ≡ a
+  unpack-pack (halt a) = refl
+  unpack-pack (tick b) = refl
+  unpack-pack (send q k) = refl
+
+  pack-unpack : ∀ {A B : Set i} (a : Next A B) → pack (unpack a) ≡ a
+  pack-unpack (done , k) = refl
+  pack-unpack (delay , k) = refl
+  pack-unpack (request q , k) = refl
 
 label : Dim X → Bool → Bool
 label (end true) true = false
