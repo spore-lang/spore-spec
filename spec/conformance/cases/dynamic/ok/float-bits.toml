@@ -1,0 +1,56 @@
+rules = ["S-float", "D-float", "D-app"]
+
+[[binding]]
+name = "encoding32"
+type = "(: Int, : Int)"
+value = "(2139095041, 4286578689)"
+
+[[binding]]
+name = "encoding64"
+type = "(: Int, : Int)"
+value = "(9218868437227405313, 18442240474082181121)"
+
+[[binding]]
+name = "low32"
+type = "(: Int, : Int)"
+value = "(4294967295, 1)"
+
+[[binding]]
+name = "low64"
+type = "(: Int, : Int)"
+value = "(18446744073709551615, 1)"
+
+[[binding]]
+name = "zeros"
+type = "(: Bool, : Bool, : Bool)"
+value = "(true, false, true)"
+
+[[binding]]
+name = "less"
+type = "(: Bool, : Bool)"
+value = "(true, false)"
+
+[[binding]]
+name = "unordered"
+type = "(: Bool, : Bool, : Bool)"
+value = "(false, false, false)"
+
+[[binding]]
+name = "finite32"
+type = "(: Bool, : Bool)"
+value = "(true, false)"
+
+[[binding]]
+name = "finite64"
+type = "(: Bool, : Bool)"
+value = "(true, false)"
+
+[[binding]]
+name = "widened"
+type = "Int"
+value = "3936146074321813504"
+
+[[binding]]
+name = "widened_nan"
+type = "Int"
+value = "9221120237041090560"

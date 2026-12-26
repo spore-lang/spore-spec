@@ -202,6 +202,13 @@ summary = "整数 / 与 % 按普通精化规则要求 Int.NonZero 除数，不�
 doc = "spec/semantics.md#s-integer-division"
 
 [[rule]]
+id = "S-float"
+layer = "static"
+status = "documented"
+summary = "F32 与 F64 为不同原语类型，转换须显式调用，浮点原语应用不按数值定义归约。"
+doc = "spec/semantics.md#s-float"
+
+[[rule]]
 id = "S-record-field"
 layer = "static"
 status = "checked"
@@ -368,6 +375,13 @@ layer = "dynamic"
 status = "checked"
 summary = "字面量求值为自身，预设整数运算按数学整数计算，Str.same 逐 Unicode 标量比较。"
 doc = "spec/semantics.md#d-lit"
+
+[[rule]]
+id = "D-float"
+layer = "dynamic"
+status = "documented"
+summary = "F32 与 F64 按各自的二进制格式舍入，明确规定特殊值、位模式、比较、相邻值与定向转换。"
+doc = "spec/semantics.md#d-float"
 
 [[rule]]
 id = "D-list-literals"

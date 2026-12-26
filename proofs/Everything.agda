@@ -12,6 +12,7 @@ import Paths
 import Replay
 import Syntax
 
+import Arithmetic.DirectedRounding
 import Arithmetic.Euclidean
 import Arithmetic.Integer
 import Arithmetic.Kernel
