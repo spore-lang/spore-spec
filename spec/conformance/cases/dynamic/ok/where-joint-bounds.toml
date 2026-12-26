@@ -1,0 +1,11 @@
+rules = ["S-parameter-constraints", "S-record-projection", "S-member-lookup", "D-app"]
+
+[[binding]]
+name = "forward"
+type = "Int"
+value = "12"
+
+[[binding]]
+name = "reverse"
+type = "Int"
+value = "12"

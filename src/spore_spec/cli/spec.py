@@ -45,8 +45,12 @@ def _header_checks(specs: list[CaseSpec]) -> list[HeaderCheck]:
         source = spec.sources[0]
         if spec.layer == "static":
             rules = set(spec.rules)
+            header_rules = _STRICT_HEADER_RULES.intersection(rules)
+            if spec.stop == "static/reject" and "S-parameter-constraints" in rules:
+                # Valid where clauses and projections can still reject actual arguments.
+                header_rules.difference_update({"S-where", "S-record-projection"})
             strict = bool(
-                _STRICT_HEADER_RULES.intersection(rules)
+                header_rules
                 or (
                     "S-purity" in rules
                     and (
@@ -161,7 +165,7 @@ def check(
 
 @app.command()
 def check_headers(source: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
-    """Check local type, case and callable headers in one Spore source file."""
+    """Check local declarations, not whether generic arguments satisfy their bounds."""
     try:
         item = next(iter_header_items([HeaderCheck(source, "ok")]))
     except (OhmError, OSError) as error:

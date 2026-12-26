@@ -46,8 +46,6 @@ test("case headers can reference outer parameters only in targets", () => {
     "type@<u> Outer[T] { cases { Item[U] where U: Type@<u>, Item[U] <: Base[T]; } } type Base[X];",
   );
   rejects("type Outer[T] { cases { Item where T: Type; } }", "E_WHERE_SUBJECT");
-  const family = "type P; type Other; type Choice { cases { Item[T] where T <: P; } }";
-  rejects(family + "static item = Choice.Item[Other];", "E_HEADER_BOUND");
 });
 
 test("shorthand and full judgments collect premises before checking the definition", () => {
@@ -61,20 +59,7 @@ test("shorthand and full judgments collect premises before checking the definiti
   ]) {
     accepts(prefix + header + "static good = Box[Q];");
   }
-  rejects(prefix + "type Box[T] where T <: P; type X; static bad = Box[X];", "E_HEADER_BOUND");
   rejects(prefix + "type Box[T] where T <: P; static bad = Box[Q,Q];", "E_HEADER_ARITY");
-  accepts("type P; type Child <: P; type Sink[-T <: P]; static good = Sink[Child];");
-  rejects(
-    "type P; type Child <: P; type Sink[-T <: Child]; static bad = Sink[P];",
-    "E_HEADER_BOUND",
-  );
-});
-
-test("specialization substitutes dependent bounds without merging distinct instances", () => {
-  const source = `type Base[T]; type Derived[X] <: Base[X];
-    type Need[T,U] where U <: Base[T];`;
-  accepts(source + "static pass = Need[Int,Derived[Int]];");
-  rejects(source + "static fail = Need[Int,Derived[Str]];", "E_HEADER_BOUND");
 });
 
 test("only a universe may constrain a type, branch or applied family", () => {
@@ -128,8 +113,6 @@ test("value parameters keep their ordinary type and may project to a verified vi
     accepts(prefix + "type Pack[m] where " + clauses + " { field value: Need[m]; }");
   }
   accepts(prefix + "type Pack[m: Rich] { field value: Need[m]; }");
-  rejects(prefix + "static bad = Need[Rich];", "E_HEADER_BOUND");
-  rejects(prefix + "type Pack[m: Other] { field value: Need[m]; }", "E_HEADER_BOUND");
   for (const clauses of ["m: Type, m: Base", "m: Base, m <: Rich", "m: Base, m: Other"]) {
     rejects(prefix + "type Pack[m] where " + clauses + ";", "E_HEADER_BOUND");
   }
@@ -148,11 +131,7 @@ test("named structure arguments preserve identity and instantiated signatures", 
     type Pair[m: C, T] where T <: Need[m]; `;
   accepts(source + "named: C; static v = Need[named]; static w = Need[Nat.multiplicative];");
   accepts(source + "Family[Int].label: Label[Int]; static v = Wanted[Family[Int].label];");
-  accepts(source + "static v = Pair[Nat.additive, Need[Nat.additive]];");
-  rejects(source + "static v = Pair[Nat.additive, Need[Nat.multiplicative]];", "E_HEADER_BOUND");
-  rejects(source + "static v = Need[Nat.invalid];", "E_HEADER_BOUND");
-  rejects(source + "static v = Need[Nat];", "E_HEADER_BOUND");
-  rejects(source + "static v = Wanted[Family[Str].label];", "E_HEADER_BOUND");
+  accepts(source + "static v = Pair[Nat.additive, Need[Nat.multiplicative]];");
   rejects(source + "Family[Str].label: Label[Int];", "E_HEADER_MEMBERSHIP");
   assert.equal(check("type Rec[m: Type]; static a: Rec[a] = a; a: Rec[a];").status, "unknown");
 });
@@ -162,7 +141,6 @@ test("only the child can declare a parent when it is defined", () => {
   rejects(prefix + "type Child <: Parent;", "E_HEADER_DUPLICATE");
   rejects(prefix + "type Adapter where Child <: Parent;", "E_WHERE_SUBJECT");
   rejects(prefix + "static Alias = Child; type Adapter where Alias <: Parent;", "E_WHERE_SUBJECT");
-  rejects(prefix + "type F[T <: Parent]; static bad = F[Child];", "E_HEADER_BOUND");
   rejects("type P {field x: Int;} type A where A <: P {field x: Str;}", "E_RELATION_INCOMPLETE");
 });
 
@@ -235,31 +213,11 @@ test("a polymorphic property and method check the same inherited function", () =
   );
 });
 
-test("blocks and lambdas bind inputs in their own scope", () => {
-  const prefix = "type Req; type Other; type Index[k: Req]; static k: Req = Req {}; ";
-  const local = "let tag = Index[k]; ";
-  accepts(prefix + `static pick = { ${local}x => 2 };`);
-  for (const body of [
-    `fn pick(k: Other) -> Int { ${local}2 }`,
-    `type T { method pick(k: Other) -> Int { ${local}2 } }`,
-    `static pick = (k: Other) => { ${local}2 };`,
-  ])
-    rejects(prefix + body, "E_HEADER_BOUND");
-  assert.equal(check(prefix + `static pick = k => { ${local}2 };`).status, "unknown");
-});
-
 test("implicit function types bind their arguments in nested type applications", () => {
   const box = "type Box[T: Type] { field x: T; } ";
   const view = box + "type Pack { field pack: [A] -> A -> Box[A]; } type View <: Pack ";
   accepts(view + "{ property pack: [B] -> B -> Box[B] = [B] => x => Box[B] { x: x }; }");
   accepts(view + "{ method pack[B](x: B) -> Box[B] { Box[B] { x: x } } }");
-  const source =
-    "type P; type B; type F[X <: P]; type View { property use: [B <: P] -> F[B] -> F[B] = x => x; }";
-  assert.equal(check(source).status, "unknown");
-  assert.equal(
-    check(box + "type View { property pack: [n: Int] -> Box[n] = x; }").status,
-    "unknown",
-  );
 });
 
 test("fixed definitions supply views but disappear from independent requirements", () => {
@@ -318,6 +276,7 @@ test("independent named values can share implementations but cannot redefine a n
   rejects(prefix + "type A { static x = 1; static x = 1; }", "E_HEADER_DUPLICATE");
   rejects("type P; type P;", "E_HEADER_DUPLICATE");
   rejects("type P[T,T];", "E_HEADER_DUPLICATE");
+  rejects("type P[P];", "E_OWNER_SHADOW");
 });
 
 test("even compatible, repeated or sibling structure judgments are rejected independently", () => {
@@ -334,24 +293,14 @@ test("even compatible, repeated or sibling structure judgments are rejected inde
 
 test("level arguments constrain the same declaration or parameter", () => {
   accepts("type A: Type@<1> { field X: Type@<0>; }");
+  accepts("type F[T: Type]; static a = F@<0>[Int];");
   rejects("type A where A: Type@<0> { field X: Type@<0>; }", "E_HEADER_LEVEL");
-  rejects(
-    "type K { cases { @<u> A[T] where T: Type@<u>; } } static x = K.A@<1>[Int];",
-    "E_HEADER_BOUND",
-  );
-  accepts("type@<u> F[T] where T: Type@<u>, F[T]: Type@<u>; static a = F@<0>[Int];");
-  rejects("type@<u> F[T] where T: Type@<u>; static a = F@<1>[Int];", "E_HEADER_BOUND");
   rejects("type F[T: Type@<0>] where T: Type@<1>;", "E_HEADER_LEVEL");
   rejects("type A where A: Type@<u>;", "E_HEADER_LEVEL");
   rejects("type A where A: Type@<0,1>;", "E_HEADER_LEVEL");
 });
 
-test("local declarations shadow outer names and incomplete evidence is reported", () => {
-  accepts("type P; type X; module m { type X <: P; type F[T <: P]; static x = F[X]; }");
-  rejects(
-    "type P; type X; module m { type X <: P; } type F[T <: P]; static x = F[X];",
-    "E_HEADER_BOUND",
-  );
+test("unresolved declarations and arguments are reported as incomplete", () => {
   for (const source of [
     "type A where A: External;",
     "type P; type F[T <: P]; type A <: External; static a = F[A];",
@@ -762,7 +711,6 @@ test("local, forward and applied nominal indices use the exact declared value ty
   );
   const on = "type On[A: Type] { as type = A; } type E[m: On[Int]]; ";
   accepts(on + "fn f[m: On[Int]](x: E[m]) -> m { 0 }");
-  rejects(on + "fn f[m: On[Str]](x: E[m]) -> m { 0 }", "E_HEADER_BOUND");
   warns("fn f[m: Monoid](x: m) -> m { x }" + monoid);
   warns("type T { as type = Int -> Int; } fn f[m: T](x: m) -> m { x }");
   accepts("fn f[m: External](x: m) -> m { x }");
@@ -771,13 +719,7 @@ test("local, forward and applied nominal indices use the exact declared value ty
 test("a nominal type slot demands the carrier, even when nested", () => {
   const box = "type Box[T: Type]; ";
   const source = monoid + box + "fn f[m: Monoid](x: Box[m]) -> Int { 0 }";
-  const result = check(source);
-  // Checking the universe bound on Box[m] separately needs elaboration.
-  assert.equal(result.status, "unknown");
-  assert.deepEqual(
-    result.diagnostics.map((d) => d.code),
-    ["E_HEADER_UNKNOWN", "W_IMPLICIT_UNINFERABLE"],
-  );
+  warns(source);
   accepts(monoid + box + "type E[m: Monoid]; fn f[m: Monoid](x: Box[E[m]]) -> Int { 0 }");
 });
 

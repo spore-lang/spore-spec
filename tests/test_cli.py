@@ -67,6 +67,16 @@ def test_spec_check_requires_a_static_rejection_for_where_cases(tmp_path, monkey
         assert "headers" in result.output
         assert detail in result.output
 
+    application = CaseSpec(
+        id="application",
+        stop="static/reject",
+        sources=(path,),
+        rules=("S-where", "S-parameter-constraints"),
+    )
+    monkeypatch.setattr(spec_cli, "iter_shape_items", lambda: ([], [application]))
+    path.write_text("type P; type F[T] where T <: P; static x = F[Int];", encoding="utf-8")
+    assert runner.invoke(spec_app, ["check"]).exit_code == 0
+
     wrong_rule = CaseSpec(
         id="wrong", stop="static/reject", sources=(path,), rules=("S-structure-not-data-eq",)
     )

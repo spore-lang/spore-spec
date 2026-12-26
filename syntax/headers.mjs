@@ -320,10 +320,13 @@ function collect(root, reject) {
           // A parameter is not in scope in its own annotation. In particular
           // [Type: Type@<0>] shadows the universe only after the colon target.
           owner.paramScopes = new Map();
-          const bound = new Set([owner.name]);
+          const bound = new Set();
           for (const param of owner.params) {
             const name = child(param, "ident").text;
-            if (bound.has(name)) reject(param, "E_HEADER_DUPLICATE", `ambiguous parameter ${name}`);
+            if (name === owner.name)
+              reject(param, "E_OWNER_SHADOW", `cannot shadow the enclosing type ${name}`);
+            else if (bound.has(name))
+              reject(param, "E_HEADER_DUPLICATE", `ambiguous parameter ${name}`);
             bound.add(name);
             const constraint = param.children.find((part) =>
               part.kind.startsWith("ParamConstraint"),
@@ -402,11 +405,10 @@ function collect(root, reject) {
           reject(param, "E_ERASED_PARAMETER", "only callable term inputs can be marked erased");
         // Keep B distinct from an outer declaration in Box[B]. A value
         // parameter needs elaboration before it can stand for a type.
-        if (purity)
-          env.set(name, { ...symbol(name), parameter: true, localParameter: true, purity });
+        if (purity) env.set(name, { ...symbol(name), parameter: true, purity });
         else if (annotation && (nameOf(annotation) !== "Type" || env.has("Type")))
           bindValue(env, param);
-        else env.set(name, { ...symbol(name), parameter: true, localParameter: true });
+        else env.set(name, { ...symbol(name), parameter: true });
       }
       let inputs = children(child(node, "TypedParams"), "DeclaredParam");
       if (node.kind === "Lambda") {
@@ -559,13 +561,16 @@ function resolve(expr, env, onApplication, allowValue = false) {
   }
   if (type?.valueType && (!allowValue || path)) return;
   if (!path) return type;
-  let levels = levelArgs(head);
   for (const trailer of trailers) {
     if (trailer.kind === "StructuralTrailer_member") {
       const selector = child(trailer, "MemberSelector_named") ?? trailer;
       const name = child(selector, "ident")?.text;
-      levels = levelArgs(selector);
-      if (allowValue && trailer === trailers.at(-1) && !levels.length && type?.values.has(name)) {
+      if (
+        allowValue &&
+        trailer === trailers.at(-1) &&
+        !levelArgs(selector).length &&
+        type?.values.has(name)
+      ) {
         return declaredValue(type.values.get(name), type.env, type.name + ".");
       }
       type = selectNested(type, name);
@@ -581,10 +586,8 @@ function resolve(expr, env, onApplication, allowValue = false) {
         }
         return resolve(arg, env, undefined, true);
       });
-      const instance = apply(type, actuals);
-      onApplication?.({ owner: type, instance, args, actuals, levels, node: trailer });
-      type = instance;
-      levels = [];
+      onApplication?.({ owner: type, args, actuals, node: trailer });
+      type = apply(type, actuals);
     } else return;
   }
   return type;
@@ -666,11 +669,6 @@ function subtype(actual, target) {
   }
   for (const type of ancestors(actual)) follow(type);
   return supers.has(target);
-}
-
-function satisfies(actual, op, target) {
-  if (op === "<:") return subtype(actual, target);
-  return !!actual.valueType && subtype(actual.valueType, target);
 }
 
 function isUniverse(node, env) {
@@ -947,10 +945,7 @@ function checkAssertion({ declaration, env }, report) {
   report(clause, "E_HEADER_MEMBERSHIP", "membership is not established by the declaration");
 }
 
-function checkUse({ owner, instance, args, actuals, levels, node }, report) {
-  if (levels.length && levels.length !== owner.levels.length) {
-    report(node, "E_HEADER_LEVEL", `expected ${owner.levels.length} levels for ${owner.name}`);
-  }
+function checkUse({ owner, args, actuals, node }, report) {
   if (args.length !== owner.formals.length) {
     report(node, "E_HEADER_ARITY", `expected ${owner.formals.length} arguments for ${owner.name}`);
     return;
@@ -959,44 +954,8 @@ function checkUse({ owner, instance, args, actuals, levels, node }, report) {
     if (owner.env.get(formal)?.purity && !actuals[i]?.purity)
       report(args[i], "E_PURITY_SORT", "an ordinary type or term cannot instantiate Purity");
   }
-  if (!owner.bounds.length) return;
-  for (const { subject, op, dest, universe } of owner.bounds) {
-    const index = owner.formals.indexOf(subject);
-    const arg = args[index];
-    const actual = actuals[index];
-    if (!actual || !instance || (actual.localParameter && !universe)) {
-      report(arg, "E_HEADER_UNKNOWN", `cannot resolve arguments for ${owner.name}`);
-    } else if (universe) {
-      if (actual.valueType) {
-        report(arg, "E_HEADER_UNKNOWN", "a value in type position may require interpretation");
-        continue;
-      }
-      const required = owner.env.get(subject).level;
-      if (required === undefined) continue;
-      const slot = owner.levels.indexOf(required);
-      if (slot >= 0 && !levels.length) continue;
-      const level = slot < 0 ? required : levels[slot] && simpleLevel(levels[slot]);
-      if (level === undefined) {
-        report(arg, "E_HEADER_UNKNOWN", "universe level expression requires elaboration");
-        continue;
-      }
-      const actualLevel = (actual.origin ?? actual).level;
-      if (level === actualLevel) continue;
-      if (actualLevel === undefined)
-        report(arg, "E_HEADER_UNKNOWN", `unresolved universe for ${actual.name}`);
-      else report(arg, "E_HEADER_BOUND", `${actual.name} must belong to Type@<${level}>`);
-    } else {
-      const target = substitute(instance, dest);
-      if (!satisfies(actual, op, target)) {
-        if ([...ancestors(actual)].some((type) => (type.origin ?? type).incomplete)) {
-          // An unresolved declaration has already emitted a diagnostic. Missing
-          // evidence on that path does not establish a contradictory bound.
-          continue;
-        }
-        report(arg, "E_HEADER_BOUND", `${owner.name} requires ${actual.name} ${op} ${target.name}`);
-      }
-    }
-  }
+  if (owner.bounds.length && actuals.some((arg) => !arg))
+    report(node, "E_HEADER_UNKNOWN", `cannot resolve arguments for ${owner.name}`);
 }
 
 function dependsOnReceiver(node, references) {

@@ -1,0 +1,11 @@
+rules = ["S-associated-function", "S-member-lookup", "S-overload", "D-app"]
+
+[[binding]]
+name = "result"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "local"
+type = "Int"
+value = "42"
