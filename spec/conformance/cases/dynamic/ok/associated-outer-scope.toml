@@ -1,0 +1,6 @@
+rules = ["S-receiver-scope", "S-associated-function", "S-overload", "D-app"]
+
+[[binding]]
+name = "total"
+type = "Int"
+value = "11"

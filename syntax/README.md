@@ -13,6 +13,10 @@ node syntax/cst.mjs --batch            # Python 套件批量调用（stdin JSON�
 
 批量模式支持 `recognize`、`cst`、`shape`、`headers`、`bindings` 与 `documentation`（详见 `syntax/cst.mjs`）。
 
+### 声明头检查的边界
+
+`headers` 检查声明头、参数位置、可见的实参数量和 `Purity` 等局部规则。`ok` 只表示这些检查通过，不代表整个程序通过静态检查。类型实参的宇宙、上界、依赖代入和结构值的定义相等由实现对[符合性案例](../spec/conformance/README.md)给出观察，再由规范判定。例如[相等的索引](../spec/conformance/cases/static/accept/equal-structure-indices.sp)和[不等的索引](../spec/conformance/cases/static/reject/unequal-structure-indices.sp)不能按静态名字区分。
+
 ## 模块结构
 
 所有生产模块均从 `cst.mjs` 可达（由 `syntax/knip.json` 门禁强制保证）：

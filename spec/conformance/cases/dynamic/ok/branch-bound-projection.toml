@@ -1,0 +1,6 @@
+rules = ["S-parameter-constraints", "S-match", "S-record-projection", "D-app"]
+
+[[binding]]
+name = "result"
+type = "Int"
+value = "42"

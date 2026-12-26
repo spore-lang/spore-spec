@@ -1,0 +1,6 @@
+rules = ["S-default-match", "S-inductive", "D-app"]
+
+[[binding]]
+name = "result"
+type = "Int"
+value = "1"
