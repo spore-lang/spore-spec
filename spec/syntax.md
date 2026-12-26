@@ -25,6 +25,7 @@
 | 词 | 作为标记的位置 |
 | --- | --- |
 | `pub` | 可指定[可见性](#g-scope-declarations)的声明前，可带作用域路径 |
+| `open` | 容器侧普通 `fn` 和 `static` [声明](#g-scope-declarations)前，位于可见性之后 |
 | `axiom`、`primitive` | [签名](#g-axiom)的 `fn`、`static` 前；`primitive` 还可用于 [`type` 前](#g-primitive) |
 | `where` | 类型或分支头的[判断列表](#g-relations)前 |
 | `as` | 类型或分支正文中引出[`as type`、`as fn`](#g-interpretation) 或 [`as super`](#g-record-rules) |
@@ -189,6 +190,8 @@ fn absurd(x: Never) -> Int { match x {} }
 `module` 仅在模块内嵌套；`type`、`static`、`fn` 和 `overload` 在模块和类型内建立容器侧绑定。模块和类型中可标注可见性的声明默认私有，公开使用 `pub` 或 `pub(package.internal)`；结果块中的局部 `let`、`fn`、`overload` 和 `axiom` 不接受 `pub` 或属性，不参与外部成员查找。可见性、定义完整性和继承默认值的合法性是静态义务。
 
 直接实例字段声明统一使用 `field ident: Expr`，不绑定独立的字段宇宙层级，注解必需；类型和分支中都采用这一形式。裸 `name: T;` 不引入字段或新名字，而是对已有项的归属检查。函数参数、泛型参数、模式字段和构造体里的 `name: value` 不加 `field`；`data` 仍是普通名字。
+
+普通 `fn` 和 `static` 的声明或定义可在可见性之后、声明关键字之前写 `open`，如 `open fn step`、`pub open static Element`、`pub(package.internal) open fn next`。它只用于模块、类型或分支的容器侧绑定，不用于结果块、实例成员、`axiom` 或 `primitive`。`open` 是上下文关键字，`fn open()` 与 `static open = 1;` 中仍是名字。[展开与可见性](semantics.md#s-visibility)相互独立。
 
 ## G-membership
 

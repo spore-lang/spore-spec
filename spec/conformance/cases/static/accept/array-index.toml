@@ -1,4 +1,4 @@
-rules = ["S-array", "S-list-literals", "S-universe"]
+rules = ["S-array", "S-list-literals", "S-universe", "S-visibility", "S-eq-refl"]
 
 [[binding]]
 name = "xs"

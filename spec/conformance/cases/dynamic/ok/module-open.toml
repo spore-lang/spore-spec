@@ -1,0 +1,6 @@
+rules = ["S-visibility", "S-eq-refl", "D-app"]
+
+[[binding]]
+name = "answer"
+type = "Int"
+value = "42"

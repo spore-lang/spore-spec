@@ -128,7 +128,7 @@ doc = "spec/semantics.md#s-list-literals"
 id = "S-array"
 layer = "static"
 status = "documented"
-summary = "Array[A] 是带长度和取值函数的记录；from_list 显式转换列表，备用值须符合元素类型。"
+summary = "Array[A] 是带长度和取值函数的记录；from_list 显式转换列表，已知输入的长度与取值可归约，备用值须符合元素类型。"
 doc = "spec/semantics.md#s-array"
 
 [[rule]]
@@ -429,7 +429,7 @@ doc = "spec/syntax.md#g-literals"
 id = "G-scope-declarations"
 layer = "syntax"
 status = "checked"
-summary = "仅模块允许 import 与嵌套 module，cases 分组直接列出分支；pub 标记声明可见性，结果块不允许 pub、名义类型或普通 static。"
+summary = "仅模块允许 import 与嵌套 module，cases 分组直接列出分支；pub 标记可见性，仅容器侧普通 fn 和 static 接受 open，结果块不允许 pub、名义类型或 static。"
 doc = "spec/syntax.md#g-scope-declarations"
 
 [[rule]]
@@ -457,14 +457,14 @@ doc = "spec/semantics.md#s-container-scope"
 id = "S-visibility"
 layer = "static"
 status = "documented"
-summary = "可标注可见性的声明默认私有，分支继承所属类型的可见性，let 不参与外部查找。"
+summary = "声明默认私有，分支继承所属类型的可见性，let 不参与外部查找。pub 控制名字，open 允许跨模块展开该定义，不传递给依赖。"
 doc = "spec/semantics.md#s-visibility"
 
 [[rule]]
 id = "S-definition-completeness"
 layer = "static"
 status = "documented"
-summary = "空体容器是完整定义，带注解而缺定义的 let/static/fn 须在同一作用域唯一补全。"
+summary = "空体容器是完整定义，带注解而缺定义的 let/static/fn 须在同一作用域唯一补全，声明和定义的 open 标记须一致。"
 doc = "spec/semantics.md#s-definition-completeness"
 
 [[rule]]

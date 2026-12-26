@@ -73,7 +73,9 @@ function identity(decl, signature) {
   const binder = binding.children.find((n) =>
     ["TypeBinder", "NameBinder", "ValueBinder"].includes(n.kind),
   );
-  const keyword = decl.children.find((n) => n.kind.endsWith("Kw") && n.kind !== "primitiveKw");
+  const keyword = decl.children.find(
+    (n) => n.kind.endsWith("Kw") && !["primitiveKw", "openKw"].includes(n.kind),
+  );
   const kind = decl.kind === "CaseDecl" ? "case" : keyword.kind.slice(0, -2);
   const name = child(binder ?? binding, "ident")?.text ?? signature;
   const origin =
