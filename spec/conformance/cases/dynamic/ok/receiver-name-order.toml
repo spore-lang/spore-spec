@@ -1,0 +1,16 @@
+rules = ["S-receiver-scope", "S-container-scope", "D-app"]
+
+[[binding]]
+name = "outer"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "instance"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "local"
+type = "Int"
+value = "4"

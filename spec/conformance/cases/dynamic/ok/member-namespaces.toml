@@ -1,0 +1,26 @@
+rules = ["S-field-unique", "S-static-unique", "S-receiver-scope", "S-member-lookup", "S-associated-function", "S-static-no-inheritance", "S-overload", "D-app"]
+
+[[binding]]
+name = "instance"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "forwarded"
+type = "Int"
+value = "13"
+
+[[binding]]
+name = "shifted"
+type = "Int"
+value = "7"
+
+[[binding]]
+name = "negated"
+type = "Int"
+value = "-4"
+
+[[binding]]
+name = "inherited"
+type = "Int"
+value = "26"

@@ -243,13 +243,13 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 同一类型的 `field`、`property` 和 `method` 共用实例名字域。同一正文不能用多个声明定义同一实例名字，即使一个是 field、另一个恰好能实现它。只有继承来的独立 field 可以按 [S-member-specialization](#s-member-specialization) 特化。
 
-容器侧绑定与实例 field 分别查找。派生成员展开为带接收者的关联函数，在定义它的类型上保留该关联名字，不能再声明同名 `static`、`fn` 或 `overload`。这个展开不自动提供可从源码选择的 `T.member`。`type`、`module`、`static`、`fn` 和 `overload` 都不计作实例 field。
+实例成员与[容器侧绑定](#s-static-unique)分属两个名字域，可以[同名](conformance/cases/dynamic/ok/member-namespaces.sp)。`property` 和 `method` 展开为带接收者的函数，不引入或占用容器侧的名字。`x.f()` 不会自动转成 `T.f(x)`，反向也不成立。要让两种写法调用同一实现，须显式转发。
 
 #### S-receiver-scope
 
-类型或分支在自己的声明中保留其名字。实例成员（含继承成员）、参数和局部绑定均不得遮蔽该名。当前容器侧的值、函数和具名重载集必须用类型项限定，如 `Mapper.op`。同名的 `field op` 和 `static op` 分属两个名字域，分别用 `op` 和 `Mapper.op` 读取。
+类型或分支在自己的声明中保留其名字。实例成员（含继承成员）、参数和局部绑定均不得遮蔽该名。例如 `type T { field n: Int; cases { n; } }` 中，分支 `n` 继承的字段会遮蔽分支自己的名字，因此仍须拒绝。当前容器侧的值、函数和具名重载集必须用类型项限定，如 `Mapper.op`。同名的 `field op` 和 `static op` 分属两个名字域，分别用 `op` 和 `Mapper.op` 读取。
 
-在字段类型、派生成员、`as type` 和 `as fn` 中，裸名先查声明内部的词法绑定，再查当前实例视图，最后查外层的参数和词法绑定。类型侧成员不参与这个查找。所有表达式和注解都按绑定身份解析，局部 lambda、模式及 `let` 保持词法作用域。不根据期望类型或后续选择器重新选取名字。字段类型仍受依赖规则限制，字段默认值、默认模式的构造头、类型侧 `static` 和 `fn` 不能隐式访问实例。
+在字段类型、派生成员、`as type` 和 `as fn` 中，[裸名](conformance/cases/dynamic/ok/receiver-name-order.sp)先查声明内部的词法绑定，再查当前实例视图，最后查外层的参数和词法绑定。类型侧成员不参与这个查找。所有表达式和注解都按绑定身份解析，局部 lambda、模式及 `let` 保持词法作用域。不根据期望类型或后续选择器重新选取名字。字段类型仍受依赖规则限制，字段默认值、默认模式的构造头、类型侧 `static` 和 `fn` 不能隐式访问实例。
 
 实例派生计算一律为当前实例引入 `self`：`method` 的签名和定义体、`property` 的类型和定义体，以及 `as type`、`as fn` 的注解和定义体。嵌套闭包可以捕获它。因此 `method f(x: A) -> B { b }` 与对应的函数值 `property` 在接收者绑定上完全等价，归纳类型也能用 [`match self`](conformance/cases/static/accept/receiver-inductive-property.sp) 特化父类型的值字段或给出依分支变化的解释。字段默认值、`as super`、`refines`、默认模式 `match P;` 以及类型侧 `static`／`fn` 不绑定 `self`。[例子](conformance/cases/static/accept/receiver-bindings.sp)中的 `self.op(op(x))` 先调用形参，再调用字段。其他声明中若局部名字遮蔽了要访问的成员，须给局部绑定换名。`Self` 仍按 [S-open-self](#s-open-self) 检查。显式的词法绑定和[后缀 `when`](#s-refinement) 引入的 `self` 各有自己的作用域；后缀 `when` 的 `self` 遮蔽接收者，需要同时引用接收者时先在定义体中用 `let` 保存。
 
@@ -375,11 +375,11 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 
 两种声明都允许取出 `sample.map`、用 `sample.map(f)` 推断 B 或用 `sample.map[Int](f)` 补传 B。检查 property 的初值时，期望的隐式函数类型允许省略外层 `[B] =>`。[隐式参数与推断](#s-generic-inference)
 
-派生成员可直接声明，也可特化继承的 field。两者都在定义处固定。定义在 T 上的派生成员展开为带隐式接收者的关联函数，签名不含 `Self` 时接收者类型是 T，继承使用时先取得 T 视图。签名使用 `Self` 时，按 [S-open-self](#s-open-self) 以 `[Self <: T](self: Self, ...)` 检查。继承保留原声明身份与词法绑定，不在子类型中重新解析定义体。
+派生成员可直接声明，也可特化继承的 field。两者都在定义处固定。定义在 T 上的派生成员展开为带隐式接收者的函数，签名不含 `Self` 时接收者类型是 T，继承使用时先取得 T 视图。签名使用 `Self` 时，按 [S-open-self](#s-open-self) 以 `[Self <: T](self: Self, ...)` 检查。继承保留原声明身份与词法绑定，不在子类型中重新解析定义体。
 
 向上使用只提供目标契约的成员。父类型自己定义的派生成员使用父定义。若父类型声明的是 field，读取的是转换时提供给该 field 的值，见 [S-relation-completeness](#s-relation-completeness)。父视图不能再找回子类型的其他成员。
 
-例如 `c: Counter` 时，`c.value`、`c.next()` 使用实例成员，`Counter.step` 使用 Counter 类型项自己的成员；不能把 `c.step` 改查为 `Counter.step`。两个成员域可以有同名成员，但不互相回退。
+例如 `c: Counter` 时，`c.next()` 选取实例成员并绑定 c，`Counter.next(c)` 选取容器侧的函数并显式传入 c。两个名字独立解析。即使成员[不可见](conformance/cases/static/reject/member-visibility-no-retry.sp)、[不可调用](conformance/cases/static/reject/member-call-no-retry.sp)或实参不匹配，也不换域重试。
 
 类型项本身也是项。`Nat.additive` 查找 Nat 正文中的容器侧绑定，`Nat.additive.op` 和 `m: Monoid` 时的 `m.op` 查找结构值的实例成员。二者都不会给 `Nat` 或 `n: Nat` 添加 op。成员是否可用取决于接收者的契约，名字的大小写不影响查找。
 
@@ -391,7 +391,7 @@ property map: [B] -> (A -> B) -> Option[B] = [B] => f => box.map(f);
 
 #### S-static-unique
 
-容器侧的 `type`、`module`、`static`、`fn` 和 `overload` 共享名字域，禁止同域的重复定义。待补声明与其唯一兼容定义是同一个绑定。[同名函数与重载集](conformance/cases/static/reject/overload-fn-conflict.sp)冲突。它们与 `S-field-unique` 的实例域分别查找。
+容器侧的 `type`、分支、`module`、`static`、`fn` 和 `overload` 共享名字域，禁止同域的重复定义。待补声明与其唯一兼容定义是同一个绑定。[同名函数与重载集](conformance/cases/static/reject/overload-fn-conflict.sp)冲突。它们与 `S-field-unique` 的实例域分别查找。
 
 #### S-static-no-inheritance
 

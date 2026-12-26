@@ -135,7 +135,7 @@ doc = "spec/semantics.md#s-array"
 id = "S-field-unique"
 layer = "static"
 status = "checked"
-summary = "同一类型的 field、property 与 method 共用实例名字域，不得重复定义。"
+summary = "field、property 与 method 共用实例名字域，域内不得重复定义，可与容器侧绑定同名。"
 doc = "spec/semantics.md#s-field-unique"
 
 [[rule]]
@@ -212,7 +212,7 @@ doc = "spec/semantics.md#s-record-field"
 id = "S-static-unique"
 layer = "static"
 status = "documented"
-summary = "容器侧 type、module、static、fn 与 overload 共享名字域，禁止同域重复定义。"
+summary = "容器侧 type、分支、module、static、fn 与 overload 共享名字域，禁止同域重复定义。"
 doc = "spec/semantics.md#s-static-unique"
 
 [[rule]]
