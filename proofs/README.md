@@ -46,3 +46,23 @@ agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interf
 - [Cartesian.Glue](Cartesian/Glue.agda) 沿用单个维度环境。`Align` 在给定候选合成与相容的局部合成时，通过增加一个侧面保留局部计算。`Derive` 以类型编码、等价、恒等等价、Glue 形成及面限制为参数，推出类型路径端点。在给定侧面反向转换等价、同端点律与侧面相容性时，还推出宇宙填充的侧面和对角计算。这里用 Agda 的等式表达这些条件，不证明 Spore 转换检查器的归约。
 - [Cubical.Glue](Cubical/Glue.agda) 用 Agda 内建 Glue 在 De Morgan 模型中验证一般的运输计算路径、等价与类型路径的双向往返，以及经 `Path.to_id` 运输的一致性。布尔取反的两个闭例用 `refl` 检查实际归约。`distinct-loops` 由此排除从恒等自环到取反自环的路径。该模型用到区间反转和交、并，不能据此为 Cartesian 维度添加这些操作。
 - 完整 Cartesian Glue 的 Kan 结构、各类构造的代入自然性和全局规范性仍需证明。这里也没有在运行时箭头 `~>` 上建立一般函数外延性或立方填充。
+
+## 受保护计算的 Cartesian 填充
+
+固定小协议 `S`，要求命令类型满足 `IsSet`，允许回复类型依赖命令。在观察深度零只能看到截断点。深度增加一步后可以返回当前层的值、静默推进一步，或发出命令并为每种回复保留一个延续。后两种情况只使用前一层。记第 n 层结果族为 A(n)，计算的观察族为 T。
+
+```text
+T(0)     = Cut
+T(n + 1) ≅ Step S A(n) T(n)
+```
+
+[Guarded](Cartesian/Guarded.agda) 的 `pack` 和 `unpack` 与 [Purity.Partial.Step](Purity/Partial.agda) 双向往返。各层保持结果族的宇宙层级。证明以 [PathRules.Rules](PathRules.agda) 为参数，用其导出的纯函数外延性处理所有回复分支。没有假设 T 自带填充。
+
+1. [Uniform](Cartesian/Uniform.agda) 的 `Tube` 为每个维度代入保留一个相容的 `Box`。目标坐标可以是自由变量。`Filler` 验证起点、侧面、代入后对角退化和继续代入的自然性。空侧面给出 `coe`，固定载体的填充在目标处给出 `hcom`。
+2. [Container](Cartesian/Container.agda) 的 `Split.at-wall` 把新鲜维度分别代成起点与任意坐标，证明活跃侧面的节点种类和命令与初值一致。因此可以逐个位置填充，无需比较回复或返回值是否相等。
+3. `stage-kan` 从各 A(n) 的填充构造各 T(n) 的填充。`stage-laws` 保持恒等与复合。若结果族的填充与重新代入相容，`Dimensions.substitute` 证明先代入再独立填充与先填充再代入一致，包括代入后才激活的侧面。
+4. 若结果的截短与维度代入、填充相容，`Time.square` 与 `Time.coherent` 把这两条性质提升到计算。`Time.Limit.solution` 同时给出所有深度的答案及相邻层的截短等式。以上结论不要求返回值或回复是集合。
+
+把所有层作为一个 Agda 记录 `Cone` 使用会产生额外义务。运输观察序列后，它携带的截短等式还须与目标记录的截短等式相等。[GuardedLimit](Cartesian/GuardedLimit.agda) 的 `Equality.required` 和 `enough` 刻画了这项义务。若各结果纤维都是集合，`Sets.kan` 证明整个记录的填充律。一般高阶纤维只得到逐层结论，不能自动丢弃截短证据。
+
+[GuardedExamples](Cartesian/GuardedExamples.agda) 检查了请求和静默步之后的布尔取反运输、维度合并时无限静默计算的侧面，以及布尔结果下的记录相等。模型未覆盖高阶可变存储、全部运行时递归的翻译或源码的定义相等。`S-purity` 与 `S-path` 的限制保持不变。

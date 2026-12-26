@@ -19,12 +19,17 @@ import Arithmetic.Natural
 import Arithmetic.Primitive
 
 import Cartesian.Checking
+import Cartesian.Container
 import Cartesian.Cover
 import Cartesian.Extension
 import Cartesian.Faces
 import Cartesian.Filling
 import Cartesian.Glue
+import Cartesian.Guarded
+import Cartesian.GuardedExamples
+import Cartesian.GuardedLimit
 import Cartesian.Substitution
+import Cartesian.Uniform
 
 import Data.Array
 import Data.CheckClosure
