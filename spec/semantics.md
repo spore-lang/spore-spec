@@ -66,7 +66,7 @@ fn no_arguments() -> List[Str] { [] }
 
 ### S-array
 
-[核心契约](contracts/builtin.sp)中的 `Array[A]` 是[与 A 同层](conformance/cases/static/accept/array-index.sp)的普通记录类型，公开字段为 `length: Int` 和 `get_or: (index: Int, fallback: A) -> A`。`Array.from_list[A]` 将 `List[A]` 转为 `Array[A]`，不增加原语或隐式转换。[列表字面量](#s-list-literals)[不能直接赋给数组](conformance/cases/static/reject/array-list-literal.sp)。即使下标已知有效，[备用值](conformance/cases/static/reject/array-fallback.sp)仍须符合 A。
+[核心契约](contracts/builtin.sp)中的 `Array[A]` 是[与 A 同层](conformance/cases/static/accept/array-index.sp)的普通记录类型，公开字段为 `length: Int` 和 `get_or: (index: Int, fallback: A) -> A`。`Array.from_list[A]` 是 `pub open fn`，将 `List[A]` 转为 `Array[A]`，不增加原语或隐式转换。对已知的有限列表和整数下标，长度和取值按 [D-array](#d-array) 的方程计算，可用于定义相等。[列表字面量](#s-list-literals)[不能直接赋给数组](conformance/cases/static/reject/array-list-literal.sp)。即使下标已知有效，[备用值](conformance/cases/static/reject/array-fallback.sp)仍须符合 A。
 
 ### 绑定与应用
 
@@ -540,13 +540,19 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 独立 field 的可见性限制构造、投影与模式中对字段名的使用。定义处可用私有字段重建值，域外可以用 `...` 忽略不可见字段，不能自行补写或提取它们。改变访问权限不改变该类型的[相等与重建](#s-equality)规则。
 
-公开类型引用的透明定义在模块边界外仍须支持同样的定义归约。模块接口须保留归约所需的已检查定义及其身份，或提供等价的计算能力。例如模块导出 `Byte` 精化类型后，域外可按公开范围检查证据，但[不能按名称调用私有谓词](conformance/cases/static/reject/byte-private-test.sp)。
+检查类型、定义相等或证据时，普通定义在所属模块内透明。类型及其成员归属最近的模块，嵌套模块与外层模块彼此独立。跨模块时，`pub` 和受限公开只控制名字的可见性；普通定义只有标记了 [`open`](syntax.md#g-scope-declarations) 才允许展开。`open` 不改变纯度、求值顺序或名字查找。限定名、局部别名、泛型实例化、成员绑定和默认初值都不改变定义的归属。
+
+每次展开都以原检查模块为准，权限[不沿调用传递](conformance/cases/static/reject/open-not-transitive.sp)。例如 [`pub open fn next` 调用私有的 `open fn step`](conformance/cases/dynamic/ok/module-open.sp)，外部可以依次展开两者，却[不能直接写 `math.step`](conformance/cases/static/reject/open-private-name.sp)。去掉 `step` 的 `open` 后，外部仍可展开 `next`，但归约停在 `step`。
+
+若只写 `pub fn next`，模块内仍可以展开 `next(n)`，用 `refl(n + 1)` 证明 `next(n) ~= n + 1`。调用方可以[使用导出的证明](conformance/cases/dynamic/ok/module-law.sp)，但[不能自行展开](conformance/cases/static/reject/module-unfold.sp)，也不能把证明自动当成定义等式。`pub static T = Int;` 对外提供类型值 T，不提供 [`T ≡ Int`](conformance/cases/static/reject/opaque-alias.sp)。不展开实现也须按[特化后的签名](conformance/cases/static/accept/opaque-universe.sp)确定类型的宇宙层级，不得[降到第零层](conformance/cases/static/reject/opaque-universe-lowering.sp)。公开的构造器和字段仍有相应的引入、投影和消去规则。显式给出的字段值可投影，字段默认值、派生属性和实例方法的实现不跨模块展开。
+
+语言已规定的计算规则属于签名契约，包括原语、归纳器、布尔字面量、整数与自然数运算、[同一与路径](#s-id)的标准构造和转换，以及 `Int.NonZero` 与 `builtin.Byte` 的精化条件。`Byte` 公开要求 `0 ≤ x < 256`。普通模块导出自定义精化类型，不会同时[公开私有谓词](conformance/cases/static/reject/byte-private-test.sp)。其他普通标准库函数也按声明逐个检查 `open`。模块边界不改变运行时调用，也不免除完整性、终止、严格正性和擦除检查。
 
 #### S-definition-completeness
 
 `type T;`、`cases` 内的 `C;`、`module m;` 都是完整的空体定义，等价于 `{}`，不等待后续补体。类型项的宇宙约束及实例要求仍须检查。没有额外要求的普通 `type T;` 定义空记录；无值类型须显式写 `type T { cases {} }`。再次定义同名容器是重复定义。
 
-普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
+普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。分写的 `fn` 或 `static` 声明与定义须[一致标注 `open`](conformance/cases/static/reject/open-signature.sp)。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
 标准核心模块 `builtin` 与 `task` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。操作系统路径、文件与结果类型等其余标准库模块不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
 
@@ -800,7 +806,7 @@ u \/ (u + 1)                 = u + 1
 - `Path.funext(h)` 展开为 `@i => x => h(x)@i`，`Path.pointwise(p)(x)` 展开为 `@i => p@i(x)`。由维度和纯函数的 β、η，[两个方向的复合](conformance/cases/static/accept/funext-pointwise.sp)都与原证据定义相等。比较时须使用新鲜维度，不能[仅凭相同端点判定两条函数路径相等](conformance/cases/static/reject/funext-distinct-paths.sp)。
 - `Id.funext(h)` 先用 `Id.to_path` 逐点转换，再用 `Path.funext` 构造函数路径，最后用 `Path.to_id` 得到 `f ~= g`。[该定理的展开](conformance/cases/static/accept/funext-unfolds.sp)遵循普通函数的定义归约，无需函数外延性公设。`Id.pointwise(p)(x)` 用 `Id.map` 将证明映到在 `x` 处的求值，遇到 `refl(f)` 时按定义得到 `refl(f(x))`。
 
-该相等必须满足自反、对称、传递与合同性：接受 T 的合法观察／函数必须把 T 下相等的输入映射到结果类型下相等的输出。不能经隐藏子类型测试、向下恢复、类型反射或不一致的 coercion 重新观察父相等忽略的信息。派生成员的合同性由其定义对当前视图相等的保持给出。例如 `Flag` 只有一个私有字段 `bit: Bool`，公开属性 `enabled` 返回它。字段不同的两个 Flag 在模块内外都不能用 `refl` 判等。隐藏字段名不会使它们变成同一个值。[重建](conformance/cases/static/accept/private-field-reconstruction.sp)与[反例](conformance/cases/static/reject/private-field-equality.sp)分别检验这两点。依赖替换必须保留比较类型，不能把父相等当成更精细类型中的替换证据。
+该相等必须满足自反、对称、传递与合同性：接受 T 的合法观察／函数必须把 T 下相等的输入映射到结果类型下相等的输出。不能经隐藏子类型测试、向下恢复、类型反射或不一致的 coercion 重新观察父相等忽略的信息。派生成员的合同性由其定义对当前视图相等的保持给出。例如 `Flag` 只有一个私有字段 `bit: Bool`，公开属性 `enabled` 返回它。字段不同的两个 Flag 在模块内外都不能用 `refl` 判等。即使客户端能[展开两个构造函数](conformance/cases/static/reject/private-field-equality.sp)，隐藏字段名也不会使它们变成同一个值。模块外可用[导出的重建和观察定理](conformance/cases/static/accept/private-field-reconstruction.sp)。依赖替换必须保留比较类型，不能把父相等当成更精细类型中的替换证据。
 
 #### S-record-projection
 

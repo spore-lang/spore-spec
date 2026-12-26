@@ -20,31 +20,31 @@ pub primitive type Int {
     ) -> C(x);
 
     ## Adds two mathematical integers without fixed-width overflow.
-    pub fn add(x: Int, y: Int) -> Int;
+    pub open fn add(x: Int, y: Int) -> Int;
 
     ## Returns the additive inverse of an integer.
-    pub fn negate(x: Int) -> Int;
+    pub open fn negate(x: Int) -> Int;
 
     ## Subtracts the second integer from the first.
-    pub fn subtract(x: Int, y: Int) -> Int;
+    pub open fn subtract(x: Int, y: Int) -> Int;
 
     ## Multiplies two mathematical integers without fixed-width overflow.
-    pub fn multiply(x: Int, y: Int) -> Int;
+    pub open fn multiply(x: Int, y: Int) -> Int;
 
     ## Tests whether the first integer is less than or equal to the second.
-    pub fn le(x: Int, y: Int) -> Bool;
+    pub open fn le(x: Int, y: Int) -> Bool;
 
     ## Tests strict integer order.
-    pub fn lt(x: Int, y: Int) -> Bool;
+    pub open fn lt(x: Int, y: Int) -> Bool;
 
     ## Tests whether the first integer is greater than or equal to the second.
-    pub fn ge(x: Int, y: Int) -> Bool;
+    pub open fn ge(x: Int, y: Int) -> Bool;
 
     ## Tests whether the first integer is greater than the second.
-    pub fn gt(x: Int, y: Int) -> Bool;
+    pub open fn gt(x: Int, y: Int) -> Bool;
 
     ## Tests integer equality.
-    pub fn same(x: Int, y: Int) -> Bool;
+    pub open fn same(x: Int, y: Int) -> Bool;
 
     ## Proves that incrementing a nonnegative integer preserves its lower bound.
     pub fn succ_nonneg(x: Int, erased h: when (x >= 0)) -> when (x + 1 >= 0);
@@ -56,10 +56,10 @@ pub primitive type Int {
     pub fn add_one_le_of_lt(x: Int, y: Int, erased h: when (x < y)) -> when (x + 1 <= y);
 
     ## Returns `false` for zero and `true` for every other integer.
-    pub fn is_nonzero(x: Int) -> Bool;
+    pub open fn is_nonzero(x: Int) -> Bool;
 
     ## An integer with evidence that `Int.is_nonzero` holds.
-    pub static NonZero: Type@<0> = Int when Int.is_nonzero(self);
+    pub open static NonZero: Type@<0> = Int when Int.is_nonzero(self);
 
     ## Returns the Euclidean quotient of `x` by `y` with a nonnegative remainder.
     pub primitive fn divide(x: Int, y: Int.NonZero) -> Int;
@@ -85,7 +85,7 @@ pub primitive type Int {
 }
 
 ## A byte value from zero up to but excluding 256. Host byte channels carry `List[Byte]`.
-pub static Byte: Type@<0> = Int when (Int.le(0, self), Int.lt(self, 256));
+pub open static Byte: Type@<0> = Int when (Int.le(0, self), Int.lt(self, 256));
 
 ## Unicode strings.
 pub primitive type Str {
@@ -115,7 +115,7 @@ pub type HandleResult[A: Type] {
 ## The type of the empty tuple. Its only value is `()`.
 pub type Unit {
     ## Performs dependent induction on a unit value by returning the base case supplied for `()`.
-    pub fn@<v> induct(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x);
+    pub open fn@<v> induct(C: Unit -> Type@<v>, at_unit: C(()), x: Unit) -> C(x);
 }
 
 ## A type with no constructors. An empty match on an inhabitant yields a term of any target type.
@@ -123,7 +123,7 @@ pub type Empty {
     cases {}
 
     ## Eliminates `x: Empty` into `C(x)` without requiring any constructor branches.
-    pub fn@<v> induct(C: Empty -> Type@<v>, x: Empty) -> C(x);
+    pub open fn@<v> induct(C: Empty -> Type@<v>, x: Empty) -> C(x);
 }
 
 ## Pairs a value with erased evidence that it satisfies the type family `P`.
@@ -152,7 +152,7 @@ pub type@<u, v> Either[A: Type@<u>, B: Type@<v>] {
     }
 
     ## Passes the payload to `at_left` or `at_right` according to the branch of the sum.
-    pub fn@<i, j, w> induct[X: Type@<i>, Y: Type@<j>](
+    pub open fn@<i, j, w> induct[X: Type@<i>, Y: Type@<j>](
         C: Either[X, Y] -> Type@<w>,
         at_left: (x: X) -> C(Either[X, Y].Left { value: x }),
         at_right: (y: Y) -> C(Either[X, Y].Right { value: y }),
@@ -174,12 +174,12 @@ pub type Bool {
     Returns `at_false` for `false` and `at_true` for `true`.
     The result type may depend on the input Boolean.
     """)
-    pub fn@<v> induct(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b);
+    pub open fn@<v> induct(C: Bool -> Type@<v>, at_false: C(false), at_true: C(true), b: Bool) -> C(b);
 }
 ## The preloaded value `Bool.False {}`.
-pub static false: Bool = Bool.False {};
+pub open static false: Bool = Bool.False {};
 ## The preloaded value `Bool.True {}`.
-pub static true: Bool = Bool.True {};
+pub open static true: Bool = Bool.True {};
 
 ## A runtime mutable cell holding one value of type `A`. Operations on `Ref` require the runtime arrow `~>`.
 pub primitive type@<u> Ref[A: Type@<u>] {
@@ -211,31 +211,31 @@ pub type Nat {
     In `step(k, ih)`, `k` is the predecessor and `ih` has type `C(k)`.
     For example, starting at 2 and adding 3 per successor gives 8 after two successors.
     """)
-    pub fn@<v> induct(
+    pub open fn@<v> induct(
         C: Nat -> Type@<v>, zero: C(Nat.Zero {}),
         step: (n: Nat, ih: C(n)) -> C(Nat.Succ { previous: n }), n: Nat
     ) -> C(n);
 
     ## Adds two natural numbers by induction on the second argument.
-    pub fn plus(a: Nat, b: Nat) -> Nat;
+    pub open fn plus(a: Nat, b: Nat) -> Nat;
 
     ## Multiplies two natural numbers by repeated addition.
-    pub fn multiply(a: Nat, b: Nat) -> Nat;
+    pub open fn multiply(a: Nat, b: Nat) -> Nat;
 
     ## Tests whether the first natural number is less than or equal to the second.
-    pub fn le(a: Nat, b: Nat) -> Bool;
+    pub open fn le(a: Nat, b: Nat) -> Bool;
 
     ## Tests strict order on natural numbers.
-    pub fn lt(a: Nat, b: Nat) -> Bool;
+    pub open fn lt(a: Nat, b: Nat) -> Bool;
 
     ## Tests whether the first natural number is greater than or equal to the second.
-    pub fn ge(a: Nat, b: Nat) -> Bool;
+    pub open fn ge(a: Nat, b: Nat) -> Bool;
 
     ## Tests whether the first natural number is greater than the second.
-    pub fn gt(a: Nat, b: Nat) -> Bool;
+    pub open fn gt(a: Nat, b: Nat) -> Bool;
 
     ## Tests equality of natural numbers.
-    pub fn same(a: Nat, b: Nat) -> Bool;
+    pub open fn same(a: Nat, b: Nat) -> Bool;
 }
 
 ## A finite list of elements of the same type. List literals construct values of this type.
@@ -266,7 +266,7 @@ pub type@<u> List[A: Type@<u>] {
     }
     ```
     """)
-    pub fn@<i, v> induct[X: Type@<i>](
+    pub open fn@<i, v> induct[X: Type@<i>](
         C: List[X] -> Type@<v>, empty: C(List[X].Empty {}),
         item: (x: X, tail: List[X], ih: C(tail)) -> C(List[X].Item { value: x, rest: tail }),
         xs: List[X]
@@ -274,7 +274,7 @@ pub type@<u> List[A: Type@<u>] {
 
     ## Compatibility alias for packages pinned before the rename.
     @deprecated("Use `List.induct` instead.")
-    pub static@<i, v> inductor = List.induct@<i, v>;
+    pub open static@<i, v> inductor = List.induct@<i, v>;
 }
 
 ## An immutable sequence with zero-based indexing.
@@ -283,7 +283,7 @@ pub type@<u> Array[A: Type@<u>] {
     pub field get_or: (index: Int, fallback: A) -> A;
 
     ## Preserves the order and multiplicity of the input elements.
-    pub fn@<i> from_list[X: Type@<i>](xs: List[X]) -> Array[X];
+    pub open fn@<i> from_list[X: Type@<i>](xs: List[X]) -> Array[X];
 }
 
 ## A well-founded tree. The label `a` determines the indices `B(a)` of its children.
@@ -303,7 +303,7 @@ pub type@<u, v> WellFoundedTree[A: Type@<u>, B: A -> Type@<v>] {
     Applies `step` to each node.
     The step receives the label, the subtree function and a function giving the induction result at each subtree index.
     """)
-    pub fn@<i, j, w> induct[X: Type@<i>, Y: X -> Type@<j>](
+    pub open fn@<i, j, w> induct[X: Type@<i>, Y: X -> Type@<j>](
         C: WellFoundedTree[X, Y] -> Type@<w>,
         step: (label: X, children: Y(label) -> WellFoundedTree[X, Y], ih: (index: Y(label)) -> C(children(index)))
             -> C(WellFoundedTree[X, Y].Node { label: label, children: children }),
@@ -343,18 +343,18 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     Transports a value of `F(a)` to `F(b)` along an identity proof.
     Transport along `Id.refl(a)` returns the original value by definition.
     """)
-    pub fn@<u, v> transport[A: Type@<u>, a: A, b: A](
+    pub open fn@<u, v> transport[A: Type@<u>, a: A, b: A](
         F: A -> Type@<v>, p: Id[A, a, b], value: F(a)
     ) -> F(b);
 
     ## Reverses an identity proof, deriving `b ~= a` from `a ~= b`.
-    pub fn@<u> reverse[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a);
+    pub open fn@<u> reverse[A: Type@<u>, a: A, b: A](p: a ~= b) -> (b ~= a);
 
     ## Composes two identity proofs, first p and then q, to obtain a proof from a to c.
-    pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c);
+    pub open fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](p: a ~= b, q: b ~= c) -> (a ~= c);
 
     ## Applies f to both endpoints of an identity proof to obtain `f(a) ~= f(b)`.
-    pub fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    pub open fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
         f: A -> B, p: a ~= b
     ) -> (f(a) ~= f(b));
 
@@ -363,35 +363,35 @@ pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] {
     `Id.to_path` converts each proof to a path. `Path.funext` assembles
     a path between the functions, and `Path.to_id` turns it into an identity proof.
     """)
-    pub fn@<u, v> funext[
+    pub open fn@<u, v> funext[
         A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
     ](pointwise: (x: A) -> (f(x) ~= g(x))) -> (f ~= g);
 
     ## Applies a proof of function identity at each input.
-    pub fn@<u, v> pointwise[
+    pub open fn@<u, v> pointwise[
         A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
     ](p: f ~= g) -> (x: A) -> (f(x) ~= g(x));
 
     ## Any two values of A have an identity proof.
-    pub fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
+    pub open fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
 
     ## Any two identity proofs with the same endpoints in A are identical.
-    pub fn@<u> is_set(A: Type@<u>) -> Type@<u>;
+    pub open fn@<u> is_set(A: Type@<u>) -> Type@<u>;
 
     ## Uses evidence of `Id.is_set(A)` to prove that p and q with the same endpoints are identical.
-    pub fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
+    pub open fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
         unique: Id.is_set(A), p: a ~= b, q: a ~= b
     ) -> (p ~= q);
 
     ## Converts an `Id` proof into a cubical path with the same endpoints.
-    pub fn@<u> to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b];
+    pub open fn@<u> to_path[A: Type@<u>, a: A, b: A](p: Id[A, a, b]) -> Path[A, a, b];
 }
 
 @doc("""
 Constructs an identity proof using the module shorthand.
 This transparent alias unfolds to `Id.refl` at the selected universe level.
 """)
-pub static@<u> refl = Id.refl@<u>;
+pub open static@<u> refl = Id.refl@<u>;
 
 @doc("""
 A cubical path from a to b, written `a ~~ b`.
@@ -399,7 +399,7 @@ Its values at the two ends of the dimension are a and b respectively.
 """)
 pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     ## Constructs the constant path at a.
-    pub fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a];
+    pub open fn@<u> refl[A: Type@<u>](a: A) -> Path[A, a, a];
 
     @doc("""
     Performs dependent induction on a path and returns `motive(path)`.
@@ -433,48 +433,48 @@ pub primitive type@<k> Path[T: Type@<k>, x: T, y: T] {
     ) -> Path[F(a), Path.transport[A, a, a](F, Path.refl(a), value), value];
 
     ## Reverses a path to go from b to a.
-    pub fn@<u> reverse[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a];
+    pub open fn@<u> reverse[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Path[A, b, a];
 
     ## Follows p and then q to construct a path from a to c.
-    pub fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
+    pub open fn@<u> compose[A: Type@<u>, a: A, b: A, c: A](
         p: Path[A, a, b], q: Path[A, b, c]
     ) -> Path[A, a, c];
 
     ## Applies f pointwise to p to obtain a path from `f(a)` to `f(b)`.
-    pub fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
+    pub open fn@<u, v> map[A: Type@<u>, B: Type@<v>, a: A, b: A](
         f: A -> B, p: Path[A, a, b]
     ) -> Path[B, f(a), f(b)];
 
     ## Assembles paths at each input into a path between dependent functions.
-    pub fn@<u, v> funext[
+    pub open fn@<u, v> funext[
         A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
     ](pointwise: (x: A) -> Path[B(x), f(x), g(x)]) -> Path[(x: A) -> B(x), f, g];
 
     ## Evaluates a path between dependent functions at each input.
-    pub fn@<u, v> pointwise[
+    pub open fn@<u, v> pointwise[
         A: Type@<u>, B: A -> Type@<v>, f: (x: A) -> B(x), g: (x: A) -> B(x)
     ](p: f ~~ g) -> (x: A) -> (f(x) ~~ g(x));
 
     ## Uses evidence of `is_set(A)` to construct a path from p to q.
-    pub fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
+    pub open fn@<u> by_uniqueness[A: Type@<u>, a: A, b: A](
         unique: is_set(A), p: Path[A, a, b], q: Path[A, a, b]
     ) -> Path[Path[A, a, b], p, q];
 
     ## Transports reflexivity along a path to obtain an `Id` proof with the same endpoints.
-    pub fn@<u> to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b];
+    pub open fn@<u> to_id[A: Type@<u>, a: A, b: A](p: Path[A, a, b]) -> Id[A, a, b];
 }
 
 ## A center in A together with a path from the center to every value.
-pub fn@<u> is_contr(A: Type@<u>) -> Type@<u>;
+pub open fn@<u> is_contr(A: Type@<u>) -> Type@<u>;
 
 ## Any two values of A are connected by a path.
-pub fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
+pub open fn@<u> is_prop(A: Type@<u>) -> Type@<u>;
 
 ## Any two paths with the same endpoints in A are connected by a path.
-pub fn@<u> is_set(A: Type@<u>) -> Type@<u>;
+pub open fn@<u> is_set(A: Type@<u>) -> Type@<u>;
 
 ## Short for `Id.funext`. For a path between functions use `Path.funext`.
-pub static@<u, v> funext = Id.funext@<u, v>;
+pub open static@<u, v> funext = Id.funext@<u, v>;
 
 # Preloaded overload sets (`add`, `multiply`, `same`) and operator declarations
 # live in `spec/grammar/prelude.sp` as the single normative source.

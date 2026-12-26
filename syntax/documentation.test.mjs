@@ -50,6 +50,21 @@ test("module and member docs are distinct and use UTF-8 declaration ranges", () 
   }
 });
 
+test("open affects the contract, not the declaration kind or visibility", () => {
+  const { declarations } = documentation(`
+    open fn step(n: Int) -> Int { n + 1 }
+    pub open fn open(n: Int) -> Int { step(n) }
+    pub(pkg) open static Element = Int;
+  `);
+  assert.deepEqual(
+    declarations.map(({ name, kind, visibility, tokens }) => [name, kind, visibility, tokens[0]]),
+    [
+      ["open", "fn", "pub", "open"],
+      ["Element", "static", "pub(pkg)", "open"],
+    ],
+  );
+});
+
 test("documented cases inherit visibility through nested case groups", () => {
   const source = `pub(pkg) type Tree {
     cases {

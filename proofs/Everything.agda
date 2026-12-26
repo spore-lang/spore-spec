@@ -63,6 +63,7 @@ import Inference.Diagnostic
 import Inference.Evaluation
 import Inference.Grouping
 import Inference.Interpretation
+import Inference.Opacity
 import Inference.Overload
 import Inference.Principal
 import Inference.Substitution

@@ -173,7 +173,7 @@ Spore {
   ModuleDeclItem = TypeDecl | ModuleDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
   TypeItem = RefinesDecl | DefaultMatchDecl | AsDecl | CasesBlock | OperatorDecl | MembershipDecl | VisibleDecl<TypeMember>
   TypeMember = InstanceField | PropertyDecl | MethodDecl | TypeDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
-  BlockItem = LetDecl | FnDecl | OverloadDecl | OperatorDecl | AxiomDecl | ExprStmt
+  BlockItem = LetDecl | ~openKw FnDecl | OverloadDecl | OperatorDecl | AxiomDecl | ExprStmt
   ExprStmt = Expr ";"
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
@@ -229,7 +229,8 @@ Spore {
 
   // 10. Lexical bindings and container-side bindings.
   LetDecl = letKw Binding
-  StaticDecl = staticKw NamedBinding
+  openKw = "open" keywordBoundary
+  StaticDecl = openKw? staticKw NamedBinding
   AxiomDecl = SourceAxiom fnKw NameBinder AxiomFunctionSignature ";" --function
             | SourceAxiom staticKw ValueBinder ValueSignature ";"    --value
   PrimitiveDecl = SourcePrimitive fnKw NameBinder FunctionSignature ";" --function
@@ -263,7 +264,7 @@ Spore {
   Decreases = decreasesKw HeaderExpr
 
   // 11. Callable bindings, independent fields and derived members.
-  FnDecl = fnKw NameBinder TypedParams FnTail
+  FnDecl = openKw? fnKw NameBinder TypedParams FnTail
   FnTail = ResultAnnotation<Expr> ";" --declaration
          | ResultAnnotation<HeaderExpr>? Decreases? BlockExpr --block
   MethodDecl = methodKw NameBinder TypedParams MethodTail
