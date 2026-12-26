@@ -1,0 +1,16 @@
+rules = ["S-byte-buffer", "D-byte-buffer", "D-app", "D-if"]
+
+[[binding]]
+name = "allocation"
+type = "() ~> Bool"
+value = "true"
+
+[[binding]]
+name = "ranges"
+type = "() ~> Bool"
+value = "true"
+
+[[binding]]
+name = "writes"
+type = "() ~> Int"
+value = "4294967295"

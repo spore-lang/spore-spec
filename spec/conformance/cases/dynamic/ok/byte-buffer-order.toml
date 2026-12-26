@@ -1,0 +1,6 @@
+rules = ["S-byte-buffer", "D-byte-buffer", "D-app", "D-ref"]
+
+[[binding]]
+name = "order"
+type = "() ~> (: Int, : Bool, : Int)"
+value = "(123, false, 42)"

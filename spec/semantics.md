@@ -179,8 +179,16 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
   2. `Id.funext`、`Path.funext`、`Id.pointwise`、`Path.pointwise` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
-  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
+  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
 - **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
+
+#### S-byte-buffer
+
+[核心契约](contracts/builtin.sp)的 `builtin.ByteBuffer: Type@<0>` 表示固定长度的可变字节缓冲区。按 [S-primitive](#s-primitive) 核对声明身份，不能用[记录构造](conformance/cases/static/reject/byte-buffer-forged.sp)创建。与 `Ref` 一样，缓冲区不满足 [Kan 条件](#s-path)。可以构造同一缓冲区的 `Id` 自反证明，不能将它用作[`Path` 的载体](conformance/cases/static/reject/byte-buffer-path.sp)。
+
+`new`、`length`、`write`、`write_u32_le` 和 `snapshot` 都要求 `~>`。可以[保存函数值](conformance/cases/static/accept/byte-buffer.sp)，即使只查询长度，也不能在纯定义或[证明的类型](conformance/cases/static/reject/byte-buffer-proof.sp)中调用。运行时调用不参与定义归约。求值后保存的局部结果按 [S-purity](#s-purity) 使用。
+
+`write` 接受 `List[Byte]`，每个元素须满足 [Byte 的精化条件](conformance/cases/static/reject/byte-buffer-invalid-byte.sp)。偏移、长度和 `write_u32_le` 的数值接受任意 `Int`，范围错误由 [D-byte-buffer](#d-byte-buffer) 处理。只有快照中的不可变字节序列可按 [S-platform](#s-platform) 通过字节通道。
 
 #### S-termination
 
@@ -568,7 +576,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
 3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
 4. **检查宿主操作。** 只有选定宿主模块中的公开运行时函数签名可由所选目标提供函数体。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
-5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、任务凭证、闭包与宿主环境不得借此跨越接口。
+5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、`ByteBuffer`、任务凭证、闭包与宿主环境不得借此跨越接口。
 6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
 
 清单编码、目标支持的外部类型与原生表示由工具链说明。上述检查不要求新增源码声明形式。静态可见、实例授权与一次操作能否成功分别判断。实例上的调用见 [D-platform](#d-platform)。
@@ -981,6 +989,19 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
 
+### D-byte-buffer
+
+每次调用按 [D-app](#d-app) 从左到右求值各实参一次。缓冲区的所有别名共享同一状态，包括闭包捕获的别名。以下操作按实际调用顺序生效。
+
+- `ByteBuffer.new(n)` 成功时返回 `Either.Right`，其中是含 n 个零字节的独立缓冲区。负长度、目标无法表示的容量或可报告的存储预留失败返回 `Either.Left`，其值为 `()`。长度可以为零。`ByteBuffer.length(b)` 始终返回 b 创建时的长度。
+- `ByteBuffer.write(b, i, xs)` 从偏移 i 开始，按顺序将 xs 的全部字节写入 b。
+- `ByteBuffer.write_u32_le(b, i, x)` 要求 `0 ≤ x < 2^32`，从偏移 i 开始写入四个字节。第 k 个字节为 `(x / 256^k) % 256`，其中 `0 ≤ k < 4`，偏移无需对齐。负数与过大的整数均失败，不截取低位。
+- `ByteBuffer.snapshot(b, i, m)` 成功时返回 `Either.Right`，其中是从 i 开始的 m 个字节构成的 `List[Byte]`。失败返回 `Either.Left`，其值为 `()`。[快照](conformance/cases/dynamic/ok/byte-buffer-snapshot.sp)保留调用时的内容。可继续通过任一别名写入 b，也可以将旧快照写回 b，包括源区间和目标区间重叠的情况。
+
+设缓冲区长度为 n，操作涉及 m 个字节。按数学整数检查[区间](conformance/cases/dynamic/ok/byte-buffer-bounds.sp)，须满足 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i`。空区间在末端也有效。两种写入成功时返回 `true`，区间外保持原样。区间或数值无效、所需存储预留失败时返回 `false`，整个缓冲区保持调用前的内容。失败不撤销[实参求值](conformance/cases/dynamic/ok/byte-buffer-order.sp)已经产生的作用。
+
+实现可以让非空快照与缓冲区共享存储，在下一次写入前分离。空写不需要分离，空快照不保留原字节存储。宿主因资源耗尽而终止的情形按 [S-safety](#s-safety) 处理，不构成一次返回。
+
 ### D-platform
 
 创建程序实例时先绑定 [S-platform](#s-platform) 选定的私有操作，再以入口值调用一次纯连接函数。构造导出记录时不读取参数、不启动任务、不调用外部操作。运行时调用可以封在导出的闭包中，直到宿主调用对应入口才执行，见[延迟执行案例](conformance/cases/dynamic/ok/platform-connect.sp)。
@@ -1071,6 +1092,6 @@ lambda 捕获当前词法环境成为闭包。按 [S-container-scope](#s-contain
 
 ## 跨层性质
 
-基础子集中，静态接受的闭项必须求值得到具有该类型的值。对一般程序，在满足 [S-safety](#s-safety) 的环境中，每一步保持类型。纯全计算必然返回值，运行时计算（`~>`）可以返回值、执行宿主／`Ref` 操作或发散。运行时失败在任何纯度下都不合法。
+基础子集中，静态接受的闭项必须求值得到具有该类型的值。对一般程序，在满足 [S-safety](#s-safety) 的环境中，每一步保持类型。纯全计算必然返回值，运行时计算（`~>`）可以返回值、执行宿主操作或修改可变状态或发散。运行时失败在任何纯度下都不合法。
 
 静态判断与动态结果必须分开记录。不能把二者合成一个 `success`。跨层性质是规范自身的要求，不是符合性案例层。

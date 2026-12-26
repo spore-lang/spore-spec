@@ -1,0 +1,11 @@
+rules = ["S-byte-buffer", "D-byte-buffer", "D-app", "S-match"]
+
+[[binding]]
+name = "shared"
+type = "() ~> Bool"
+value = "true"
+
+[[binding]]
+name = "replace_head"
+type = "() ~> Bool"
+value = "true"

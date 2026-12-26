@@ -1,0 +1,9 @@
+rules = ["S-byte-buffer", "S-primitive", "S-purity", "S-id", "S-eq-refl"]
+
+[[binding]]
+name = "size"
+type = "ByteBuffer ~> Int"
+
+[[binding]]
+name = "allocate"
+type = "Int ~> Either[Unit, ByteBuffer]"
