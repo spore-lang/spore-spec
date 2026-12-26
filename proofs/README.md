@@ -17,6 +17,7 @@ mise run test:proofs
 ```sh
 agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
+agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda
 agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
 agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda
 ```
@@ -25,10 +26,28 @@ agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfa
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
 - [Cubical/Everything.agda](Cubical/Everything.agda) 在 `--cubical=no-glue` 下验证路径、Kan 运输、身份桥接与纯任务运输。
+- [Cubical/Reference.agda](Cubical/Reference.agda) 用 `--cubical=compatible` 检查共享堆模型，再用模块自身的 `--cubical` 检查引用填充和取反运输。
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
 - [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。主证明仍在普通入口下独立检查。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
+
+## 引用、别名和运输
+
+[Purity.Reference](Purity/Reference.agda) 的世界 Γ 是当前堆的类型列表。`Slot Γ` 只标识已分配的位置，`Cell(s)` 由该位置的存储类型确定。给客户端的引用在同一宇宙层内带一个纯等价，采用 [S-glue](../spec/glue.md#s-glue) 的可缩纤维定义。
+
+```text
+Handle Γ A = (s : Slot Γ, e : Equiv[Cell(s), A])
+read  (s, e)   h = forward(e, get(s, h))
+write (s, e) x h = set(s, backward(e, x), h)
+```
+
+- [ReferencePath](Purity/ReferencePath.agda) 从抽象路径规则推出沿任意类型路径运输保持位置。原引用写入的值经新引用读取时正向转换，新引用写入的值经原引用读取时反向转换。经过 `Path.to_id` 的运输与直接运输之间有路径。运输本身无需堆参数。
+- `Store.Views.expose` 将已有的类型化地址嵌入新表示，保持原来的读写。新分配一格时，旧引用仍指向原来的内容，写入不会改变新格。提升旧引用与类型运输交换。空堆没有可用引用。位置构成集合，无需假设类型代码或存储值构成集合。
+- [Cartesian.Cells](Cartesian/Cells.agda) 在单个 Cartesian 图中，利用新鲜坐标处的侧面位置及其特化等式，将引用填充归约到初值所在位置的等价族填充。它证明起点、侧面、对角退化和位置不变。`Switching.impossible` 展示逐点 `Box` 可以在两个同类型地址间跳变，因而仍需要侧面的代入数据。
+- [Cubical.Reference](Cubical/Reference.agda) 在 Agda 的 De Morgan 模型中对固定世界给出依赖填充，并沿填充验证地址及读写。堆里一格存布尔值，一格存状态转换函数。闭例用 `refl` 验证取反自环下的双向别名行为。运输函数的返回类型后，执行结果改变，写回的堆相同。
+
+这组结果不假定源码已开放 `Ref` 的 Kan 规则。一般 Cartesian 等价族的填充及其代入律、存储可捕获未来堆的递归闭包、编译器对转换的保留仍须分别验证。
 
 ## 验证边界
 
