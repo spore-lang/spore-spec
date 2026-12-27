@@ -8,12 +8,12 @@ module Cartesian.PairedFunction where
 open import Foundation
 open import Cartesian.Paired hiding (r)
 open import Cartesian.PairedEquality using (module From)
-open import Cartesian.Relations using (over; move)
+open import Cartesian.Relations using (over)
 open import Cartesian.PointedEquality using (module Lines; module Based)
 import Cartesian.Pointed as T
-open import Cartesian.Coherence using (module Functions)
-open import Cartesian.Higher using (encode; decode)
-open import PathRules using (Rules; module Derived)
+import Cartesian.RelatedFunction as RF
+open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose)
+open import PathRules using (Rules)
 
 -- Pointwise Id premises use the actual Id.to_path operation
 -- at the argument, before applying path extensionality.
@@ -38,39 +38,38 @@ module Inputs (M : Rules) (V : Set) {J i j} (A : T.Type J i) (D : T.Family A j)
 
 module For (M : Rules) (V : Set) {J i j} (A : Pair J i) (B : FamilyAt A j)
            (f g : Value (Π A B)) where
-  open Derived M using (funext)
   C = Π A B
   P = From.Path V C f g
   module X = Lines.Function V M (left A) (L B) (first f) (first g) using (at-input; pointwise)
   module Y = Lines.Function V M (right A) (R B) (second f) (second g) using (at-input; pointwise)
-  module X₀ = Functions.Paths M (fst (first f)) using (point; realize)
-  module Y₀ = Functions.Paths M (fst (second f)) using (point; realize)
-
   paths : FamilyAt A j
   paths = family X.at-input Y.at-input λ x y r → over (D B x y r) (holds f x y r) (holds g x y r)
   E = Π A paths
 
   private
-    moves : ∀ {a b} (p : fst (first f) ≡ a) (q : fst (second f) ≡ b) x y r →
-      move (relates C) p q (holds f) x y r ≡ move (D B x y r) (X₀.point p x) (Y₀.point q y) (holds f x y r)
-    moves refl refl x y r = refl
+    Match : (A : Pair J (i ⊔ j)) → T.El (left A) → T.El (right A) → Set (i ⊔ j)
+    Match A u v = relates A (fst u) (fst v)
+
+    unpack : ∀ H → Iso (Value H) (RF.Total (Match H))
+    encode (unpack H) d = (first d , second d) , holds d
+    decode (unpack H) ((x , y) , d) = together x y d
+    back (unpack H) _ = refl
+    forth (unpack H) _ = refl
+
+    pack = iso (decode (unpack E)) (encode (unpack E)) (forth (unpack E)) (back (unpack E))
+
+    module Fibre = RF.For.AtInputs M (relates A) (D B) (fst (first f)) (fst (second f))
+      (holds f) using (steps)
+
+  correspondence : Iso (Value P) (Value E)
+  correspondence = compose (unpack P) (compose
+    (RF.lift (Match P) (Match E) X.pointwise Y.pointwise
+      (λ u v → Fibre.steps (holds g) (fst u) (fst v))) pack)
 
   pointwise : Value P → Value E
-  first (pointwise e) = encode X.pointwise (first e)
-  second (pointwise e) = encode Y.pointwise (second e)
-  holds (pointwise e) x y r =
-    trans (sym (moves (fst (first e)) (fst (second e)) x y r)) (cong (λ h → h x y r) (holds e))
-
+  pointwise = encode correspondence
   extensionality : Value E → Value P
-  first (extensionality e) = decode X.pointwise (first e)
-  second (extensionality e) = decode Y.pointwise (second e)
-  holds (extensionality e) = funext λ x → funext λ y → funext λ r →
-    trans (moves (fst p) (fst q) x y r)
-      (trans (cong₂ (λ h k → move (D B x y r) h k (holds f x y r)) (snd p x) (snd q y))
-        (holds e x y r))
-    where
-      p = X₀.realize (fst (first e))
-      q = Y₀.realize (fst (second e))
+  extensionality = decode correspondence
 
   module U = Inputs M V (left A) (L B) (first f) (first g) using (ids; convert)
   module W = Inputs M V (right A) (R B) (second f) (second g) using (ids; convert)

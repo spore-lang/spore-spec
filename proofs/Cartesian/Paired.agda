@@ -90,6 +90,15 @@ module Products {J h i j} (Γ : Pair J h) (A : FamilyAt Γ i) (B : FamilyAt (ext
   functions : FamilyAt Γ (i ⊔ j)
   functions = family First.Π Second.Π λ x y p f g →
     ∀ a b (q : D A x y p a b) → D B (x , a) (y , b) (p , q) (f a) (g b)
+  module AtValue (γ : Value Γ) where
+    Input = fibre Γ A γ
+    Output : FamilyAt Input j
+    L Output = Scope.Over.at-env (left Γ) (L A) (L B) (first γ)
+    R Output = Scope.Over.at-env (right Γ) (R A) (R B) (second γ)
+    D Output x y e = D B (fst (first γ) , x) (fst (second γ) , y) (holds γ , e)
+    specializes : fibre Γ functions γ ≡ Π Input Output
+    specializes = refl
+
   abstracts : Iso (Section (extend Γ A) B) (Section Γ functions)
   encode abstracts t = section (encode First.abstract-pure (l t)) (encode Second.abstract-pure (r t))
     (λ x y p a b q → preserves t (x , a) (y , b) (p , q))

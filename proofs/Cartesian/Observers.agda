@@ -9,9 +9,8 @@ open import Foundation hiding (cast)
 open import Purity.Lattice using (pure; runtime)
 open import Cartesian.ObserverSyntax using (module Language; strict; line)
 import Cartesian.ObserverModel as Denote
-open import Cartesian.Paired using (Pair; FamilyAt; Value; together; family; fibre; at; l; L; R; D; left;
-                                    right; holds; module Effect) renaming (first to lhs; second to rhs)
-open import Cartesian.OpenProducts using (module Scope)
+open import Cartesian.Paired using (Value; together; fibre; at; l; left; module Products; module Effect)
+  renaming (first to lhs)
 open import Cartesian.PairedUnivalence using () renaming (maps to functions)
 open import Cartesian.Isolation using (discrete)
 import Cartesian.Isolation as Isolation
@@ -31,11 +30,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
 
   module AtInput {g i j} {Γ : Ctx g} (A : Ty Γ i) (B : Ty (Γ ▻ A) j)
                  (γ : Value (Env Γ)) where
-    Input = fibre (Env Γ) (ty A) γ
-    Output : FamilyAt Input j
-    L Output = Scope.Over.at-env (left (Env Γ)) (L (ty A)) (L (ty B)) (lhs γ)
-    R Output = Scope.Over.at-env (right (Env Γ)) (R (ty A)) (R (ty B)) (rhs γ)
-    D Output x y e = D (ty B) (fst (lhs γ) , x) (fst (rhs γ) , y) (holds γ , e)
+    open Products.AtValue (Env Γ) (ty A) (ty B) γ public using (Input; Output)
     C = arrow Input Output
     agrees : fibre (Env Γ) (ty (Arr runtime A B)) γ ≡ C
     agrees = refl
@@ -74,6 +69,19 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
       Impl Logic : Ty ε lzero
       Impl = Arr runtime (atom ⊤) (atom Bool)
       Logic = Arr pure (atom ⊤) (atom Bool)
+
+    -- A left inverse even just on the two promoted Boolean
+    -- constants would yield a pure force operation.
+    read-back : Tm ε pure (maps Impl Logic) → Tm ε pure Function
+    read-back d = lam (cast (then (sub-cong atom-sub (single arg)) atom-sub)
+      (app (cast (arr-sub drop) (apply-map (change-map d drop) top)) arg))
+      where
+        arg : Tm (ε ▻ Impl) pure (atom ⊤ [ drop ])
+        arg = cast (inverse atom-sub) (literal tt)
+
+    no-demote : (d : Tm ε pure (maps Impl Logic)) →
+      (∀ b → fst (l (term d)) tt (fst (now b)) tt ≡ b) → ⊥
+    no-demote d = no-force (read-back d)
 
     -- Exclude any candidate equivalence, including one constructed
     -- by higher-order code using the universe or path transport.

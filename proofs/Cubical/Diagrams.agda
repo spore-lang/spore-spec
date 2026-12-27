@@ -110,6 +110,7 @@ import Cartesian.GlueFixed
 import Cartesian.GlueCorrection
 import Cartesian.GlueCoe
 import Cartesian.Relations
+import Cartesian.RelatedFunction
 import Cartesian.RelatedEquiv
 import Cartesian.RelatedUnivalence
 import Cartesian.Paired
@@ -122,6 +123,8 @@ import Cartesian.OrderExample
 import Cartesian.ObserverSyntax
 import Cartesian.ObserverOperations
 import Cartesian.ObserverEquality
+import Cartesian.ObserverInduction
+import Cartesian.ObserverFunction
 import Cartesian.ObserverUnivalence
 import Cartesian.ObserverModel
 import Cartesian.ObserverTransport
@@ -175,7 +178,7 @@ module Clients (J V : Set) where
   open Cubical.Palette using (twist; flips)
   open Cartesian.OrderExample using (S; s; fetch)
   open Cartesian.Observers.For.Boolean Cubical.Kernel.model S s J V external public
-    using (no-force; no-equivalence; no-path; no-id)
+    using (no-force; no-demote; no-equivalence; no-path; no-id)
   open Cartesian.ObserverExamples.For Cubical.Kernel.model S s J V external public
     using (constant; returned)
   open Cartesian.ObserverExamples.For.Request Cubical.Kernel.model S s J V external fetch public using (once)
@@ -189,6 +192,9 @@ module Clients (J V : Set) where
 module Walls (X V : Set) (eq : Cartesian.Decision.Decide V) (b : Foundation.Bool) where
   open Cubical.InternalUnivalence using (external)
   open Cartesian.OrderExample using (S; s)
-  open Cartesian.FixedApplication.Universe Cubical.Kernel.model eq public using (different)
+  open Cartesian.FixedApplication.Universe Cubical.Kernel.model eq public using ()
+    renaming (different to different-compositions)
+  open Cartesian.ObserverWalls.For.Induction Cubical.Kernel.model S s {X} eq external b public
+    using (strict-computes; path-computes) renaming (different to different-readings)
   open Cartesian.ObserverWalls.For.Case Cubical.Kernel.model S s {X} eq external b public
     using (distinct; observed)

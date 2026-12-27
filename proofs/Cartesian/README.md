@@ -202,13 +202,19 @@ k : ((x : A) ~> B(x)) -> atom X
 run k f ≡ run k g
 ```
 
-`atom X` 的输出关系是 X 上的相等。[Observers](Observers.agda) 同时处理把闭包作为上下文变量的写法。`Boolean` 排除纯 `force`、`Unit ~> Bool` 与 `Unit -> Bool` 之间的等价、宇宙中的 `Path` 和 `Id`。任意 Agda 函数不受这个语法约束。
+`atom X` 的输出关系是 X 上的相等。[Observers](Observers.agda) 同时处理把闭包作为上下文变量的写法。`Boolean` 排除纯 `force`，也排除 `Unit ~> Bool` 与 `Unit -> Bool` 之间的等价、宇宙中的 `Path` 和 `Id`。`no-demote` 只测试把返回 `false` 和 `true` 的两个常值函数提升再降级。若降级后的纯函数还分别给出原答案，就能让纯观察者分辨这两个闭包。任意 Agda 函数不受这个语法约束。
+
+隔离定理包括以下两组高阶操作。
+
+- [ObserverInduction](ObserverInduction.agda) 允许归纳动机同时依赖终点和相等证明，两次运行之间的关系还可依赖证明的比较。`Id.induct` 在反身处直接计算。`Path.induct` 和 `Path.transport` 的反身律、`Id` 与 `Path` 之间的往返律各有路径见证。
+- [ObserverFunction](ObserverFunction.agda) 把逐点相等与函数外延用于纯函数。参数和结果可以是运行时箭头。[RelatedFunction](RelatedFunction.agda) 沿两条函数路径一起运输关系证据。[ObserverModel.For.PureFunctions](ObserverModel.agda) 证明 `Path.funext` 与 `Path.pointwise` 两向往返恢复整个解释，包含关系证明。`Id.funext` 通过路径导出，`Id.pointwise` 沿求值映射，保留反身见证。没有给 `~>` 本身加入外延性。
 
 [ObserverComposition](ObserverComposition.agda) 允许在观察前依次绑定任意有限次 `hcom` 的结果。每一步的载体和起点都能依赖前面的结果。两次运行可以独立给出合法的侧面系统，后续侧面可以依赖前面实际填出的值。`sound` 用只代入起点的参考项比较最终观察。它只给出观察结果的等式，不能据此在源码中把 `hcom` 归约到起点。
 
 | 检验 | 结果 |
 | --- | --- |
-| [ObserverWalls](ObserverWalls.agda) 在一个闭包的自同一证明上换侧面，第二次合成的类型引用第一次的结果 | `distinct` 区分局部见证 `keep` 与 `other`。两次运输后的布尔观察都为 `true`。 |
+| [ObserverWalls.Induction](ObserverWalls.agda) 在返回类型中用到相等证明本身，分别做 `Id` 和 `Path` 归纳 | 在反身处，前者返回基例。后者与基例有路径相连，但局部读数可以不同，故不能把这条路径直接加强成定义相等。 |
+| [ObserverWalls](ObserverWalls.agda) 在闭包与自身相等的证明上换侧面，第二次合成的类型引用第一次的结果 | `distinct` 区分局部见证 `keep` 与 `other`。两次运输后的布尔观察都为 `true`。 |
 | [ObserverExamples](ObserverExamples.agda) 把返回 b 的纯函数提升后再应用 | 纯观察得到固定答案。执行调用的第一层观察能取回 b。`Request.once` 对另一条带请求的调用证明只请求一次，返回回复 r 和 `r ~= r` 的证明。 |
 | 把宇宙路径转成等价，再转回路径，沿它运输 `true` | [Cubical.Diagrams.Clients](../Cubical/Diagrams.agda) 在取反环上得到 `false`，在恒等环上得到 `true`。 |
 | [ObserverTransport](ObserverTransport.agda) 在开放环境中比较语法运输和模型的 `coe` | 完整值相等，包括所有局部读数。经 `Path.to_id` 消去的路线也一致。从等价造路径时，还可与沿 `Glue` 的运输比较。 |

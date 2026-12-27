@@ -8,15 +8,17 @@ open import Foundation hiding (cast)
 import Cartesian.ObserverUnivalence as U₀
 open import Cartesian.PointedGlue using (Univalence)
 open import Purity.Lattice using (Purity; pure; runtime)
-open import Cartesian.ObserverSyntax using (module Language)
+open import Cartesian.ObserverSyntax using (module Language; line; strict)
 open import Cartesian.Paired using (Pair; FamilyAt; Section; Value; Π; extend; constant; universe; families;
-                                    module Change)
+                                    module Change; module Products)
 open import Cartesian.Isolation using (discrete)
-open import Cartesian.Higher using (encode) renaming (decode to apply-iso)
+open import Cartesian.Higher using (encode; back; forth) renaming (decode to apply-iso)
 open import Cartesian.CallOrder using (module Extra)
 open import Cartesian.Container using (IsSet)
 import Cartesian.ObserverOperations as O
 import Cartesian.ObserverEquality as E
+import Cartesian.ObserverInduction as I
+import Cartesian.ObserverFunction as F
 import Cartesian.Graded as G
 import Cartesian.CallOrder as C
 open import Task.Tree using (Signature; Command)
@@ -28,6 +30,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   open C.For M S s using (module Call; module Prefix)
   module Operators = O.For M S s using (ask; diverge; module OverInput)
   module Equals = E.Model V using (module Both)
+  module Induction = I.For V using (module Based; module Laws)
   private
     reindex-arrow : ∀ {h k i j} (Γ : Pair J h) (Δ : Pair J k)
       (σ : Value (Π Δ (constant Δ Γ))) (A : FamilyAt Γ i) (B : FamilyAt (extend Γ A) j)
@@ -56,10 +59,13 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   ty {Γ = Γ} (Arr p A B) = Over.With.Arrow (Env Γ) (ty A) (ty B) p
   ty {Γ = Γ} (Sum A B) = Chain.result (Env Γ) (ty A) (ty B)
   ty {Γ = Γ} (Eq {A = A} k a b) = Equals.Both.eq (Env Γ) (ty A) (term a) k (term b)
+  ty (paths {Γ = Γ} {A = A} k a) = Induction.Based.paths (Env Γ) (ty A) (term a) k
   ty {Γ = Δ} (_[_] {Γ = Γ} A σ) = Change.reindex id (Env Γ) (Env Δ) (sub σ) (ty A)
 
   sub (drop {Γ = Γ} {A = A}) = Extra.drop (Env Γ) (ty A)
   sub (single {Γ = Γ} {A = A} a) = Extra.insert (Env Γ) (ty A) (term a)
+  sub (at-proof {Γ = Γ} {A = A} {k = k} {a = a} {b = b} p) =
+    Induction.Based.insert (Env Γ) (ty A) (term a) k (term b) (term p)
   sub (under {Δ = Δ} {Γ = Γ} σ A) = Change.under id (Env Γ) (Env Δ) (sub σ) (ty A)
 
   term (top {Γ = Γ} {A = A}) = Extra.variable₀ (Env Γ) (ty A)
@@ -90,6 +96,22 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
     Equals.Both.convert (Env Γ) (ty A) (term a) k h (term b) (term e)
   term {Γ = Γ} (transport {A = A} {k = k} {a = a} {b = b} D e z) =
     Equals.Both.Along.move (Env Γ) (ty A) (term a) (ty D) k (term b) (term e) (term z)
+  term (apply-top {Γ = Γ} {A = A} {B = B} f) =
+    apply-iso (Products.abstracts (Env Γ) (ty A) (ty B)) (term f)
+  term {Γ = Γ} (funext {A = A} {B = B} {f = f} {g = g} p) =
+    F.For.funext M V (Env Γ) (ty A) (ty B) (term f) (term g) (term p)
+  term (pointwise {Γ = Γ} {A = A} {B = B} {f = f} {g = g} p) =
+    F.For.pointwise M V (Env Γ) (ty A) (ty B) (term f) (term g) (term p)
+  term (id-pointwise {Γ = Γ} {A = A} {B = B} {f = f} {g = g} p) =
+    F.For.id-pointwise M V (Env Γ) (ty A) (ty B) (term f) (term g) (term p)
+  term {Γ = Γ} (induct {A = A} {k = k} {a = a} {b = b} C d e) =
+    Induction.Based.Motive.induct (Env Γ) (ty A) (term a) k (ty C) (term d) (term b) (term e)
+  term {Γ = Γ} (weak-compute {A = A} {a = a} C d) =
+    Induction.Laws.weak-β (Env Γ) (ty A) (term a) (ty C) (term d)
+  term {Γ = Γ} (move-refl {A = A} {a = a} C d) =
+    Induction.Laws.transport-β (Env Γ) (ty A) (term a) (ty C) (term d)
+  term {Γ = Γ} (round {A = A} {k = k} {a = a} {b = b} e h) =
+    Induction.Based.round (Env Γ) (ty A) (term a) k (term b) (term e) h
   term {Γ = Γ} (make-path {A = A} {B = B} h e) =
     U₀.For.inverse M V univ (Env Γ) (ty A) (ty B)
       (subst (Section (Env Γ)) (expansion h) (term e))
@@ -98,6 +120,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
       (U₀.For.forward M V univ (Env Γ) (ty A) (ty B) (term p))
   term {Γ = Γ} {p = p} (cast e a) = subst (Body p (Env Γ)) (equal e) (term a)
 
+  equal paths-eq = refl
   equal same-type = refl
   equal (inverse e) = sym (equal e)
   equal (then e f) = trans (equal e) (equal f)
@@ -116,3 +139,21 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   equal (sum-sub σ) = refl
 
   expansion expanded = refl
+
+  -- Compare the interpreted syntax itself, including its proof
+  -- of relatedness. These are equations in the model.
+  module PureFunctions {g i j} {Γ : Ctx g} {A : Ty Γ i} {B : Ty (Γ ▻ A) j}
+      (f h : Tm Γ pure (Arr pure A B)) where
+    module Iso = F.For M V (Env Γ) (ty A) (ty B) (term f) (term h) using (correspondence)
+    on-function : ∀ (e : Tm Γ pure (Eq line f h)) → term (funext (pointwise e)) ≡ term e
+    on-function e = back Iso.correspondence (term e)
+    on-input : ∀ (e : Tm (Γ ▻ A) pure (Eq line (apply-top f) (apply-top h))) →
+      term (pointwise (funext e)) ≡ term e
+    on-input e = forth Iso.correspondence (term e)
+    on-refl : term (id-pointwise (same strict f)) ≡ term (same strict (apply-top f))
+    on-refl = F.Refl.computes M V (Env Γ) (ty A) (ty B) (term f)
+
+  strict-refl : ∀ {a : Tm Γ pure A} (C : Ty (Γ ▻ A ▻ paths strict a) j)
+    (d : Tm Γ pure (C [ at-proof (same strict a) ])) →
+    term (induct C d (same strict a)) ≡ term d
+  strict-refl C d = refl

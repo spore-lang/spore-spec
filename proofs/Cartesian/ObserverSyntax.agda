@@ -45,11 +45,14 @@ module Language (S : Signature) where
     Arr : Purity → (A : Ty Γ i) → Ty (Γ ▻ A) j → Ty Γ (i ⊔ j)
     Sum : (A : Ty Γ i) → Ty (Γ ▻ A) j → Ty Γ (i ⊔ j)
     Eq : {A : Ty Γ i} → Equality → Tm Γ pure A → Tm Γ pure A → Ty Γ i
+    paths : {A : Ty Γ i} → Equality → Tm Γ pure A → Ty (Γ ▻ A) i
     _[_] : Ty Γ i → Sub Δ Γ → Ty Δ i
 
   data Sub where
     drop : Sub (Γ ▻ A) Γ
     single : Tm Γ pure A → Sub Γ (Γ ▻ A)
+    at-proof : ∀ {k} {a b : Tm Γ pure A} → Tm Γ pure (Eq k a b) →
+               Sub Γ (Γ ▻ A ▻ paths k a)
     under : (σ : Sub Δ Γ) → (A : Ty Γ i) → Sub (Δ ▻ (A [ σ ])) (Γ ▻ A)
 
   maps : Ty Γ i → Ty Γ j → Ty Γ (i ⊔ j)
@@ -87,11 +90,31 @@ module Language (S : Signature) where
               ∀ h → Tm Γ pure (Eq h a b)
     transport : ∀ {k} {a b : Tm Γ pure A} (C : Ty (Γ ▻ A) j) →
                 Tm Γ pure (Eq k a b) → Tm Γ pure (C [ single a ]) → Tm Γ pure (C [ single b ])
+    -- Only pure arrows have the pointwise equality rules.
+    apply-top : Tm Γ pure (Arr pure A B) → Tm (Γ ▻ A) pure B
+    funext : {f g : Tm Γ pure (Arr pure A B)} →
+             Tm (Γ ▻ A) pure (Eq line (apply-top f) (apply-top g)) → Tm Γ pure (Eq line f g)
+    pointwise : {f g : Tm Γ pure (Arr pure A B)} →
+                Tm Γ pure (Eq line f g) → Tm (Γ ▻ A) pure (Eq line (apply-top f) (apply-top g))
+    id-pointwise : {f g : Tm Γ pure (Arr pure A B)} →
+                   Tm Γ pure (Eq strict f g) → Tm (Γ ▻ A) pure (Eq strict (apply-top f) (apply-top g))
+    -- The motive can inspect the proof, as well as its endpoint.
+    induct : ∀ {k} {a b : Tm Γ pure A} (C : Ty (Γ ▻ A ▻ paths k a) j) →
+             Tm Γ pure (C [ at-proof (same k a) ]) →
+             (e : Tm Γ pure (Eq k a b)) → Tm Γ pure (C [ at-proof e ])
+    weak-compute : ∀ {a : Tm Γ pure A} (C : Ty (Γ ▻ A ▻ paths line a) j) →
+                   (d : Tm Γ pure (C [ at-proof (same line a) ])) →
+                   Tm Γ pure (Eq line (induct C d (same line a)) d)
+    move-refl : ∀ {a : Tm Γ pure A} (C : Ty (Γ ▻ A) j) (d : Tm Γ pure (C [ single a ])) →
+                Tm Γ pure (Eq line (transport C (same line a) d) d)
+    round : ∀ {k} {a b : Tm Γ pure A} (e : Tm Γ pure (Eq k a b)) h →
+            Tm Γ pure (Eq line (convert (convert e h) k) e)
     make-path : {A B C : Ty Γ i} → Shape A B C → Tm Γ pure C → Tm Γ pure (Eq line (code A) (code B))
     make-equiv : {A B C : Ty Γ i} → Shape A B C → Tm Γ pure (Eq line (code A) (code B)) → Tm Γ pure C
     cast : ∀ {A C : Ty Γ i} → A ≈ C → Tm Γ p A → Tm Γ p C
 
   data _≈_ where
+    paths-eq : ∀ {k} {a : Tm Γ pure A} → paths k a ≈ Eq k (use a drop) top
     same-type : A ≈ A
     inverse : {A C : Ty Γ i} → A ≈ C → C ≈ A
     then : {A C D : Ty Γ i} → A ≈ C → C ≈ D → A ≈ D
@@ -109,6 +132,10 @@ module Language (S : Signature) where
     decode-at : (A : Ty Γ i) → El (cast U-sub top) [ single (code A) ] ≈ A
     arr-sub : (σ : Sub Δ Γ) → Arr p A B [ σ ] ≈ Arr p (A [ σ ]) (B [ under σ A ])
     sum-sub : (σ : Sub Δ Γ) → Sum A B [ σ ] ≈ Sum (A [ σ ]) (B [ under σ A ])
+
+  id-funext : {f g : Tm Γ pure (Arr pure A B)} →
+              Tm (Γ ▻ A) pure (Eq strict (apply-top f) (apply-top g)) → Tm Γ pure (Eq strict f g)
+  id-funext p = convert (funext (convert p line)) strict
 
   apply-map : {A : Ty Γ i} {B : Ty Γ j} → Tm Γ pure (maps A B) → Tm Γ pure A → Tm Γ pure B
   apply-map f a = cast (cancel a) (app f a)

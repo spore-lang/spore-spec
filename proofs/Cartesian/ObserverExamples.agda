@@ -29,7 +29,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   open Model M S s using (done)
   open Trees M S s using (module T; module Map; Program)
   open Seq.For M S s using (now; bind; requested) renaming (ask to send; left to left-unit)
-  open Derived M using (funext)
+  open Derived M using () renaming (funext to ext)
   open Build M S s using (immediate)
   C : Ty ε lzero
   C = Arr runtime (atom ⊤) (atom Bool)
@@ -105,7 +105,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
       answer : Run.After.go runtime runtime (term a) callee ≡ send c (now ∘ expected)
       answer = trans (cong (λ z → bind z cont) (Read.issued (lhs empty)))
         (trans (requested c (now ∘ Read.value (lhs empty)) cont)
-          (cong (send c) (funext λ r → trans (left-unit (Read.value (lhs empty) r) cont) (done-at r))))
+          (cong (send c) (ext λ r → trans (left-unit (Read.value (lhs empty) r) cont) (done-at r))))
 
     once : Run.OutputAt.run (l (term result)) ≡ send c (now ∘ expected)
     once = trans (Run.computes pure runtime runtime (term f) (term a))

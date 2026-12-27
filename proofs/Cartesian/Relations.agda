@@ -39,6 +39,9 @@ sum R S (x , a) (y , b) = Σ (R x y) λ r → S x y r a b
 maps : Rel X Y → Rel Z W → Rel (X → Z) (Y → W)
 maps R S f g = ∀ x y → R x y → S (f x) (g y)
 
+based : {x : X} (C : ∀ y → x ≡ y → Set j) → C x refl → ∀ y p → C y p
+based C d _ refl = d
+
 -- Simultaneous based induction, with an arbitrary dependent
 -- motive for the relation itself. The third equality is data.
 module Induction {i} {X Y : Set i} (R : Rel X Y) (x : X) (y : Y) (r : R x y) where
@@ -46,9 +49,9 @@ module Induction {i} {X Y : Set i} (R : Rel X Y) (x : X) (y : Y) (r : R x y) whe
       (S : ∀ x′ y′ (s : R x′ y′) p q → over R r s p q → Rel (B x′ p) (D y′ q))
       (a : B x refl) (b : D y refl) (c : S x y r refl refl refl a b) where
     first : ∀ x′ p → B x′ p
-    first .x refl = a
+    first = based B a
     second : ∀ y′ q → D y′ q
-    second .y refl = b
+    second = based D b
     related : ∀ x′ y′ s p q h → S x′ y′ s p q h (first x′ p) (second y′ q)
     related .x .y .r refl refl refl = c
 
