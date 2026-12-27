@@ -825,6 +825,13 @@ summary = "Purity 只有 Pure 与 Runtime，纯核心中禁止调用非纯箭头
 doc = "spec/semantics.md#s-purity"
 
 [[rule]]
+id = "S-byte-buffer"
+layer = "static"
+status = "documented"
+summary = "ByteBuffer 是运行时可变原语类型，所有操作要求 ~>，写入字节序列时检查 Byte 精化。"
+doc = "spec/semantics.md#s-byte-buffer"
+
+[[rule]]
 id = "S-termination"
 layer = "static"
 status = "documented"
@@ -837,6 +844,13 @@ layer = "dynamic"
 status = "documented"
 summary = "Ref.new 分配独立可变单元，get 与 set 按实际求值顺序读写共享状态。"
 doc = "spec/semantics.md#d-ref"
+
+[[rule]]
+id = "D-byte-buffer"
+layer = "dynamic"
+status = "documented"
+summary = "ByteBuffer 定长且初值全零，别名共享写入，失败不改变内容，快照保持调用时的字节序列。"
+doc = "spec/semantics.md#d-byte-buffer"
 
 [[rule]]
 id = "G-task"
