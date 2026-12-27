@@ -1,0 +1,13 @@
+rules = ["S-float", "S-primitive", "S-app", "S-eq-refl", "S-path", "S-condition-evidence", "S-refinement-intro"]
+
+[[binding]]
+name = "scalar"
+type = "F32"
+
+[[binding]]
+name = "wider"
+type = "F64"
+
+[[binding]]
+name = "quotient"
+type = "F32"

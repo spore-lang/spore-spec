@@ -30,6 +30,7 @@ agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interf
 
 ## 验证边界
 
+- [Arithmetic.DirectedRounding](Arithmetic/DirectedRounding.agda) 验证 [D-float](../spec/semantics.md#d-float) 的定向转换。在排除 NaN 的数值序上，若最近舍入保序且精确保持可表示值，相邻操作返回直接前驱，则按回转比较修正至多一步得到最紧下界。反转次序并用后继得到最紧上界。模型允许无穷与数值相等的两个零，不证明具体位编码、零的符号或硬件满足这些前提。
 - [Cubical.Identity](Cubical/Identity.agda) 验证 `Path.funext` 与 `Path.pointwise` 的两个复合都按定义等于输入。该模型把路径归纳定义为运输，因而可从常值族的运输计算律推出归纳的反身计算律；这不为源码中的 `Path.induct` 增加定义归约。
 - [Data.Array](Data/Array.agda) 验证 `Array.from_list` 的列表遍历模型：下标等于前缀长度时取出紧随其后的元素；负下标和从列表长度起的所有下标都返回备用值。不涉及实参求值次序或原生存储布局。
 - [PathRules.Derived](PathRules.agda) 在给定路径规则的前提下，从可缩性推出任意两点间存在路径，并用两次桥接的往返路径在 `is_set(A)` 和 `Id.is_set(A)` 之间显式转换。这里没有断言任意 A 都满足唯一性，也不把两种证据视为定义相等。

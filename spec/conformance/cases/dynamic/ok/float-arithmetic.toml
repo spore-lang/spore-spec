@@ -1,0 +1,36 @@
+rules = ["S-float", "D-float", "D-app"]
+
+[[binding]]
+name = "signed"
+type = "(: Int, : Int)"
+value = "(2147483648, 0)"
+
+[[binding]]
+name = "quotient"
+type = "(: Int, : Int)"
+value = "(4286578688, 2147483648)"
+
+[[binding]]
+name = "invalid"
+type = "(: Int, : Int, : Int, : Int)"
+value = "(2143289344, 2143289344, 2143289344, 2143289344)"
+
+[[binding]]
+name = "roots"
+type = "(: Int, : Int)"
+value = "(1068827891, 2147483648)"
+
+[[binding]]
+name = "ordinary"
+type = "(: Int, : Int, : Int, : Int)"
+value = "(4617315517961601024, 13830554455654793216, 4618441417868443648, 4604180019048437077)"
+
+[[binding]]
+name = "square_roots"
+type = "(: Int, : Int)"
+value = "(4609047870845172685, 9221120237041090560)"
+
+[[binding]]
+name = "normalized"
+type = "Int"
+value = "9221120237041090560"

@@ -1,0 +1,51 @@
+rules = ["S-float", "D-float", "D-app"]
+
+[[binding]]
+name = "exact"
+type = "(: Int, : Int, : Int)"
+value = "(1065353216, 1065353216, 1065353216)"
+
+[[binding]]
+name = "halfway_even"
+type = "(: Int, : Int, : Int)"
+value = "(1065353216, 1065353216, 1065353217)"
+
+[[binding]]
+name = "halfway_odd"
+type = "(: Int, : Int, : Int)"
+value = "(1065353217, 1065353218, 1065353218)"
+
+[[binding]]
+name = "negative_zero"
+type = "(: Int, : Int, : Int)"
+value = "(2147483648, 2147483648, 2147483648)"
+
+[[binding]]
+name = "near_zero"
+type = "(: Int, : Int, : Int)"
+value = "(0, 0, 1)"
+
+[[binding]]
+name = "below_zero"
+type = "(: Int, : Int, : Int)"
+value = "(2147483649, 2147483648, 2147483648)"
+
+[[binding]]
+name = "overflow"
+type = "(: Int, : Int, : Int)"
+value = "(2139095039, 2139095040, 2139095040)"
+
+[[binding]]
+name = "negative_overflow"
+type = "(: Int, : Int, : Int)"
+value = "(4286578688, 4286578688, 4286578687)"
+
+[[binding]]
+name = "infinity"
+type = "(: Int, : Int, : Int)"
+value = "(2139095040, 2139095040, 2139095040)"
+
+[[binding]]
+name = "unordered"
+type = "(: Int, : Int, : Int)"
+value = "(2143289344, 2143289344, 2143289344)"

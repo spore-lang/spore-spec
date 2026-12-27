@@ -1,0 +1,36 @@
+rules = ["S-float", "D-float", "D-app"]
+
+[[binding]]
+name = "positive_zero"
+type = "(: Int, : Int)"
+value = "(2147483649, 1)"
+
+[[binding]]
+name = "negative_zero"
+type = "(: Int, : Int)"
+value = "(2147483649, 1)"
+
+[[binding]]
+name = "to_zero"
+type = "(: Int, : Int)"
+value = "(0, 9223372036854775808)"
+
+[[binding]]
+name = "maximum"
+type = "(: Int, : Int)"
+value = "(2139095038, 2139095040)"
+
+[[binding]]
+name = "positive_infinity"
+type = "(: Int, : Int)"
+value = "(9218868437227405311, 9218868437227405312)"
+
+[[binding]]
+name = "negative_infinity"
+type = "(: Int, : Int)"
+value = "(18442240474082181120, 18442240474082181119)"
+
+[[binding]]
+name = "unordered"
+type = "(: Int, : Int)"
+value = "(2143289344, 2143289344)"

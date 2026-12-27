@@ -1,0 +1,41 @@
+rules = ["S-float", "D-float", "D-app"]
+
+[[binding]]
+name = "ties32"
+type = "(: Int, : Int)"
+value = "(1266679808, 1266679810)"
+
+[[binding]]
+name = "ties64"
+type = "(: Int, : Int)"
+value = "(4845873199050653696, 4845873199050653698)"
+
+[[binding]]
+name = "direct"
+type = "Int"
+value = "1518338049"
+
+[[binding]]
+name = "twice"
+type = "Int"
+value = "1518338048"
+
+[[binding]]
+name = "overflow32"
+type = "(: Int, : Int)"
+value = "(2139095039, 2139095040)"
+
+[[binding]]
+name = "overflow64"
+type = "Int"
+value = "18442240474082181120"
+
+[[binding]]
+name = "subnormal"
+type = "(: Int, : Int, : Int)"
+value = "(0, 2, 9223372036854775808)"
+
+[[binding]]
+name = "separate"
+type = "Int"
+value = "0"
