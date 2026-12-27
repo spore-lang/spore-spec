@@ -100,13 +100,13 @@ module Transfer {X i j l} {A : Line X i} (B : Family A j) (C : Family A l)
 module Probes (R : Rules) (S : Signature) (commands : IsSet (Command S))
               {X i j k} {A : Line X i} (B : Family A j)
               (I : Set k) (ends : Bool → I) (shrink : ∀ s → ends false ≡ s) (V : Set) where
-  module C = Cubes R I ends shrink
+  module C = Cubes R I ends shrink using (Shape; origin; represent; specialize)
   P = C.Shape V
   H = power P B
-  module T = Runtime R S commands B
-  module T′ = Runtime R S commands H
-  module L = TraceLaws R S commands B H
-  module M = TraceLaws R S commands H B
+  module T = Runtime R S commands B using (Trace; computation)
+  module T′ = Runtime R S commands H using (Trace; computation)
+  module L = TraceLaws R S commands B H using (module M; module Round; module Pre; module Post)
+  module M = TraceLaws R S commands H B using (module M; module Round; module Pre; module Post)
 
   write : ∀ w t x → T.Trace w t x → T′.Trace w t x
   write w t x = L.M.lift {w} {t} {x} {w} {t} {x} (λ z _ → z)
@@ -136,19 +136,18 @@ module Probes (R : Rules) (S : Signature) (commands : IsSet (Command S))
   module Fill (law : Laws A) (D : Transport A)
               (K : Over.Filling D B)
               (stable : Compare.Preserved D D stay (Guard.unchanged R S commands law D B) K K) where
-    module G = Guard R S commands law D B
-    module G′ = Guard R S commands law D H
-    module O = Over D
     open Compare D D stay
-    module Vary = Stable.Given R D P B K stable
+    module Vary = Stable.Given R D P B K stable using (stable; module Comparison)
     K′ = Lift.fill-power R D P B K
-    module Old = G.Lift K stable
-    module New = G′.Lift K′ Vary.stable
+    module Old = Guard.Lift R S commands law D B K stable using (full)
+    module New = Guard.Lift R S commands law D H K′ Vary.stable using (full)
 
     module Const = Vary.Comparison.Embed P
     module Eval = Vary.Comparison.Evaluate {P = P} C.origin
     module Inward = Transform R S commands law law D D stay {B = B} {B′ = H} Const.embed
+      using (copy; module Stable)
     module Outward = Transform R S commands law law D D stay {B = H} {B′ = B} Eval.apply-at
+      using (copy; module Stable)
 
     embed : Preserved Inward.copy Old.full New.full
     embed = Inward.Stable.full K K′ stable Vary.stable Const.preserves
@@ -160,14 +159,13 @@ module Probes (R : Rules) (S : Signature) (commands : IsSet (Command S))
     -- can be performed at once. Kδ is independently supplied on Bδ.
     module Reindex {Y} (δ : X → Dim Y) (W : Set) (τ : V → Dim W) where
       module Pδ = Pullback R δ D
-      module F = Substitution R S commands law D B δ
-      module Target = Stable R Pδ.D′ (C.Shape W) F.B′
+      module F = Substitution R S commands law D B δ using (law′; B′; payload; module New)
       open Compare D Pδ.D′ Pδ.σ using () renaming (Preserved to Agrees)
 
       module Again (Kδ : Over.Filling Pδ.D′ F.B′)
                    (sδ : Compare.Preserved Pδ.D′ Pδ.D′ stay F.New.unchanged Kδ Kδ)
                    (agrees : Agrees F.payload K Kδ) where
-        module U′ = Target.Given Kδ sδ
+        module U′ = Stable.Given R Pδ.D′ (C.Shape W) F.B′ Kδ sδ using (stable)
         module Both = ChangeProbe R D Pδ.D′ Pδ.σ {g = F.payload} {K} {Kδ} agrees
         J = power (C.Shape W) F.B′
         K″ = Lift.fill-power R Pδ.D′ (C.Shape W) F.B′ Kδ
@@ -178,9 +176,8 @@ module Probes (R : Rules) (S : Signature) (commands : IsSet (Command S))
         pure : Agrees change K′ K″
         pure = Both.Both.preserves (C.specialize τ) change (λ { a refl x z → refl })
 
-        module Mapped = Transform R S commands law F.law′ D Pδ.D′ Pδ.σ {B = H} {B′ = J} change
-        module Result = Mapped.Stable K′ K″ Vary.stable U′.stable pure
-        open Result public using (finite; full)
+        module Mapped = Transform R S commands law F.law′ D Pδ.D′ Pδ.σ {B = H} {B′ = J} change using (module Stable)
+        open Mapped.Stable K′ K″ Vary.stable U′.stable pure public using (finite; full)
 
     module Represented {l} (old : Product T.computation l) =
       Forward.Represented D Old.full New.full Inward.copy (λ a t x → refl) embed old

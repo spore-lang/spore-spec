@@ -25,7 +25,8 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
              {X i j} {A : Line X i} (law : Laws A) (D : Transport A)
              (B : Family A j) where
   open Model R S commands using (node; done; delay; request)
-  module T = Runtime R S commands B
+  module T = Runtime R S commands B using (Trace; View; observe; truncate; stage; branch; drop; computation;
+                                       module Equality; module Cubes)
   open T using (Trace; observe; truncate; stage; branch; drop; computation)
   open Over D
   open Compare D D stay
@@ -37,7 +38,7 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
   down n a refl = drop n
 
   module Lift (K : Filling B) (stable : Preserved unchanged K K) where
-    module L (n : ℕ) = Cartesian.Branch.Layer R node law D (branch n)
+    module L (n : ℕ) = Cartesian.Branch.Layer R node law D (branch n) using (module Build)
     layer : ∀ n s → Filling (branch n s)
     finite : ∀ n → Filling (stage n)
     answer (finite zero) _ _ _ _ = cut
@@ -55,7 +56,7 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
     out n (request _) = down n
 
     module Forget (n : ℕ) = ChangeLayer R node law law D D stay
-      {F = branch (suc n)} {G = branch n} (out n)
+      {F = branch (suc n)} {G = branch n} (out n) using (action; preserves)
 
     coherent : ∀ n → Preserved (down n) (finite (suc n)) (finite n)
     coherent zero m a h refl = refl
@@ -130,13 +131,13 @@ module Transform (R : Rules) (S : Signature) (commands : IsSet (Command S))
                  (payload : Compare.Action D D′ σ B B′) where
   open Model R S commands using (node; done; delay; request)
   open Compare D D′ σ
-  module Old = Guard R S commands law D B
-  module New = Guard R S commands law′ D′ B′
-  module T = Old.T
-  module T′ = New.T
+  module Old = Guard R S commands law D B using (unchanged; module T; module Lift)
+  module New = Guard R S commands law′ D′ B′ using (unchanged; module T; module Lift)
+  module T = Old.T using (computation; stage; branch)
+  module T′ = New.T using (computation; stage; branch; module Equality; observe)
   module MappedPoint (a : Point A′) {t u} (e : link d (cube a) t u) =
     TraceMap R S commands B B′ {cube (input σ a)} {t} {travel D (input σ a) t}
-      {cube a} {u} {travel D′ a u} (payload a e)
+      {cube a} {u} {travel D′ a u} (payload a e) using (lift; go)
 
   copy : Action T.computation T′.computation
   copy a e = MappedPoint.lift a e
@@ -145,8 +146,8 @@ module Transform (R : Rules) (S : Signature) (commands : IsSet (Command S))
                 (s : Compare.Preserved D D stay Old.unchanged K K)
                 (s′ : Compare.Preserved D′ D′ stay New.unchanged K′ K′)
                 (preserves : Preserved payload K K′) where
-    module L = Old.Lift K s
-    module N = New.Lift K′ s′
+    module L = Old.Lift K s using (layer; finite; full; module Diagram; module Pi)
+    module N = New.Lift K′ s′ using (layer; finite; full; module Diagram; module Pi)
 
     at-stage : ∀ n → Action (T.stage n) (T′.stage n)
     at-stage n a e = MappedPoint.go a e n
@@ -157,7 +158,7 @@ module Transform (R : Rules) (S : Signature) (commands : IsSet (Command S))
     fields n (request _) = at-stage n
 
     module Next (n : ℕ) = ChangeLayer R node law law′ D D′ σ
-      {F = T.branch n} {G = T′.branch n} (fields n)
+      {F = T.branch n} {G = T′.branch n} (fields n) using (action; preserves)
 
     finite : ∀ n → Preserved (at-stage n) (L.finite n) (N.finite n)
     finite zero m a h e = refl
@@ -193,22 +194,22 @@ module Substitution (R : Rules) (S : Signature) (commands : IsSet (Command S))
                     (B : Family A j) (δ : X → Dim Y) where
   open Model R S commands using (node; done; delay; request)
   open Pullback R δ D
-  module Sδ = Substitute R S commands B δ
+  module Sδ = Substitute R S commands B δ using (restricted; module RestrictStep; module M)
   open Sδ using (restricted; module RestrictStep; module M)
   B′ = restricted
   law′ = laws law
-  module Old = Guard R S commands law D B
-  module New = Guard R S commands law′ D′ B′
+  module Old = Guard R S commands law D B using (unchanged; module T; module Cubes)
+  module New = Guard R S commands law′ D′ B′ using (unchanged; module T; module Cubes)
   open Compare D D′ σ
-  module T = Old.T
-  module T′ = New.T
+  module T = Old.T using (computation; Trace)
+  module T′ = New.T using (computation; Trace)
 
   open Category.Reindex R δ public using (pull-dim; compose)
 
   payload : Action B B′
   payload a refl x = x
 
-  module Mapped = Transform R S commands law law′ D D′ σ {B = B} {B′ = B′} payload
+  module Mapped = Transform R S commands law law′ D D′ σ {B = B} {B′ = B′} payload using (copy; module Stable)
   open Mapped public using (copy)
 
   module Stable (K : U.Filling B) (K′ : V.Filling B′)

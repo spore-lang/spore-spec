@@ -19,6 +19,7 @@ open import Cubical.Singular using (Segment; left; right; line; ends; shrink;
 open import Cubical.Erasure using (Empty)
 
 module Model = E.For model (equal one) Segment ends (λ s → Bridge.path-to-id (shrink s))
+  using (embed; code; shared; module AtPoint)
 open CartesianFlip using (F; input; flipped; module L)
 start stop : FamiliesAt.Context ⊥
 start = Space.origin , left
