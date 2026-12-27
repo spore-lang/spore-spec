@@ -119,6 +119,7 @@ import Cartesian.CallOrder
 import Cartesian.PairedEquality
 import Cartesian.PairedUnivalence
 import Cartesian.Isolation
+import Cartesian.RuntimeEquivalence
 import Cartesian.OrderExample
 import Cartesian.ObserverSyntax
 import Cartesian.ObserverOperations
@@ -188,6 +189,22 @@ module Clients (J V : Set) where
   flipped = trans (Test.computes twist) flips
   unchanged : Test.run refl ≡ true
   unchanged = Test.computes refl
+
+-- Individual identity equivalences and constant pure observations
+-- are not sufficient if each comparison has two distinct witnesses.
+module Comparisons (J V : Set) where
+  open Foundation using (Bool; true; false; ¬_; _≡_)
+  open Cartesian.OrderExample using (S; s)
+  open Cartesian.Isolation.For.Boolean Cubical.Kernel.model S s J using (A; D)
+  open Cubical.InternalUnivalence using (external)
+  open Cartesian.RuntimeEquivalence.For Cubical.Kernel.model V S s A D public
+    using (self; module Counterexample)
+  private
+    different : ¬ (false ≡ true)
+    different ()
+  module Two = Counterexample Bool false true different using (blind; separate; no-equivalence; no-path; no-id)
+  no-path = Two.no-path external
+  no-id = Two.no-id external
 
 module Walls (X V : Set) (eq : Cartesian.Decision.Decide V) (b : Foundation.Bool) where
   open Cubical.InternalUnivalence using (external)

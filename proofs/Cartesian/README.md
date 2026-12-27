@@ -191,6 +191,17 @@ choose → b     fetch → x     log(x) → ()     return (x , answer(b, x))
 
 取两个 `Unit ~> Bool` 闭包，一个立即返回 `true`，另一个立即返回 `false`。执行时第一层观察就能区分。对任何保持上述关系的纯观察者，[Isolation.For.Observe.blind](Isolation.agda) 却给出相同答案。`Boolean` 因此排除能读回所有立即返回值的 `force`、撤销纯函数提升的降级操作，以及两次运行中从 `Unit ~> Bool` 到 `Unit -> Bool` 的等价、类型路径或同一证明。
 
+### 哪些类型能与运行时箭头等价
+
+设 C 为一般的 `(x : A) ~> B(x)`，Y 为另一个类型。在两次运行中，各给定一份从 C 到 Y 的等价。[RuntimeEquivalence](RuntimeEquivalence.agda) 的 `Compare.Given.exact` 给出以下两种数据的同构。
+
+- 让这两份等价组成一个保持关系的等价所需的证据。
+- 对 Y 左右两边的每一对共享值 y 和 z，关系 `R(y, z)` 都可缩的证明。
+
+这里可缩指有一个中心，并且每个证据都能用路径连到中心。可缩的是**比较两个给定闭包的证据空间**，两个闭包执行时仍可产生不同结果。必要性来自两份等价在每对原像上的关系等价。反过来，在可缩的关系之间取常值到中心，就能配对原来的两份等价，保留它们的全部局部读数。同一层上，在单价性下，`For.Equal.path` 和 `strict` 对各自给定的两份类型 `Path` 或 `Id` 也给出这一判据。
+
+只检查纯观察结果会漏掉证据本身。[Cubical.Diagrams.Comparisons](../Cubical/Diagrams.agda) 保持 `Unit ~> Bool` 左右两边的类型不变，单把每对值的关系改成 `Bool`。两边各自仍有恒等等价，任意两值都相关，所有保持关系且输出普通值的观察者仍给出恒定答案。但同一对值的 `true` 和 `false` 两份证据无法用路径连接，因而没有成对的等价、`Path` 或 `Id`。这是模型内对关系的选择，未假定能用 Spore 源码定义这样的 Y。
+
 ### 从类型推导得到隔离
 
 [ObserverSyntax](ObserverSyntax.agda) 定义一个有类型的语法片段。`Tm Γ p A` 表示在上下文 Γ 中纯度为 p、类型为 A 的项。只有纯项能代入类型。若实参是一次计算，`call` 把实际求得的索引和对应结果装在依赖对中。纯函数可提升为运行时函数。语法中还能写高阶函数、依赖对、宇宙及其解码、`Id` 和 `Path` 的转换与运输。等价在语法内展开为函数和每个纤维可缩的证明。
@@ -202,7 +213,7 @@ k : ((x : A) ~> B(x)) -> atom X
 run k f ≡ run k g
 ```
 
-`atom X` 的输出关系是 X 上的相等。[Observers](Observers.agda) 同时处理把闭包作为上下文变量的写法。`Boolean` 排除纯 `force`，也排除 `Unit ~> Bool` 与 `Unit -> Bool` 之间的等价、宇宙中的 `Path` 和 `Id`。`no-demote` 只测试把返回 `false` 和 `true` 的两个常值函数提升再降级。若降级后的纯函数还分别给出原答案，就能让纯观察者分辨这两个闭包。任意 Agda 函数不受这个语法约束。
+`atom X` 的输出关系是 X 上的相等。[Observers](Observers.agda) 同时处理把闭包作为上下文变量的写法。`AtInput.Separate` 给出适用于任意同层目标 Y 的排除法。只要在一个相关环境里有一个纯测试能区分 Y 的两个值，片段中就不存在从这个运行时箭头到 Y 的等价、宇宙中的 `Path` 或 `Id`。例如，对 `Unit -> Bool` 只需传入唯一的实参，就能区分两个常值函数。因此 `Unit ~> Bool` 无法借助单价性变成 `Unit -> Bool`。`Boolean` 还排除纯 `force`。`no-demote` 只测试把返回 `false` 和 `true` 的两个常值函数提升再降级。若降级后的纯函数还分别给出原答案，就能让纯观察者分辨这两个闭包。任意 Agda 函数不受这个语法约束。
 
 隔离定理包括以下两组高阶操作。
 
