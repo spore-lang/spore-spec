@@ -173,6 +173,7 @@ change_δ (fill_old(box) @t) ≡ fill_new(pull_δ(box)) @t
 | [Kripke.Maps](Cartesian/Kripke.agda) | 每个立方体上，纯返回值在 Agda 中的相等证据唯一 | `Guard.Cubes.kan`、`laws` 和 `Substitution.Stable.From.substitute`，无需参数限制可逆 |
 | [Reversible.Local](Cartesian/Reversible.agda) | 每个参数限制映射都是等价，纯结果族满足 `Displayed` 限制律 | `ProductAt` 给出表示，直接得到 `Pi.kan`。返回值可有高阶相等。[Switch.Reindex](Cartesian/FunctionExamples.agda) 给出这种表示下的独立代入实例 |
 | [Components.Responses.Present](Cartesian/Components.agda) | 开放实参按稳定标签分成连通分支，每个标签都有局部代表，返回族通过标签给出 | 构造 `Product`，允许参数限制不可逆和任意高阶返回值。[Profiles.Higher](Cartesian/Profiles.agda) 复用 `Pi.kan` 并验证独立代入 |
+| [Generic.Represent](Cartesian/Generic.agda) | 整个开放查询能经生成元分解，返回族满足 `Displayed` 限制律 | 构造 `Product`。允许高阶返回族随填充坐标、环境和实参变化 |
 
 第一种表示在当前立方体 w 记录所有后续限制 f、所有局部实参 x 的回答 `g(f, x)`。沿 h 限制这个函数时，用复合 `h ∙ f` 查询原函数，无需求 x 的原像。这里的集合条件针对单个立方体上的外部相等。立方体之间仍可以有非平凡的内部路径。对所有名字集量化会提高 Agda 的表示层级，这里没有证明宇宙缩小。
 
@@ -224,6 +225,62 @@ h_(u ∘ r)(x) ≡ cong U (h_r(x)) · h_u(r x)
 
 两边都是从限制后的旧回答到最终回答的路径。若复合律只给出等式，还要先沿复合律运输，使两端类型一致。三次限制有两种组合上述等式的次序，需要继续比较它们。仅有 [Operation.runs](Cartesian/Kripke.agda) 对每次限制各给一条路径，无法直接读出这些比较。
 
+### 三次限制就能检验复合相干性
+
+[Associativity](Cartesian/Associativity.agda) 让三个自由名字依次取 0。第一次限制把两个实参合并，并将两个返回标记都送到小类型宇宙中的 Bool。后两次保留这个回答。令 f、g、h 为这三次限制，c 为比较两次限制与其复合的指定路径。在这个例子中，实参校正和复合两端逐字相同，应满足下面的等式。
+
+```text
+cong (push h) c(f,g) · c(g∘f,h) ≡ c(g,h) · c(f,h∘g)
+```
+
+原来的比较满足等式。现在保持类型、限制映射、纯填充和独立代入律全部不变，在第一次和第二次标志相继改变、第三次尚未改变时插入一个自环。涉及恒等限制的比较不受影响。新选择仍满足 `Displayed` 的全部字段。上式左边化为插入的自环，右边化为恒等路径。[Cubical.Guarded.ThreeSteps.incompatible](Cubical/Guarded.agda) 取 Bool 的取反自环，排除保留这份指定比较的相干扩张。这个结论允许换回原来的比较，也允许加强纯类型的输入结构。
+
+### 从有限观察到任意阶路径
+
+这里有三个独立的自然数。观察深度决定能看见多少步计算，限制链长度决定做多少次代入，路径阶数决定比较的是对象、路径还是更高的等式。
+
+[Inverse.Limit](Cartesian/Inverse.agda) 在每个立方体上把各层对象 V 和相邻截短 d 组成依赖对。第一项是所有观察，第二项是指定的截短路径。
+
+```text
+xₙ : Vₙ
+aₙ : dₙ(xₙ₊₁) ≡ xₙ
+```
+
+若另一个对象为 (y,b)，在每层给出 pₙ 还缺一项数据。以下两行合起来恰好又是一个相同形式的序列。
+
+```text
+pₙ : xₙ ≡ yₙ
+aₙ⁻¹ · cong dₙ pₙ₊₁ · bₙ ≡ pₙ
+```
+
+[Higher.Paths.code](Cartesian/Higher.agda) 证明该序列与完整对象之间的路径双向互逆。`Cells.classify` 对任意阶数递归应用这一定理，包括截短路径之间的比较。这里无需集合条件，也无需提升自环。[FiniteArrow.Programs.Structure.Along](Cartesian/FiniteArrow.agda) 对任意长度的实际限制链给出逐步限制与直接限制的比较。`realize` 保留相容序列中指定的每条比较路径，`square` 处理两条比较路径之间的等式。若给定的低阶数据不相容，上述等价本身不会生成缺失的高阶证据。
+
+完整填充还有一组独立的充分条件。
+
+- 每层有限函数对象有自己的限制律和 Kan 结构。截短与限制交换，匹配边界的填充与截短交换。
+- 每个截短能提升像中实际值的自环。这样可以校正逐层等式，使截短方块交换。`Inverse.Extension.lifts` 给出一种判据，新增数据可以依赖旧值的离散形状。若要保留预先指定的路径，则应使用上面的相容序列。
+- `Inverse.Substitute` 对逐层与限制和截短交换、并保持填充的换基，构造代入后的完整盒子并证明独立重算律。
+
+`FiniteArrow.Programs.Apply` 把有限应用组装成真正的 `Runtime.Trace`，并证明应用与限制交换。`Structure.whole` 对整个极限给出 `Kan`。这些定理把问题归约到有限层。任意序列仅凭有应用操作，还不能断定它具有依赖函数的抽象与应用泛性质。
+
+### 允许返回族沿填充坐标变化的构造
+
+[Generic.Generators](Cartesian/Generic.agda) 只约束参数域。在每个 w、t，选一族带开放实参的扩展环境。对任意后续环境 v 及其实参 x，要求下式两边构成等价。
+
+```text
+(生成元 u, 从 u 到 (v,x) 的限制步骤)  ≃  从 (w,t) 到 v 的维度代入
+```
+
+从左到右先进入扩展环境，再做给定的限制。反向操作接收整个查询，包括最终实参 x。它无需求 x 在 w 中的原像。`Generic.Choices` 固定查询后，证明包含复合等式在内的分解空间可缩，任意阶的平行比较都能继续填充。沿求值映射把这些比较送入实际回答。这里可缩的是分解空间，回答自己的自环得以保留。
+
+[GenericArrow.Build](Cartesian/GenericArrow.agda) 在每个生成元记录完整计算。输入为参数限制律、参数运输、上述生成元、返回族的 `Displayed` 限制律，以及同一返回族的相容纯填充。B 可以同时依赖环境、填充坐标和实参。没有要求它由稳定标签决定、取值为集合或沿坐标固定。
+
+- `Fin.represent` 和 `All.represent` 分别构造每个有限层和完整计算的函数表示，含抽象及 β 律。逐点提升截短自环，再用 `Stages.preserve` 证明有限填充与截短交换。`Fill.whole` 和 `Fill.direct` 分别在两种表示中给出完整 Kan 结构。
+- `expand`、`collect` 双向互逆，`evaluates` 比较两种表示的实际应用。`Full.classify` 将任意阶路径的等价用于完整函数，`Query.answer-at` 对任意长度的限制链比较实际应用与分解后的回答。
+- [GenericSubstitution](Cartesian/GenericSubstitution.agda) 在拉回后重新选择生成元，沿原来的参数运输拉回。给定拉回族的限制律和匹配的纯填充，构造换基映射并证明直接表示的 `uniform` 与 `substitute`。
+
+[Variable](Cartesian/Variable.agda) 用新鲜维度验证分解。新参数可以没有原像，之后也能与 0 合并。该例检查开放上下文和参数运输，没有断言区间本身是 Kan 类型。[Cubical.Guarded.no-generators](Cubical/Guarded.agda) 证明前述两个布尔实参合并的参数域在任何层级都没有这组生成元。它仍有保留路径的两阶段表示。
+
 ### 实例和限制
 
 [Probe](Cartesian/Probe.agda) 构造一个满足 `Kan` 及任意代入律的参数域。一条线在两个端点都回答 `false`，保留自由维度时回答 `true`。`no-extension` 证明这条线无法由无维度的输入弱化得到。`Moving.on-new-wall` 将两个不同的名字合并，对任意函数盒证明重算后满足新生效的对角侧面。`boundary` 以无限静默程序给出可用的盒子，`no-force` 用这条新出现的实参及其空返回类型排除统一提取纯值。
@@ -234,4 +291,4 @@ h_(u ∘ r)(x) ≡ cong U (h_r(x)) · h_u(r x)
 
 [Cubical.Guarded.Decode](Cubical/Guarded.agda) 在固定参数域上验证 `(X : Set) → T(X)` 的完整填充。若仅凭逐点相等就允许任意参数线，`bad` 可让同一个 Bool 在右端的恒等代入沿取反自环运输。此时从左端填充到右端会要求存在取反的不动点。`no-unrestricted` 排除了这种填充。这条参数线违反恒等相干性。反例说明逐纤维有填充仍不足以保证上述纯结构，并未排除相干的依赖类型族。
 
-[Cubical.Guarded.NewInput](Cubical/Guarded.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。若希望覆盖任意变化的高阶返回族，仍需把保留路径的函数表示推广到一般的限制图和随填充坐标变化的族。结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。
+[Cubical.Guarded.NewInput](Cubical/Guarded.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。对缺少上述生成元的一般参数域，仍需构造保留路径的有限层依赖函数对象，证明其相干性与截短和独立填充相容。结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。

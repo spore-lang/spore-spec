@@ -54,6 +54,14 @@ import Cartesian.Reversible
 import Cartesian.Transition
 import Cartesian.Square
 import Cartesian.Collision
+import Cartesian.Associativity
+import Cartesian.Higher
+import Cartesian.Inverse
+import Cartesian.FiniteArrow
+import Cartesian.Generic
+import Cartesian.Variable
+import Cartesian.GenericArrow
+import Cartesian.GenericSubstitution
 import Cartesian.FunctionExamples
 import Cartesian.Components
 import Cartesian.Profiles

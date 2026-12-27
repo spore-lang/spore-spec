@@ -69,18 +69,19 @@ module Runtime (R : Rules) (S : Signature) (commands : IsSet (Command S))
     cut-path : ∀ {a b : Cut {j}} (p : a ≡ b) → p ≡ refl
     cut-path refl = refl
 
-    lift : ∀ n w t x → Lifts (drop n {w} {t} {x})
-    lift zero w t x _ p = refl , sym (cut-path p)
-    lift (suc n) w t x = Sum.lift (Cartesian.Container.discrete node)
-      {Y = λ s → Cartesian.Container.Pos node s → Fib (branch (suc n) s) w t x}
-      {Z = λ s → Cartesian.Container.Pos node s → Fib (branch n s) w t x}
-      (λ s k → tail n s ∘ k)
-      (λ s → Functions.branches R {f = tail n s} (next s))
-      where
-        next : ∀ s → Lifts (tail n s {w} {t} {x})
-        next done = identity-lifts
-        next delay = lift n w t x
-        next (request _) = lift n w t x
+  -- The same lift also works in a context extended by a generic input.
+  lift : ∀ n w t x → Lifts (drop n {w} {t} {x})
+  lift zero w t x _ p = refl , sym (cut-path p)
+  lift (suc n) w t x = Sum.lift (Cartesian.Container.discrete node)
+    {Y = λ s → Cartesian.Container.Pos node s → Fib (branch (suc n) s) w t x}
+    {Z = λ s → Cartesian.Container.Pos node s → Fib (branch n s) w t x}
+    (λ s k → tail n s ∘ k)
+    (λ s → Functions.branches R {f = tail n s} (next s))
+    where
+      next : ∀ s → Lifts (tail n s {w} {t} {x})
+      next done = identity-lifts
+      next delay = lift n w t x
+      next (request _) = lift n w t x
 
   module Equality {w t x} where
     module E = Tower R (λ n → View n w t x) (λ n → drop n)

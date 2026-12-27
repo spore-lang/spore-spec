@@ -28,6 +28,9 @@ import Cartesian.Reversible
 import Cartesian.Transition
 import Cartesian.Square
 import Cartesian.Collision as Collision
+import Cartesian.Associativity as Assoc
+import Cartesian.Higher
+import Cartesian.Generic as Generic
 import Cartesian.FunctionExamples as Functions
 import Cartesian.Components
 import Cartesian.Profiles as Profiles
@@ -274,3 +277,21 @@ module NewInput where
 
   module Merge = L.Reindex {Bool} {⊤} (λ _ → var tt)
   open Merge public using (substitute)
+
+-- The actual pure family admits coherent choices. There is no
+-- operation preserving EVERY specified binary comparison.
+module ThreeSteps where
+  open Assoc.Twist Decode.switch
+  incompatible : left chosen ≡ right chosen → Empty
+  incompatible eq = reject (obstruction eq)
+
+-- This domain does not admit the sufficient input factorization,
+-- at any choice of representation level. Its path-carrying product
+-- above still exists.
+no-generators : ∀ {k} → Generic.Generators Collision.A k → Empty
+no-generators {k} G = no-uniform-product {k = λ _ → k ⊔ lsuc lzero} products
+  where
+    open Cartesian.Transition using (laws; at-zero; displayed)
+    module O = Cartesian.Reversible.LawsOver (laws Collision.domain at-zero)
+    module F (Y : Set) = O.Guarded model ∅ Collision.empty (displayed (Collision.values Y) at-zero)
+    products = λ Y → Generic.Represent.represent model (laws Collision.domain at-zero) G (F.full Y)

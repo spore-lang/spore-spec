@@ -34,6 +34,9 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
   unchanged : Action B B
   unchanged a refl x = x
 
+  down : ∀ n → Action (stage (suc n)) (stage n)
+  down n a refl = drop n
+
   module Lift (K : Filling B) (stable : Preserved unchanged K K) where
     module L (n : ℕ) = Cartesian.Branch.Layer R node law D (branch n)
     layer : ∀ n s → Filling (branch n s)
@@ -46,9 +49,6 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
     layer n done = K
     layer n delay = finite n
     layer n (request _) = finite n
-
-    down : ∀ n → Action (stage (suc n)) (stage n)
-    down n a refl = drop n
 
     out : ∀ n s → Action (branch (suc n) s) (branch n s)
     out n done = unchanged
@@ -175,6 +175,16 @@ module Substitution (R : Rules) (S : Signature) (commands : IsSet (Command S))
   open Compare D D′ σ
   module T = Old.T
   module T′ = New.T
+
+  pull-dim : ∀ {w v : World Y} {t : Coord w} {u : Coord v} →
+             AtDim {w = w} {v} t u → AtDim {w = pull δ w} {pull δ v} t u
+  pull-dim (at-dim f e) = at-dim (pull-map δ f) e
+
+  compose : ∀ {w v z : World Y} {t : Coord w} {u : Coord v} {l : Coord z}
+            (f : AtDim {w = w} {v} t u) (g : AtDim {w = v} {z} u l) →
+            pull-dim f ∙ pull-dim g ≡ pull-dim (f ∙ g)
+  compose {t = t} (at-dim f e) (at-dim g p) =
+    cong (λ b → at-dim (move _ b) (join-coord f g {t} e p)) (comp-map f g)
 
   payload : Action B B′
   payload a refl x = x
@@ -319,16 +329,6 @@ module Substitution (R : Rules) (S : Signature) (commands : IsSet (Command S))
       module H = New.Cubes (λ w → small (pull δ w))
       module P = Product O.Concrete.represent
       module Q = Product H.Concrete.represent
-
-      pull-dim : ∀ {w v : World Y} {t : Coord w} {u : Coord v} →
-                 AtDim {w = w} {v} t u → AtDim {w = pull δ w} {pull δ v} t u
-      pull-dim (at-dim f e) = at-dim (pull-map δ f) e
-
-      compose : ∀ {w v z : World Y} {t : Coord w} {u : Coord v} {l : Coord z}
-                (f : AtDim {w = w} {v} t u) (g : AtDim {w = v} {z} u l) →
-                pull-dim f ∙ pull-dim g ≡ pull-dim (f ∙ g)
-      compose {t = t} (at-dim f e) (at-dim g p) =
-        cong (λ b → at-dim (move _ b) (join-coord f g {t} e p)) (comp-map f g)
 
       change : Change (sub δ) O.functions H.functions
       fst (apply change w refl g) v u h = transfer v u (fst g (pull δ v) u (pull-dim h))
