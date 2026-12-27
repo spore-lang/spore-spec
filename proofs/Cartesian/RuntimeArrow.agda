@@ -8,7 +8,7 @@ open import Foundation
 open import Cartesian.Faces using (Dim; act-dim; end; var; restrict)
 open import Cartesian.Filling using (Box)
 open import Cartesian.Uniform
-open import Cartesian.Container using (IsSet; discrete; pair-set; module SetRules)
+open import Cartesian.Container using (IsSet; SetAt; ending; discrete; pair-set; pair-at; module SetRules)
 open import Cartesian.Coherence using (Lifts; identity-lifts; module Functions; module Sum; module Tower)
 open import Cartesian.Guarded using (Cut; cut; zero-kan; module Model)
 open import Cartesian.GuardedLimit using (module Constant)
@@ -96,6 +96,26 @@ module Runtime (R : Rules) (S : Signature) (commands : IsSet (Command S))
 
   -- Only external equality of cells. This says nothing about
   -- the paths represented by a cube of return values.
+  -- A single trace has unique paths whenever its own observations
+  -- do. This also applies to a silent trace with higher return type.
+  trace-at : ∀ w t x (a : Trace w t x) → (∀ n → SetAt (observe a n)) → SetAt a
+  trace-at w t x a points refl q = trans (sym (round refl)) (trans
+    (cong (cong unpack) (packed refl (cong pack q))) (round q))
+    where
+      open SetRules R
+      Seq = (n : ℕ) → View n w t x
+      Edge : Seq → Set j
+      Edge y = ∀ n → drop n (y (suc n)) ≡ y n
+      pack : Trace w t x → Σ Seq Edge
+      pack z = observe z , truncate z
+      packed : SetAt (pack a)
+      packed = pair-at (pi-at points) (pi-at λ n → prop (ending (points n)))
+      unpack : Σ Seq Edge → Trace w t x
+      observe (unpack z) = fst z
+      truncate (unpack z) = snd z
+      round : ∀ {b} (p : a ≡ b) → cong unpack (cong pack p) ≡ p
+      round refl = refl
+
   module Cubes (small : ∀ w t x → IsSet (Fib B w t x)) where
     open SetRules R
     views : ∀ n w t x → IsSet (View n w t x)
@@ -108,21 +128,7 @@ module Runtime (R : Rules) (S : Signature) (commands : IsSet (Command S))
         at-head (request _) = views n w t x
 
     traces : ∀ w t x → IsSet (Trace w t x)
-    traces w t x {a} refl q = trans (sym (round refl)) (trans
-      (cong (cong unpack) (packed refl (cong pack q))) (round q))
-      where
-        Seq = (n : ℕ) → View n w t x
-        Edge : Seq → Set j
-        Edge y = ∀ n → drop n (y (suc n)) ≡ y n
-        packed : IsSet (Σ Seq Edge)
-        packed = pair-set (pi λ n → views n w t x) (λ y → pi λ n → prop (views n w t x))
-        pack : Trace w t x → Σ Seq Edge
-        pack z = observe z , truncate z
-        unpack : Σ Seq Edge → Trace w t x
-        observe (unpack z) = fst z
-        truncate (unpack z) = snd z
-        round : ∀ {b} (p : a ≡ b) → cong unpack (cong pack p) ≡ p
-        round refl = refl
+    traces w t x {a} = trace-at w t x a (λ n → views n w t x)
 
   module Structure (a : Section A) (law : Laws (along B a)) where
     layers : ∀ n s → Laws (along (branch n s) a)
@@ -216,8 +222,8 @@ module TraceMap (R : Rules) (S : Signature) (commands : IsSet (Command S))
                 {w t x v u y} (transform : Fib B w t x → Fib B′ v u y) where
   open Model R S commands
   open Derived R using (funext)
-  module U = Runtime R S commands B
-  module V = Runtime R S commands B′
+  module U = Runtime R S commands B using (Trace; View; branch; drop; observe; truncate)
+  module V = Runtime R S commands B′ using (Trace; View; branch; drop; observe; truncate)
 
   go : ∀ n → U.View n w t x → V.View n v u y
   part : ∀ n s → Fib (U.branch n s) w t x → Fib (V.branch n s) v u y
@@ -245,8 +251,8 @@ module TraceLaws (R : Rules) (S : Signature) (commands : IsSet (Command S))
                  (B : Family A j) (B′ : Family A′ l) where
   open Model R S commands using (done; delay; request)
   open Derived R using (funext)
-  module U = Runtime R S commands B
-  module V = Runtime R S commands B′
+  module U = Runtime R S commands B using (module Equality; computation; observe; stage)
+  module V = Runtime R S commands B′ using (module Equality; computation; observe; stage)
   module M = TraceMap R S commands B B′
 
   module Post {w t x v z} (f : v ⇒ z) {u h} (e : act-dim (ren f) u ≡ h)
@@ -298,8 +304,8 @@ module Recompute (R : Rules) (S : Signature) (commands : IsSet (Command S))
                       apply f w e x ≡ y → Fib B (back d w) t x → Fib B′ w u y) where
   open Model R S commands
   open Derived R using (funext)
-  module U = Runtime R S commands B
-  module V = Runtime R S commands B′
+  module U = Runtime R S commands B using (module Along; module ArrowKan; module Equality; computation; observe; stage; branch)
+  module V = Runtime R S commands B′ using (module Along; module ArrowKan; module Equality; computation; observe; stage; branch)
   module Payload = Compare {B = B} {B′ = B′} f g
 
   module Point (w : World Y) {t u} (e : link d w t u) {x y} (p : apply f w e x ≡ y) =

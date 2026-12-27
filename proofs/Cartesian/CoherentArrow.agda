@@ -17,7 +17,9 @@ open import Cartesian.Reversible using (module LawsOver)
 open import Cartesian.Strings using (Base; Cells; module Resolve; module Chains)
 open import Cartesian.Currying using (module Section)
 open import Cartesian.Descent using (Limit)
-open import Cartesian.TraceLimit using (module Trees)
+import Cartesian.RuntimeArrow
+open import Cartesian.Traces using (module Trees)
+open import Cartesian.TraceLimit using (module Commuting)
 open import Cartesian.Higher using (Iso; compose; encode; decode; back; forth)
 open import Cartesian.Exponential using (module Guard; module Substitution)
 open import PathRules using (Rules; module Derived)
@@ -77,18 +79,18 @@ joins (actual R L cells) f g = refl
 module Build (R : Rules) (S : Signature) (commands : IsSet (Command S))
              {X i k l j} {A : Line X i} {L : Laws A} (D : Transport A)
              {C : Base k l} (J : Chart L C) (B : Cells C j) (U : Set) where
-  module Y = Resolve R B U
-  module I = Chains.Over C U
-  module H = Trees R S commands
+  module Y = Resolve R B U using (diagram; Code; restrict; identity; composite; module E)
+  module I = Chains.Over C U using (connected; prepend)
   module AtIndex (a : Point A) =
-    H.For (I.connected R (index J a)) (Y.diagram (index J a)) (Y.concrete (index J a))
+    Commuting R S commands (I.connected R (index J a)) (Y.diagram (index J a))
+      using (programs; whole; get)
 
   payload : Family A (lsuc lzero ⊔ k ⊔ l ⊔ j)
   Fib payload w t x = Y.Code (index J (point w t x))
   push payload {w} {v} f {t} {u} e {x} {y} p =
     Y.restrict (along J (step {a = point w t x} {b = point v u y} f e p))
 
-  module O = LawsOver L
+  module O = LawsOver L using (Displayed; identity; composition)
   displayed : O.Displayed payload
   O.identity displayed w t x g =
     trans (cong (λ h → Y.restrict h g) (stays J (point w t x))) (Y.identity g)
@@ -97,12 +99,13 @@ module Build (R : Rules) (S : Signature) (commands : IsSet (Command S))
         b = step {a = point v u y} {b = point z r h} g d q in
     trans (Y.composite (along J s) (along J b) a) (cong (λ k → Y.restrict k a) (joins J s b))
 
-  module G = Guard R S commands L D payload
-  module T = G.T
+  module G = Guard R S commands L D payload using (unchanged)
+  module T = Cartesian.RuntimeArrow.Runtime R S commands payload using
+    (Trace; computation; stage; View; observe; truncate; module Equality)
   small : ∀ w t x → IsSet (Fib payload w t x)
   small w t x = Y.E.small (index J (point w t x))
-  module Π = G.Cubes small
-  module P = Product Π.Concrete.represent
+  module Π = Guard.Cubes R S commands L D payload small using (functions; traces; kan; module Concrete)
+  module P = Product Π.Concrete.represent using (call; abstract-op; restrict-op; commutes; current)
 
   -- The actual result is equivalent to the collection of programs
   -- at all strings of restrictions, with all probes and faces.
@@ -110,7 +113,7 @@ module Build (R : Rules) (S : Signature) (commands : IsSet (Command S))
   Answer a = Limit (AtIndex.programs a)
 
   rep : ∀ a → Iso (T.Trace (cube a) (target a) (arg a)) (Answer a)
-  rep a = compose (H.ActualAt.representation payload (cube a) (target a) (arg a)) (AtIndex.whole a)
+  rep a = compose (Trees.ActualAt.representation R S commands payload (cube a) (target a) (arg a)) (AtIndex.whole a)
 
   module Curry = Section R T.computation Π.traces Answer rep
 
@@ -120,18 +123,19 @@ module Build (R : Rules) (S : Signature) (commands : IsSet (Command S))
           fst (encode (rep b) (push T.computation (map-w f) (aim f) (value f) z)) d ≡
           fst (encode (rep a) z) (I.prepend (along J f) d)
   moves {a} {b} f z d =
-    H.Project.exact payload (map-w f) (aim f) (value f) (AtIndex.get b d) z
+    Trees.Project.exact R S commands payload (map-w f) (aim f) (value f) (AtIndex.get b d) z
 
   module K (pure : Over.Filling D payload) (stable : Compare.Preserved D D stay G.unchanged pure pure) where
     whole : Kan Π.functions
     whole = Π.kan pure stable
 
     module Reindex {Z} (δ : X → Dim Z) where
-      module Pδ = Pullback R δ D
-      module F = Substitution R S commands L D payload δ
+      module Pδ = Pullback R δ D using (D′; σ)
+      module F = Substitution R S commands L D payload δ using (B′; payload; law′; module New)
 
       module Again (new : Over.Filling Pδ.D′ F.B′)
                    (fixed-new : Compare.Preserved Pδ.D′ Pδ.D′ stay F.New.unchanged new new)
                    (agrees : Compare.Preserved D Pδ.D′ Pδ.σ F.payload pure new) where
-        module Proof = F.Stable.From pure new stable fixed-new agrees small
+        module Proof = Substitution.Stable.From R S commands L D payload δ pure new stable fixed-new agrees small
+          using (change; uniform; substitute; module PullTube)
         open Proof public using (change; uniform; substitute; module PullTube)

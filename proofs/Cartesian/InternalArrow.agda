@@ -11,9 +11,8 @@ open import Cartesian.Uniform
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Singular using (module Cubes)
 open import Cartesian.FamilySpace using (module Space)
-open import Cartesian.Guarded using (cut; module Model)
-open import Cartesian.TraceLimit using (module Trees)
-open import PathRules using (Rules; module Derived)
+open import Cartesian.Traces using (module Trees)
+open import PathRules using (Rules)
 open import Task.Tree using (Signature; Command)
 open Box
 
@@ -21,8 +20,7 @@ module Internal (R : Rules) (S : Signature) (commands : IsSet (Command S))
                 {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s → ends false ≡ s) where
   open Space R I ends shrink
   open Cubes R I ends shrink using (Shape; specialize)
-  open Trees R S commands using (Program; View; module T; module Map)
-  open Derived R using (funext)
+  open Trees R S commands using (Program; map-unit; module Map)
   private
     variable
       i j : Level
@@ -35,18 +33,9 @@ module Internal (R : Rules) (S : Signature) (commands : IsSet (Command S))
 
   -- Pure transport only maps returns. Equality of traces here uses
   -- the lifting theorem for the truncations, not proof irrelevance.
-  private
-    open Model R S commands using (done; delay; request)
-    identity-step : ∀ {i} {U : Set i} n (v : View U n) → Map.go (id {A = U}) n v ≡ v
-    identity-step zero cut = refl
-    identity-step (suc n) (done , g) = refl
-    identity-step (suc n) (delay , g) = cong (delay ,_) (funext λ h → identity-step n (g h))
-    identity-step (suc n) (request c , g) = cong (request c ,_) (funext λ h → identity-step n (g h))
-
   transport-program : ∀ {i j} {U : Set i} (F : U → Set j) {a b} (q : a ≡ b) (z : Program (F a)) →
                       subst (λ x → Program (F x)) q z ≡ Map.lift (subst F q) z
-  transport-program F {a} refl z = sym (T.Equality.ext (F a) λ n →
-    identity-step n (T.observe z n))
+  transport-program F refl z = sym (map-unit z)
 
   module For {X i j} (A : Context X → Set i) (B : ∀ a → A a → Set j) where
     code : Universe.Code (i ⊔ j) X
@@ -119,20 +108,8 @@ module Internal (R : Rules) (S : Signature) (commands : IsSet (Command S))
                       (subst Return (total q x) (cap (box b w) p x))
     apply-fill {r} b w t p y = compute (path (local w (start r w) p) (local w t p)) (cap (box b w) p) y
 
-  -- This interpretation still contains infinite silent computations.
-  private
-    silent : ∀ n → View ⊥ n
-    silent zero = cut
-    silent (suc n) = delay , λ _ → silent n
-
-    shorter : ∀ n → T.drop ⊥ n {generic} {end false} {tt} (silent (suc n)) ≡ silent n
-    shorter zero = refl
-    shorter (suc n) = cong (delay ,_) (funext λ _ → shorter n)
-
-  private module Silent = T ⊥
   diverge : Program ⊥
-  Silent.observe diverge = silent
-  Silent.truncate diverge = shorter
+  diverge = Trees.Silent.z R S commands ⊥
 
   no-force : (∀ (U : Set) → Program U → U) → ⊥
   no-force force = force ⊥ diverge

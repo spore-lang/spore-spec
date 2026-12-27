@@ -6,7 +6,7 @@
 module Cartesian.Kripke where
 
 open import Foundation
-open import Cartesian.Faces using (Dim; act-dim; act-assoc; var; end; _·_; Cof; Holds; const; at; meet; join;
+open import Cartesian.Faces using (Dim; act-dim; act-assoc; var; end; bound; free; embed; merge; _·_; Cof; Holds; const; at; meet; join;
                                   surface; diagonal; both; either)
 open import Cartesian.Uniform
 open import Cartesian.Dependent using (Family; Fib; push; Arrow; Boundary; face; lower; sides)
@@ -118,6 +118,158 @@ module Category (R : Rules) where
       eq (var i) refl refl refl with ρ i
       ... | end _ = refl
       ... | var _ = refl
+
+  private
+    right-unit : ∀ {V} {a b : Dim V} (p : a ≡ b) → p ≡ trans p refl
+    right-unit refl = refl
+
+  under-cap : ∀ {X} (r : Dim X) (w : World X) →
+              AtDim {w = generic} {w} (start r generic) (start r w)
+  under-cap r w = at-dim (to w) (at-source (to w) r)
+
+  along-cap : ∀ {X} {w v : World X} (r : Dim X) (f : w ⇒ v) →
+    under-cap r w ∙ at-dim f (at-source f r) ≡ under-cap r v
+  along-cap {w = w} (end _) f = exact _ _ (base f) (λ x → right-unit (base f x)) refl
+  along-cap {w = w} (var x) f = exact _ _ (base f) (λ y → right-unit (base f y)) (right-unit (base f x))
+
+  initial-map : ∀ {X} {w v : World X} (f : w ⇒ v) → chain (to w) f ≡ to v
+  initial-map f = cong arrow (along-cap (end false) f)
+
+  raise : ∀ {X} (w : World X) (t : Coord w) → AtDim {w = w} {fresh w} t (embed t)
+  raise w t = at-dim (FreshName.weaken w) (FreshName.lifted w t)
+
+  forget-fresh : ∀ {X} (w : World X) (t u : Coord w) → AtDim {w = fresh w} {w} (embed t) t
+  forget-fresh w t u = at-dim (use u) (specialize-embed t u)
+
+  fresh-round : ∀ {X} (w : World X) (t u : Coord w) → raise w t ∙ forget-fresh w t u ≡ one t
+  fresh-round w t u = exact _ _ (λ _ → refl) (λ x → eq (env w x)) (eq t)
+    where
+      eq : ∀ s → hit (raise w s ∙ forget-fresh w s u) ≡ trans (Shift.lift var (λ _ → refl) s) (id-dim s)
+      eq (end _) = refl
+      eq (var _) = refl
+
+  -- Lift a substitution under one fresh coordinate. Specializing
+  -- the fresh name commutes with this lift as an arrow, including
+  -- the proofs for the environment and the target coordinate.
+  module Under {X} {w v : World X} (f : w ⇒ v) where
+    private
+      lifted : Names (fresh w) → Coord (fresh v)
+      lifted = merge (λ _ → var (bound tt)) (embed ∘ ren f)
+
+      square : ∀ s {d} → act-dim (ren f) s ≡ d → act-dim lifted (embed s) ≡ embed d
+      square (end _) refl = refl
+      square (var _) refl = refl
+
+    lift-map : fresh w ⇒ fresh v
+    lift-map = move lifted (λ x → square (env w x) (base f x))
+
+    over : ∀ {t u} → act-dim (ren f) t ≡ u →
+           AtDim {w = fresh w} {fresh v} (embed t) (embed u)
+    over {t} e = at-dim lift-map (square t e)
+
+    weaken : ∀ {t u} (e : act-dim (ren f) t ≡ u) →
+      raise w t ∙ over {t} e ≡ at-dim {t = t} f e ∙ raise v u
+    weaken {t} e = exact _ _ paths (λ x → eq (env w x) (base f x)) (eq t e)
+      where
+        a = ren (FreshName.weaken w)
+        b = ren (FreshName.weaken v)
+        paths : ∀ i → (lifted · a) i ≡ (b · ren f) i
+        paths i = sym (FreshName.lifted v (ren f i))
+
+        eq : ∀ s {d} (p : act-dim (ren f) s ≡ d) →
+          combine a lifted s (FreshName.lifted w s) (square s p) ≡
+          trans (Shift.lift (lifted · a) paths s) (combine (ren f) b s p (FreshName.lifted v d))
+        eq (end _) refl = refl
+        eq (var i) refl with ren f i
+        ... | end _ = refl
+        ... | var _ = refl
+
+    commute : ∀ {t u} (e : act-dim (ren f) t ≡ u) →
+      at-dim {w = fresh w} {w} {var (bound tt)} {t} (use t) refl ∙ at-dim f e ≡
+      at-dim {u = var (bound tt)} lift-map refl ∙ at-dim (use u) refl
+    commute {t} {u} e = exact _ _ paths (λ x → eq (env w x) (base f x)) (right-unit e)
+      where
+        a = ren (use {w = w} t)
+        b = ren (use {w = v} u)
+        paths : ∀ i → (ren f · a) i ≡ (b · lifted) i
+        paths (bound _) = e
+        paths (free i) = sym (specialize-embed (ren f i) u)
+
+        eq : ∀ s {d} (p : act-dim (ren f) s ≡ d) →
+          combine a (ren f) (embed s) (specialize-embed s t) p ≡
+          trans (Shift.lift (ren f · a) paths (embed s)) (combine lifted b (embed s) (square s p) (specialize-embed d u))
+        eq (end _) refl = refl
+        eq (var i) refl with ren f i
+        ... | end _ = refl
+        ... | var _ = refl
+
+  -- Base change is a functor on substitutions with a selected
+  -- coordinate, without any assumption about the type of names.
+  module Reindex {X Y} (δ : X → Dim Y) where
+    unit-map : ∀ w → base (pull-map δ (keep w)) ≡ base (keep (pull δ w))
+    unit-map w = funext λ x → test-at (δ x)
+      where
+        test-at : ∀ t → at-source (keep w) t ≡ id-dim (start t w)
+        test-at (end _) = refl
+        test-at (var _) = refl
+
+    comp-map : ∀ {w v z} (f : w ⇒ v) (g : v ⇒ z) →
+               base (chain (pull-map δ f) (pull-map δ g)) ≡ base (pull-map δ (chain f g))
+    comp-map {w} f g = funext λ x → test-at (δ x)
+      where
+        test-at : ∀ t → join-coord f g {start t w} (at-source f t) (at-source g t) ≡ at-source (chain f g) t
+        test-at (end _) = refl
+        test-at (var _) = refl
+
+    pull-dim : ∀ {w v : World Y} {t : Coord w} {u : Coord v} →
+               AtDim {w = w} {v} t u → AtDim {w = pull δ w} {pull δ v} t u
+    pull-dim (at-dim f e) = at-dim (pull-map δ f) e
+
+    compose : ∀ {w v z : World Y} {t : Coord w} {u : Coord v} {l : Coord z}
+              (f : AtDim {w = w} {v} t u) (g : AtDim {w = v} {z} u l) →
+              pull-dim f ∙ pull-dim g ≡ pull-dim (f ∙ g)
+    compose {t = t} (at-dim f e) (at-dim g p) =
+      cong (λ b → at-dim (move _ b) (join-coord f g {t} e p)) (comp-map f g)
+
+    keeps : ∀ w → pull-map δ (keep w) ≡ keep (pull δ w)
+    keeps w = cong (move var) (unit-map w)
+
+    chains : ∀ {w v z} (f : w ⇒ v) (g : v ⇒ z) →
+             chain (pull-map δ f) (pull-map δ g) ≡ pull-map δ (chain f g)
+    chains f g = cong (move _) (comp-map f g)
+
+    identity : ∀ (w : World Y) (t : Coord w) → pull-dim (one {w = w} t) ≡ one {w = pull δ w} t
+    identity w t = cong (λ b → at-dim (move var b) (id-dim t)) (unit-map w)
+
+  -- A section of a line is determined by the cell with one
+  -- extra name. Keep the base and coordinate proofs in this
+  -- calculation, even for higher types of names.
+  module Generic (X : Set) where
+    source-world : World X
+    source-world = fresh generic
+    axis : Coord source-world
+    axis = var (bound tt)
+
+    See : (w : World X) → Coord w → Set
+    See w t = AtDim {w = source-world} {w} axis t
+
+    view : ∀ w t → See w t
+    view w t = at-dim (move (merge (λ _ → t) (env w)) (λ _ → refl)) refl
+
+    unique : ∀ w t (f : See w t) → f ≡ view w t
+    unique w t f = exact f (view w t)
+      (λ { (bound _) → hit f ; (free i) → base (arrow f) i })
+      (λ x → right-unit (base (arrow f) x)) (right-unit (hit f))
+
+    module AtCell {i} {A : Line X i} (laws : Laws A) (z : El A source-world axis) where
+      cell : ∀ w t → El A w t
+      cell w t = res A (arrow (view w t)) {axis} refl z
+
+      carries : ∀ {w v} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u) →
+                res A f e (cell w t) ≡ cell v u
+      carries {w} {v} f {t} {u} e = trans (comp laws (arrow (view w t)) f {axis} refl e z)
+        (cong (λ (m : See v u) → res A (arrow m) (hit m) z)
+              (unique v u (view w t ∙ at-dim f e)))
 
 -- Representation only concerns abstraction, application and equality.
 -- No operation here takes a box or mentions a dimension filler.

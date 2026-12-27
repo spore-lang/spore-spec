@@ -7,6 +7,7 @@ module Cartesian.Store where
 
 open import Foundation hiding (here)
 open import Cartesian.Container using (Container; IsSet; container) renaming (pair-set to pair)
+open import Cartesian.Decision using (Decide; decided)
 open import Cartesian.Coherence using (module Functions)
 open import Cartesian.Execution using (Program; Step; tick; halt)
 open import PathRules using (Rules)
@@ -17,27 +18,6 @@ private
     X Y : Set
 
   -- Discreteness is only needed for control and addresses.
-  Decide : Set → Set
-  Decide X = (a b : X) → Dec (a ≡ b)
-
-  normalize : ∀ {x y : X} → Dec (x ≡ y) → x ≡ y → x ≡ y
-  normalize (yes p) _ = p
-  normalize (no n) q = abort (n q)
-
-  unique : ∀ {x y : X} (d : Dec (x ≡ y)) (p q : x ≡ y) → normalize d p ≡ normalize d q
-  unique (yes _) p q = refl
-  unique (no n) p q = abort (n p)
-
-  decided : Decide X → IsSet X
-  decided {X} d {x} {y} p q =
-    trans (sym (recover p)) (trans (cong (trans (sym loop)) (unique (d x y) p q)) (recover q))
-    where
-      loop = normalize (d x x) refl
-      cancel : ∀ {y} (p : x ≡ y) → trans (sym p) p ≡ refl
-      cancel refl = refl
-      recover : ∀ {y} (e : x ≡ y) → trans (sym loop) (normalize (d x y) e) ≡ e
-      recover refl = cancel loop
-
   nat : Decide ℕ
   nat zero zero = yes refl
   nat zero (suc _) = no λ ()

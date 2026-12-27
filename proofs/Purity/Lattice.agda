@@ -31,12 +31,14 @@ runtime ≤? runtime = yes runtime-top
 ≤-refl runtime = runtime-top
 
 ≤-antisym : p ≤ q → q ≤ p → p ≡ q
-≤-antisym pure-bot pure-bot = refl
-≤-antisym runtime-top runtime-top = refl
+≤-antisym {pure} {pure} _ _ = refl
+≤-antisym {pure} {runtime} _ ()
+≤-antisym {runtime} {pure} () _
+≤-antisym {runtime} {runtime} _ _ = refl
 
 ≤-trans : p ≤ q → q ≤ r → p ≤ r
 ≤-trans pure-bot _ = pure-bot
-≤-trans runtime-top runtime-top = runtime-top
+≤-trans runtime-top e = e
 
 infixr 6 _∨_
 _∨_ : Purity → Purity → Purity

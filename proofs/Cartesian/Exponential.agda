@@ -13,7 +13,7 @@ open import Cartesian.Container using (IsSet)
 open import Cartesian.Guarded using (cut; module Model)
 open import Cartesian.RuntimeArrow using (module Runtime; module TraceMap; module Substitute)
 open import Cartesian.Dependent using (Family; Fib; Boundary; Arrow)
-open import Cartesian.Kripke using (Product; Operation; module Assemble; module Maps; AtDim; _∙_;
+open import Cartesian.Kripke using (module Category; Product; Operation; module Assemble; module Maps; AtDim; _∙_;
                                    arrow; hit; at-dim; run; op)
 open import Cartesian.Context
 open import Cartesian.Branch
@@ -203,15 +203,7 @@ module Substitution (R : Rules) (S : Signature) (commands : IsSet (Command S))
   module T = Old.T
   module T′ = New.T
 
-  pull-dim : ∀ {w v : World Y} {t : Coord w} {u : Coord v} →
-             AtDim {w = w} {v} t u → AtDim {w = pull δ w} {pull δ v} t u
-  pull-dim (at-dim f e) = at-dim (pull-map δ f) e
-
-  compose : ∀ {w v z : World Y} {t : Coord w} {u : Coord v} {l : Coord z}
-            (f : AtDim {w = w} {v} t u) (g : AtDim {w = v} {z} u l) →
-            pull-dim f ∙ pull-dim g ≡ pull-dim (f ∙ g)
-  compose {t = t} (at-dim f e) (at-dim g p) =
-    cong (λ b → at-dim (move _ b) (join-coord f g {t} e p)) (comp-map f g)
+  open Category.Reindex R δ public using (pull-dim; compose)
 
   payload : Action B B′
   payload a refl x = x

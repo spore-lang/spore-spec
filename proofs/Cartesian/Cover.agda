@@ -7,6 +7,7 @@ open import Foundation
 module Cartesian.Cover (X : Set) (eq : (x y : X) → Dec (x ≡ y)) where
 
 open import Cartesian.Faces
+open import Cartesian.Decision using (end?; and?; holds?)
 
 private
   variable
@@ -148,37 +149,12 @@ generic c p = build c id
     build [] incl = tt
     build ((x , b) ∷ a) incl = force c p (incl here) , build a (λ h → incl (there h))
 
-end? : (r : Dim V) (b : Bool) → Dec (r ≡ end b)
-end? (var x) b = no (λ ())
-end? (end false) false = yes refl
-end? (end false) true = no (λ ())
-end? (end true) false = no (λ ())
-end? (end true) true = yes refl
-
-and? : ∀ {A B : Set} → Dec A → Dec B → Dec (A × B)
-and? (yes p) (yes q) = yes (p , q)
-and? (no n) _ = no (n ∘ fst)
-and? _ (no n) = no (n ∘ snd)
-
 fits? : (c : Clause) (σ : X → Dim V) → Dec (Fits c σ)
 fits? [] σ = yes tt
 fits? ((x , b) ∷ c) σ = and? (end? (σ x) b) (fits? c σ)
 
 consistent? : (c : Clause) → Dec (Fits c (point c))
 consistent? c = fits? c (point c)
-
-holds? : (φ : Face X) (σ : X → Dim V) → Dec (Holds φ σ)
-holds? (const true) _ = yes tt
-holds? (const false) _ = no (λ ())
-holds? (at x b) σ = end? (σ x) b
-holds? (meet p q) σ = and? (holds? p σ) (holds? q σ)
-holds? (join p q) σ with holds? p σ | holds? q σ
-... | yes h | _ = yes (inl h)
-... | _ | yes h = yes (inr h)
-... | no a | no b = no λ where
-  (inl x) → a x
-  (inr y) → b y
-
 
 post : (φ : Face X) {σ : X → Dim V} (τ : V → Dim W) → Holds φ σ → Holds φ (τ · σ)
 post (const true) τ h = tt

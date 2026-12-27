@@ -20,16 +20,8 @@ open import Cartesian.Container using (IsSet)
 open import Cartesian.Bits using (bits-set; bits; bits-kan; label)
 open import Cartesian.Context
 open import PathRules using (Rules; module Derived)
-import Cartesian.Cover
+import Cartesian.Decision
 open Box
-
-private
-  module Test = Cartesian.Cover ⊤ (λ _ _ → yes refl)
-
-  coord? : (t u : Dim ⊤) → Dec (t ≡ u)
-  coord? t (end b) = Test.end? t b
-  coord? (end _) (var _) = no λ ()
-  coord? (var _) (var _) = yes refl
 
 open import Cartesian.Profiles public
 
@@ -41,18 +33,7 @@ module Model (R : Rules) (X : Set) where
     unit-at : ∀ {U : Set} (ρ : U → Dim ⊤) → var · ρ ≡ ρ
     unit-at ρ = funext λ i → id-dim (ρ i)
 
-  active? : ∀ φ (ρ : X → Dim ⊤) → Dec (Active φ ρ)
-  active? (surface a) ρ with Test.holds? (act ρ a) var
-  ... | yes p = yes (subst (Holds a) (unit-at ρ) (restrict-out a ρ var p))
-  ... | no n = no (λ h → n (restrict-in a ρ var (subst (Holds a) (sym (unit-at ρ)) h)))
-  active? (diagonal r s) ρ = coord? (act-dim ρ r) (act-dim ρ s)
-  active? (both a b) ρ = Test.and? (active? a ρ) (active? b ρ)
-  active? (either a b) ρ with active? a ρ | active? b ρ
-  ... | yes h | _ = yes (inl h)
-  ... | _ | yes h = yes (inr h)
-  ... | no m | no n = no λ where
-    (inl p) → m p
-    (inr p) → n p
+  open Cartesian.Decision.Test {⊤} (λ _ _ → yes refl) public using (active?)
 
   module Problem {r φ} (b : Tube A r φ) where
     first : Tube bits r φ
@@ -138,14 +119,6 @@ module Stable (R : Rules) {X Y} (δ : X → Dim Y) where
   open Derived R using (funext)
 
   private
-    restricted : ∀ φ w → Side φ (pull δ w) → Side (restrict δ φ) w
-    restricted (surface a) w = restrict-in a δ (env w)
-    restricted (diagonal r s) w p = trans (sym (source (sub δ) r w))
-      (trans p (source (sub δ) s w))
-    restricted (both a b) w (p , q) = restricted a w p , restricted b w q
-    restricted (either a b) w (inl p) = inl (restricted a w p)
-    restricted (either a b) w (inr p) = inr (restricted b w p)
-
     module CompareAt {r φ} {b : Tube A r φ} {c}
                      (m : Matches (restriction δ A) b c) (w : World Y) (ρ : Profiles.Query Y w) where
       module L = U.Problem.AtProbe b (pull δ w) ρ
@@ -162,7 +135,7 @@ module Stable (R : Rules) {X Y} (δ : X → Dim Y) where
       ... | yes p | yes q = cong (λ z → snd z var)
         (trans (wall-res b to-new {act-dim ρ t} (id-dim _) p h) (walls m N.v refl h q))
         where h = carry to-new φ p
-      ... | yes p | no n = abort (n (restricted φ N.v (carry to-new φ p)))
+      ... | yes p | no n = abort (n (restrict-side δ φ N.v (carry to-new φ p)))
       ... | no n | yes q = abort (n (carry to-old φ (Pull.original {A = A} δ φ N.v q)))
       ... | no _ | no _ = congruent (source (sub δ) r w) _ _ (caps m w)
         where
@@ -205,8 +178,8 @@ module Moving (R : Rules) (S : Signature) (commands : IsSet (Command S)) where
   active : Side (restrict δ φ) generic
   active = refl
 
-  module M = Rename R S commands P.laws P.D name tag Value δ
-  module C = M.Sub small
+  module M = Rename R S commands P.laws P.D name tag Value δ using (module Sub; module O)
+  module C = M.Sub small using (module O; module Result; module P; module PullTube; uniform; change)
   module T = M.O.G.T
 
   whole : Kan C.O.functions

@@ -10,7 +10,8 @@ open import Cartesian.Uniform hiding (back)
 open import Cartesian.Filling using (Box)
 open import Cartesian.Dependent using (Family; Fib; push)
 open import Cartesian.Context using (Transport; Shift; module Over; module Compare; stay; identity-action)
-open import Cartesian.Higher using (Iso; iso; paths; encode; module Globe)
+open import Cartesian.Coherence using (module Functions)
+open import Cartesian.Higher as H using (Iso; iso; paths; encode; module Globe)
 open import PathRules using (Rules; module Derived)
 open Box
 
@@ -208,3 +209,47 @@ module Stable (R : Rules) {X i j k} {A : Line X i}
         include m _ h = h
         bottom m _ _ = refl
         side m v l {t} refl = agree (U.at-point b v l) t
+
+-- Pointwise equivalences classify all paths in a section of
+-- codes. Transport is computed in the decoded section itself.
+module CodePaths (R : Rules) {k i j h} (J : Set k) (U : Set j)
+                 (read : U → Set i) (E : U → U → Set h)
+                 (eq : ∀ X Y → H.Iso (X ≡ Y) (E X Y))
+                 (act : ∀ X Y → E X Y → read X → read Y)
+                 (computes : ∀ X Y e x → subst read (H.decode (eq X Y) e) x ≡ act X Y e x)
+                 where
+  open Derived R using (funext)
+  module P = Functions R
+  Code = J → U
+  values : Code → Set (k ⊔ i)
+  values T = ∀ p → read (T p)
+
+  Equiv : Code → Code → Set (k ⊔ h)
+  Equiv L N = ∀ p → E (L p) (N p)
+
+  module Pair (L N : Code) where
+    module Q = P.Paths L
+    at-point = λ p → eq (L p) (N p)
+
+    ua : Equiv L N → L ≡ N
+    ua e = fst (Q.realize (λ p → H.decode (at-point p) (e p)))
+
+    point : ∀ e p → Q.point (ua e) p ≡ H.decode (at-point p) (e p)
+    point e = snd (Q.realize (λ p → H.decode (at-point p) (e p)))
+
+    univalent : H.Iso (L ≡ N) (Equiv L N)
+    H.encode univalent q p = H.encode (at-point p) (Q.point q p)
+    H.decode univalent = ua
+    H.back univalent q = Q.unique _ q λ p →
+      trans (point (H.encode univalent q) p) (H.back (at-point p) (Q.point q p))
+    H.forth univalent e = funext λ p →
+      trans (cong (H.encode (at-point p)) (point e p)) (H.forth (at-point p) (e p))
+
+    compute : ∀ e x → subst values (ua e) x ≡ (λ p → act (L p) (N p) (e p) (x p))
+    compute e x = funext λ p → trans (at-value (ua e) p)
+      (trans (cong (λ q → subst read q (x p)) (point e p))
+             (computes (L p) (N p) (e p) (x p)))
+      where
+        at-value : ∀ {N : Code} (q : L ≡ N) p →
+                   subst values q x p ≡ subst read (Q.point q p) (x p)
+        at-value refl p = refl

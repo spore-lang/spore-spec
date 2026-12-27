@@ -12,7 +12,7 @@ open import Cartesian.Uniform
 open import Cartesian.Dependent using (Family; Fib; push; Boundary; face; lower; sides; module SquareOver)
 open import Cartesian.Filling using (Box)
 open import Cartesian.Argument using (module Align)
-open import Cartesian.Kripke using (Solution; op; run; runs; initial; lateral)
+open import Cartesian.Kripke using (module Category; Solution; op; run; runs; initial; lateral)
 open import PathRules using (Rules; module Derived)
 open Box
 
@@ -78,13 +78,7 @@ module FromCoe {X i} {A : Line X i}
 module Fresh (R : Rules) {X i} {A : Line X i} (law : Laws A) (a : Point A) where
   open Derived R using (funext)
   w = cube a
-  weaken : w ⇒ fresh w
-  ren weaken x = var (free x)
-  base weaken x = lifted (env w x)
-    where
-      lifted : ∀ t → act-dim (λ i → var (free i)) t ≡ embed {⊤} t
-      lifted (end _) = refl
-      lifted (var _) = refl
+  open FreshName w public using (weaken)
 
   b : Point A
   b = point (fresh w) (act-dim (ren weaken) (target a)) (res A weaken refl (arg a))
@@ -97,17 +91,7 @@ module Fresh (R : Rules) {X i} {A : Line X i} (law : Laws A) (a : Point A) where
     (trans (comp law weaken (use t) refl (reduce (target a)) (arg a))
       (trans (cong₂ (λ m e → res A (move var m) e (arg a)) (funext same-base) (same-dim (target a)))
              (unit law w (target a) (arg a))))
-    where
-      reduce : ∀ s → act-dim (ren (use {w = w} t)) (act-dim (ren weaken) s) ≡ s
-      reduce (end _) = refl
-      reduce (var _) = refl
-      same-dim : ∀ s → join-coord weaken (use t) {s} refl (reduce s) ≡ id-dim s
-      same-dim (end _) = refl
-      same-dim (var _) = refl
-      same-base : ∀ x → base (chain weaken (use t)) x ≡ id-dim (env w x)
-      same-base x with env w x
-      ... | end _ = refl
-      ... | var _ = refl
+    where open FreshName.Use w t
 
 -- A subcontext is closed under further substitution. We use it when
 -- inspecting a computation, to select the arguments with a given head.
@@ -230,20 +214,7 @@ module Pullback (R : Rules) {X Y i} {A : Line X i} (δ : X → Dim Y) (D : Trans
   open Derived R using (funext)
   A′ = reindex δ A
 
-  unit-map : ∀ w → base (pull-map δ (keep w)) ≡ base (keep (pull δ w))
-  unit-map w = funext λ x → test-at (δ x)
-    where
-      test-at : ∀ t → at-source (keep w) t ≡ id-dim (start t w)
-      test-at (end _) = refl
-      test-at (var _) = refl
-
-  comp-map : ∀ {w v z} (f : w ⇒ v) (g : v ⇒ z) →
-             base (chain (pull-map δ f) (pull-map δ g)) ≡ base (pull-map δ (chain f g))
-  comp-map {w} f g = funext λ x → test-at (δ x)
-    where
-      test-at : ∀ t → join-coord f g {start t w} (at-source f t) (at-source g t) ≡ at-source (chain f g) t
-      test-at (end _) = refl
-      test-at (var _) = refl
+  open Category.Reindex R δ public using (unit-map; comp-map)
 
   laws : Laws A → Laws A′
   unit (laws l) w t x =

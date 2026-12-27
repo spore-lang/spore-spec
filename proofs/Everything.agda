@@ -28,6 +28,7 @@ import Cartesian.Coherence
 import Cartesian.Container
 import Cartesian.Bits
 import Cartesian.Cells
+import Cartesian.Decision
 import Cartesian.Cover
 import Cartesian.Extension
 import Cartesian.Checking

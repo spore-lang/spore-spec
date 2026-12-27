@@ -87,6 +87,34 @@ between : {D : Sequence i} → Thread D → Thread D → Sequence i
 V (between x y) n = part x n ≡ part y n
 d (between {D = D} x y) n p = close (edge x n) (edge y n) (cong (d D n) p)
 
+-- If the space of all targets with their comparison is contractible,
+-- the comparisons describe precisely the identity type. Normalize
+-- the contraction at its center before deriving the round trips.
+module Identity {i j} {A : Set i} (x : A) (E : A → Set j) (center : E x)
+                (shrink : ∀ z → _≡_ {A = Σ A E} (x , center) z) where
+  private
+    Total = Σ A E
+    point : Total
+    point = x , center
+    contract : ∀ z → point ≡ z
+    contract z = trans (sym (shrink point)) (shrink z)
+
+    cancel-loop : ∀ {i} {U : Set i} {a b : U} (p : a ≡ b) → trans (sym p) p ≡ refl
+    cancel-loop refl = refl
+
+    out : ∀ {y} → x ≡ y → E y
+    out refl = center
+    read : ∀ {y} → E y → x ≡ y
+    read {y} h = cong fst (contract (y , h))
+    beta : ∀ {y} (p : x ≡ y) → read (out p) ≡ p
+    beta refl = cong (cong fst) (cancel-loop (shrink point))
+
+    compute : ∀ {z : Total} (p : point ≡ z) → out (cong fst p) ≡ snd z
+    compute refl = refl
+
+  code : (y : A) → Iso (x ≡ y) (E y)
+  code y = iso out read beta (λ h → compute (contract (y , h)))
+
 module Paths (R : Rules) {i} {D : Sequence i} (x : Thread D) where
   open Derived R using (funext)
   private
@@ -126,28 +154,10 @@ module Paths (R : Rules) {i} {D : Sequence i} (x : Thread D) where
     shrink (y , h) = join g (funext λ n → single n (g n)) (λ n → edge y n , edge h n)
       where g = λ n → part y n , part h n
 
-    point : Total
-    point = x , center
-    contract : ∀ z → point ≡ z
-    contract z = trans (sym (shrink point)) (shrink z)
-
-    cancel-loop : ∀ {i} {U : Set i} {a b : U} (p : a ≡ b) → trans (sym p) p ≡ refl
-    cancel-loop refl = refl
-
-    out : ∀ {y} → x ≡ y → Thread (between x y)
-    out refl = center
-    read : ∀ {y} → Thread (between x y) → x ≡ y
-    read {y} h = cong fst (contract (y , h))
-    beta : ∀ {y} (p : x ≡ y) → read (out p) ≡ p
-    beta refl = cong (cong fst) (cancel-loop (shrink point))
-
-    compute : ∀ {z : Total} (p : point ≡ z) → out (cong fst p) ≡ snd z
-    compute refl = refl
-
   code : (y : Thread D) → Iso (x ≡ y) (Thread (between x y))
-  code y = iso out read beta (λ h → compute (contract (y , h)))
+  code = Identity.code x (λ y → Thread (between x y)) center shrink
 
-  component : ∀ {y} (p : x ≡ y) n → part (out p) n ≡ cong (λ a → part a n) p
+  component : ∀ {y} (p : x ≡ y) n → part (encode (code y) p) n ≡ cong (λ a → part a n) p
   component refl n = refl
 
 -- Use actual endpoints in the current type, not already flattened
@@ -216,6 +226,24 @@ module Fibre {i j} {A : Set i} {B : Set j} (e : Iso A B) (b : B) where
 
   coherent : ∀ n b → Contractible (Cell n b)
   coherent = all-orders (center , shrink)
+
+-- Reindex the base of a dependent pair through an equivalence.
+-- The left round trip needs the triangle, supplied by the entire
+-- contracting fibre rather than by a choice of its first projection.
+rebase : (e : Iso A B) (P : B → Set k) → Iso (Σ A (P ∘ encode e)) (Σ B P)
+encode (rebase e P) (x , p) = encode e x , p
+decode (rebase e P) (y , q) = decode e y , subst P (sym (forth e y)) q
+back (rebase e P) (x , p) =
+  cong restore (snd (H.coherent zero H.origin) (x , refl))
+  where
+    module H = Fibre e (encode e x)
+    restore : H.Choices → Σ _ (P ∘ encode e)
+    restore (z , q) = z , subst P (sym q) p
+forth (rebase {B = B} e P) (y , q) = restore (forth e y) q
+  where
+    restore : ∀ {z y : B} (p : z ≡ y) (v : P y) →
+              _≡_ {A = Σ B P} (z , subst P (sym p) v) (y , v)
+    restore refl _ = refl
 
 module Cells (R : Rules) {i} (T : Set i) (D : Sequence i) (base : Iso T (Thread D)) where
   open Globe T public using (Origin; origin; Boundary; Cell)

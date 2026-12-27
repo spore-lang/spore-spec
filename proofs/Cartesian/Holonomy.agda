@@ -273,7 +273,7 @@ module Space (R : Rules) where
     open Data ⊤
     open Model R ∅ empty using (done; delay; request)
     D₀ = transport domain at-zero
-    module G = Build R ∅ empty D₀ phase B ⊤
+    module G = Build R ∅ empty D₀ phase B ⊤ using (payload; module G; module T; module P; module Π; module K)
     open Cartesian.Context.Over D₀
 
     pure : Filling G.payload
@@ -327,7 +327,7 @@ module Space (R : Rules) where
     agrees : Cross.Preserved Sub.F.payload pure new
     agrees {r = end _} m a h refl = Cross.bottom m a h
     agrees {r = var _} m a h refl = Cross.bottom m a h
-    module Again = Sub.Again new stable′ agrees
+    module Again = Sub.Again new stable′ agrees using (substitute)
     open Again public using (substitute)
 
     select : Bool → ∀ a → Args a → D.Code a

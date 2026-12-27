@@ -40,12 +40,12 @@ to w = move (env w) (λ _ → refl)
 fresh : World X → World X
 fresh w = world (⊤ +ᵈ Names w) (embed ∘ env w)
 
+specialize-embed : (s t : Dim X) → act-dim (merge (λ (_ : ⊤) → t) var) (embed s) ≡ s
+specialize-embed (end _) _ = refl
+specialize-embed (var _) _ = refl
+
 use : {w : World X} → Coord w → fresh w ⇒ w
-use {w = w} t = move (merge (λ _ → t) var) λ x → cancel (env w x)
-  where
-    cancel : ∀ d → act-dim (merge (λ _ → t) var) (embed {⊤} d) ≡ d
-    cancel (end _) = refl
-    cancel (var _) = refl
+use {w = w} t = move (merge (λ _ → t) var) (λ x → specialize-embed (env w x) t)
 
 start : Dim X → (w : World X) → Coord w
 start r w = act-dim (env w) r
@@ -175,6 +175,14 @@ back fixed = id
 link fixed _ = _≡_
 source fixed _ _ = refl
 
+restrict-side : ∀ (δ : X → Dim Y) φ w → Side φ (pull δ w) → Side (restrict δ φ) w
+restrict-side δ (surface a) w = restrict-in a δ (env w)
+restrict-side δ (diagonal r s) w p = trans (sym (source (sub δ) r w))
+  (trans p (source (sub δ) s w))
+restrict-side δ (both a b) w (p , q) = restrict-side δ a w p , restrict-side δ b w q
+restrict-side δ (either a b) w (inl p) = inl (restrict-side δ a w p)
+restrict-side δ (either a b) w (inr p) = inr (restrict-side δ b w p)
+
 -- Restrict the *whole* tube. In particular no premise that a face
 -- already held at the generic point is needed.
 module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
@@ -228,6 +236,29 @@ chain {w = w} f g = move (ren g · ren f) λ x →
 join-coord : ∀ {w v z : World X} (f : w ⇒ v) (g : v ⇒ z) {t u h} →
              act-dim (ren f) t ≡ u → act-dim (ren g) u ≡ h → act-dim (ren (chain f g)) t ≡ h
 join-coord f g {t} p q = trans (sym (act-assoc (ren g) (ren f) t)) (trans (cong (act-dim (ren g)) p) q)
+
+-- A projection forgetting one fresh name splits every choice
+-- of its value. Keep the proofs on the base names as well.
+module FreshName (w : World X) where
+  lifted : ∀ t → act-dim (λ i → var (free i)) t ≡ embed {⊤} {Names w} t
+  lifted (end _) = refl
+  lifted (var _) = refl
+
+  weaken : w ⇒ fresh w
+  ren weaken x = var (free x)
+  base weaken x = lifted (env w x)
+
+  module Use (t : Coord w) where
+    reduce : ∀ s → act-dim (ren (use {w = w} t)) (act-dim (ren weaken) s) ≡ s
+    reduce (end _) = refl
+    reduce (var _) = refl
+    same-dim : ∀ s → join-coord weaken (use t) {s} refl (reduce s) ≡ id-dim s
+    same-dim (end _) = refl
+    same-dim (var _) = refl
+    same-base : ∀ x → base (chain weaken (use t)) x ≡ id-dim (env w x)
+    same-base x with env w x
+    ... | end _ = refl
+    ... | var _ = refl
 
 record Laws (A : Line X i) : Set (lsuc i) where
   field

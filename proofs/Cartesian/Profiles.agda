@@ -135,9 +135,9 @@ module Higher (R : Rules) (S : Signature) (commands : IsSet (Command S))
   module Instance (X : Set) where
     module D = Structure R X
     module P = Profiles X
-    module B = Tagged R S commands D.laws D.D P.name P.tag Value
-    module Rep = H.Present (Connected.classify R X)
-    module Fill = B.All.Pi Rep.represent
+    module B = Tagged R S commands D.laws D.D P.name P.tag Value using (B; module All)
+    module Rep = H.Present (Connected.classify R X) using (represent)
+    module Fill = B.All.Pi Rep.represent using (kan)
 
     whole : Kan (H.functions {X})
     whole = Fill.kan

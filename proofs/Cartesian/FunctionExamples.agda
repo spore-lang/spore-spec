@@ -29,8 +29,8 @@ module Tagged (R : Rules) (S : Signature) (commands : IsSet (Command S))
   push B f {t} e {x} p = subst Value (tag f {t} e {x} p)
 
   open Over D
-  module G = Guard R S commands law D B
-  module O = LawsOver law
+  module G = Guard R S commands law D B using (module T; unchanged; module Lift)
+  module O = LawsOver law using (Displayed; identity; composition; combine; module Guarded)
 
   displayed : O.Displayed B
   O.identity displayed w t x a = cong (λ p → subst Value p a)
@@ -46,7 +46,7 @@ module Tagged (R : Rules) (S : Signature) (commands : IsSet (Command S))
   route {a} f {t} e = tag (map-w f) {t} e {travel D a t} (across D f {t} e)
 
   module LineAt (a : Point A) where
-    module W = Fresh R law a
+    module W = Fresh R law a using (b; up; down)
     z : DimAt W.b
     z = var (bound tt)
     path : ∀ t → index W.b z ≡ index a t
@@ -81,13 +81,13 @@ module Tagged (R : Rules) (S : Signature) (commands : IsSet (Command S))
       q = trans p (edge b s′ u)
       x = cap (at-point d a h)
 
-  module Same = Compare D D stay
+  module Same = Compare D D stay using (Preserved; bottom)
   stable : Same.Preserved G.unchanged K K
   stable {r = r} m a h {t} refl = cong (subst Value (edge a (start r (cube a)) t)) (Same.bottom m a h)
 
-  module All = G.Lift K stable
+  module All = G.Lift K stable using (module Pi)
   module Higher (iso : Reversible A) where
-    module P = O.Guarded.ProductAt R S commands displayed iso
+    module P = O.Guarded.ProductAt R S commands displayed iso using (functions; represent)
     kan : Kan P.functions
     kan = All.Pi.kan P.represent
 
@@ -97,10 +97,11 @@ module Rename (R : Rules) (S : Signature) (commands : IsSet (Command S))
               (tag : ∀ {w v} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u) {x y} →
                      res A f e x ≡ y → name w t x ≡ name v u y)
               (Value : Bool → Set j) (δ : X → Dim Y) where
-  module O = Tagged R S commands law D name tag Value
-  module M = Substitution R S commands law D O.B δ
-  module P = Pullback R δ D
+  module O = Tagged R S commands law D name tag Value using (B; K; stable; module G)
+  module M = Substitution R S commands law D O.B δ using (law′; payload; module Stable; module Sδ)
+  module P = Pullback R δ D using (D′; σ)
   module N = Tagged R S commands M.law′ P.D′ (λ w → name (pull δ w)) (λ f → tag (pull-map δ f)) Value
+    using (K; stable; module Higher)
   open Compare D P.D′ P.σ
   private
     same-transport : ∀ {x y : Bool} {a b : Value x} {p q : x ≡ y} →
@@ -111,7 +112,7 @@ module Rename (R : Rules) (S : Signature) (commands : IsSet (Command S))
   stable {r = end _} m a h refl = same-transport (bottom m a h)
   stable {r = var _} m a h refl = same-transport (bottom m a h)
 
-  module Both = M.Stable O.K N.K O.stable N.stable stable
+  module Both = M.Stable O.K N.K O.stable N.stable stable using (transfer; module From; module Represented)
   module Sub (small : ∀ b → IsSet (Value b)) = Both.From (λ w t x → small (name w t x))
 
 private
@@ -143,12 +144,13 @@ module Switch (R : Rules) (S : Signature) (commands : IsSet (Command S))
     (trans (twice t (label (target a) (arg a))) (tag (map-w f) {target a} (aim f) {arg a} (value f)))
   triangle D f = bits-set _ _
 
-  module T = Tagged R S commands lawful D (λ w t → label t) tag Value
+  module T = Tagged R S commands lawful D (λ w t → label t) tag Value using (B; module Higher)
   module H = T.Higher iso
   whole = H.kan
 
   module Reindex {Y} (δ : X → Dim Y) where
     module M = Rename R S commands lawful D (λ w t → label t) tag Value δ
+      using (module N; module M; module Both)
     module New = M.N.Higher iso
     change : Change (sub δ) H.P.functions New.P.functions
     apply change w {t} refl = M.Both.transfer w t
@@ -160,4 +162,5 @@ module Switch (R : Rules) (S : Signature) (commands : IsSet (Command S))
       M.M.Sδ.RestrictStep.trace f {t} e {label t (label u y)} {y} (round u t y) refl
 
     module Result = M.Both.Represented H.P.represent New.P.represent change natural-change (λ w t g x → refl)
+      using (uniform; substitute)
     open Result public using (uniform; substitute)

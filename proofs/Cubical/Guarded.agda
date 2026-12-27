@@ -36,9 +36,6 @@ import Cartesian.SingularArrow as ArrowProbes
 import Cartesian.Descent
 import Cartesian.Strings
 import Cartesian.Generic as Generic
-import Cartesian.FunctionExamples as Functions
-import Cartesian.Components
-import Cartesian.Profiles as Profiles
 open import Cubical.Identity using (Path; constant; map; transport)
 open import Cubical.Erasure using (Empty)
 open import Cubical.Kernel using (model; module Bridge)
@@ -70,12 +67,12 @@ private
   discrete : IsSet (Command ∅)
   discrete {()} p q
 
-module P = Constant model ∅ discrete codes
+module P = Constant model ∅ discrete codes using (forget; module Fill; module C)
 
 stable : Preserves P.forget K K
 stable m w refl = caps m w
 
-module Total = P.Fill K stable
+module Total = P.Fill K stable using (kan)
 
 whole : Kan P.C.all
 whole = Total.kan
@@ -124,12 +121,12 @@ not-automatic lifts with lifts tt (Bridge.path-to-id (to-path negation))
 -- X ranges over types, and the return value inhabits X. In particular
 -- transporting a value over the negation loop cannot be erased.
 module Decode where
-  module Arrow = Fixed model ∅ discrete {A = Set} Flat.line
+  module Arrow = Fixed model ∅ discrete {A = Set} Flat.line using (arrow; module T; module Build)
 
   stable-at : ∀ X → Preserves (Arrow.T.forget X) (Flat.K X) (Flat.K X)
   stable-at X m w refl = caps m w
 
-  module F = Arrow.Build Flat.K stable-at
+  module F = Arrow.Build Flat.K stable-at using (kan)
   whole-arrow : Kan Arrow.arrow
   whole-arrow = F.kan
 
@@ -170,24 +167,6 @@ module Decode where
       b = fill (H input) generic (end true)
       fixed-point = natural (H input) (keep generic) {end true} refl
 
--- A changing domain, with a dependent result that is not a set
--- even at a single cube. The reversible presentation needs no
--- uniqueness assumption on paths in the universe of small types.
-module Moving where
-  Value : Bool → Set₁
-  Value false = (X : Set) → X
-  Value true = Set
-
-  module D = Functions.Switch model ∅ discrete {X = Bool} Value
-  moving-arrow : Kan D.H.P.functions
-  moving-arrow = D.whole
-
-  multiple : IsSet (Fib D.T.B generic (end false) true) → Empty
-  multiple h = distinct-loops (Bridge.id-set→set h _ _)
-
-  module Identify = D.Reindex {⊤} (λ _ → var tt)
-  open Identify public using (substitute)
-
 -- A concrete obstruction to using the raw Σ of a function and its
 -- naturality paths in a higher metatheory. The same function that
 -- returns Bool admits two different proofs of naturality.
@@ -199,8 +178,8 @@ module Witnesses where
   Fib output _ _ _ = Set
   push output _ _ _ X = X
 
-  module T = Runtime model ∅ discrete output
-  module M = Maps model T.computation
+  module T = Runtime model ∅ discrete output using (computation; Trace; observe; truncate; module Equality)
+  module M = Maps model T.computation using (Raw; Natural; Unique)
 
   emit : ∀ w t → Set → T.Trace w t tt
   T.observe (emit w t X) zero = cut
@@ -257,7 +236,7 @@ no-uniform-product products = reject (Collision.Obstruction.collapse model produ
 -- the computation type. It cannot repair separation by values.
 module ProbedCollision (V : Set) where
   module Tested (Y : Set) = ArrowProbes.Probes model ∅ Collision.empty (Collision.Test.B model Y)
-    Segments.Segment Segments.ends (λ x → Bridge.path-to-id (Segments.shrink x)) V
+    Segments.Segment Segments.ends (λ x → Bridge.path-to-id (Segments.shrink x)) V using (module T′; module Reverse)
 
   impossible : ∀ {k : Set → Level} →
                (∀ Y → Product (Tested.T′.computation Y) (k Y)) → Empty
@@ -266,7 +245,7 @@ module ProbedCollision (V : Set) where
 -- Even a pointwise split embedding of the original argument
 -- diagram into a single internal family would undo this collision.
 module NoEmbedding {i} (F : Segments.FamiliesAt.Context ⊤ → Set i) where
-  module L = Segments.FamiliesAt.Family F
+  module L = Segments.FamiliesAt.Family F using (line; restriction-iso)
   open Cartesian.Higher using (decode) renaming (back to recover-value)
 
   impossible : (put : ∀ w → El Collision.A w (end false) → El L.line w (end false))
@@ -284,7 +263,7 @@ module NoEmbedding {i} (F : Segments.FamiliesAt.Context ⊤ → Set i) where
       different ()
 
 module NonInvertible where
-  module E = Collision.Test model Bool
+  module E = Collision.Test model Bool using (code; module Whole; module Example)
   whole-arrow : Kan E.Whole.object
   whole-arrow = E.Whole.whole
 
@@ -296,24 +275,6 @@ module NonInvertible where
                    fill (E.Example.solution Decode.switch) generic (end true) → Empty
   distinct-fills h = different
     (trans (sym (E.Example.retained refl)) (trans h (E.Example.retained Decode.switch)))
-
--- A different non-invertible domain: the profile loop has no
--- preimage, and its own return fibre is the universe of small types.
-module NewInput where
-  Value : Bool → Set₁
-  Value false = Set
-  Value true = (X : Set) → X
-
-  module L = Profiles.Higher model ∅ discrete Value
-  module D = L.Instance Bool
-  whole-arrow : Kan (L.H.functions {Bool})
-  whole-arrow = D.whole
-
-  higher : IsSet (Fib D.B.B Profiles.wide (end false) Profiles.loop) → Empty
-  higher h = distinct-loops (Bridge.id-set→set h _ _)
-
-  module Merge = L.Reindex {Bool} {⊤} (λ _ → var tt)
-  open Merge public using (substitute)
 
 -- The actual pure family admits coherent choices. There is no
 -- operation preserving EVERY specified binary comparison.
@@ -329,8 +290,8 @@ no-generators : ∀ {k} → Generic.Generators Collision.A k → Empty
 no-generators {k} G = no-uniform-product {k = λ _ → k ⊔ lsuc lzero} products
   where
     open Cartesian.Transition using (laws; at-zero; displayed)
-    module O = Cartesian.Reversible.LawsOver (laws Collision.domain at-zero)
-    module F (Y : Set) = O.Guarded model ∅ Collision.empty (displayed (Collision.values Y) at-zero)
+    module O = Cartesian.Reversible.LawsOver (laws Collision.domain at-zero) using (module Guarded)
+    module F (Y : Set) = O.Guarded model ∅ Collision.empty (displayed (Collision.values Y) at-zero) using (full)
     products = λ Y → Generic.Represent.represent model (laws Collision.domain at-zero) G (F.full Y)
 
 -- Descent codes at any ONE external test cube are sets. Even a
