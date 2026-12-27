@@ -99,6 +99,8 @@ import Cartesian.Tagged
 import Cartesian.FillComparison
 import Cartesian.RealizeTerms
 import Cartesian.PointedComposition
+import Cartesian.FixedTerms
+import Cartesian.FixedApplication
 import Cartesian.PointedGlue
 import Cartesian.GlueTerms
 import Cartesian.UniverseComposition
@@ -187,5 +189,6 @@ module Clients (J V : Set) where
 module Walls (X V : Set) (eq : Cartesian.Decision.Decide V) (b : Foundation.Bool) where
   open Cubical.InternalUnivalence using (external)
   open Cartesian.OrderExample using (S; s)
+  open Cartesian.FixedApplication.Universe Cubical.Kernel.model eq public using (different)
   open Cartesian.ObserverWalls.For.Case Cubical.Kernel.model S s {X} eq external b public
     using (distinct; observed)

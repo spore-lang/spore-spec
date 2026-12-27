@@ -9,57 +9,20 @@ open import Foundation hiding (cast)
 open import Agda.Primitive using (SSetω)
 open import Purity.Lattice using (pure; runtime)
 open import Cartesian.ObserverSyntax using (module Language)
-open import Cartesian.Decision using (Decide; module Test)
-open import Cartesian.Faces using (Dim; act-dim; Active; Cof)
-open import Cartesian.PointedComposition using (module Operations)
-open import Cartesian.OpenBox using (module Row)
-open import Cartesian.Filling using (Composition)
+open import Cartesian.Decision using (Decide)
+open import Cartesian.Faces using (Dim; Cof)
+import Cartesian.FixedTerms as Fixed
 open import Cartesian.Paired using (left; right; Value; L; R; l; r; holds; together; at; preserves)
   renaming (first to lhs; second to rhs)
 open import Cartesian.PairedEquality using (join)
-open import Cartesian.OpenProducts using (evaluate; module Scope)
+open import Cartesian.OpenProducts using (module Scope)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.PointedGlue using (Univalence)
 import Cartesian.Pointed as P
 import Cartesian.Observers as O
 import Cartesian.ObserverModel as Sem
 open import Task.Tree using (Signature; Command)
-open import PathRules using (Rules; module Derived)
-
-module Fixed (M : Rules) {X V i} (eq : Decide V) (A : P.Type (X → Dim V) i)
-             (a : P.El A) (start : Dim X) (φ : Cof X) where
-  open Derived M using (funext)
-  open Test eq using (active?)
-  open Composition
-  module Probe α = Row eq (λ _ → snd A α) using (at; module AtSource)
-  module Part α = Probe.AtSource α (act-dim α start) (fst a) (snd a α)
-    using (System; module System; boundary)
-  module Op α = Operations.Fixed eq (snd A α (fst a)) using (hcom; free)
-  module Source α = Operations.AtSource eq (λ _ → snd A α) (act-dim α start) (fst a) (snd a α)
-    using (aligned)
-
-  Walls : Set i
-  Walls = ∀ α → Part.System α (Active φ α)
-
-  constant : Walls
-  Part.System.side (constant α) _ = ((fst a , λ _ → snd a α) , refl)
-  Part.System.agree (constant α) _ _ = refl
-
-  -- Align wall representatives along their attachments, then
-  -- use the fixed-type operation, including its free action.
-  result : Walls → Dim X → P.El A
-  result w t = fst a , λ α →
-    compose (Op.hcom α (active? φ α)) (Source.aligned α (w α)) (act-dim α t)
-  initial : ∀ w → result w start ≡ a
-  initial w = cong (fst a ,_) (funext λ α → same (Op.hcom α (active? φ α)) (Source.aligned α (w α)))
-  boundary : ∀ w t α p →
-    (fst a , snd (result w t) α) ≡ Probe.at α (act-dim α t) (fst (Part.System.side (w α) p))
-  boundary w t α p = trans
-    (cong (fst a ,_) (on-wall (Op.hcom α (active? φ α)) (Source.aligned α (w α)) (act-dim α t) p))
-    (Part.boundary α (Part.System.side (w α) p) (act-dim α t))
-  unconstrained : ∀ w t α → ¬ Active φ α → ¬ (act-dim α start ≡ act-dim α t) →
-    snd (result w t) α ≡ P.homogeneous (snd A α (fst a)) (snd a α)
-  unconstrained w t α = Op.free α (active? φ α) (Source.aligned α (w α)) (act-dim α t)
+open import PathRules using (Rules)
 
 module LanguageAt (S : Signature) (X : Set) where
   open Language S
@@ -92,9 +55,8 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S))
 
   module Stage {g i} {Γ : Ctx g} (A : Ty Γ i) (a : Tm Γ pure A) (start target : Dim X)
                (φ : Cof X) (γ : P.El (left (Env Γ))) where
-    Carrier = P.specialize (left (Env Γ)) (L (ty A)) γ
-    cap = evaluate (left (Env Γ)) (L (ty A)) (l (term a)) γ
-    module Op = Fixed M eq Carrier cap start φ using (Walls; constant; result; module Part)
+    module Op = Fixed.For.Context.Source.AtEnv M eq (left (Env Γ)) (L (ty A))
+      start φ (l (term a)) γ using (constant; result) renaming (Choices to Walls; module Local to Part)
     next : Op.Walls → P.El (left (Env (Γ ▻ A)))
     next w = Scope.pair (left (Env Γ)) (L (ty A)) γ (Op.result w target)
 

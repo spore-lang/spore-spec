@@ -75,6 +75,21 @@ d 是已给定 z 之后的默认局部值。即使每个 H 都有默认值，也
 
 [ApplyFill.Domain.Runtime](ApplyFill.agda) 在任意目标实参 x 上比较两种次序。可以先填闭包再调用，也可以从目标反向填出实参线，沿实参线正向填返回程序，再用起点律把结果类型校正到 x。`application` 比较完整记录，`observe` 在任意深度比较有限观察。
 
+### 固定类型上能否直接合成
+
+[FixedTerms](FixedTerms.agda) 把 `hcom` 定义在任意依赖上下文上，载体只沿填充坐标固定。`Recompute.stable` 比较代入前后独立计算的整条填充。`project` 在指定的目标维度取值，`diagonal` 和 `new-wall` 允许起点等于目标或侧面生效这件事只在代入后成立。`entire` 恢复整条生效的侧面。上面的依赖填充和这里的固定类型填充使用相同的接合数据。
+
+对固定读数上的初值 u，`hcom` 与常值族的 `com` 在**所有盒子**上给出相同结果，当且仅当 `k u ≡ d`。有侧面或在对角线上时，两者本来就相同。必要性只要取从 0 到 1、没有侧面的盒子。[FixedApplication.Universe](FixedApplication.agda) 给出反例。宇宙中 `hcom` 保留以 `Bool` 为局部载体的代码，`com` 可以把局部载体重置成只有一个元素的类型。
+
+运行时箭头和受保护结果都满足上述条件。给定固定的实参 x，[FixedApplication.Given](FixedApplication.agda) 将应用移入整个盒子，保留所有接合路径。下式右侧的合成作用于受保护计算，记作 `T`。构造这条等式无需执行程序。
+
+```text
+call (hcom (A ~> B) (r → s) f walls) x
+  ≡ hcom (T (B x)) (r → s) (call f x) (λ t p → call (walls t p) x)
+```
+
+`Instance.With.apply-after` 允许先代入维度，再选任意环境和其中的一个实参。即使这个实参不来自旧环境，也不必把它延拓成全部环境上的项。等式比较完整程序，包含所有观察深度间的截短路径。
+
 ### 外部盒子缺什么
 
 [Bundle.Sum.Boundary.Common](Bundle.agda) 只询问给定边界能否用一个 z 和该纤维中的相容边界表示，不向调用者索取内部填充值。对本模型的纤维，`necessary` 从任意填充导出 `Common`，`solve` 反向构造填充。
