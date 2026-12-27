@@ -19,6 +19,7 @@ import Arithmetic.Kernel
 import Arithmetic.Natural
 import Arithmetic.Primitive
 
+import Cartesian.Cells
 import Cartesian.Checking
 import Cartesian.Coherence
 import Cartesian.Container
@@ -104,6 +105,7 @@ import Platform.Services
 import Purity.Lattice
 import Purity.Partial
 import Purity.Reference
+import Purity.ReferencePath
 import Purity.Symbolic
 
 import Task.Cancellation
