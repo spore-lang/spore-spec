@@ -74,6 +74,7 @@ tools = { "github:agda/agda" = "2.9.0" }
 usage = 'flag "-h --help" help="Show help"'
 run = [
   "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda",
+  "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda",
   "agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda",
   # Exercise the typed heap in a separate Cubical Agda pass.
   "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda",

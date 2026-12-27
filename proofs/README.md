@@ -16,6 +16,7 @@ mise run test:proofs
 
 ```sh
 agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
+agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
 agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda
 agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
@@ -25,6 +26,7 @@ agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfa
 ## 入口与结构
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
+- [Cartesian/Products.agda](Cartesian/Products.agda) 汇总依赖运行时箭头的函数表示、填充和相干性实例。单独启动一次 Agda，使检查期间无需同时保留其余模型的推导。
 - [Cubical/Everything.agda](Cubical/Everything.agda) 在 `--cubical=no-glue` 下验证路径、Kan 运输、身份桥接与纯任务运输。
 - [Cubical/Reference.agda](Cubical/Reference.agda) 用 `--cubical=compatible` 检查共享堆模型，再用模块自身的 `--cubical` 检查引用填充和取反运输。
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
