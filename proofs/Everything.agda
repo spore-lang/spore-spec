@@ -23,6 +23,7 @@ import Cartesian.Checking
 import Cartesian.Coherence
 import Cartesian.Container
 import Cartesian.Cover
+import Cartesian.Execution
 import Cartesian.Extension
 import Cartesian.Faces
 import Cartesian.Filling
@@ -30,6 +31,11 @@ import Cartesian.Glue
 import Cartesian.Guarded
 import Cartesian.GuardedExamples
 import Cartesian.GuardedLimit
+import Cartesian.Store
+import Cartesian.StoreExamples
+import Cartesian.StoreExecution
+import Cartesian.StoreExtension
+import Cartesian.StoreHeap
 import Cartesian.Substitution
 import Cartesian.Uniform
 

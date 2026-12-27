@@ -74,7 +74,10 @@ module Model (R : Rules) (S : Signature) (commands : IsSet (Command S)) where
     slots delay = ⊤
     slots (request q) = Reply S q
 
-  module Node = Lift (container Head slots discrete-head)
+  node : Container
+  node = container Head slots discrete-head
+
+  module Node = Lift node
 
   -- The immediate payload uses the current world. Both kinds of
   -- continuation live one step earlier, including every reply branch.
