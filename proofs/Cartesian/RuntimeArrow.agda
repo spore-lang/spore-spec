@@ -8,7 +8,7 @@ open import Foundation
 open import Cartesian.Faces using (Dim; act-dim; end; var; restrict)
 open import Cartesian.Filling using (Box)
 open import Cartesian.Uniform
-open import Cartesian.Container using (IsSet)
+open import Cartesian.Container using (IsSet; discrete; pair-set; module SetRules)
 open import Cartesian.Coherence using (Lifts; identity-lifts; module Functions; module Sum; module Tower)
 open import Cartesian.Guarded using (Cut; cut; zero-kan; module Model)
 open import Cartesian.GuardedLimit using (module Constant)
@@ -72,7 +72,7 @@ module Runtime (R : Rules) (S : Signature) (commands : IsSet (Command S))
   -- The same lift also works in a context extended by a generic input.
   lift : ∀ n w t x → Lifts (drop n {w} {t} {x})
   lift zero w t x _ p = refl , sym (cut-path p)
-  lift (suc n) w t x = Sum.lift (Cartesian.Container.discrete node)
+  lift (suc n) w t x = Sum.lift (discrete node)
     {Y = λ s → Cartesian.Container.Pos node s → Fib (branch (suc n) s) w t x}
     {Z = λ s → Cartesian.Container.Pos node s → Fib (branch n s) w t x}
     (λ s k → tail n s ∘ k)
@@ -93,6 +93,36 @@ module Runtime (R : Rules) (S : Signature) (commands : IsSet (Command S))
     ext : {a b : Trace w t x} → (∀ n → observe a n ≡ observe b n) → a ≡ b
     ext {a} {b} h = enough (fst P.chosen) P.coherent
       where module P = E.Align (truncate a) (truncate b) h (λ n → lift n w t x)
+
+  -- Only external equality of cells. This says nothing about
+  -- the paths represented by a cube of return values.
+  module Cubes (small : ∀ w t x → IsSet (Fib B w t x)) where
+    open SetRules R
+    views : ∀ n w t x → IsSet (View n w t x)
+    views zero w t x = prop (λ _ _ → refl)
+    views (suc n) w t x = pair-set (discrete node) λ s → pi λ _ → at-head s
+      where
+        at-head : ∀ s → IsSet (Fib (branch n s) w t x)
+        at-head done = small w t x
+        at-head delay = views n w t x
+        at-head (request _) = views n w t x
+
+    traces : ∀ w t x → IsSet (Trace w t x)
+    traces w t x {a} refl q = trans (sym (round refl)) (trans
+      (cong (cong unpack) (packed refl (cong pack q))) (round q))
+      where
+        Seq = (n : ℕ) → View n w t x
+        Edge : Seq → Set j
+        Edge y = ∀ n → drop n (y (suc n)) ≡ y n
+        packed : IsSet (Σ Seq Edge)
+        packed = pair-set (pi λ n → views n w t x) (λ y → pi λ n → prop (views n w t x))
+        pack : Trace w t x → Σ Seq Edge
+        pack z = observe z , truncate z
+        unpack : Σ Seq Edge → Trace w t x
+        observe (unpack z) = fst z
+        truncate (unpack z) = snd z
+        round : ∀ {b} (p : a ≡ b) → cong unpack (cong pack p) ≡ p
+        round refl = refl
 
   module Structure (a : Section A) (law : Laws (along B a)) where
     layers : ∀ n s → Laws (along (branch n s) a)

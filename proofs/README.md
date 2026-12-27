@@ -281,6 +281,52 @@ aₙ⁻¹ · cong dₙ pₙ₊₁ · bₙ ≡ pₙ
 
 [Variable](Cartesian/Variable.agda) 用新鲜维度验证分解。新参数可以没有原像，之后也能与 0 合并。该例检查开放上下文和参数运输，没有断言区间本身是 Kan 类型。[Cubical.Guarded.no-generators](Cubical/Guarded.agda) 证明前述两个布尔实参合并的参数域在任何层级都没有这组生成元。它仍有保留路径的两阶段表示。
 
+### 用限制链构造相干依赖积
+
+[CoherentArrow.Build](Cartesian/CoherentArrow.agda) 去掉了参数域的生成元条件。代价是要把纯返回族表示为一整族立方体，并在这份表示上提供稳定的纯填充。这里区分两个坐标。Spore 的填充坐标 t 可以改变参数和返回类型。辅助立方体 U 用来探测返回值之间的路径、方块及更高维单元。固定 U 时，单元的外部相等证据唯一。改变 U 后可以看见同一顶点上的不同自环。
+
+#### 链与面
+
+构造借鉴 Coquand、Ruch 和 Sattler 的[同伦下降数据](https://arxiv.org/abs/1912.10407)（第 3 节）。这里用每步一个辅助坐标的规则，直接验证下面的性质。没有假定它与论文的模型等价。
+
+取一个查询 a。[Strings](Cartesian/Strings.agda) 中的 `Code a` 在每个辅助代入和每条非空限制链上给出末点的单元。第一步 f 选择后续查询，再走 n 步得到 n 个辅助坐标。举两步的例子。
+
+```text
+a ─f→ b ─g→ c ─h→ d
+
+u(f ; r,g ; s,h) ∈ B(d)
+r = 0     u(g∘f ; s,h)
+r = 1     B(h∘g)(u(f))
+s = 0     u(f ; r,h∘g)
+s = 1     B(h)(u(f ; r,g))
+```
+
+`skip` 删除一个节点，`stop` 在该节点停止并沿剩余限制发送回答，`under` 让规则适用于任意深度。整张方块的所有面共用同一份数据。任意多次删面、重命名、合并坐标和取端点都可以继续进行。限制一个回答只需在第一步前复合。`Probes.resolved` 证明两个方向的作用都满足恒等律、复合律，并且彼此交换。
+
+`Resolve.embed` 把严格作用的纯值送入所有维数，无需逐阶指定比较。`beta` 证明读回原值。`Deform.path` 在首部插入带新坐标的恒等步骤，在单个查询处连接任意相干回答和读回后再嵌入的回答。它没有给出整族截面的自然收缩，因此不能用一个顶点替换整个函数。
+
+#### 受保护计算与依赖积
+
+[Descent](Cartesian/Descent.agda) 把单元和共同面的相等条件组织为极限。对任意连通的这种图，令 Tₙ 表示 n 步观察，T 表示完整计算。以下两式中的 D 在右侧按同一组限制链和面作用于计算。
+
+```text
+Tₙ(D B) ≃ D(Tₙ B)
+T (D B) ≃ D(T B)
+```
+
+[TraceLimit](Cartesian/TraceLimit.agda) 证明这两项双向还原。沿每条边相容的计算开头相同。`Chains.Over.connected` 用新鲜辅助坐标把任意链连到恒等步骤，所以整个图选择同一开头。若开头是返回，可直接组装返回值。若是静默或请求，对每个回复分支递归组装。逐个单元投影与截短交换，并能检测有限观察的相等，由此得到完整记录的截短路径。这个过程不运行请求。
+
+[CoherentArrow](Cartesian/CoherentArrow.agda) 的 `actual` 选取所有局部实参和实际限制作为索引。在这个实例中要求参数的外部单元为集合，借此比较实参校正证明。也可通过满足恒等与复合律的 `Chart` 映射到较小的图。任意参数限制都无需逆或生成元。返回单元可同时依赖环境、t 和实参。
+
+- `rep` 和 `moves` 把实际的 `Runtime.Trace` 转成整族相容计算，并证明沿任意限制取值等于给链添加前缀。[Currying](Cartesian/Currying.agda) 的 `With.adjunction` 在任意额外参数线下证明抽象和应用互逆。等式比较每条链的完整数据。
+- 给定参数限制律、参数运输和相干纯族 D B 上的 `Over.Filling` 与 `Compare.Preserved`，`K.whole` 构造整个运行时函数的 Cartesian Kan 结构。`K.Reindex.Again` 在拉回的参数运输和匹配的纯填充下给出 `uniform` 和 `substitute`。换基拉回整份表示，未证明换基后从头构造另一份下降表示会自动等价。
+
+#### 无生成元的检验与界限
+
+[Holonomy](Cartesian/Holonomy.agda) 复用 `Bool → Unit` 合并参数的模型。旧端的边只能标 0，新端用模 2 加法记录沿边的翻转。`Test.same-values` 证明两个程序所有普通返回值相等。`merged-at` 证明合并后连相干数据也相等。合并前，一个程序给两条分支都标 0，另一个只改变其中一条。`Square.impossible` 证明在保持共同终点的条件下，没有同时连接两对边的方块。`Test.distinct` 证明从同一起点坐标分别填充两个函数盒后，在任意目标坐标仍可区分。这里同时给出了相干纯填充和合并处的独立代入实例。
+
+这条路线仍需解释一般高阶元理论中的纯族如何得到这样的立方体表示及其稳定纯填充。[Cubical.Guarded.no-single-cell](Cubical/Guarded.agda) 证明小类型宇宙无法经任何单个外部集合编码后逐值还原。若希望覆盖原来的任意高阶纤维，需要比较整个空间并证明保留纯填充。已有的二元 `Displayed` 数据无法保证每条指定路径都可相干扩张。
+
 ### 实例和限制
 
 [Probe](Cartesian/Probe.agda) 构造一个满足 `Kan` 及任意代入律的参数域。一条线在两个端点都回答 `false`，保留自由维度时回答 `true`。`no-extension` 证明这条线无法由无维度的输入弱化得到。`Moving.on-new-wall` 将两个不同的名字合并，对任意函数盒证明重算后满足新生效的对角侧面。`boundary` 以无限静默程序给出可用的盒子，`no-force` 用这条新出现的实参及其空返回类型排除统一提取纯值。
@@ -291,4 +337,6 @@ aₙ⁻¹ · cong dₙ pₙ₊₁ · bₙ ≡ pₙ
 
 [Cubical.Guarded.Decode](Cubical/Guarded.agda) 在固定参数域上验证 `(X : Set) → T(X)` 的完整填充。若仅凭逐点相等就允许任意参数线，`bad` 可让同一个 Bool 在右端的恒等代入沿取反自环运输。此时从左端填充到右端会要求存在取反的不动点。`no-unrestricted` 排除了这种填充。这条参数线违反恒等相干性。反例说明逐纤维有填充仍不足以保证上述纯结构，并未排除相干的依赖类型族。
 
-[Cubical.Guarded.NewInput](Cubical/Guarded.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。对缺少上述生成元的一般参数域，仍需构造保留路径的有限层依赖函数对象，证明其相干性与截短和独立填充相容。结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。
+[Cubical.Guarded.NewInput](Cubical/Guarded.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。
+
+以上结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。

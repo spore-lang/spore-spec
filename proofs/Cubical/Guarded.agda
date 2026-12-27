@@ -295,3 +295,21 @@ no-generators {k} G = no-uniform-product {k = λ _ → k ⊔ lsuc lzero} product
     module O = Cartesian.Reversible.LawsOver (laws Collision.domain at-zero)
     module F (Y : Set) = O.Guarded model ∅ Collision.empty (displayed (Collision.values Y) at-zero)
     products = λ Y → Generic.Represent.represent model (laws Collision.domain at-zero) G (F.full Y)
+
+-- Descent codes at any ONE external test cube are sets. Even a
+-- retraction through such a set cannot recover the old universe
+-- fibre. Comparison must involve the whole cubical space.
+no-single-cell : ∀ {i} {V : Set i} → IsSet V → (write : Set → V) → (read : V → Set) →
+                 (∀ X → read (write X) ≡ X) → Empty
+no-single-cell small write read section = reject
+  (trans (sym (recover refl))
+    (trans (cong (lift {Bool}) (small refl (cong write Decode.switch))) (recover Decode.switch)))
+  where
+    lift : ∀ {Y} → write Bool ≡ write Y → Bool ≡ Y
+    lift {Y} p = trans (sym (section Bool)) (trans (cong read p) (section Y))
+
+    cancel : ∀ {X Y : Set} (p : X ≡ Y) → trans (sym p) p ≡ refl
+    cancel refl = refl
+
+    recover : ∀ {Y} (p : Bool ≡ Y) → lift {Y} (cong write p) ≡ p
+    recover refl = cancel (section Bool)

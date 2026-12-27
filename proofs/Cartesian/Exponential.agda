@@ -9,8 +9,7 @@ open import Foundation
 open import Cartesian.Faces using (act-dim; Dim; var)
 open import Cartesian.Uniform
 open import Cartesian.Filling using (Box)
-open import Cartesian.Container using (IsSet; discrete; pair-set)
-open import Cartesian.Coherence using (module Functions)
+open import Cartesian.Container using (IsSet)
 open import Cartesian.Guarded using (cut; module Model)
 open import Cartesian.RuntimeArrow using (module Runtime; module Substitute)
 open import Cartesian.Dependent using (Family; Fib; Boundary; Arrow)
@@ -110,47 +109,7 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
   -- When observations are sets externally, so are complete traces.
   -- This discharges the uniqueness required by the concrete product.
   module Cubes (small : ∀ w t x → IsSet (Fib B w t x)) where
-    open Functions R
-    private
-      pi : ∀ {u v} {U : Set u} {V : U → Set v} →
-           (∀ x → IsSet (V x)) → IsSet ((x : U) → V x)
-      pi s {a = f} p q = Paths.unique f p q (λ x → s x _ _)
-
-      proposition : ∀ {u} {U : Set u} → ((x y : U) → x ≡ y) → IsSet U
-      proposition h {a} refl q = trans (sym (norm refl)) (norm q)
-        where
-          norm : ∀ {b} (p : a ≡ b) → trans (sym (h a a)) (h a b) ≡ p
-          norm refl = cancel (h a a)
-            where
-              cancel : ∀ {u} {U : Set u} {x y : U} (r : x ≡ y) → trans (sym r) r ≡ refl
-              cancel refl = refl
-
-      views : ∀ n w t x → IsSet (T.View n w t x)
-      views zero w t x = proposition (λ _ _ → refl)
-      views (suc n) w t x = pair-set (discrete node) λ s → pi λ _ → at-head s
-        where
-          at-head : ∀ s → IsSet (Fib (branch n s) w t x)
-          at-head done = small w t x
-          at-head delay = views n w t x
-          at-head (request _) = views n w t x
-
-    traces : ∀ w t x → IsSet (Trace w t x)
-    traces w t x {a} refl q = trans (sym (round refl)) (trans
-      (cong (cong unpack) (packed refl (cong pack q))) (round q))
-      where
-        Seq = (n : ℕ) → T.View n w t x
-        Edge : Seq → Set j
-        Edge y = ∀ n → drop n (y (suc n)) ≡ y n
-        packed : IsSet (Σ Seq Edge)
-        packed = pair-set (pi λ n → views n w t x) (λ y → pi λ n → proposition (views n w t x))
-        pack : Trace w t x → Σ Seq Edge
-        pack z = observe z , truncate z
-        unpack : Σ Seq Edge → Trace w t x
-        observe (unpack z) = fst z
-        truncate (unpack z) = snd z
-        round : ∀ {b} (p : a ≡ b) → cong unpack (cong pack p) ≡ p
-        round refl = refl
-
+    open T.Cubes small public using (traces)
     module M = Maps R computation
     module Concrete = M.Represent (M.sets traces)
 

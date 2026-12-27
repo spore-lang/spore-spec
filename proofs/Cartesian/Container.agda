@@ -37,6 +37,21 @@ pair-set {A = A} {B} base fibre {a = a , b} refl q = recover q
     ... | refl with fibre a u refl
     ... | refl = r
 
+module SetRules (R : Rules) where
+  open Functions R using (module Paths)
+
+  pi : ∀ {i j} {A : Set i} {B : A → Set j} →
+       (∀ a → IsSet (B a)) → IsSet ((a : A) → B a)
+  pi s {a} p q = Paths.unique a p q λ x → s x _ _
+
+  prop : ∀ {i} {A : Set i} → (∀ x y → _≡_ {A = A} x y) → IsSet A
+  prop h {a} refl q = trans (sym (norm refl)) (norm q)
+    where
+      cancel : ∀ {i} {A : Set i} {x y : A} (p : x ≡ y) → trans (sym p) p ≡ refl
+      cancel refl = refl
+      norm : ∀ {b} (p : a ≡ b) → trans (sym (h a a)) (h a b) ≡ p
+      norm refl = cancel (h a a)
+
 record Container : Set₁ where
   constructor container
   field

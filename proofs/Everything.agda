@@ -62,6 +62,12 @@ import Cartesian.Generic
 import Cartesian.Variable
 import Cartesian.GenericArrow
 import Cartesian.GenericSubstitution
+import Cartesian.Descent
+import Cartesian.Strings
+import Cartesian.TraceLimit
+import Cartesian.Currying
+import Cartesian.CoherentArrow
+import Cartesian.Holonomy
 import Cartesian.FunctionExamples
 import Cartesian.Components
 import Cartesian.Profiles
