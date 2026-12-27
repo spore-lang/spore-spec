@@ -84,6 +84,7 @@ run = [
   # Check the Cartesian theorem against a higher payload without changing its own mode.
   "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -A16m -RTS",
   "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Probes.agda +RTS -M10G -A16m -RTS",
+  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Diagrams.agda +RTS -M10G -A16m -RTS",
 ]
 
 [tasks.test]

@@ -6,26 +6,28 @@
 
 ## 运行
 
-使用 Agda 2.9.0 检查本目录的模型与证明：
+本目录的模型与证明使用 Agda 2.9.0 检查。
 
 ```sh
 mise run test:proofs
 ```
 
-等价于：
+任务依次执行以下检查。
 
 ```sh
 agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
-agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda +RTS -M10G -RTS
+agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda +RTS -M10G -A16m -RTS
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
 agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda
 agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
-agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -RTS
+agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -A16m -RTS
+agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Probes.agda +RTS -M10G -A16m -RTS
+agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Diagrams.agda +RTS -M10G -A16m -RTS
 ```
 
 ## 入口与结构
 
-两轮依赖运行时箭头检查分别用 `+RTS -M10G -RTS` 限制 Agda 的 GHC 堆。该值不包含进程的其他内存。所有入口仍独立从源码检查。
+所有入口独立从源码检查。四个较大的入口用 `-M10G` 限制 GHC 堆，用 `-A16m` 调整分配区大小。堆上限不含进程的其他内存。
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
 - [Cartesian/Products.agda](Cartesian/Products.agda) 汇总依赖运行时箭头的函数表示、填充和相干性实例。单独启动一次 Agda，使检查期间无需同时保留其余模型的推导。
@@ -33,6 +35,8 @@ agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfa
 - [Cubical/Reference.agda](Cubical/Reference.agda) 用 `--cubical=compatible` 检查共享堆模型，再用模块自身的 `--cubical` 检查引用填充和取反运输。
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
 - [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。这个入口还检查高阶立方体的计算比较和统一编码的反例。
+- [Cubical/Probes.agda](Cubical/Probes.agda) 检查参数不可逆、局部新增实参、高阶返回值等探测实例。
+- [Cubical/Diagrams.agda](Cubical/Diagrams.agda) 检查[同一层级中的依赖箭头](Cartesian/README.md)、开放项的填充、机器、单价性和两次运行的隔离定理，以及不相干盒子的反例。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
 
@@ -125,6 +129,8 @@ T(n + 1) ≅ Step S A(n) T(n)
 闭包机的证明不要求任意相等证据唯一。任意依赖闭包的机器实现、不同调用签名的混合堆、沿任意单价路径运输递归存储以及从 Spore 源码到这台机器的保义翻译均未覆盖。
 
 ## 依赖运行时箭头的 Cartesian 填充
+
+**单一 `Type` 的构造与边界**见[证明导读](Cartesian/README.md)。在同一个模型中，参数限制可以合并或增加实参，返回族可以同时依赖实参和填充坐标。开放项的盒子可以直接填充。若改用只给出逐次比较的外部 `Uniform.Tube`，还要核对比较路径能否同时成立。两种输入在高阶元理论下有可验证的差异。
 
 在上述固定协议下，把 `A ~> B(x)` 的应用解释为把纯参数 x 映到受保护计算 `T_S(B(x))`。结果类型可依赖维度和 x，在不同观察深度保持一致。填充只构造计算记录，不执行请求，也不要求计算终止。
 
@@ -318,7 +324,7 @@ Tₙ(D B) ≃ D(Tₙ B)
 T (D B) ≃ D(T B)
 ```
 
-[TraceLimit](Cartesian/TraceLimit.agda) 证明这两项双向还原。沿每条边相容的计算开头相同。`Chains.Over.connected` 用新鲜辅助坐标把任意链连到恒等步骤，所以整个图选择同一开头。若开头是返回，可直接组装返回值。若是静默或请求，对每个回复分支递归组装。逐个单元投影与截短交换，并能检测有限观察的相等，由此得到完整记录的截短路径。这个过程不运行请求。
+[TraceLimit.Commuting](Cartesian/TraceLimit.agda) 的 `finite` 和 `whole` 分别证明这两项双向还原。它们适用于任意连通图，顶点的返回值和边上的比较路径都可有高阶结构。`Chains.Over.connected` 用新鲜辅助坐标把任意链连到恒等步骤。[Leaves](Cartesian/Leaves.agda) 先将记录分成控制树和返回位置的标签。[ConnectedLimit](Cartesian/ConnectedLimit.agda) 用连通性确定全图共有的控制树，再对每个返回位置组装整张图的值和边路径。构造不运行请求。`Strings.Cells` 仍有自身的集合前提。
 
 [CoherentArrow](Cartesian/CoherentArrow.agda) 的 `actual` 选取所有局部实参和实际限制作为索引。在这个实例中要求参数的外部单元为集合，借此比较实参校正证明。也可通过满足恒等与复合律的 `Chart` 映射到较小的图。任意参数限制都无需逆或生成元。返回单元可同时依赖环境、t 和实参。
 
@@ -352,7 +358,7 @@ El F w t  = (p : Shape (Names w)) → F (local(w,t,p))
 
 #### 内部依赖运行时箭头
 
-[InternalArrow](Cartesian/InternalArrow.agda) 在同一个模型里，直接对任意 A、B 形成函数族。固定小协议 S，命令为集合。T 是 [TraceLimit.Trees.Program](Cartesian/TraceLimit.agda) 中带所有观察和截短路径的 `Runtime.Trace`。
+[InternalArrow](Cartesian/InternalArrow.agda) 在同一个模型里，直接对任意 A、B 形成函数族。固定小协议 S，命令为集合。T 是 [Traces.Trees.Program](Cartesian/Traces.agda) 中带所有观察和截短路径的 `Runtime.Trace`。
 
 ```text
 A : Θ → Set i
@@ -393,18 +399,18 @@ read    : (X : Set) → Realize (code X) → X
 
 此反例针对元理论内部的统一编码，允许外部逐个构造模型。关于单价宇宙的高阶路径可参照 [Kraus 与 Sattler](https://arxiv.org/abs/1311.4002)。[Awodey 等人的等变 Cartesian 立方集模型](https://arxiv.org/abs/2406.18497) 则在外部预层上建立模型结构。这里没有证明 Spore 的盒子与该模型的纤维化条件等价。
 
-因此还缺一项同时满足两种要求的构造。它需要在任意参数限制图上保留整套高阶相干数据，并对这些数据本身构造稳定填充。上述 `power` 并未提供 [CoherentArrow](Cartesian/CoherentArrow.agda) 中 `D B` 的一般填充。单一宇宙的结论限于内部族的解释，尚未给出整个 Spore 的单价宇宙模型或源码归约。
+[新的几种表示](Cartesian/README.md#其他限制图)直接保留高阶数据。自由图和有分层匹配数据的图各有独立构造。[带局部读数的宇宙](Cartesian/README.md#同一层级如何容纳运行时箭头)还给出依赖积、依赖对、两种相等与 `Glue` 的共同解释。尚未将任意外部限制图都重建为这样的模型，也未从 `power` 推导 [CoherentArrow](Cartesian/CoherentArrow.agda) 中 `D B` 的一般填充。
 
 ### 实例和限制
 
 [Probe](Cartesian/Probe.agda) 构造一个满足 `Kan` 及任意代入律的参数域。一条线在两个端点都回答 `false`，保留自由维度时回答 `true`。`no-extension` 证明这条线无法由无维度的输入弱化得到。`Moving.on-new-wall` 将两个不同的名字合并，对任意函数盒证明重算后满足新生效的对角侧面。`boundary` 以无限静默程序给出可用的盒子，`no-force` 用这条新出现的实参及其空返回类型排除统一提取纯值。
 
-[Cubical.Guarded.Moving](Cubical/Guarded.agda) 用第二种表示让一个返回纤维为小类型宇宙。取反自环证明这个纤维不满足第一种表示使用的集合条件。`Witnesses.not-unique` 进一步证明，始终返回 Bool 的同一个原始操作可以携带两份可区分的自然性证明。因此不能把 `Maps.Unique` 无条件推广到高阶元理论。
+[Cubical.Probes.Moving](Cubical/Probes.agda) 用第二种表示让一个返回纤维为小类型宇宙。取反自环证明这个纤维不满足第一种表示使用的集合条件。[Cubical.Guarded.Witnesses.not-unique](Cubical/Guarded.agda) 进一步证明，始终返回 Bool 的同一个原始操作可以携带两份可区分的自然性证明。因此不能把 `Maps.Unique` 无条件推广到高阶元理论。
 
 [ArrowExamples.ByBit](Cartesian/ArrowExamples.agda) 用会翻转表示的布尔参数选择两个任意类型，并对所有维度代入证明 `Direct`。`Demo` 取两个返回类型为闭包机状态和空类型。目标端的 `false` 对应起点的 `true`，运行上述七步后返回的程序。`true` 对应起点的 `false`，永远静默。`ran` 和 `silent` 比较任意深度的观察。`no-certificate` 排除静默分支的终止证书，`no-force` 利用空纤维排除对所有输入都能从计算中取出纯值的函数。
 
 [Cubical.Guarded.Decode](Cubical/Guarded.agda) 在固定参数域上验证 `(X : Set) → T(X)` 的完整填充。若仅凭逐点相等就允许任意参数线，`bad` 可让同一个 Bool 在右端的恒等代入沿取反自环运输。此时从左端填充到右端会要求存在取反的不动点。`no-unrestricted` 排除了这种填充。这条参数线违反恒等相干性。反例说明逐纤维有填充仍不足以保证上述纯结构，并未排除相干的依赖类型族。
 
-[Cubical.Guarded.NewInput](Cubical/Guarded.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。
+[Cubical.Probes.NewInput](Cubical/Probes.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。
 
 以上结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。

@@ -1,0 +1,199 @@
+# 单一 Type 中的依赖运行时箭头
+
+**模型结论。** 在下述宇宙的每一层，对任意参数类型 `A` 和任意依赖返回族 `B` 都能构造 `(x : A) ~> B(x)`。它与纯依赖积处于同一层级。沿填充坐标，输入和返回族的局部数据都可以变化。参数限制可以合并已有输入或产生新输入。填充、代入和应用不需要由调用者提供逆映射、参数生成元、结果的集合性或额外的函数表示。
+
+这里有一个关键区别。[开放项](OpenTerms.agda)用局部面上的项及其接合证据描述边界。[Uniform.Tube](Uniform.agda) 还允许直接从外部逐次给出比较路径。这些路径可能彼此矛盾。
+
+| 输入 | 可以得到的结论 | 入口 |
+| --- | --- | --- |
+| 开放上下文中的起点、侧面及交集相容数据 | 构造整条填充，代入后独立重算，在新面和对角线上计算 | [OpenProducts.Active](OpenProducts.agda) |
+| 外部盒子，投到共享部分的比较满足四条相容律 | 得到原盒子的 `Filler`，保留指定的对齐方式 | [PointedKan.Cubes.For.Fill](PointedKan.agda) |
+| 只给出外部盒子的逐次比较 | 可填充当且仅当边界能统一到同一个共享值。宇宙和 `Unit ~> Type` 都有不满足条件的盒子 | [Bundle](Bundle.agda)、[RawBoundary](RawBoundary.agda) |
+
+默认的复查命令是仓库根目录的 `mise run test:proofs`。[Cubical.Diagrams](../Cubical/Diagrams.agda) 汇总依赖并在含单价性的元理论中检查实例。下文用 `≡` 写 Agda 的相等类型，用 `Path` 和 `Id` 指模型中解释的两个构造。Agda 证明的等式不会自动成为 Spore 的定义归约。
+
+## 同一层级如何容纳运行时箭头
+
+给定读数索引 J，[Pointed.Type](Pointed.agda) 的代码由共享类型 Z 和每个读数上的局部数据 H 组成。一个完整值要提供一个 z 和它在全部读数上的局部值。
+
+```text
+Pointed i   = (X : Set i, d : X, k : X → X, k d ≡ d)
+Type J i    = (Z : Set i, H : J → Z → Pointed i)
+El (Z, H)   = (z : Z, u : (α : J) → carrier(H α z))
+El (U J i)  = Type J i
+```
+
+d 是已给定 z 之后的默认局部值。即使每个 H 都有默认值，也不能由此得到 Z 的元素。取 Z 为空类型就能解释空类型。k 决定固定载体上既无侧面也不在对角线时的操作，必须保持 d。宇宙的 k 保留已有读数，函数的 k 可以重置到默认读数。`U J i` 在上一层，层级不累积。
+
+`Family A j` 是从 A 到这个宇宙的映射。共享返回类型可以依赖共享输入 x，局部返回类型可以再依赖索引 α、局部输入 u 和实际返回值 b。以下省去各处的 `carrier` 投影。`s` 是一棵完整的控制树，`Leaf s` 只列举真的到达返回节点的位置。
+
+```text
+纯函数的共享值           f : (x : Z) → B x
+纯函数在 α 的局部值      (x : Z) → (u : H α x) → K α x u (f x)
+
+运行时函数的共享值       g : (x : Z) → (s : Tree, c : Leaf s → B x)
+运行时函数在 α 的局部值  (x : Z) → (u : H α x) →
+                        (l : Leaf (g x).s) → K α x u ((g x).c l)
+```
+
+[Leaves.Control.Colour](Leaves.agda) 证明 `Program X ≃ (s : Tree, Leaf s → X)`。从首次可见的深度提取每个返回位置，重建时逐层恢复观察和截短路径。`Program` 采用原来的 [Runtime.Trace](RuntimeArrow.agda)，可静默、发请求、按依赖回复继续，也可无限运行。固定小协议 S，命令类型为集合。回复类型和 X 可以有高阶路径，X 在一次计算的所有观察深度上固定。
+
+[ProbeArrow.Interpretation.Product.Given.representation](ProbeArrow.agda) 把实参处的共享值和全部局部数据组装成一个返回完整值的程序，两个方向都可还原。[OpenProducts.Scope.Runtime](OpenProducts.agda) 在任意项上下文中给出抽象、应用及其模型等式。`PointedKan.Cubes.Program` 证明分类、解码、限制和代入，箭头的结果层级是 `i ⊔ j`。
+
+### 一个没有原像的实参
+
+[Changing](Changing.agda) 使用一个额外名字。新实参在读数仍保留自由名字时回答 `true`，代入端点后回答 `false`。旧环境没有这个名字，弱化任何旧实参都无法得到这张表。若把新名字固定到 0，这张表又与始终回答 `false` 的表合并。
+
+[ChangingProgram.For.Run](ChangingProgram.agda) 使用相同参数和返回纤维，将一个闭包从 1 运到 0 后实际调用。共享输入还携带一个小类型 X。第一位为真时，第一层观察返回 X，新实参上 X 为 `Bool`。为假时，返回类型为 `(T : Set) → T`，无法给出返回值，程序始终静默。[Cubical.Palette.New](../Cubical/Palette.agda) 同时验证新实参的返回类型并非集合，且箭头还能作为下一层箭头的参数。
+
+### 旧模型中的高阶纯类型如何嵌入
+
+旧模型的一个类型族 F 在可缩的参数立方体上变化，值是整个立方体上的[依赖截面](FamilySpace.agda)。[Embedding](Embedding.agda) 在选定位置 a 保存完整的 F(a)，每条局部读数先取单元类型。读回时沿 F 把它运到当前估值。证明允许更一般的编码，只要求共享部分与 F(a) 同构且每个局部读数类型可缩。F(a) 本身可以有任意高阶路径。
+
+- `AtPoint.rep` 比较各立方体上的值并与限制交换。`Higher` 保留任意阶的相等。旧表示的每个盒子都能在这里填，`recovers` 证明重新计算后读回原填充值。反过来，`Box.preserves` 对新表示的任意填充成立，故也适用于按指定比较路径得到的填充。
+- `Across` 允许旧参考点和新参考点独立选取。把名字代成端点时，旧参考点未必变成新参考点。`code-path` 明确给出这段代码比较，`commute`、`stable` 和 `new-wall` 分别比较读取、独立重算和刚生效的侧面。
+- [EmbeddedProducts](EmbeddedProducts.agda) 证明这种表示对依赖对、纯依赖积和运行时箭头封闭。共享参数可以已经换过表示。用等价纤维的收缩证明换回参数后的应用律。[EmbeddedApplication](EmbeddedApplication.agda) 把新模型实际调用返回的程序映射到旧模型的结果族，沿实参在依赖对中的整条路径运输。`filled` 和 `recovered` 从两边的盒子出发比较调用后的完整程序。
+- 只保存某个参考点的代码会丢掉类型族沿路径的作用。[EmbeddedPath](EmbeddedPath.agda) 把终点处的代码运输作为接合数据保留，验证路径分类、`coe` 和经 `Path.to_id` 的运输。[Cubical.Embedded](../Cubical/Embedded.agda) 重用旧模型中同一个布尔盒子。取反线将 `true` 运到 `false`，常值线保持 `true`。虽然两端代码相同，这两条宇宙路径仍然不同。
+
+这个结果针对上述截面模型。它给出映射和填充值的等式，没有将全部外部限制图都化为可缩参数空间，也没有要求任意两份填充的证明记录相等。
+
+## 填充与相干性
+
+### 开放项怎样得到整条填充
+
+记 `Dim V` 为两个端点和 V 中的变量，V 有可判定的相等性。在名字环境 X 下，读数 `α : X → Dim V` 可以任意重复或忽略名字。给填充坐标再加一个 `t : Dim V`，得到 [Axis.Display.Place](Axis.agda) 的索引。限制通过复合读数实现。所有读数共用一个 z，局部数据逐行重新取值。这使多次限制从表示本身获得一致的复合。
+
+[OpenBox](OpenBox.agda) 的一面包含整条局部线和它在起点接合到初值的等式。接合允许改变共享值的代表元，交集比较连同接合路径一起进行。在开放上下文 Γ 的每个读数和每个局部赋值上，算法按下列顺序取值。
+
+1. 有活动侧面时，用接合路径把该侧面的值对齐到起点的共享值。
+2. 没有活动侧面且目标等于起点时，返回起点值。
+3. 其余情形下，依赖填充使用目标处的默认局部值。固定载体的 `hcom` 对起点读数应用 k。
+
+[PointedComposition](PointedComposition.agda) 验证由 `coe` 和 `hcom` 导出的 `com` 与上面的依赖填充一致。第三步只用到 `k d ≡ d`。所以不能普遍把固定载体的 `hcom` 与该载体上由空侧面得到的 `coe` 等同。
+
+[OpenTerms.Change](OpenTerms.agda) 可同时改变名字、上下文和项。`Recompute.stable` 比较两次独立构造的整个填充。`initial`、`new-wall` 验证代入后才发生的退化。`Side.Single.fresh` 恢复整条新激活的侧面项。[RealizeTerms](RealizeTerms.agda) 将给定环境下的边界送入外部立方体，`preserves` 证明在任意世界和坐标上，两种填充取值相等。
+
+[ApplyFill.Domain.Runtime](ApplyFill.agda) 在任意目标实参 x 上比较两种次序。可以先填闭包再调用，也可以从目标反向填出实参线，沿实参线正向填返回程序，再用起点律把结果类型校正到 x。`application` 比较完整记录，`observe` 在任意深度比较有限观察。
+
+### 外部盒子缺什么
+
+[Bundle.Sum.Boundary.Common](Bundle.agda) 只询问给定边界能否用一个 z 和该纤维中的相容边界表示，不向调用者索取内部填充值。对本模型的纤维，`necessary` 从任意填充导出 `Common`，`solve` 反向构造填充。
+
+已有指定比较路径时，[Cocycle.Boundary.Coherent](Cocycle.agda) 给出一组充分条件。它只检查投到共享类型的路径。起点和侧面的限制分别保持复合，侧面接合与限制交换，同一读数上两支的比较与恒等限制相符。`PointedKan.Cubes.For.Fill.from-paths` 由此产生填充，`aligned` 保留指定对齐。[ReindexBundle](ReindexBundle.agda) 和 [Axis](Axis.agda) 比较换基后的独立重算。某一组指定比较不相容，并不自动排除改用另一组比较。
+
+[RawBoundary](RawBoundary.agda) 给出更强的失败。起点的共享类型为 `Bool`，局部对两个布尔值一视同仁。侧面标记其中一个布尔值。沿取反自环，起点不变，标记却从 `true` 移到 `false`。在[四条边](FourEdges.agda)上逐次给出合法的比较，若整盒可填，沿两条路线到达同一角会迫使两种标记相等。在 `false` 处，一种标记只有一个元素，另一种有两个可区分的元素，矛盾。
+
+[Cubical.Palette.AtType](../Cubical/Palette.agda) 在同一模型的 `U` 和 `Unit ~> U` 上实例化这个盒子，直接证明 `¬ Filler`、`¬ Common` 和 `¬ Coherent`。箭头例子只取一棵已知立即返回的树上的特定位置。这个反例排除了本模型中为所有裸 `Tube` 统一给出 `Uniform.Kan`，也解释了为何源自开放项的盒子需要单独论证。它没有排除其他宇宙表示。
+
+### 哪些类型的裸盒子全部可填
+
+[Monodromy](Monodromy.agda) 对 `Pointed.Type` 给出精确判据。选定共享值 z，沿任意自环 `p : z ≡ z` 运输局部读数。默认值总是固定的，因为它在整个共享类型上是一个截面。其余读数未必固定。
+
+| 条件 | 与所有名字代入、所有填充方向上的裸盒子可填的关系 |
+| --- | --- |
+| 每条自环固定每个能在实际立方体上出现的读数 | 充要条件。`AtType.necessary` 和 `AtType.Given.sufficient` |
+| 每条自环固定每个局部读数 | 总是充分。当探测变量集 V 有限，或另有所有读数均可实现的证明时，也必要 |
+| 每个局部读数类型可缩 | 充分。上面的高阶嵌入属于这一类 |
+
+这里的运输沿共享类型中的相等进行，和沿维度执行 `coe` 是两个操作。`All` 量化任意名字代入后整条线的 `Kan`。从判据构造的选择还带有独立重算和新侧面定理。任意给定的一组填充选择未必就是这个选择。
+
+### 检查单个函数类型能否替代检查返回族
+
+[Slice.Products](Slice.agda) 先固定协议。若每个局部实参上，返回类型的共享自环都固定所有局部返回读数，纯依赖积与运行时箭头在任意参数映射和名字代入之后都满足 `All`。这个充分性证明不需要参数类型本身满足 `All`。
+
+当探测变量集 V 有限，`Test` 证明下列四个条件可相互推导。参数类型可以有高阶路径，环境名字的数量不受限制。
+
+- `Displayed` 是上面的逐个返回读数条件。
+- `TestResult` 要求在探测立方体上代入每个实际实参后，返回类型满足 `All`。
+- `Pure` 对这些返回类型检查从 `Unit` 出发的纯函数。
+- `Protected` 对它们检查从 `Unit` 出发的运行时函数。一棵立即返回的树足以恢复判据。
+
+只在原来的整个参数域上检查函数会漏掉情况。[Sections](Sections.agda) 取任意小类型 X 为参数，返回一个可选的 X 元素和一个小类型 Y。总可以不选元素并返回 `Bool`。若 X 为布尔类型，任何对所有 X 一致定义的函数都不能选出其中一个元素，否则它必须被取反固定。运行时函数的每个实际返回位置也有这个限制，因为控制树是集合。于是两个函数类型都能填任意裸盒子。
+
+单独固定 `X = Bool` 就能选出 `true`。这个分支的局部读数可以标记 Y 中的元素。再取 `Y = Bool`，取反自环移动了标记。`at-bool-pure` 和 `at-bool-protected` 证明两种特化后的函数类型都无法通过裸盒子检查。[Cubical.Palette.Slice](../Cubical/Palette.agda) 用真实的取反路径实例化。这里改变了参数域，只对维度名字做代入并不会把一个全域函数变成可任意指定的单点函数。
+
+## 相等、Glue 和单价性
+
+[PointedEquality](PointedEquality.agda) 在同一层给出 `Id` 与 `Path`。二者都在共享部分比较 `fst a ≡ fst b`，局部数据的用途不同。
+
+- `Id` 在反身构造子上保留原来的读数。`Based.Induction` 允许动机依赖证明本身，反身处的 `beta` 用 `refl` 证明。
+- `Path` 给出每个内部坐标处的读数。[PointedEdges.Edges.classify](PointedEdges.agda) 在一张有新鲜名字的表连同两端接合证明，与整个 `Path` 值之间建立同构。`Lines.Function.pointwise` 给出纯依赖积的路径外延性。路径归纳在反身处的计算律及两种相等间的往返律用模型内部的路径表达。
+
+需要分别核对两种单价性陈述。
+
+1. 对代码的 Agda 相等，[Cubical.PointedUniverse.Local](../Cubical/PointedUniverse.agda) 要求共享部分等价，并对每个局部等价比较被运输的默认值、操作及其固定点证明。
+2. 对模型内部的 `Path`，[PointedEquiv.Internal](PointedEquiv.agda) 用依赖对、纯依赖积和路径解释纤维、可缩性及等价。`Types.Given.univalent` 给出从类型路径到等价的映射本身是等价的内部证明。[Cubical.InternalUnivalence](../Cubical/InternalUnivalence.agda) 用元理论的单价性实例化所需的共享部分。[CoeEquiv](CoeEquiv.agda) 从实际 `coe` 及运输来的等价证据构造这个映射，连证据一起核对。
+
+第二种等价无需局部函数可逆。以 `Cubical.InternalUnivalence.Flip` 为例，一个值有一个共享布尔位和一个局部布尔位。函数对共享位取反，把两个局部输入都送到 `true`。沿等价构造的类型路径运输时，共享位从 `true` 变成 `false`，局部位却可取默认的 `false`。运输和直接应用之间确有内部路径。`different` 证明不能把这个结论加强为两条完整记录的 Agda 相等。
+
+### 逐项检查粘合的计算
+
+[GlueTerms](GlueTerms.agda) 对每个活动读数保留整个局部子句，包括等价证明。利用共享等价统一共享类型后，局部粘合只需正向应用。构造给出面方程、引入与消去、β、η 以及换基后的比较。
+
+| [规范](../../spec/glue.md)中要验证的操作 | 证明如何处理边界 |
+| --- | --- |
+| 固定粘合类型上的合成 | [GlueFixed](GlueFixed.agda) 给基底增加局部合成经正向映射得到的侧面，同时保留原侧面 |
+| 沿变化的粘合类型转换 | [GlueCoe](GlueCoe.agda) 检查新鲜名字上的全面条件，保留起止相同的分支。[GlueCorrection](GlueCorrection.agda) 用可缩纤维延拓目标，再反向合成以满足引入条件 |
+| 宇宙合成 | [UniverseComposition](UniverseComposition.agda) 从目标沿侧面转回起点，在对角线上用恒等等价，验证交集并比较粘合结果与宇宙上的 `hcom` |
+| 等价转为路径 | [GluePath](GluePath.agda) 实际构造粘合线。`AtEquiv.classifies` 比较整条路径，`RunGlue.computes` 给出运输律。[PointedTransport](PointedTransport.agda) 还验证经 `Path.to_id` 和同一类型消去的版本 |
+
+上述模型用 `Glue` 解释宇宙合成，没有独立的 `fhcom` 代码。这里用到元理论的单价性来整理共享等价，并未从 Spore 的合成规则单独推出单价性。
+
+## 执行与纯度隔离
+
+### 从闭包到执行
+
+[Sequencing](Sequencing.agda) 定义立即返回、静默一步、按回复继续的请求和顺序执行，证明左右单位律、结合律及与有限任务树的兼容性。对依赖调用，先执行参数计算只得到一次 x，后续调用必须使用这个 x。[Grafting](Grafting.agda) 先接控制树，再在每个新返回位置读出两段计算中对应的位置。[ProtectedTerms](ProtectedTerms.agda) 把两次读数配成依赖对，将 `(x , b)` 留在保护内。`sequence` 比较这样得到的程序和按顺序实际执行的程序。
+
+[ProgramFill](ProgramFill.agda) 检查立即返回、顺序执行、把纯函数提升为运行时函数、保存依赖结果这四种操作与开放填充的交换律。[Graded](Graded.agda) 用原来的 [Purity.Lattice](../Purity/Lattice.agda) 表示纯度。`Chain.sequence` 覆盖参数计算与调用的四种纯度组合，结果纯度取两者的并。两个步骤都纯时，得到普通依赖对。
+
+[CallOrder](CallOrder.agda) 进一步处理求出被调用者本身也要执行计算的情形。若求被调用者、求实参、执行函数体的纯度分别为 p、q、t，`Call.call` 的纯度是 `p ∨ q ∨ t`。`Execution.computes` 按此顺序对程序做两次绑定。`Reindex.substitute` 验证八种组合下同时替换维度和项。
+
+[OrderExample](OrderExample.agda) 用[单次请求](Command.agda)构造了实际的调用。先选择一个由布尔值 b 指定的函数，随后读取布尔实参 x，最后记录 x。若 x 为真，返回 b。若 x 为假，返回 `Unit` 的唯一值。`order` 比较完整程序，对所有回复都要求只读取一次，记录和结果中的索引相同。
+
+```text
+choose → b     fetch → x     log(x) → ()     return (x , answer(b, x))
+```
+
+[Unfold](Unfold.agda) 把一个程序同构地展开成返回、静默或请求的单步。给定状态机，`From.run` 给出完整程序，任何满足单步方程的函数都与它相等。这里只比较函数，不要求方程的证明唯一。[MachineTerms](MachineTerms.agda) 把能够在每条读数上更新状态的机器解释为开放闭包，证明代入及调用律。命令与控制流在各读数间共享。机器在局部更新中还保持默认值时，[MachineFill](MachineFill.agda) 证明从填好的初态运行等于先映射边界再填充。调用比较可用 [Purity.Partial](../Purity/Partial.agda) 中根据先前回复继续的有限观察来检验。
+
+### 哪些观察者能看见差异
+
+单独取出程序记录，元理论能检查它的第一步。为了说明纯上下文可用的信息，[Paired](Paired.agda) 在同一层级同时解释两次运行。共享值之间的关系可以含有高阶证据。纯依赖函数把相关输入送到相关输出。受保护计算之间总是相关，普通的布尔观察则要求两次答案相等。
+
+- [RelatedEquiv](RelatedEquiv.agda) 和 [RelatedUnivalence](RelatedUnivalence.agda) 处理关系证据本身随等价的变化。[PairedEquality](PairedEquality.agda)、[PairedFunction](PairedFunction.agda) 和 [PairedUnivalence](PairedUnivalence.agda) 给出两次运行中的归纳、纯函数外延、单价性和运输。
+- [PairedGlue](PairedGlue.agda) 在带关系的局部系统上重新粘合，并比较换基后的结果。[PairedEdges](PairedEdges.agda) 和 [PairedPath](PairedPath.agda) 验证整条粘合线连同两端关系的分类。`Isolation.For.After` 允许先运输再观察。
+
+取两个 `Unit ~> Bool` 闭包，一个立即返回 `true`，另一个立即返回 `false`。执行时第一层观察就能区分。对任何保持上述关系的纯观察者，[Isolation.For.Observe.blind](Isolation.agda) 却给出相同答案。`Boolean` 因此排除能读回所有立即返回值的 `force`、撤销纯函数提升的降级操作，以及两次运行中从 `Unit ~> Bool` 到 `Unit -> Bool` 的等价、类型路径或同一证明。
+
+这个结论的前提是观察者保持关系。它不量化任意 Agda 函数。要把它应用于所有可写的 Spore 上下文，还需要从源码类型推导构造上述成对的项。
+
+## 其他限制图
+
+上面的宇宙从代码生成限制。给定一张外部限制图时，也可以分别检验它能否形成所需的函数。以下结果各自注明所用的额外结构。
+
+### 保留外部的映射和路径
+
+[Directed.Chart](Directed.agda) 要求外部作用保持恒等和复合，并且只用于比较边界的新鲜坐标不改变外部作用。由[内部高阶截面](../README.md#内部依赖运行时箭头)处理填充坐标，保留原图的不可逆映射。
+
+- [Free](Free.agda) 的自由图允许高阶顶点和边，链长不限。[Cubical.FreeProduct](../Cubical/FreeProduct.agda) 用每条生成边的比较路径构造依赖积，抽象与应用往返保留路径本身。[Cubical.DirectedArrow](../Cubical/DirectedArrow.agda) 将它用于运行时箭头。[Cubical.Merging](../Cubical/Merging.agda) 每步把两个布尔实参合并到 `false`，并引入没有原像的 `true`。填充后仍能分辨应用结果相同而比较路径不同的函数。
+- [Matching](Matching.agda) 每次增加一层索引，每个新位置投向下方每个位置的路径都要给出同一个投影。可增加任意有限层，每层的索引可以有高阶路径。[MatchingArrow](MatchingArrow.agda) 递归构造依赖积和程序，保留所有分支汇合时的约束。[Cubical.Diamond](../Cubical/Diamond.agda) 中两边同时取反可以补齐菱形，只在一侧取反则不行。关于用匹配对象处理依赖类型，参见 [Shulman](https://arxiv.org/abs/1203.3253) 以及 [Kapulkin 与 Lumsdaine](https://arxiv.org/abs/1808.01816)。这里的分层图只处理上述形状。
+
+[ConnectedLimit](ConnectedLimit.agda) 和 [TraceLimit](TraceLimit.agda) 允许任意连通图上的高阶返回值。控制树是集合，连通性让整张图的控制树统一。每个返回位置的标签连同每条边上的比较路径一起组成极限。因此每一层观察和完整程序都与这种极限交换。若图不连通，两个分支可能连第一条命令都不同。
+
+### 什么情况下可以填任意外部盒子
+
+[ProgramKan.Theorem.For](ProgramKan.agda) 对任意给定的线 B 证明 `Kan B` 与 `Kan (Program B)` 可相互推导。从 B 出发，对固定控制树的各个返回位置填充。反向只取立即返回的树及其指定位置。后者是从填充操作构造另一个填充操作，未运行任意程序。
+
+对[一般局部读数](ProbeTypes.agda)，去掉默认值和固定点操作，可以更精确地解释裸盒子的障碍。
+
+1. [ProbeTest](ProbeTest.agda) 证明，固定填充方向的载体且允许任意环境代入时，`Raw A` 等价于 `AnchoredAt A`。共享类型中保持一整张读数表的自环必须同时保持该纤维里的每一张表。必要性通过增加两个名字构造[四边测试](FourEdges.agda)。只检查单条读数是更强的要求，[Marked](Marked.agda) 给出了区别。
+2. [Axis](Axis.agda) 允许读数随填充坐标变化。[FrozenProbe](FrozenProbe.agda) 把统一运输与补出不同坐标处的读数联系起来。在探测用的变量集有限时，[FibrantProbe](FibrantProbe.agda) 的 `Admits` 恰好要求所有名字代入后的 Kan 填充和每个局部读数都[能在实际立方体上实现](Observed.agda)。任意多环境名字仍然可用。若 A 满足这个条件，且每次代入后在实际实参上的返回族都满足它，纯依赖积和运行时箭头也满足它。[Hidden](Hidden.agda) 和 [CornerProduct](CornerProduct.agda) 分别说明漏掉不可见实参和只在原作用域检查的风险。
+3. [ReturnProduct](ReturnProduct.agda) 把某个协议下运行时箭头的 Kan 条件化为一族纯依赖积的 Kan 条件。任意指定 `s : (x : Z) → Tree`，把输入扩为 `(x , l)`，其中 `l : Leaf (s x)`。若量化所有小协议，则充要条件也可用所有按集合索引的回复族表达。必要性只需一次请求后立即返回的树。
+4. [UniverseBoundary](UniverseBoundary.agda) 给出不封闭的实例。参数和每个实际返回族都通过检查，依赖和仍可能失败。即使某个分类器解码出的每个类型都通过检查，分类器本身也可能失败。这解释了为何单一宇宙的正面结果从开放项构造边界。
+
+## 适用范围
+
+这些是 Agda 中的模型定理，覆盖所列代码、操作及其相容律。[D-kan](../../spec/glue.md#d-kan) 要求的对角线和面计算在这里由等式证明。没有建立把任意外部限制图和指定填充完整嵌入此宇宙的定理，也没有证明整个 Spore 内核的规范化、源码到模型的保义性或主机资源的语义。
+
+[现行纯度规则](../../spec/semantics.md#s-purity)和[路径规则](../../spec/semantics.md#s-path)仍排除运行时箭头和部分资源类型的立方操作。本研究没有改变这些规则，没有向源码开放强制执行、运行时函数外延或 η 归约。
