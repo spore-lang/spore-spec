@@ -32,6 +32,8 @@ import Cartesian.Square
 import Cartesian.Collision
 import Cartesian.Associativity
 import Cartesian.Higher
+import Cartesian.Singular
+import Cartesian.FamilySpace
 import Cartesian.Inverse
 import Cartesian.FiniteArrow
 import Cartesian.Generic
@@ -41,6 +43,7 @@ import Cartesian.GenericSubstitution
 import Cartesian.Descent
 import Cartesian.Strings
 import Cartesian.TraceLimit
+import Cartesian.InternalArrow
 import Cartesian.Currying
 import Cartesian.CoherentArrow
 import Cartesian.Holonomy

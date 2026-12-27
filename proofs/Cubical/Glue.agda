@@ -55,13 +55,14 @@ private
       (j = i0) → h (h y i) t
       (j = i1) → h z t) x
 
-  unique : {f : A → B} (u v : isEquiv f) → Path u v
-  unique u v i .equiv-proof y = centers (equiv-proof u y) (equiv-proof v y) i
+equiv-unique : {f : A → B} (u v : isEquiv f) → Path u v
+equiv-unique u v i .equiv-proof y = centers (equiv-proof u y) (equiv-proof v y) i
 
+private
   lift : (e f : A ≃ B) → Path (equivFun e) (equivFun f) → Path e f
   lift (g , u) (h , v) p =
     path-induction (λ k _ → (w : isEquiv k) → Path (g , u) (k , w))
-                   (λ w i → g , unique u w i) p v
+                   (λ w i → g , equiv-unique u w i) p v
 
 round-equiv : (e : A ≃ B) → Path (to-equiv (to-path e)) e
 round-equiv e = lift _ e (λ i x → compute e x i)

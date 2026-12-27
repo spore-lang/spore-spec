@@ -30,7 +30,7 @@ agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfa
 - [Cubical/Everything.agda](Cubical/Everything.agda) 在 `--cubical=no-glue` 下验证路径、Kan 运输、身份桥接与纯任务运输。
 - [Cubical/Reference.agda](Cubical/Reference.agda) 用 `--cubical=compatible` 检查共享堆模型，再用模块自身的 `--cubical` 检查引用填充和取反运输。
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
-- [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。主证明仍在普通入口下独立检查。
+- [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。这个入口还检查高阶立方体的计算比较和统一编码的反例。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
 
@@ -327,7 +327,71 @@ T (D B) ≃ D(T B)
 
 [Holonomy](Cartesian/Holonomy.agda) 复用 `Bool → Unit` 合并参数的模型。旧端的边只能标 0，新端用模 2 加法记录沿边的翻转。`Test.same-values` 证明两个程序所有普通返回值相等。`merged-at` 证明合并后连相干数据也相等。合并前，一个程序给两条分支都标 0，另一个只改变其中一条。`Square.impossible` 证明在保持共同终点的条件下，没有同时连接两对边的方块。`Test.distinct` 证明从同一起点坐标分别填充两个函数盒后，在任意目标坐标仍可区分。这里同时给出了相干纯填充和合并处的独立代入实例。
 
-这条路线仍需解释一般高阶元理论中的纯族如何得到这样的立方体表示及其稳定纯填充。[Cubical.Guarded.no-single-cell](Cubical/Guarded.agda) 证明小类型宇宙无法经任何单个外部集合编码后逐值还原。若希望覆盖原来的任意高阶纤维，需要比较整个空间并证明保留纯填充。已有的二元 `Displayed` 数据无法保证每条指定路径都可相干扩张。
+[Cubical.Guarded.no-single-cell](Cubical/Guarded.agda) 排除了小类型宇宙经单个外部集合逐值还原的可能。把所有维数一起考虑时，要区分给定一套外部立方体、在元理论内部统一选择这套立方体，以及让每个单元本身保留高阶路径。
+
+### 高阶纯类型和单一类型宇宙
+
+以下结论使用两种不同的立方体表示。先看直接覆盖整个环境和填充坐标的一种。给定带两端的可缩类型 I，记 `Shape V = V → I`。[FamilySpace](Cartesian/FamilySpace.agda) 对任意名字集 X 和任意高阶族 F 作如下解释。
+
+```text
+Θ         = Shape X × I
+F         : Θ → Set i
+local(w,t,p) = (p 对环境 w 的赋值, p 对坐标 t 的赋值)
+El F w t  = (p : Shape (Names w)) → F (local(w,t,p))
+```
+
+限制一个截面时，先沿名字代入预合成，再沿底空间里的比较路径运输。底空间 Θ 可缩，所以同一对点之间的路径相等。纤维 F 的路径可以任意复杂。`Family.represent` 在给定赋值处把截面空间和那一点的纤维互相还原。`Higher.cells` 对指定边界逐阶给出相应等价。
+
+- `Family.whole` 在每个赋值处沿底空间路径运输起点。取一条带新名字的侧面，分别代到起点和目标，就能验证侧面律。`determined` 用相同方法证明这个表示里任意填充对同一个盒子给出的答案相等，未断言证明字段相等。
+- `Reindex` 分别构造原来的族和代入后的族，证明限制、填充及新生效的侧面相容。可任意取端点、重命名、合并名字。
+- `Universe.U` 对常值族 `Set i` 应用同一个构造，因而也有 `whole`。它在带一个新名字的通用立方体上的单元就是 `Code X`。`round` 将这种代码与整族 `Θ → Set i` 双向还原。`AllOrders` 保留所有阶的等式，`PullCode.stable` 验证实际限制代码与重新编码交换。
+
+[Cubical.Singular](Cubical/Singular.agda) 用带两端和一条路径的高阶归纳区间实现 I。`Lines.relative` 保留指定端点和依赖路径，`Fresh.edge` 把多一个坐标的立方体读成两张面和其间的路径。例子 `CartesianFlip.flipped` 在两端类型均为 Bool 的取反路径上填空侧面盒，把 true 运成 false。这里用到的区间交只出现在元模型中。
+
+#### 内部依赖运行时箭头
+
+[InternalArrow](Cartesian/InternalArrow.agda) 在同一个模型里，直接对任意 A、B 形成函数族。固定小协议 S，命令为集合。T 是 [TraceLimit.Trees.Program](Cartesian/TraceLimit.agda) 中带所有观察和截短路径的 `Runtime.Trace`。
+
+```text
+A : Θ → Set i
+B : (a : Θ) → A a → Set j
+
+(a : Θ) ↦ ((x : A a) → T (B a x)) : Set (i ⊔ j)
+```
+
+`For.code` 使用上述宇宙，解码按定义得到这个箭头。`whole` 给出完整 Cartesian 填充。`Again.code-change` 和 `Again.substitute` 分别比较代码和填充值。这里不需要参数生成元、纤维为集合的假设或外部 `Product` 实例。
+
+`natural-call` 验证应用与限制交换。`apply-fill` 从函数运输推导前述反向运参、沿实参路径正向运输结果、校正终点的公式。`transport-program` 证明运输完整计算等于映射返回值。它保留静默和请求，对每种回复继续映射。`diverge` 给出永不返回的空类型计算，`no-force` 因此排除统一取出纯值的函数。
+
+**适用边界**在于这个表示中每次限制都有同伦逆（`Family.restriction-iso`）。例如，将两个名字合并时，底层代入可以没有逆，截面空间上的限制仍是等价。[Cubical.Guarded.NoEmbedding](Cubical/Guarded.agda) 证明只要求在合并前能读回实参、写入与那次限制交换，也无法把 `Bool → Unit` 合并图嵌入这种表示。若可嵌入，反向运输同一个 Unit 的像再读回，就会同时得到 false 和 true。
+
+#### 保留已有的外部参数图
+
+另一种做法保留外部参数、限制和填充坐标，只把返回值换成高阶立方体 `Shape V → B(w,t,x)`。
+
+- [Singular](Cartesian/Singular.agda) 的 `Lift.fill-power` 在每个探测点投影整个带作用域的盒子，再调用原有的纯填充。`ChangeProbe` 允许同时变换环境、作用域、返回族和辅助名字。常值嵌入和求值都保持填充。`reflect` 可由任意带点的幂的填充构造原填充，`Stable.Given.recover` 证明提升后读回的答案与原答案相等。
+- [Exponential.Transform](Cartesian/Exponential.agda) 将保持填充的返回映射提升到每层观察和完整计算。[SingularArrow](Cartesian/SingularArrow.agda) 的 `trace`、`Higher`、`Fill.embed` 和 `Fill.evaluate` 给出计算的双向还原、任意阶路径比较及两个方向的填充保持。`Fill.Reindex.Again.full` 允许同时改变环境和探测坐标。
+- 已有 `Product` 时，`Transfer` 传递抽象、应用、β 律和外延性。`Fill.Represented.compare` 证明独立构造的两个函数填充给出相等答案。反向也能传递 `Product`，因此 [ProbedCollision.impossible](Cubical/Guarded.agda) 排除了仅靠这个变换就为所有合并图构造按应用值判等的函数表示。
+
+#### 为什么不能统一改用集合值单元
+
+[Cubical.Presentation](Cubical/Presentation.agda) 的 `Tables.one` 检查了 [Strings.Cells](Cartesian/Strings.agda) 的全部字段。固定索引 C 和层级 j，任意两张表之间的等式构成集合。单元是集合，两集合间的等价构成集合。指定单元以后，两种作用的选择构成集合，各条定律是命题。即使允许任意多维探测，这一结论仍成立。
+
+在含单价性和小圆周的 Cubical Agda 模型中，`Tables.impossible` 排除以下四项同时存在，哪怕解码空间具有任意高阶路径。
+
+```text
+code    : Set → Cells C j
+Realize : Cells C j → Set l
+write   : (X : Set) → X → Realize (code X)
+read    : (X : Set) → Realize (code X) → X
+          对所有 X 和 x 满足 read X (write X x) ≡ x
+```
+
+圆周上有一条从恒等自等价到自身的路径，在基点求值可检测出绕行一周。沿类型等式做归纳，若上述还原存在，这个求值就会经由代码的自环空间分解。该空间是集合，绕行会被迫等于静止，与布尔取反覆盖矛盾。`equipped` 说明增加任意集合值的附加选择仍有同一问题。
+
+此反例针对元理论内部的统一编码，允许外部逐个构造模型。关于单价宇宙的高阶路径可参照 [Kraus 与 Sattler](https://arxiv.org/abs/1311.4002)。[Awodey 等人的等变 Cartesian 立方集模型](https://arxiv.org/abs/2406.18497) 则在外部预层上建立模型结构。这里没有证明 Spore 的盒子与该模型的纤维化条件等价。
+
+因此还缺一项同时满足两种要求的构造。它需要在任意参数限制图上保留整套高阶相干数据，并对这些数据本身构造稳定填充。上述 `power` 并未提供 [CoherentArrow](Cartesian/CoherentArrow.agda) 中 `D B` 的一般填充。单一宇宙的结论限于内部族的解释，尚未给出整个 Spore 的单价宇宙模型或源码归约。
 
 ### 实例和限制
 

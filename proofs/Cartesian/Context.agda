@@ -220,6 +220,10 @@ module Compare {X Y i k} {A : Line X i} {A′ : Line Y k}
      {c : V.Data B′ J′ (coord d r) (extent d φ)} (m : Match g b c) a h {t u} (e : link d (cube a) t u) →
      g a e (U.answer K b (input σ a) (include m a h) t) ≡ V.answer L c a h u
 
+identity-action : ∀ {X i j} {A : Line X i} (D : Transport A) (B : Family A j) →
+                  Compare.Action D D stay B B
+identity-action D B a refl x = x
+
 -- Reindex the very same transport structure. In particular its
 -- triangle is retained, not reconstructed from equality of vertices.
 module Pullback (R : Rules) {X Y i} {A : Line X i} (δ : X → Dim Y) (D : Transport A) where

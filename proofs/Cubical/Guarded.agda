@@ -30,6 +30,11 @@ import Cartesian.Square
 import Cartesian.Collision as Collision
 import Cartesian.Associativity as Assoc
 import Cartesian.Higher
+import Cartesian.Singular
+import Cartesian.FamilySpace
+import Cartesian.SingularArrow as ArrowProbes
+import Cartesian.Descent
+import Cartesian.Strings
 import Cartesian.Generic as Generic
 import Cartesian.FunctionExamples as Functions
 import Cartesian.Components
@@ -38,6 +43,8 @@ open import Cubical.Identity using (Path; constant; map; transport)
 open import Cubical.Erasure using (Empty)
 open import Cubical.Kernel using (model; module Bridge)
 open import Cubical.Glue using (negation; to-path; distinct-loops; via-id; flip)
+import Cubical.Presentation
+import Cubical.Singular as Segments
 open Box
 
 private
@@ -245,6 +252,36 @@ module Witnesses where
 no-uniform-product : ∀ {k : Set → Level} →
   (∀ Y → Product (Collision.Test.T.computation model Y) (k Y)) → Empty
 no-uniform-product products = reject (Collision.Obstruction.collapse model products Decode.switch)
+
+-- Taking the whole space of maps out of any probe cube preserves
+-- the computation type. It cannot repair separation by values.
+module ProbedCollision (V : Set) where
+  module Tested (Y : Set) = ArrowProbes.Probes model ∅ Collision.empty (Collision.Test.B model Y)
+    Segments.Segment Segments.ends (λ x → Bridge.path-to-id (Segments.shrink x)) V
+
+  impossible : ∀ {k : Set → Level} →
+               (∀ Y → Product (Tested.T′.computation Y) (k Y)) → Empty
+  impossible {k} p = no-uniform-product {k} λ Y → Tested.Reverse.product Y (p Y)
+
+-- Even a pointwise split embedding of the original argument
+-- diagram into a single internal family would undo this collision.
+module NoEmbedding {i} (F : Segments.FamiliesAt.Context ⊤ → Set i) where
+  module L = Segments.FamiliesAt.Family F
+  open Cartesian.Higher using (decode) renaming (back to recover-value)
+
+  impossible : (put : ∀ w → El Collision.A w (end false) → El L.line w (end false))
+               (get : El L.line generic (end false) → Bool) →
+               (∀ x → get (put generic x) ≡ x) →
+               (∀ x → res L.line Collision.collision {end false} refl (put generic x) ≡
+                      put Collision.merged tt) → ⊥
+  impossible put get section moves-to = different (trans (sym (recover false)) (recover true))
+    where
+      d = L.restriction-iso Collision.collision {end false} refl
+      recover : ∀ x → get (decode d (put Collision.merged tt)) ≡ x
+      recover x = trans (cong get (trans (cong (decode d) (sym (moves-to x))) (recover-value d (put generic x))))
+                        (section x)
+      different : false ≡ true → ⊥
+      different ()
 
 module NonInvertible where
   module E = Collision.Test model Bool

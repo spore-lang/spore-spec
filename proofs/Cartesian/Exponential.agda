@@ -11,7 +11,7 @@ open import Cartesian.Uniform
 open import Cartesian.Filling using (Box)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Guarded using (cut; module Model)
-open import Cartesian.RuntimeArrow using (module Runtime; module Substitute)
+open import Cartesian.RuntimeArrow using (module Runtime; module TraceMap; module Substitute)
 open import Cartesian.Dependent using (Family; Fib; Boundary; Arrow)
 open import Cartesian.Kripke using (Product; Operation; module Assemble; module Maps; AtDim; _∙_;
                                    arrow; hit; at-dim; run; op)
@@ -31,7 +31,7 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
   open Compare D D stay
 
   unchanged : Action B B
-  unchanged a refl x = x
+  unchanged = identity-action D B
 
   down : ∀ n → Action (stage (suc n)) (stage n)
   down n a refl = drop n
@@ -120,6 +120,74 @@ module Guard (R : Rules) (S : Signature) (commands : IsSet (Command S))
     kan : (K : Filling B) → Preserved unchanged K K → Kan functions
     kan K stable = Lift.Pi.kan K stable Concrete.represent
 
+-- A change of pure result, even across different contexts or
+-- universe levels, induces a change of programs at all depths.
+module Transform (R : Rules) (S : Signature) (commands : IsSet (Command S))
+                 {X Y i j k l} {A : Line X i} {A′ : Line Y k}
+                 (law : Laws A) (law′ : Laws A′) (D : Transport A) (D′ : Transport A′)
+                 {d : Index X Y} (σ : Shift {A = A} {A′ = A′} d)
+                 {B : Family A j} {B′ : Family A′ l}
+                 (payload : Compare.Action D D′ σ B B′) where
+  open Model R S commands using (node; done; delay; request)
+  open Compare D D′ σ
+  module Old = Guard R S commands law D B
+  module New = Guard R S commands law′ D′ B′
+  module T = Old.T
+  module T′ = New.T
+  module MappedPoint (a : Point A′) {t u} (e : link d (cube a) t u) =
+    TraceMap R S commands B B′ {cube (input σ a)} {t} {travel D (input σ a) t}
+      {cube a} {u} {travel D′ a u} (payload a e)
+
+  copy : Action T.computation T′.computation
+  copy a e = MappedPoint.lift a e
+
+  module Stable (K : U.Filling B) (K′ : V.Filling B′)
+                (s : Compare.Preserved D D stay Old.unchanged K K)
+                (s′ : Compare.Preserved D′ D′ stay New.unchanged K′ K′)
+                (preserves : Preserved payload K K′) where
+    module L = Old.Lift K s
+    module N = New.Lift K′ s′
+
+    at-stage : ∀ n → Action (T.stage n) (T′.stage n)
+    at-stage n a e = MappedPoint.go a e n
+
+    fields : ∀ n h → Action (T.branch n h) (T′.branch n h)
+    fields n done = payload
+    fields n delay = at-stage n
+    fields n (request _) = at-stage n
+
+    module Next (n : ℕ) = ChangeLayer R node law law′ D D′ σ
+      {F = T.branch n} {G = T′.branch n} (fields n)
+
+    finite : ∀ n → Preserved (at-stage n) (L.finite n) (N.finite n)
+    finite zero m a h e = refl
+    finite (suc n) {r = r} {b = b} {c} m a h e =
+      trans (sym (aligned a e _)) (Next.preserves n {K = L.layer n} {L = N.layer n} ok matched a h e)
+      where
+        ok : ∀ q → Preserved (fields n q) (L.layer n q) (N.layer n q)
+        ok done = preserves
+        ok delay = finite n
+        ok (request _) = finite n
+
+        aligned : ∀ a {t u} (e : link d (cube a) t u) (z : U.Val (T.stage (suc n)) (input σ a) t) →
+                  Next.action n a e z ≡ at-stage (suc n) a e z
+        aligned a e (done , k) = refl
+        aligned a e (delay , k) = refl
+        aligned a e (request _ , k) = refl
+
+        matched : Match (Next.action n) b c
+        include matched = include m
+        bottom matched v l = trans (aligned v (source d r (cube v)) _) (bottom m v l)
+        side matched v l q p r = trans (aligned v q _) (side m v l q p r)
+
+    full : Preserved copy L.full N.full
+    full {b = b} {c} m a h e = T′.Equality.ext λ n → finite n (matching n) a h e
+      where
+        matching : ∀ n → Match (at-stage n) (L.Diagram.at-depth b n) (N.Diagram.at-depth c n)
+        include (matching n) = include m
+        bottom (matching n) v l = cong (λ z → T′.observe z n) (bottom m v l)
+        side (matching n) v l q p r = cong (λ z → T′.observe z n) (side m v l q p r)
+
 module Substitution (R : Rules) (S : Signature) (commands : IsSet (Command S))
                     {X Y i j} {A : Line X i} (law : Laws A) (D : Transport A)
                     (B : Family A j) (δ : X → Dim Y) where
@@ -148,62 +216,14 @@ module Substitution (R : Rules) (S : Signature) (commands : IsSet (Command S))
   payload : Action B B′
   payload a refl x = x
 
-  copy : Action T.computation T′.computation
-  copy a refl = M.Point.lift (cube a) refl refl
+  module Mapped = Transform R S commands law law′ D D′ σ {B = B} {B′ = B′} payload
+  open Mapped public using (copy)
 
   module Stable (K : U.Filling B) (K′ : V.Filling B′)
                 (s : Compare.Preserved D D stay Old.unchanged K K)
                 (s′ : Compare.Preserved D′ D′ stay New.unchanged K′ K′)
                 (preserves : Preserved payload K K′) where
-    module L = Old.Lift K s
-    module N = New.Lift K′ s′
-
-    at-stage : ∀ n → Action (T.stage n) (T′.stage n)
-    at-stage n a refl = M.Point.go (cube a) refl refl n
-
-    fields : ∀ n h → Action (T.branch n h) (T′.branch n h)
-    fields n done = payload
-    fields n delay = at-stage n
-    fields n (request _) = at-stage n
-
-    module Next (n : ℕ) = ChangeLayer R node law law′ D D′ σ
-      {F = T.branch n} {G = T′.branch n} (fields n)
-
-    finite : ∀ n → Preserved (at-stage n) (L.finite n) (N.finite n)
-    finite zero m a h refl = refl
-    finite (suc n) {r = r} {b = b} {c} m a h refl =
-      trans (sym (aligned a _)) (Next.preserves n {K = L.layer n} {L = N.layer n} ok matched a h refl)
-      where
-        ok : ∀ q → Preserved (fields n q) (L.layer n q) (N.layer n q)
-        ok done = preserves
-        ok delay = finite n
-        ok (request _) = finite n
-
-        aligned : ∀ a {t} (z : U.Val (T.stage (suc n)) (input σ a) t) →
-               Next.action n a refl z ≡ at-stage (suc n) a refl z
-        aligned a (done , k) = refl
-        aligned a (delay , k) = refl
-        aligned a (request _ , k) = refl
-
-        matched : Match (Next.action n) b c
-        include matched = include m
-        bottom matched v l = start-eq (source (sub δ) r (cube v)) _ _ (bottom m v l)
-          where
-            start-eq : ∀ {t u} (e : t ≡ u) x y → at-stage (suc n) v e x ≡ y → Next.action n v e x ≡ y
-            start-eq refl x y p = trans (aligned v x) p
-        side matched v l refl p q = trans (aligned v _) (side m v l refl p q)
-
-    full : Preserved copy L.full N.full
-    full {r = r} {b = b} {c} m a h refl = T′.Equality.ext λ n → finite n (matching n) a h refl
-      where
-        matching : ∀ n → Match (at-stage n) (L.Diagram.at-depth b n) (N.Diagram.at-depth c n)
-        include (matching n) = include m
-        bottom (matching n) v l = at-source′ (source (sub δ) r (cube v)) _ _ (bottom m v l)
-          where
-            at-source′ : ∀ {t u} (e : t ≡ u) x y → copy v e x ≡ y →
-                         at-stage n v e (T.observe x n) ≡ T′.observe y n
-            at-source′ refl x y p = cong (λ z → T′.observe z n) p
-        side (matching n) v l refl p q = cong (λ z → T′.observe z n) (side m v l refl p q)
+    open Mapped.Stable K K′ s s′ preserves public
 
     transfer : ∀ w t → Arrow T.computation (pull δ w) t → Arrow T′.computation w t
     transfer w t g x = M.Point.lift w {t} refl {x} refl (g x)
