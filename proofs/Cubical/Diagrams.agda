@@ -14,6 +14,7 @@ import Cartesian.Coherence
 import Cartesian.Container
 import Cartesian.Bits
 import Cartesian.Decision
+import Cartesian.Cover
 import Cartesian.Dependent
 import Cartesian.Argument
 import Cartesian.Kripke
@@ -100,6 +101,8 @@ import Cartesian.FillComparison
 import Cartesian.RealizeTerms
 import Cartesian.PointedComposition
 import Cartesian.FixedTerms
+import Cartesian.CheckSystem
+import Cartesian.PathSystem
 import Cartesian.FixedApplication
 import Cartesian.PointedGlue
 import Cartesian.GlueTerms
@@ -132,6 +135,7 @@ import Cartesian.ObserverTransport
 import Cartesian.Observers
 import Cartesian.ObserverExamples
 import Cartesian.ObserverComposition
+import Cartesian.ObserverSystem
 import Cartesian.ObserverWalls
 import Cartesian.PairedEdges
 import Cartesian.PairedFunction
@@ -215,3 +219,38 @@ module Walls (X V : Set) (eq : Cartesian.Decision.Decide V) (b : Foundation.Bool
     using (strict-computes; path-computes) renaming (different to different-readings)
   open Cartesian.ObserverWalls.For.Case Cubical.Kernel.model S s {X} eq external b public
     using (distinct; observed)
+
+-- Compute both decisions. No side proofs about the observer
+-- or equalities between the interpreted paths are supplied.
+module CheckedSystems (V : Set) (eq : Cartesian.Decision.Decide V) where
+  open Foundation using (⊤; tt; yes; _≡_; refl; fst; false)
+  open Cartesian.Faces using (end)
+  open Cubical.InternalUnivalence using (external)
+  open Cartesian.OrderExample using (S; s)
+  module L = Cartesian.ObserverWalls.For.Labelled Cubical.Kernel.model S s {⊤} eq external
+    (λ _ _ → yes refl) tt using (module Checked; conflict)
+  open L.Checked tt public using (zero-side; one-side; observed; independent)
+  conflict = L.conflict (λ ())
+  at-zero : fst conflict tt ≡ end false
+  at-zero = refl
+
+-- When two formerly distinct names are identified, recover the
+-- actual path on the new face with its endpoint attachments.
+module NewFace (V : Set) (eq : Cartesian.Decision.Decide V) where
+  open Foundation using (Bool; true; false; lzero; _≡_; refl; trans; cast; fst; cong)
+  open Cartesian.Faces using (Dim)
+  open Cartesian.Pointed using (U)
+  open Cartesian.PointedEquality using (lift; module Lines)
+  open Cubical.Palette using (twist; flips)
+  A = U (Bool → Dim V) lzero
+  B = lift A Bool
+  module Given (q : Bool ≡ Bool) where
+    module D = Cartesian.PathSystem.Diagonal Cubical.Kernel.model eq A B B
+      (lift (Lines.Path V A B B) q) using (recovered; classified)
+    read = cast (fst D.recovered) true
+    computes : read ≡ cast q true
+    computes = cong (λ p → cast (fst p) true) D.classified
+  flipped : Given.read twist ≡ false
+  flipped = trans (Given.computes twist) flips
+  unchanged : Given.read refl ≡ true
+  unchanged = Given.computes refl

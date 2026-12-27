@@ -222,15 +222,38 @@ run k f ≡ run k g
 
 [ObserverComposition](ObserverComposition.agda) 允许在观察前依次绑定任意有限次 `hcom` 的结果。每一步的载体和起点都能依赖前面的结果。两次运行可以独立给出合法的侧面系统，后续侧面可以依赖前面实际填出的值。`sound` 用只代入起点的参考项比较最终观察。它只给出观察结果的等式，不能据此在源码中把 `hcom` 归约到起点。
 
+### 用路径项给出侧面
+
+[ObserverSystem](ObserverSystem.agda) 把每一步从 0 出发的合成写成一张有限的路径表和引用表项的面条件。表中的 `p` 必须是在当前上下文中从初值 a 到某个终值 b 的纯路径项。不同表项的终值可以不同。面条件可用端点、对角线、交和并。合成的目标可以是任意维度。每次得到结果后，下一步的类型和路径表都可以引用这个结果。
+
+以[内核记号](../../spec/dimensions.md#对目标维度抽象)举例，设 `p` 和 `q` 都从 a 出发。下面把第二个侧面重复列出，检验相交时是否依赖分支顺序。
+
+```text
+walls = [(i = 0) ⇒ j.p@j, (i = 1) ⇒ j.q@j, (i = 1) ⇒ j.q@j]
+fill  = @j => hcom A (0 → j) a walls
+```
+
+[CheckSystem](CheckSystem.agda) 要求每个交集上的分支都引用**同一个表项**。当维度名字的相等可判定时，`ObserverSystem.Syntax.check` 从路径表导出标签的判等，返回相容证据或使两个不同标签同时生效的具体代入。这个检查可以拒绝分别写在两个表项中、实际却定义相等的路径。它没有实现任意项的转换检查。
+
+判定是否存在冲突时，可以把自由坐标同时代成 0。面条件只用相等、交、并和常量，已经生效的面会继续生效，分支标签也不变。于是对角线 `r = s` 可以在寻找交集时展开成“两者同为 0 或同为 1”，再交给原有的[面覆盖检查](Cover.agda)。反过来，两者取同一个端点就真的满足对角线。这个论证只用于交集是否非空。不能用两个端点覆盖自由坐标，也不能只检查路径两端就断言整条路径相等。
+
+[PathSystem](PathSystem.agda) 用真实路径把终点的局部值运回起点的共享纤维。`Based.applied` 在任意活动面上比较每个坐标，`Change.project` 比较维度代入前后独立计算的取值。若代入后某个标签覆盖整个上下文，`Change.Full.classified` 从原填充的限制和构造出的两端接合证据恢复这条路径。单有填充的读数表并不能恢复接合证据。
+
+[ObserverSystem.For.Step.computes](ObserverSystem.agda) 把这套计算与前面的 `hcom` 对上。`inputs` 从路径项递归产生所有侧面，`Observe.independent` 比较同一观察程序对任意两个闭包的结果，整个解释只需要程序、侧面语法和输入闭包。
+
+### 计算实例
+
 | 检验 | 结果 |
 | --- | --- |
-| [ObserverWalls.Induction](ObserverWalls.agda) 在返回类型中用到相等证明本身，分别做 `Id` 和 `Path` 归纳 | 在反身处，前者返回基例。后者与基例有路径相连，但局部读数可以不同，故不能把这条路径直接加强成定义相等。 |
+| [Cubical.Diagrams.CheckedSystems](../Cubical/Diagrams.agda) 用上述重复分支做两次依赖合成，再把 p 和 q 都放到 `i = 0` 检验冲突 | 合法版本在两个端点给出不同的局部见证，纯观察均为 `true`。冲突版本返回 `i = 0` 及两个分支同时生效的证明。 |
+| [Cubical.Diagrams.NewFace](../Cubical/Diagrams.agda) 把两个不同的名字代成同一个名字，激活对角面 | 恢复出的布尔取反路径把 `true` 运成 `false`，恢复出的恒等路径保持 `true`。 |
+| [ObserverWalls.For.Induction](ObserverWalls.agda) 在返回类型中用到相等证明本身，分别做 `Id` 和 `Path` 归纳 | 在反身处，前者返回基例。后者与基例有路径相连，但局部读数可以不同，故不能把这条路径直接加强成定义相等。 |
 | [ObserverWalls](ObserverWalls.agda) 在闭包与自身相等的证明上换侧面，第二次合成的类型引用第一次的结果 | `distinct` 区分局部见证 `keep` 与 `other`。两次运输后的布尔观察都为 `true`。 |
 | [ObserverExamples](ObserverExamples.agda) 把返回 b 的纯函数提升后再应用 | 纯观察得到固定答案。执行调用的第一层观察能取回 b。`Request.once` 对另一条带请求的调用证明只请求一次，返回回复 r 和 `r ~= r` 的证明。 |
 | 把宇宙路径转成等价，再转回路径，沿它运输 `true` | [Cubical.Diagrams.Clients](../Cubical/Diagrams.agda) 在取反环上得到 `false`，在恒等环上得到 `true`。 |
 | [ObserverTransport](ObserverTransport.agda) 在开放环境中比较语法运输和模型的 `coe` | 完整值相等，包括所有局部读数。经 `Path.to_id` 消去的路线也一致。从等价造路径时，还可与沿 `Glue` 的运输比较。 |
 
-`--two-level` 只用于把推导放在 Agda 的外层严格宇宙。该片段尚未覆盖 [Syntax](../Syntax.agda) 的全部构造与转换，也没有把任意 Spore 源码推导翻译成这里的语法。`hcom` 的侧面作为模型输入给出，这里没有定义侧面表达式的解析和类型检查。
+`--two-level` 只用于把推导放在 Agda 的外层严格宇宙。该片段尚未覆盖 [Syntax](../Syntax.agda) 的全部构造与转换，也没有把任意 Spore 源码推导翻译成这里的语法。一般起点和任意局部侧面的 `hcom` 仍以合法侧面系统作为模型输入。路径表片段只涉及从 0 出发、分支在整个上下文中有定义的路径，尚未覆盖只在指定面下良构的侧面表达式。
 
 ## 其他限制图
 
