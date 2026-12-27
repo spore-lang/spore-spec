@@ -19,11 +19,14 @@ import Arithmetic.Kernel
 import Arithmetic.Natural
 import Arithmetic.Primitive
 
+import Cartesian.Argument
+import Cartesian.ArrowExamples
 import Cartesian.Cells
 import Cartesian.Checking
 import Cartesian.Coherence
 import Cartesian.Container
 import Cartesian.Cover
+import Cartesian.Dependent
 import Cartesian.Execution
 import Cartesian.Extension
 import Cartesian.Faces
@@ -32,6 +35,7 @@ import Cartesian.Glue
 import Cartesian.Guarded
 import Cartesian.GuardedExamples
 import Cartesian.GuardedLimit
+import Cartesian.RuntimeArrow
 import Cartesian.Store
 import Cartesian.StoreExamples
 import Cartesian.StoreExecution

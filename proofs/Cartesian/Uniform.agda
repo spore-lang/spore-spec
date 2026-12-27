@@ -178,15 +178,15 @@ source fixed _ _ = refl
 -- Restrict the *whole* tube. In particular no premise that a face
 -- already held at the generic point is needed.
 module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
-  private
-    original : ∀ φ w → Side (restrict δ φ) w → Side φ (pull δ w)
-    original (surface a) w = restrict-out a δ (env w)
-    original (diagonal r s) w e = trans (source (sub δ) r w)
-      (trans e (sym (source (sub δ) s w)))
-    original (both φ ψ) w (p , q) = original φ w p , original ψ w q
-    original (either φ ψ) w (inl p) = inl (original φ w p)
-    original (either φ ψ) w (inr q) = inr (original ψ w q)
+  original : ∀ φ w → Side (restrict δ φ) w → Side φ (pull δ w)
+  original (surface a) w = restrict-out a δ (env w)
+  original (diagonal r s) w e = trans (source (sub δ) r w)
+    (trans e (sym (source (sub δ) s w)))
+  original (both φ ψ) w (p , q) = original φ w p , original ψ w q
+  original (either φ ψ) w (inl p) = inl (original φ w p)
+  original (either φ ψ) w (inr q) = inr (original ψ w q)
 
+  private
     cast-cap : ∀ {r φ} (b : Tube A r φ) (w : World Y) →
                El (reindex δ A) w (start (act-dim δ r) w)
     cast-cap {r} b w = apply (restriction δ A) w (source (sub δ) r w)

@@ -8,33 +8,39 @@ module Cubical.Guarded where
 open import Foundation hiding (map)
 open import Task.Tree using (∅; Command)
 open import Cartesian.Faces using (end; var; bound)
+open import Cartesian.Dependent using (Section; val; moves; Family; Fib; push; along)
+open import Cartesian.RuntimeArrow using (module Fixed)
 open import Cartesian.Uniform
 open import Cartesian.Filling using (Box)
 open import Cartesian.Coherence using (Lifts)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Guarded using (module Model; cut)
 open import Cartesian.GuardedLimit using (module Constant)
-open import Cubical.Identity using (Path; constant; map)
+open import Cubical.Identity using (Path; constant; map; transport)
 open import Cubical.Erasure using (Empty)
 open import Cubical.Kernel using (model; module Bridge)
-open import Cubical.Glue using (negation; to-path; distinct-loops)
+open import Cubical.Glue using (negation; to-path; distinct-loops; via-id; flip)
 open Box
 
 private
-  codes : Line ⊤ (lsuc lzero)
-  El codes _ _ = Set
-  res codes _ _ A = A
+  module Flat {i} (A : Set i) where
+    line : Line ⊤ i
+    El line _ _ = A
+    res line _ _ a = a
 
-  K : Kan codes
-  fill (K b) w _ = cap (box b w)
-  same (K b) w = refl
-  on-wall (K {r = r} {φ = φ} b) w t p =
-    trans (sym (trans (side (start r w)) (attach (box b w) p))) (side t)
-    where
-      z = var (bound tt)
-      side : ∀ s → wall (box b (fresh w)) z (extend φ w p) ≡ wall (box b w) s p
-      side s = wall-res b (use s) {z} refl (extend φ w p) p
-  natural (K b) f e = base-res b f
+    K : Kan line
+    fill (K b) w _ = cap (box b w)
+    same (K b) w = refl
+    on-wall (K {r = r} {φ = φ} b) w t p =
+      trans (sym (trans (side (start r w)) (attach (box b w) p))) (side t)
+      where
+        z = var (bound tt)
+        side : ∀ s → wall (box b (fresh w)) z (extend φ w p) ≡ wall (box b w) s p
+        side s = wall-res b (use s) {z} refl (extend φ w p) p
+    natural (K b) f e = base-res b f
+
+  codes = Flat.line Set
+  K = Flat.K Set
 
   discrete : IsSet (Command ∅)
   discrete {()} p q
@@ -89,3 +95,52 @@ not-automatic lifts with lifts tt (Bridge.path-to-id (to-path negation))
     join : refl ≡ Bridge.path-to-id (to-path negation) → Path (constant Bool) (to-path negation)
     join h = subst (λ p → Path (Bridge.id-to-path p) (to-path negation))
                    (sym h) (Bridge.round-path (to-path negation))
+
+-- X ranges over types, and the return value inhabits X. In particular
+-- transporting a value over the negation loop cannot be erased.
+module Decode where
+  module Arrow = Fixed model ∅ discrete {A = Set} Flat.line
+
+  stable-at : ∀ X → Preserves (Arrow.T.forget X) (Flat.K X) (Flat.K X)
+  stable-at X m w refl = caps m w
+
+  module F = Arrow.Build Flat.K stable-at
+  whole-arrow : Kan Arrow.arrow
+  whole-arrow = F.kan
+
+  -- A raw list of pointwise witnesses is too weak for treating every
+  -- section as coherent. Here the identity restriction flips a bit.
+  decode : Family codes lzero
+  Fib decode _ _ X = X
+  push decode f e p = subst (λ X → X) p
+
+  switch : Bool ≡ Bool
+  switch = Bridge.path-to-id (to-path negation)
+
+  bad : Section codes
+  val bad w t = Bool
+  moves bad f {end true} e = switch
+  moves bad f {end false} e = refl
+  moves bad f {var _} e = refl
+
+  private
+    transport-agrees : ∀ {X Y : Set} (p : X ≡ Y) x →
+                       subst (λ Z → Z) p x ≡ transport (λ Z → Z) p x
+    transport-agrees refl x = refl
+
+    computes : ∀ b → subst (λ X → X) switch b ≡ flip b
+    computes true = trans (transport-agrees switch true) (Bridge.path-to-id (via-id (to-path negation) true))
+    computes false = trans (transport-agrees switch false) (Bridge.path-to-id (via-id (to-path negation) false))
+
+    impossible : ∀ b → flip b ≡ b → ⊥
+    impossible false ()
+    impossible true ()
+
+  no-unrestricted : ¬ Kan (along decode bad)
+  no-unrestricted H = impossible b (trans (sym (computes b)) fixed-point)
+    where
+      module Op = Operations H
+      input : Tube (along decode bad) (end false) Op.vacant
+      input = Op.empty-tube (λ _ → true) (λ _ → refl)
+      b = fill (H input) generic (end true)
+      fixed-point = natural (H input) (keep generic) {end true} refl

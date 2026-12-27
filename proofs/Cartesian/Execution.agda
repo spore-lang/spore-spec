@@ -30,33 +30,32 @@ private
 
 -- Compare with a tube whose common shape is known only up to a
 -- path. Only shape equality is proof independent.
-private
-  module Focus (R : Rules) {D : Container} {X i} (F : Shape D → Line X i)
-               (K : ∀ s → Kan (F s)) {r φ} (b : Tube (Lift.values D F) r φ) where
-    open Lift D
+module Focus (R : Rules) {D : Container} {X i} (F : Shape D → Line X i)
+             (K : ∀ s → Kan (F s)) {r φ} (b : Tube (Lift.values D F) r φ) where
+  open Lift D
 
-    lookup : ∀ {s w t} {k : Pos D s → El (F s) w t} {a : El (values F) w t} →
-             (s , k) ≡ a → (e : fst a ≡ s) → ∀ p → k p ≡ read a e p
-    lookup refl e p with discrete D e refl
-    ... | refl = refl
+  lookup : ∀ {s w t} {k : Pos D s → El (F s) w t} {a : El (values F) w t} →
+           (s , k) ≡ a → (e : fst a ≡ s) → ∀ p → k p ≡ read a e p
+  lookup refl e p with discrete D e refl
+  ... | refl = refl
 
-    assemble-at : ∀ {s} (a : fst (cap (box b generic)) ≡ s) w t (k : Pos D s → El (F s) w t) →
-                  (∀ p → k p ≡ fill (K s (Split.leaf {A = F} b a p)) w t) →
-                  (s , k) ≡ fill (kan {A = F} R K b) w t
-    assemble-at refl w t k h = cong (_ ,_) (Derived.funext R h)
+  assemble-at : ∀ {s} (a : fst (cap (box b generic)) ≡ s) w t (k : Pos D s → El (F s) w t) →
+                (∀ p → k p ≡ fill (K s (Split.leaf {A = F} b a p)) w t) →
+                (s , k) ≡ fill (kan {A = F} R K b) w t
+  assemble-at refl w t k h = cong (_ ,_) (Derived.funext R h)
 
-    module Pin (s : Shape D) (a : fst (cap (box b generic)) ≡ s) where
-      open Split {A = F} b a public using (leaf; at-cap; at-wall)
+  module Pin (s : Shape D) (a : fst (cap (box b generic)) ≡ s) where
+    open Split {A = F} b a public using (leaf; at-cap; at-wall)
 
-      at-base : ∀ w {k : Pos D s → El (F s) w (start r w)} →
-                (s , k) ≡ cap (box b w) → ∀ p → k p ≡ cap (box (leaf p) w)
-      at-base w e = lookup e (at-cap w)
+    at-base : ∀ w {k : Pos D s → El (F s) w (start r w)} →
+              (s , k) ≡ cap (box b w) → ∀ p → k p ≡ cap (box (leaf p) w)
+    at-base w e = lookup e (at-cap w)
 
-      at-side : ∀ w t p {k : Pos D s → El (F s) w t} →
-                (s , k) ≡ wall (box b w) t p → ∀ j → k j ≡ wall (box (leaf j) w) t p
-      at-side w t p e = lookup e (at-wall w t p)
+    at-side : ∀ w t p {k : Pos D s → El (F s) w t} →
+              (s , k) ≡ wall (box b w) t p → ∀ j → k j ≡ wall (box (leaf j) w) t p
+    at-side w t p e = lookup e (at-wall w t p)
 
-      join = assemble-at a
+    join = assemble-at a
 
 -- Evaluate into the existing guarded computation object. A return
 -- exposes the complete final state, including the remaining store.
