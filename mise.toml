@@ -74,14 +74,15 @@ tools = { "github:agda/agda" = "2.9.0" }
 usage = 'flag "-h --help" help="Show help"'
 run = [
   "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda",
-  "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda",
+  # Bound the GHC heap for the two product passes. Both retain large dependent terms.
+  "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda +RTS -M10G -RTS",
   "agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda",
   # Exercise the typed heap in a separate Cubical Agda pass.
   "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda",
   # Only the entry module enables Glue. Do not pass that option to its no-glue dependencies.
   "agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda",
   # Check the Cartesian theorem against a higher payload without changing its own mode.
-  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda",
+  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -RTS",
 ]
 
 [tasks.test]

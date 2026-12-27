@@ -16,14 +16,16 @@ mise run test:proofs
 
 ```sh
 agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
-agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda
+agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda +RTS -M10G -RTS
 agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
 agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda
 agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
-agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda
+agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -RTS
 ```
 
 ## 入口与结构
+
+两轮依赖运行时箭头检查分别用 `+RTS -M10G -RTS` 限制 Agda 的 GHC 堆。该值不包含进程的其他内存。所有入口仍独立从源码检查。
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
 - [Cartesian/Products.agda](Cartesian/Products.agda) 汇总依赖运行时箭头的函数表示、填充和相干性实例。单独启动一次 Agda，使检查期间无需同时保留其余模型的推导。
