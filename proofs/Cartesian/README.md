@@ -176,7 +176,29 @@ choose → b     fetch → x     log(x) → ()     return (x , answer(b, x))
 
 取两个 `Unit ~> Bool` 闭包，一个立即返回 `true`，另一个立即返回 `false`。执行时第一层观察就能区分。对任何保持上述关系的纯观察者，[Isolation.For.Observe.blind](Isolation.agda) 却给出相同答案。`Boolean` 因此排除能读回所有立即返回值的 `force`、撤销纯函数提升的降级操作，以及两次运行中从 `Unit ~> Bool` 到 `Unit -> Bool` 的等价、类型路径或同一证明。
 
-这个结论的前提是观察者保持关系。它不量化任意 Agda 函数。要把它应用于所有可写的 Spore 上下文，还需要从源码类型推导构造上述成对的项。
+### 从类型推导得到隔离
+
+[ObserverSyntax](ObserverSyntax.agda) 定义一个有类型的语法片段。`Tm Γ p A` 表示在上下文 Γ 中纯度为 p、类型为 A 的项。只有纯项能代入类型。若实参是一次计算，`call` 把实际求得的索引和对应结果装在依赖对中。纯函数可提升为运行时函数。语法中还能写高阶函数、依赖对、宇宙及其解码、`Id` 和 `Path` 的转换与运输。等价在语法内展开为函数和每个纤维可缩的证明。
+
+[ObserverModel.For.term](ObserverModel.agda) 对推导递归，构造两份解释及其关系证明。纯观察者无需另交保持关系的证明。在给定相关环境中，取同一依赖箭头的两个任意闭包 f 和 g，即使没有生成它们的语法项，对片段内每个下述 k 都有相同答案。
+
+```text
+k : ((x : A) ~> B(x)) -> atom X
+run k f ≡ run k g
+```
+
+`atom X` 的输出关系是 X 上的相等。[Observers](Observers.agda) 同时处理把闭包作为上下文变量的写法。`Boolean` 排除纯 `force`、`Unit ~> Bool` 与 `Unit -> Bool` 之间的等价、宇宙中的 `Path` 和 `Id`。任意 Agda 函数不受这个语法约束。
+
+[ObserverComposition](ObserverComposition.agda) 允许在观察前依次绑定任意有限次 `hcom` 的结果。每一步的载体和起点都能依赖前面的结果。两次运行可以独立给出合法的侧面系统，后续侧面可以依赖前面实际填出的值。`sound` 用只代入起点的参考项比较最终观察。它只给出观察结果的等式，不能据此在源码中把 `hcom` 归约到起点。
+
+| 检验 | 结果 |
+| --- | --- |
+| [ObserverWalls](ObserverWalls.agda) 在一个闭包的自同一证明上换侧面，第二次合成的类型引用第一次的结果 | `distinct` 区分局部见证 `keep` 与 `other`。两次运输后的布尔观察都为 `true`。 |
+| [ObserverExamples](ObserverExamples.agda) 把返回 b 的纯函数提升后再应用 | 纯观察得到固定答案。执行调用的第一层观察能取回 b。`Request.once` 对另一条带请求的调用证明只请求一次，返回回复 r 和 `r ~= r` 的证明。 |
+| 把宇宙路径转成等价，再转回路径，沿它运输 `true` | [Cubical.Diagrams.Clients](../Cubical/Diagrams.agda) 在取反环上得到 `false`，在恒等环上得到 `true`。 |
+| [ObserverTransport](ObserverTransport.agda) 在开放环境中比较语法运输和模型的 `coe` | 完整值相等，包括所有局部读数。经 `Path.to_id` 消去的路线也一致。从等价造路径时，还可与沿 `Glue` 的运输比较。 |
+
+`--two-level` 只用于把推导放在 Agda 的外层严格宇宙。该片段尚未覆盖 [Syntax](../Syntax.agda) 的全部构造与转换，也没有把任意 Spore 源码推导翻译成这里的语法。`hcom` 的侧面作为模型输入给出，这里没有定义侧面表达式的解析和类型检查。
 
 ## 其他限制图
 

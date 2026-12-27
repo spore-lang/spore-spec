@@ -36,8 +36,12 @@ private
   computes : ∀ {X Y : Set} (q : X ≡ Y) (x : X) → cast q x ≡ transport (λ T → T) q x
   computes refl x = refl
 
-  twist = Bridge.path-to-id (to-path negation)
-  flips = trans (computes twist true) (Bridge.path-to-id flip-via-id)
+twist : Bool ≡ Bool
+twist = Bridge.path-to-id (to-path negation)
+flips : cast twist true ≡ false
+flips = trans (computes twist true) (Bridge.path-to-id flip-via-id)
+
+private
   module Square = Example model twist flips using (no-kan; no-universe; module Classifier; module P)
 
 -- Even the full raw test on a product need not test the constant

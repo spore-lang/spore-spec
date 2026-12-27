@@ -1,4 +1,4 @@
-{-# OPTIONS --safe --cubical #-}
+{-# OPTIONS --safe --cubical --two-level #-}
 
 -- Higher families with noninvertible transitions. Load common
 -- dependencies first in this interface-free check.
@@ -117,6 +117,16 @@ import Cartesian.PairedEquality
 import Cartesian.PairedUnivalence
 import Cartesian.Isolation
 import Cartesian.OrderExample
+import Cartesian.ObserverSyntax
+import Cartesian.ObserverOperations
+import Cartesian.ObserverEquality
+import Cartesian.ObserverUnivalence
+import Cartesian.ObserverModel
+import Cartesian.ObserverTransport
+import Cartesian.Observers
+import Cartesian.ObserverExamples
+import Cartesian.ObserverComposition
+import Cartesian.ObserverWalls
 import Cartesian.PairedEdges
 import Cartesian.PairedFunction
 import Cartesian.PairedGlue
@@ -156,3 +166,26 @@ import Cubical.Diamond
 import Cubical.Palette
 
 module Order (J : Set) = Cartesian.OrderExample.Run Cubical.Kernel.model J using (order)
+
+module Clients (J V : Set) where
+  open Foundation using (Bool; true; false; _≡_; refl; trans)
+  open Cubical.InternalUnivalence using (external)
+  open Cubical.Palette using (twist; flips)
+  open Cartesian.OrderExample using (S; s; fetch)
+  open Cartesian.Observers.For.Boolean Cubical.Kernel.model S s J V external public
+    using (no-force; no-equivalence; no-path; no-id)
+  open Cartesian.ObserverExamples.For Cubical.Kernel.model S s J V external public
+    using (constant; returned)
+  open Cartesian.ObserverExamples.For.Request Cubical.Kernel.model S s J V external fetch public using (once)
+  module Test = Cartesian.ObserverExamples.For.RoundTrip Cubical.Kernel.model S s J V external
+    using (run; computes)
+  flipped : Test.run twist ≡ false
+  flipped = trans (Test.computes twist) flips
+  unchanged : Test.run refl ≡ true
+  unchanged = Test.computes refl
+
+module Walls (X V : Set) (eq : Cartesian.Decision.Decide V) (b : Foundation.Bool) where
+  open Cubical.InternalUnivalence using (external)
+  open Cartesian.OrderExample using (S; s)
+  open Cartesian.ObserverWalls.For.Case Cubical.Kernel.model S s {X} eq external b public
+    using (distinct; observed)

@@ -36,7 +36,7 @@ agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfa
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
 - [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。这个入口还检查高阶立方体的计算比较和统一编码的反例。
 - [Cubical/Probes.agda](Cubical/Probes.agda) 检查参数不可逆、局部新增实参、高阶返回值等探测实例。
-- [Cubical/Diagrams.agda](Cubical/Diagrams.agda) 检查[同一层级中的依赖箭头](Cartesian/README.md)、开放项的填充、机器、单价性和两次运行的隔离定理，以及不相干盒子的反例。
+- [Cubical/Diagrams.agda](Cubical/Diagrams.agda) 检查[同一层级中的依赖箭头](Cartesian/README.md)、开放项的填充、机器、单价性和两次运行的隔离定理，以及不相干盒子的反例。观察者的推导使用 `--two-level`，语义仍在普通的 Agda 宇宙中。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
 
@@ -131,6 +131,8 @@ T(n + 1) ≅ Step S A(n) T(n)
 ## 依赖运行时箭头的 Cartesian 填充
 
 **单一 `Type` 的构造与边界**见[证明导读](Cartesian/README.md)。在同一个模型中，参数限制可以合并或增加实参，返回族可以同时依赖实参和填充坐标。开放项的盒子可以直接填充。若改用只给出逐次比较的外部 `Uniform.Tube`，还要核对比较路径能否同时成立。两种输入在高阶元理论下有可验证的差异。
+
+[纯度隔离的语法证明](Cartesian/README.md#从类型推导得到隔离)涵盖一个带纯度、依赖调用和宇宙运输的片段。即使在观察前做多次 `hcom`，纯程序也不能通过比较最终布尔结果来区分两个运行时闭包。此处尚未给出全语言的源码保义证明。
 
 在上述固定协议下，把 `A ~> B(x)` 的应用解释为把纯参数 x 映到受保护计算 `T_S(B(x))`。结果类型可依赖维度和 x，在不同观察深度保持一致。填充只构造计算记录，不执行请求，也不要求计算终止。
 
