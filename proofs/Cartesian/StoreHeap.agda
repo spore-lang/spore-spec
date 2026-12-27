@@ -15,7 +15,7 @@ module Representation (R : Rules) {i} (V : Set i) where
     constructor item
 
   module Raw = Ref.Store Tag (λ _ → V)
-  open Raw
+  open Raw using (Heap; empty; new; Ref; newest; older; get; set)
 
   world : ℕ → List Tag
   world zero = []
