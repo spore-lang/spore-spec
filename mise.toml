@@ -77,6 +77,8 @@ run = [
   "agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda",
   # Only the entry module enables Glue. Do not pass that option to its no-glue dependencies.
   "agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda",
+  # Check the Cartesian theorem against a higher payload without changing its own mode.
+  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda",
 ]
 
 [tasks.test]

@@ -69,8 +69,14 @@ instantiate (join p q) ρ σ (inl h) = inl (instantiate p ρ σ h)
 instantiate (join p q) ρ σ (inr h) = inr (instantiate q ρ σ h)
 
 unembed : {r : Dim V} {b : Bool} → embed {I} r ≡ end b → r ≡ end b
-unembed {r = end b} refl = refl
-unembed {r = var x} ()
+unembed {V = V} {I = I} {r} p = trans (sym (left r)) (cong lower p)
+  where
+    lower : Dim (I +ᵈ V) → Dim V
+    lower = act-dim (merge (λ _ → end false) var)
+
+    left : ∀ d → lower (embed d) ≡ d
+    left (end _) = refl
+    left (var _) = refl
 
 -- Conversely, every constraint valid for a fresh prefix survives.
 generalize : (φ : Face (I +ᵈ X)) (σ : X → Dim V) →
@@ -107,6 +113,39 @@ Active (surface φ) σ = Holds φ σ
 Active (diagonal r s) σ = act-dim σ r ≡ act-dim σ s
 Active (both φ ψ) σ = Active φ σ × Active ψ σ
 Active (either φ ψ) σ = Active φ σ ⊎ Active ψ σ
+
+-- A face restriction can be interpreted either before or after the
+-- assignment. This uses both directions, since checking an intersection
+-- requires transporting its assumptions into the original diagram.
+test-in : (r : Dim X) (b : Bool) (ρ : X → Dim V) →
+          act-dim ρ r ≡ end b → Holds (test r b) ρ
+test-in (end false) false ρ _ = tt
+test-in (end true) true ρ _ = tt
+test-in (var x) b ρ h = h
+
+test-out : (r : Dim X) (b : Bool) (ρ : X → Dim V) →
+           Holds (test r b) ρ → act-dim ρ r ≡ end b
+test-out (end false) false ρ _ = refl
+test-out (end true) true ρ _ = refl
+test-out (var x) b ρ h = h
+
+restrict-in : (φ : Face X) (σ : X → Dim Y) (ρ : Y → Dim V) →
+              Holds φ (ρ · σ) → Holds (act σ φ) ρ
+restrict-in (const true) σ ρ h = h
+restrict-in (const false) σ ρ ()
+restrict-in (at x b) σ ρ h = test-in (σ x) b ρ h
+restrict-in (meet p q) σ ρ (a , b) = restrict-in p σ ρ a , restrict-in q σ ρ b
+restrict-in (join p q) σ ρ (inl a) = inl (restrict-in p σ ρ a)
+restrict-in (join p q) σ ρ (inr a) = inr (restrict-in q σ ρ a)
+
+restrict-out : (φ : Face X) (σ : X → Dim Y) (ρ : Y → Dim V) →
+               Holds (act σ φ) ρ → Holds φ (ρ · σ)
+restrict-out (const true) σ ρ h = h
+restrict-out (const false) σ ρ ()
+restrict-out (at x b) σ ρ h = test-out (σ x) b ρ h
+restrict-out (meet p q) σ ρ (a , b) = restrict-out p σ ρ a , restrict-out q σ ρ b
+restrict-out (join p q) σ ρ (inl a) = inl (restrict-out p σ ρ a)
+restrict-out (join p q) σ ρ (inr a) = inr (restrict-out q σ ρ a)
 
 -- Alignment of composition in Glue needs a face throughout a line.
 -- Test a fresh variable, including when both endpoints satisfy the face.

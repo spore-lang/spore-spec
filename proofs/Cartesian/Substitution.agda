@@ -3,7 +3,8 @@
 module Cartesian.Substitution where
 
 open import Foundation
-open import Cartesian.Faces
+open import Cartesian.Faces hiding (test-in; test-out; restrict-in; restrict-out)
+open import Cartesian.Faces public using (test-in; test-out; restrict-in; restrict-out)
 open import Cartesian.Extension
 import Cartesian.Cover
 open import PathRules using (Rules; module Derived)
@@ -28,39 +29,6 @@ lift-compose : (τ : Y → Dim Z) (σ : X → Dim Y) (x : I +ᵈ X) →
                (lift τ · lift σ) x ≡ lift (τ · σ) x
 lift-compose τ σ (bound i) = refl
 lift-compose τ σ (free x) = embed-square τ (σ x)
-
--- A face restriction can be interpreted either before or after the
--- assignment. This uses both directions, since checking an intersection
--- requires transporting its assumptions into the original diagram.
-test-in : (r : Dim X) (b : Bool) (ρ : X → Dim V) →
-          act-dim ρ r ≡ end b → Holds (test r b) ρ
-test-in (end false) false ρ _ = tt
-test-in (end true) true ρ _ = tt
-test-in (var x) b ρ h = h
-
-test-out : (r : Dim X) (b : Bool) (ρ : X → Dim V) →
-           Holds (test r b) ρ → act-dim ρ r ≡ end b
-test-out (end false) false ρ _ = refl
-test-out (end true) true ρ _ = refl
-test-out (var x) b ρ h = h
-
-restrict-in : (φ : Face X) (σ : X → Dim Y) (ρ : Y → Dim V) →
-              Holds φ (ρ · σ) → Holds (act σ φ) ρ
-restrict-in (const true) σ ρ h = h
-restrict-in (const false) σ ρ ()
-restrict-in (at x b) σ ρ h = test-in (σ x) b ρ h
-restrict-in (meet p q) σ ρ (a , b) = restrict-in p σ ρ a , restrict-in q σ ρ b
-restrict-in (join p q) σ ρ (inl a) = inl (restrict-in p σ ρ a)
-restrict-in (join p q) σ ρ (inr a) = inr (restrict-in q σ ρ a)
-
-restrict-out : (φ : Face X) (σ : X → Dim Y) (ρ : Y → Dim V) →
-               Holds (act σ φ) ρ → Holds φ (ρ · σ)
-restrict-out (const true) σ ρ h = h
-restrict-out (const false) σ ρ ()
-restrict-out (at x b) σ ρ h = test-out (σ x) b ρ h
-restrict-out (meet p q) σ ρ (a , b) = restrict-out p σ ρ a , restrict-out q σ ρ b
-restrict-out (join p q) σ ρ (inl a) = inl (restrict-out p σ ρ a)
-restrict-out (join p q) σ ρ (inr a) = inr (restrict-out q σ ρ a)
 
 -- A family application pulls formal walls back along its actual arguments.
 -- The predicate is on the complete fibre, including any further applications.
