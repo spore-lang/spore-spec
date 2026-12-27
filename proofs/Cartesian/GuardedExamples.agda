@@ -48,40 +48,7 @@ module Presentation (R : Rules) (S : Signature) (commands : IsSet (Command S)) w
   pack-unpack (delay , k) = refl
   pack-unpack (request q , k) = refl
 
-label : Dim X → Bool → Bool
-label (end true) true = false
-label (end true) false = true
-label (end false) b = b
-label (var _) b = b
-
-twice : (t : Dim X) (b : Bool) → label t (label t b) ≡ b
-twice (end true) false = refl
-twice (end true) true = refl
-twice (end false) b = refl
-twice (var _) b = refl
-
-bits : Line X lzero
-El bits _ _ = Bool
-res bits f {t} {u} e b = label u (label t b)
-
-lawful : Laws {X = X} bits
-unit lawful w t b = twice t b
-comp lawful f g {t} {u} {h} p q b = cong (label h) (twice u (label t b))
-
--- Compare every section to the value at the fresh coordinate.
-bits-kan : Kan {X = X} bits
-fill (bits-kan {r = r} b) w t = label t (label (start r w) (cap (box b w)))
-same (bits-kan {r = r} b) w = twice (start r w) _
-on-wall (bits-kan {r = r} {φ = φ} b) w t h =
-  trans (cong (label t) (trans (cong (label (start r w))
-    (sym (trans (side (start r w)) (attach (box b w) h)))) (twice (start r w) _))) (side t)
-  where
-    z = var (bound tt)
-    side : ∀ s → label s (wall (box b (fresh w)) z (extend φ w h)) ≡ wall (box b w) s h
-    side s = wall-res b (use s) {z} refl (extend φ w h) h
-natural (bits-kan {r = r} b) {w} {v} f {t} {u} e =
-  cong (label u) (trans (twice t _) (trans (sym (twice (start r v) _))
-                                        (cong (label (start r v)) (base-res b f))))
+open import Cartesian.Bits public using (bits; bits-kan; label; twice; lawful; bits-set)
 
 -- The time-independent base diagram has identity restriction in depth.
 previous : Change {X = X} fixed bits bits
@@ -179,18 +146,6 @@ module Run (R : Rules) where
   -- For this payload even equality of the packaged cone is available.
   -- Use the two constructors, without global proof irrelevance.
   private
-    normalize : ∀ {a b : Bool} → a ≡ b → a ≡ b
-    normalize {false} {false} p = refl
-    normalize {true} {true} p = refl
-
-    recover : ∀ {a b : Bool} (p : a ≡ b) → normalize p ≡ p
-    recover {false} refl = refl
-    recover {true} refl = refl
-
-    bits-set : IsSet Bool
-    bits-set {false} {false} p q = trans (sym (recover p)) (recover q)
-    bits-set {true} {true} p q = trans (sym (recover p)) (recover q)
-
     square : Square {X = Bool} previous
     square f e b = refl
 

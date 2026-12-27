@@ -6,7 +6,7 @@
 module Cartesian.Store where
 
 open import Foundation hiding (here)
-open import Cartesian.Container using (Container; IsSet; container)
+open import Cartesian.Container using (Container; IsSet; container) renaming (pair-set to pair)
 open import Cartesian.Coherence using (module Functions)
 open import Cartesian.Execution using (Program; Step; tick; halt)
 open import PathRules using (Rules)
@@ -51,23 +51,6 @@ private
   bit false true = no λ ()
   bit true false = no λ ()
   bit true true = yes refl
-
-  pair : ∀ {A : Set} {B : A → Set} → IsSet A → (∀ a → IsSet (B a)) → IsSet (Σ A B)
-  pair {A} {B} base fibre {a = a , b} refl q = recover q
-    where
-      combine : ∀ {a′ b′} (e : a ≡ a′) → subst B e b ≡ b′ → (a , b) ≡ (a′ , b′)
-      combine refl refl = refl
-
-      split : ∀ {x} (p : (a , b) ≡ x) →
-              Σ (a ≡ fst x) λ e → Σ (subst B e b ≡ snd x) λ u →
-              combine e u ≡ p
-      split refl = refl , refl , refl
-
-      recover : (p : (a , b) ≡ (a , b)) → refl ≡ p
-      recover p with split p
-      ... | e , u , r with base e refl
-      ... | refl with fibre a u refl
-      ... | refl = r
 
   arrow : (R : Rules) → IsSet Y → IsSet (X → Y)
   arrow R h {a = f} p q = Functions.Paths.unique R f p q λ x → h _ _

@@ -8,14 +8,24 @@ module Cubical.Guarded where
 open import Foundation hiding (map)
 open import Task.Tree using (∅; Command)
 open import Cartesian.Faces using (end; var; bound)
-open import Cartesian.Dependent using (Section; val; moves; Family; Fib; push; along)
-open import Cartesian.RuntimeArrow using (module Fixed)
-open import Cartesian.Uniform
 open import Cartesian.Filling using (Box)
+open import Cartesian.Uniform
 open import Cartesian.Coherence using (Lifts)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Guarded using (module Model; cut)
 open import Cartesian.GuardedLimit using (module Constant)
+open import Cartesian.Dependent using (Section; val; moves; Family; Fib; push; along)
+-- Keep the shared dependencies of the examples in scope before
+-- loading the examples themselves in the interface-free proof pass.
+import Cartesian.Argument
+open import Cartesian.RuntimeArrow using (module Fixed; module Runtime)
+open import Cartesian.Kripke using (module Maps; one)
+import Cartesian.Bits
+import Cartesian.Context
+import Cartesian.Branch
+import Cartesian.Exponential
+import Cartesian.Reversible
+import Cartesian.FunctionExamples as Functions
 open import Cubical.Identity using (Path; constant; map; transport)
 open import Cubical.Erasure using (Empty)
 open import Cubical.Kernel using (model; module Bridge)
@@ -144,3 +154,81 @@ module Decode where
       input = Op.empty-tube (λ _ → true) (λ _ → refl)
       b = fill (H input) generic (end true)
       fixed-point = natural (H input) (keep generic) {end true} refl
+
+-- A changing domain, with a dependent result that is not a set
+-- even at a single cube. The reversible presentation needs no
+-- uniqueness assumption on paths in the universe of small types.
+module Moving where
+  Value : Bool → Set₁
+  Value false = (X : Set) → X
+  Value true = Set
+
+  module D = Functions.Switch model ∅ discrete {X = Bool} Value
+  moving-arrow : Kan D.H.P.functions
+  moving-arrow = D.whole
+
+  multiple : IsSet (Fib D.T.B generic (end false) true) → Empty
+  multiple h = distinct-loops (Bridge.id-set→set h _ _)
+
+  module Identify = D.Reindex {⊤} (λ _ → var tt)
+  open Identify public using (substitute)
+
+-- A concrete obstruction to using the raw Σ of a function and its
+-- naturality paths in a higher metatheory. The same function that
+-- returns Bool admits two different proofs of naturality.
+module Witnesses where
+  unit-line : Line ⊤ lzero
+  El unit-line _ _ = ⊤
+  res unit-line _ _ _ = tt
+  output : Family unit-line (lsuc lzero)
+  Fib output _ _ _ = Set
+  push output _ _ _ X = X
+
+  module T = Runtime model ∅ discrete output
+  module M = Maps model T.computation
+
+  emit : ∀ w t → Set → T.Trace w t tt
+  T.observe (emit w t X) zero = cut
+  T.observe (emit w t X) (suc n) = done , λ _ → X
+  T.truncate (emit w t X) zero = refl
+  T.truncate (emit w t X) (suc n) = refl
+
+  g : M.Raw generic (end false)
+  g v u f x = emit v u Bool
+
+  canonical : M.Natural g
+  canonical v u f z l k x y e = T.Equality.ext λ where
+    zero → refl
+    (suc _) → refl
+
+  witness : Bool ≡ Bool → M.Natural g
+  witness p v u f z l k x y e = trans (canonical v u f z l k x y e) (cong (emit z l) p)
+
+  private
+    extract : T.Trace generic (end false) tt → Set
+    extract z with T.observe z 1
+    ... | done , f = f tt
+    ... | delay , _ = Bool
+    ... | request () , _
+
+    cancel : ∀ {i} {A : Set i} {a b : A} (p : a ≡ b) (q : b ≡ b) →
+             trans p refl ≡ trans p q → refl ≡ q
+    cancel refl q e = e
+
+    read : (p : Bool ≡ Bool) → cong extract (cong (emit generic (end false)) p) ≡ p
+    read p = recover Bool p
+      where
+        recover : ∀ X (e : Bool ≡ X) → cong extract (cong (emit generic (end false)) e) ≡ e
+        recover X refl = refl
+
+  not-unique : M.Unique → Empty
+  not-unique unique = distinct-loops (subst (λ p → Path (Bridge.id-to-path p) (to-path negation))
+    (sym different) (Bridge.round-path (to-path negation)))
+    where
+      p = Decode.switch
+      at-id = one {w = generic {X = ⊤}} (end false)
+      eq = cong (λ (h : M.Natural g) → h generic (end false) at-id generic (end false) at-id tt tt refl)
+                (unique generic (end false) g (witness refl) (witness p))
+      path = canonical generic (end false) at-id generic (end false) at-id tt tt refl
+      different : refl ≡ p
+      different = trans (cong (cong extract) (cancel path (cong (emit generic (end false)) p) eq)) (read p)

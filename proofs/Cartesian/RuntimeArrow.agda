@@ -258,22 +258,22 @@ module Substitute (R : Rules) (S : Signature) (commands : IsSet (Command S))
     module U = M.U
     module V = M.V
 
-    module RestrictStep {w v : World Y} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u)
-                        {x y} (p : res (reindex δ A) f e x ≡ y) where
-      α = pull-map δ f
-      module P = M.Point w {t} refl {x} refl
-      module Q = M.Point v {u} refl {y} refl
+  module RestrictStep {w v : World Y} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u)
+                      {x y} (p : res (reindex δ A) f e x ≡ y) where
+    α = pull-map δ f
+    module P = M.Point w {t} refl {x} refl
+    module Q = M.Point v {u} refl {y} refl
 
-      step : ∀ n z → push (V.stage n) f e p (P.go n z) ≡
-                     Q.go n (push (U.stage n) α e p z)
-      step zero z = refl
-      step (suc n) (done , k) = refl
-      step (suc n) (delay , k) = cong (delay ,_) (funext λ a → step n (k a))
-      step (suc n) (request q , k) = cong (request q ,_) (funext λ a → step n (k a))
+    step : ∀ n z → push (V.stage n) f e p (P.go n z) ≡
+                   Q.go n (push (U.stage n) α e p z)
+    step zero z = refl
+    step (suc n) (done , k) = refl
+    step (suc n) (delay , k) = cong (delay ,_) (funext λ a → step n (k a))
+    step (suc n) (request q , k) = cong (request q ,_) (funext λ a → step n (k a))
 
-      trace : ∀ {z z′} → push U.computation α e p z ≡ z′ →
-              push V.computation f e p (P.lift z) ≡ Q.lift z′
-      trace {z} refl = V.Equality.ext λ n → step n (U.observe z n)
+    trace : ∀ {z z′} → push U.computation α e p z ≡ z′ →
+            push V.computation f e p (P.lift z) ≡ Q.lift z′
+    trace {z} refl = V.Equality.ext λ n → step n (U.observe z n)
 
   -- Build the restricted boundary, including walls with no witness in
   -- the original generic context. All comparisons are on elements.

@@ -135,21 +135,54 @@ result(s, x) = transport_(z ↦ T_S(B(s, z))) p (d @s)
 
 空侧面给出 `coe`，固定载体时在目标处取值得到 `hcom`。s 可为自由维度。证明没有使用区间反转、交或并。
 
-### 证明覆盖的两种情形
+### 从开放参数到函数对象
 
 - 参数域固定时，[RuntimeArrow.Fixed.Build](Cartesian/RuntimeArrow.agda) 直接给出整个箭头的 `Kan arrow`。对每个 x，纯结果线 B(x) 须有保持相同边界数据的填充。若它们满足恒等、复合和独立代入律，箭头也满足这些律。参数与结果都可以有高阶路径。
-- 参数域也随维度变化时，限制一个函数所需的局部参数未必来自原环境。[Dependent.Local.input](Cartesian/Dependent.agda) 在该参数自己的维度环境中构造开放参数。`Boundary` 要求函数边界在所有进一步代入下相容。`Fill` 对任意开放参数证明起点、侧面和代入后才发生的对角退化。这里以函数的应用表述填充，尚未把所有函数和自然性证据打包为一个满足 `Kan` 的 `Line`。
+- 参数域也随维度变化时，限制一个函数所需的局部参数未必来自原环境。[Dependent.Local.input](Cartesian/Dependent.agda) 在该参数自己的维度环境中构造开放参数。`Boundary` 要求函数边界在所有进一步代入下相容。`Fill` 对任意开放参数证明起点、侧面和代入后才发生的对角退化。下文在这个应用公式上构造整个函数对象。
 
-变化参数域还需要以下纯结构。
+开放参数版本给出以下引理。
 
 1. [Argument.Domain](Cartesian/Argument.agda) 要求 A 的限制满足恒等和复合，局部填充与代入相容。比较两次反向填充时，回到 x 的两条路径可能不同。`Point.extend-loop` 把差异形成的自环延伸到整条参数线。`Correct` 只调整自然性证据，使校正结果类型所需的三角形交换。`Application.natural-result` 因此不需要假设 A 是集合。
 2. 对每条参数线 a，需要纯结果线 B[a] 的填充保持相同边界数据。[Dependent.Reindex.Stability.Direct](Cartesian/Dependent.agda) 要求在参数值逐字相同的拉回上，独立填充与原填充一致，允许两边证明参数自然性的证据不同。`Graph.collapse` 把这条律推广到参数值之间给定了逐点路径的情形。
 3. [RuntimeArrow](Cartesian/RuntimeArrow.agda) 的 `Along.Stable.kan` 和 `Structure.laws` 分别把填充和限制律提升到完整计算记录，包括截短等式。`Substitute.Uniform.substitute` 用上述纯代入律证明重新填充与限制结果相等，覆盖合并维度后才生效的侧面。`Again.reapply` 还允许独立给出与代入相符的参数。只验证单个盒子时，`Again.commute` 只需要该次校正对应的相容性。
 
+### 变化参数域的完整填充
+
+[Exponential.Guard.Lift.Pi.kan](Cartesian/Exponential.agda) 的结论是 `Kan (Product.obj P)`。输入是任意合法的函数盒，输出是整条函数线，满足起点、侧面和进一步限制下的自然性。由 `Filler.after-diagonal` 还得到代入后起点与目标重合时的退化律。证明依赖以下条件。
+
+- 参数域 A 有恒等和复合律，并能对任意局部实参做一致的反向 `coe`。[Context.FromCoe.aligned](Cartesian/Context.agda) 从回到原参数的等式和逐次代入的自然性导出 `Transport.triangle`。它只调整比较路径，保留参数值和回到原参数的那条路径。
+- 纯结果族 B 沿所选参数线，在带有目标维度和实参的上下文中有一致填充。具体接口为 `Over.Filling` 和 `Compare.Preserved`，要求缩小到对后续代入封闭的子上下文时，匹配边界给出相等答案。仅为每个闭实参提供一个独立的 `Kan` 不够。
+- [Kripke.Product](Cartesian/Kripke.agda) 表示到受保护计算的依赖函数。它要求限制律、应用与限制交换、抽象及其 β 律，以及在所有后续环境中应用相等足以判定对象相等。这个接口不含填充操作。外延性只用于模型中代表元的相等。
+
+构造时，[Branch.Layer](Cartesian/Branch.agda) 按计算开头的返回、静默或请求划分子上下文。同一函数可以对不同输入选不同分支。引入新维度再代回，证明侧面和起点选择同一分支。`Guard.Lift.coherent` 证明先填再截短与先截短再填相等，`full` 因而可以组装完整计算记录。[Context.Over.Solve](Cartesian/Context.agda) 用三角形等式证明结果类型的校正与代入交换。[Kripke.Assemble](Cartesian/Kripke.agda) 最后把开放应用的等式提升成函数等式。
+
+### 独立代入
+
+任取维度代入 δ，拉回选定的参数运输，并为拉回后的纯结果族独立提供填充。若两边纯填充满足 `Compare.Preserved`，且函数表示的换基映射与限制和应用交换，则 [Substitution.Stable.Represented.uniform](Cartesian/Exponential.agda) 比较任意两份匹配的函数边界。`substitute` 还通过 [Uniform.ChangeTube](Cartesian/Uniform.agda) 实际构造新的函数盒，证明下式。
+
+```text
+change_δ (fill_old(box) @t) ≡ fill_new(pull_δ(box)) @t
+```
+
+右边重新运行填充，包含代入后才成立的侧面。等式比较两个函数，包括新环境下才有的参数。它允许两边给出不同的边界相容性证明。这里要求参数运输随 δ 拉回，未比较任意两套彼此无关的运输选择。
+
+### 函数的两种具体表示
+
+| 构造 | 额外条件 | 已验证的结论 |
+| --- | --- | --- |
+| [Kripke.Maps](Cartesian/Kripke.agda) | 每个立方体上，纯返回值在 Agda 中的相等证据唯一 | `Guard.Cubes.kan`、`laws` 和 `Substitution.Stable.From.substitute`，无需参数限制可逆 |
+| [Reversible.Local](Cartesian/Reversible.agda) | 每个参数限制映射都是等价，纯结果族满足 `Displayed` 限制律 | `ProductAt` 给出表示，直接得到 `Pi.kan`。返回值可有高阶相等。[Switch.Reindex](Cartesian/FunctionExamples.agda) 给出这种表示下的独立代入实例 |
+
+第一种表示在当前立方体 w 记录所有后续限制 f、所有局部实参 x 的回答 `g(f, x)`。沿 h 限制这个函数时，用复合 `h ∙ f` 查询原函数，无需求 x 的原像。这里的集合条件针对单个立方体上的外部相等。立方体之间仍可以有非平凡的内部路径。对所有名字集量化会提高 Agda 的表示层级，这里没有证明宇宙缩小。
+
 ### 实例和限制
+
+[Probe](Cartesian/Probe.agda) 构造一个满足 `Kan` 及任意代入律的参数域。一条线在两个端点都回答 `false`，保留自由维度时回答 `true`。`no-extension` 证明这条线无法由无维度的输入弱化得到。`Moving.on-new-wall` 将两个不同的名字合并，对任意函数盒证明重算后满足新生效的对角侧面。`boundary` 以无限静默程序给出可用的盒子，`no-force` 用这条新出现的实参及其空返回类型排除统一提取纯值。
+
+[Cubical.Guarded.Moving](Cubical/Guarded.agda) 用第二种表示让一个返回纤维为小类型宇宙。取反自环证明这个纤维不满足第一种表示使用的集合条件。`Witnesses.not-unique` 进一步证明，始终返回 Bool 的同一个原始操作可以携带两份可区分的自然性证明。因此不能把 `Maps.Unique` 无条件推广到高阶元理论。
 
 [ArrowExamples.ByBit](Cartesian/ArrowExamples.agda) 用会翻转表示的布尔参数选择两个任意类型，并对所有维度代入证明 `Direct`。`Demo` 取两个返回类型为闭包机状态和空类型。目标端的 `false` 对应起点的 `true`，运行上述七步后返回的程序。`true` 对应起点的 `false`，永远静默。`ran` 和 `silent` 比较任意深度的观察。`no-certificate` 排除静默分支的终止证书，`no-force` 利用空纤维排除对所有输入都能从计算中取出纯值的函数。
 
 [Cubical.Guarded.Decode](Cubical/Guarded.agda) 在固定参数域上验证 `(X : Set) → T(X)` 的完整填充。若仅凭逐点相等就允许任意参数线，`bad` 可让同一个 Bool 在右端的恒等代入沿取反自环运输。此时从左端填充到右端会要求存在取反的不动点。`no-unrestricted` 排除了这种填充。这条参数线违反恒等相干性。反例说明逐纤维有填充仍不足以保证上述纯结构，并未排除相干的依赖类型族。
 
-这些是模型中的等式。一般变化参数域的相干表示、从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。
+当参数限制不可逆且单个立方体内的外部相等也有高阶结构时，通用定理仍需给出满足上述接口的函数表示。这里没有证明所有这样的表示都存在。结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。

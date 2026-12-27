@@ -19,30 +19,40 @@ import Arithmetic.Kernel
 import Arithmetic.Natural
 import Arithmetic.Primitive
 
-import Cartesian.Argument
-import Cartesian.ArrowExamples
-import Cartesian.Cells
-import Cartesian.Checking
-import Cartesian.Coherence
-import Cartesian.Container
-import Cartesian.Cover
-import Cartesian.Dependent
-import Cartesian.Execution
-import Cartesian.Extension
+-- Load Cartesian dependencies before their clients. With interface
+-- writes disabled, a deep import can otherwise repeat the same checks.
 import Cartesian.Faces
 import Cartesian.Filling
+import Cartesian.Uniform
+import Cartesian.Coherence
+import Cartesian.Container
+import Cartesian.Bits
+import Cartesian.Cells
+import Cartesian.Cover
+import Cartesian.Extension
+import Cartesian.Checking
 import Cartesian.Glue
+import Cartesian.Substitution
 import Cartesian.Guarded
-import Cartesian.GuardedExamples
 import Cartesian.GuardedLimit
-import Cartesian.RuntimeArrow
+import Cartesian.GuardedExamples
+import Cartesian.Execution
 import Cartesian.Store
-import Cartesian.StoreExamples
 import Cartesian.StoreExecution
 import Cartesian.StoreExtension
 import Cartesian.StoreHeap
-import Cartesian.Substitution
-import Cartesian.Uniform
+import Cartesian.StoreExamples
+import Cartesian.Dependent
+import Cartesian.Argument
+import Cartesian.RuntimeArrow
+import Cartesian.ArrowExamples
+import Cartesian.Kripke
+import Cartesian.Context
+import Cartesian.Branch
+import Cartesian.Exponential
+import Cartesian.Reversible
+import Cartesian.FunctionExamples
+import Cartesian.Probe
 
 import Data.Array
 import Data.CheckClosure

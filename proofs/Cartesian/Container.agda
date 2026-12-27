@@ -20,6 +20,23 @@ private
 IsSet : Set i → Set i
 IsSet S = ∀ {a b : S} (p q : a ≡ b) → p ≡ q
 
+pair-set : ∀ {A : Set i} {B : A → Set j} → IsSet A → (∀ a → IsSet (B a)) → IsSet (Σ A B)
+pair-set {A = A} {B} base fibre {a = a , b} refl q = recover q
+  where
+    combine : ∀ {a′ b′} (e : a ≡ a′) → subst B e b ≡ b′ → (a , b) ≡ (a′ , b′)
+    combine refl refl = refl
+
+    split : ∀ {x} (p : (a , b) ≡ x) →
+            Σ (a ≡ fst x) λ e → Σ (subst B e b ≡ snd x) λ u →
+            combine e u ≡ p
+    split refl = refl , refl , refl
+
+    recover : (p : (a , b) ≡ (a , b)) → refl ≡ p
+    recover p with split p
+    ... | e , u , r with base e refl
+    ... | refl with fibre a u refl
+    ... | refl = r
+
 record Container : Set₁ where
   constructor container
   field

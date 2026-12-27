@@ -12,7 +12,8 @@ open import Cartesian.Execution using (module Focus)
 open import Cartesian.Faces
 open import Cartesian.Filling using (Box)
 open import Cartesian.Guarded using (module Model; cut)
-open import Cartesian.GuardedExamples using (bits; bits-kan; label; twice; lawful; sub-law)
+open import Cartesian.Bits using (bits; bits-kan; label; twice; lawful; bits-set; cancel) renaming (bit-tag to tag)
+open import Cartesian.GuardedExamples using (sub-law)
 open import Cartesian.RuntimeArrow using (module Runtime; module Substitute)
 open import Cartesian.StoreExamples using (module Example)
 open import Cartesian.Uniform hiding (move)
@@ -25,14 +26,6 @@ private
   void : IsSet ⊥
   void {()} p q
 
-  bits-set : IsSet Bool
-  bits-set {false} {false} refl refl = refl
-  bits-set {true} {true} refl refl = refl
-
-  cancel : ∀ {i} (C : Bool → Set i) {x y z} (e : x ≡ y) (p : y ≡ z) (q : x ≡ z)
-           (v : C x) → subst C p (subst C e v) ≡ subst C q v
-  cancel C refl p q v = cong (λ h → subst C h v) (bits-set p q)
-
 -- The two fibres can be arbitrary types. Only the tag used to
 -- select a fibre is a set. The protocol is independent of that tag.
 module ByBit (R : Rules) (S : Signature) (commands : IsSet (Command S))
@@ -40,10 +33,6 @@ module ByBit (R : Rules) (S : Signature) (commands : IsSet (Command S))
   module Cube (X : Set) where
     A : Line X lzero
     A = bits
-
-    tag : ∀ {w v : World X} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u)
-          {x y} → res A f {t} e x ≡ y → label t x ≡ label u y
-    tag f {t} {u} e {x} p = trans (sym (twice u (label t x))) (cong (label u) p)
 
     B : Family A i
     Fib B _ t x = Value (label t x)

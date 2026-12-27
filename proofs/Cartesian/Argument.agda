@@ -44,6 +44,22 @@ private
            Σ (y ≡ y) λ l → trans (trans h l) q ≡ p
   repair refl refl p = p , right p
 
+-- The same repair works with any local transport back to the target.
+-- No proof that the original naturality paths already commute with
+-- the return path is needed.
+module Align {j i} {I : Set j} {F : I → Set i} (s : I)
+             (travel : F s → (t : I) → F t) (returns : ∀ x → travel x s ≡ x)
+             (x : F s) {z : F s} (h : z ≡ travel x s) (p : z ≡ x) where
+  private
+    difference = repair h (returns x) p
+    loop = onto (λ y → travel y s) returns x (fst difference)
+
+  post : ∀ t → travel x t ≡ travel x t
+  post t = cong (λ y → travel y t) (fst loop)
+
+  triangle : trans (trans h (post s)) (returns x) ≡ p
+  triangle = trans (cong (λ l → trans (trans h l) (returns x)) (snd loop)) (snd difference)
+
 module Point (R : Rules) {X i} {A : Line X i} (law : Laws A)
              (K : Kan A) (w : World X) (H : Kan (reindex (env w) A))
              (stable : Preserves (restriction (env w) A) K H) where

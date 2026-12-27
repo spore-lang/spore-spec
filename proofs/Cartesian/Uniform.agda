@@ -264,3 +264,45 @@ module Operations {X i} {A : Line X i} (K : Kan A) where
 
   coerce-same : ∀ {r} (b : Tube A r vacant) w → coerce b r w ≡ cap (box b w)
   coerce-same b = same (K b)
+
+-- Applying a natural comparison to boundary data gives an actual
+-- pulled-back tube. The new line need not be definitionally equal
+-- to the old representation restricted to the smaller context.
+module ChangeTube {X Y i j} {P : Line X i} {Q : Line Y j}
+                  (δ : X → Dim Y) (change : Change (sub δ) P Q)
+                  (natural-change : ∀ {w v} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u)
+                                    (g : El P (pull δ w) t) →
+                    res Q f e (apply change w refl g) ≡ apply change v refl (res P (pull-map δ f) e g)) where
+  private
+    old = Pull.original {A = P} δ
+
+  tube : ∀ {φ} r → Tube P r φ → Tube Q (act-dim δ r) (restrict δ φ)
+  cap (box (tube r b) w) = apply change w (source (sub δ) r w) (cap (box b (pull δ w)))
+  wall (box (tube {φ} r b) w) t h = apply change w refl (wall (box b (pull δ w)) t (old φ w h))
+  attach (box (tube {φ} (end _) b) w) h = cong (apply change w refl) (attach (box b (pull δ w)) (old φ w h))
+  attach (box (tube {φ} (var _) b) w) h = cong (apply change w refl) (attach (box b (pull δ w)) (old φ w h))
+  agree (box (tube {φ} r b) w) t h k = cong (apply change w refl) (agree (box b (pull δ w)) t (old φ w h) (old φ w k))
+  base-res (tube (end a) b) {w} {v} f = trans
+    (natural-change f {end a} refl (cap (box b (pull δ w))))
+    (cong (apply change v refl) (base-res b (pull-map δ f)))
+  base-res (tube (var x) b) {w} {v} f = trans
+    (natural-change f (at-source f (δ x)) (cap (box b (pull δ w))))
+    (cong (apply change v refl) (base-res b (pull-map δ f)))
+  wall-res (tube {φ} r b) {w} {v} f {t} e h k = trans
+    (natural-change f e (wall (box b (pull δ w)) t (old φ w h)))
+    (cong (apply change v refl) (wall-res b (pull-map δ f) e (old φ w h) (old φ v k)))
+
+  match : ∀ {r φ} (b : Tube P r φ) → Matches change b (tube r b)
+  caps (match b) w = refl
+  walls (match {φ = φ} b) w {t} refl h k = cong (apply change w refl) (agree (box b (pull δ w)) t h (old φ w k))
+
+  substitute : {K : Kan P} {L : Kan Q} → Preserves change K L →
+               ∀ {r φ} (b : Tube P r φ) w t →
+               apply change w refl (fill (K b) (pull δ w) t) ≡ fill (L (tube r b)) w t
+  substitute stable b w t = stable (match b) w {t} refl
+
+  on-restricted-wall : {K : Kan P} {L : Kan Q} → Preserves change K L →
+                       ∀ {r φ} (b : Tube P r φ) w t (p : Side (restrict δ φ) w) →
+                       apply change w refl (fill (K b) (pull δ w) t) ≡ wall (box (tube r b) w) t p
+  on-restricted-wall {K} {L} stable {r} b w t p =
+    trans (substitute {K} {L} stable b w t) (on-wall (L (tube r b)) w t p)
