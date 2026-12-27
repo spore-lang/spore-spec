@@ -51,7 +51,12 @@ import Cartesian.Context
 import Cartesian.Branch
 import Cartesian.Exponential
 import Cartesian.Reversible
+import Cartesian.Transition
+import Cartesian.Square
+import Cartesian.Collision
 import Cartesian.FunctionExamples
+import Cartesian.Components
+import Cartesian.Profiles
 import Cartesian.Probe
 
 import Data.Array

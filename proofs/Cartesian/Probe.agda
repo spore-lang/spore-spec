@@ -16,9 +16,8 @@ open import Cartesian.Reversible using (Reversible; inverse)
 open import Cartesian.Dependent using (Fib; push)
 open import Cartesian.FunctionExamples using (module Rename)
 open import Task.Tree using (Signature; Command)
-open import Cartesian.Coherence using (module Functions)
-open import Cartesian.Container using (IsSet; pair-set)
-open import Cartesian.Bits using (bits-set; bits; bits-kan; label; twice)
+open import Cartesian.Container using (IsSet)
+open import Cartesian.Bits using (bits-set; bits; bits-kan; label)
 open import Cartesian.Context
 open import PathRules using (Rules; module Derived)
 import Cartesian.Cover
@@ -32,23 +31,11 @@ private
   coord? (end _) (var _) = no λ ()
   coord? (var _) (var _) = yes refl
 
-module Profiles (X : Set) where
-  Query : World X → Set
-  Query w = Names w → Dim ⊤
-
-  A : Line X lzero
-  El A w t = Bool × (Query w → Bool)
-  res A f {t} {u} e (b , k) = label u (label t b) , λ ρ → k (ρ · ren f)
-
-  name : ∀ w t → El A w t → Bool
-  name w t x = label t (fst x)
-
-  tag : ∀ {w v} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u) {x y} →
-        res A f {t} e x ≡ y → name w t x ≡ name v u y
-  tag {v = v} f {t} {u} e {x} p = trans (sym (twice u (label t (fst x)))) (cong (name v u) p)
+open import Cartesian.Profiles public
 
 module Model (R : Rules) (X : Set) where
   open Profiles X
+  open Structure R X public
   open Derived R using (funext)
   private
     unit-at : ∀ {U : Set} (ρ : U → Dim ⊤) → var · ρ ≡ ρ
@@ -66,23 +53,6 @@ module Model (R : Rules) (X : Set) where
   ... | no m | no n = no λ where
     (inl p) → m p
     (inr p) → n p
-
-  set : ∀ w t → IsSet (El A w t)
-  set w t = pair-set bits-set (λ _ {a = g} p q → Functions.Paths.unique R g p q (λ _ → bits-set _ _))
-
-  laws : Laws A
-  unit laws w t (b , k) = cong (_, k) (twice t b)
-  comp laws f g {t} {u} {h} p q (b , k) =
-    cong₂ _,_ (cong (label h) (twice u (label t b)))
-      (funext λ ρ → cong k (funext λ i → sym (act-assoc ρ (ren g) (ren f i))))
-
-  D : Transport A
-  travel D a t = label t (name (cube a) (target a) (arg a)) , snd (arg a)
-  returns D a = cong (_, snd (arg a)) (twice (target a) (fst (arg a)))
-  across D {a} {b} f {t} {u} e =
-    cong₂ _,_ (cong (label u) (trans (twice t (name (cube a) (target a) (arg a)))
-      (tag (map-w f) {target a} (aim f) {arg a} (value f)))) (cong snd (value f))
-  triangle D {b = b} f = set (cube b) (target b) _ _
 
   module Problem {r φ} (b : Tube A r φ) where
     first : Tube bits r φ
@@ -207,33 +177,6 @@ module Stable (R : Rules) {X Y} (δ : X → Dim Y) where
     (funext λ ρ → CompareAt.agree-at m w ρ t)
 
 open Profiles Bool
-
--- The weakening map misses a whole input. Both ends of this line
--- agree with the constant input, but the free probe separates them.
-root wide : World Bool
-root = world ⊥ (λ _ → end false)
-wide = world ⊤ (λ _ → end false)
-
-weak : root ⇒ wide
-weak = move (λ ()) (λ _ → refl)
-
-private
-  middle : Dim ⊤ → Bool
-  middle (end _) = false
-  middle (var _) = true
-
-loop : El A wide (end false)
-loop = false , λ ρ → middle (ρ tt)
-
-loop-ends : ∀ b → snd loop (λ _ → end b) ≡ false
-loop-ends _ = refl
-
-no-extension : (R : Rules) (x : El A root (end false)) → ¬ (res A weak {end false} refl x ≡ loop)
-no-extension R x eq = absurd (trans (sym (cong (λ z → snd z (λ _ → end false)) eq))
-  (trans (cong (snd x) (Derived.funext R λ ())) (cong (λ z → snd z var) eq)))
-  where
-    absurd : false ≡ true → ⊥
-    absurd ()
 
 -- New arguments actually appear after restriction. The value type
 -- depends on their tag and can be empty. Identify two base names so

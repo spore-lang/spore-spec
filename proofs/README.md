@@ -166,14 +166,63 @@ change_δ (fill_old(box) @t) ≡ fill_new(pull_δ(box)) @t
 
 右边重新运行填充，包含代入后才成立的侧面。等式比较两个函数，包括新环境下才有的参数。它允许两边给出不同的边界相容性证明。这里要求参数运输随 δ 拉回，未比较任意两套彼此无关的运输选择。
 
-### 函数的两种具体表示
+### 哪些函数可以按应用结果判等
 
 | 构造 | 额外条件 | 已验证的结论 |
 | --- | --- | --- |
 | [Kripke.Maps](Cartesian/Kripke.agda) | 每个立方体上，纯返回值在 Agda 中的相等证据唯一 | `Guard.Cubes.kan`、`laws` 和 `Substitution.Stable.From.substitute`，无需参数限制可逆 |
 | [Reversible.Local](Cartesian/Reversible.agda) | 每个参数限制映射都是等价，纯结果族满足 `Displayed` 限制律 | `ProductAt` 给出表示，直接得到 `Pi.kan`。返回值可有高阶相等。[Switch.Reindex](Cartesian/FunctionExamples.agda) 给出这种表示下的独立代入实例 |
+| [Components.Responses.Present](Cartesian/Components.agda) | 开放实参按稳定标签分成连通分支，每个标签都有局部代表，返回族通过标签给出 | 构造 `Product`，允许参数限制不可逆和任意高阶返回值。[Profiles.Higher](Cartesian/Profiles.agda) 复用 `Pi.kan` 并验证独立代入 |
 
 第一种表示在当前立方体 w 记录所有后续限制 f、所有局部实参 x 的回答 `g(f, x)`。沿 h 限制这个函数时，用复合 `h ∙ f` 查询原函数，无需求 x 的原像。这里的集合条件针对单个立方体上的外部相等。立方体之间仍可以有非平凡的内部路径。对所有名字集量化会提高 Agda 的表示层级，这里没有证明宇宙缩小。
+
+第三种表示把开放实参视为图的顶点，能由限制得到的实参之间连一条边。`Classes.connected` 要求同标签的顶点可用有限条边连接，遍历时可以逆向经过边。[Components](Cartesian/Components.agda) 的 `Abstract.follows` 沿这些边运输计算结果。逆向遍历用的是相等路径的逆，不要求反求实参。标签之间的相等证据唯一。标签对应的返回值以及计算记录都无需满足这个条件。
+
+[Profiles.Connected](Cartesian/Profiles.agda) 为下文的探针参数给出具体构造。加入两个独立的新维度，一个选择实参的完整取值或常值代表，另一个确定原来的应用位置。这样即使某个实参没有原像，它也能与代表相连。`Higher.Instance.whole` 在随维度翻转表示的参数上使用原来的反向运输和正向填充。`Higher.Reindex.substitute` 允许合并、丢弃和加入维度。函数由每个标签的完整回答表示，编码类型沿维度不变。由新鲜维度引理 `Responses.constant` 可知，这种编码上的任意合法填充都与起点相等。
+
+### 逐点判等的反例
+
+[Collision](Cartesian/Collision.agda) 用一个限制映射把 `false`、`true` 都送到唯一的新实参 `tt`。限制前，两边只返回一个标记。限制后，返回类型是小类型宇宙。第一个标记变为给定的小类型 Y，第二个标记变为 Bool。两条限制路径到达同一次新应用。
+
+```text
+false ↦ token  ↦  Y     ──╲
+                            g(tt)
+true  ↦ token  ↦  Bool  ──╱
+```
+
+[Transition](Cartesian/Transition.agda) 证明这个参数域的限制律、Kan 结构和任意代入律，并为纯返回族给出 `Displayed`、上下文填充及其稳定性。选任意路径 `p : Y ≡ Bool`，就能构造一个只做返回的开放程序。所有应用的值都与 p 无关，相容路径却要用到 p。
+
+如果对每个 Y 都能实现旧的 `Kripke.Product`，由抽象和 β 律可将这个程序表示为函数。由 `separate`，同一个 Y 下不同 p 得到相等的函数。观察两个旧应用的第一步，再比较它们到新应用的两条路径，就得到一个选择器 `pick Y : (Y ≡ Bool) → (Y ≡ Bool)`，其输出与输入路径无关。然而，路径归纳给出下式。
+
+```text
+pick Y p · (pick Bool refl)⁻¹ ≡ p
+```
+
+因此小类型宇宙中以 Bool 为基点的所有自环都应等于恒等路径。[Cubical.Guarded.no-uniform-product](Cubical/Guarded.agda) 用取反自环给出矛盾。该结论针对统一实现旧接口的要求，涵盖任何函数编码方式。它没有排除携带相容路径的新表示。
+
+### 把相容路径放进函数
+
+[Square.Pi](Cartesian/Square.agda) 对任意一次参数限制 `r : A₀ → A₁`，任意两族返回值及其限制 `s x : B₀(x) → B₁(r x)`，构造保留相容路径的依赖函数。记 T 为受保护计算，`T(s x)` 把返回值限制提升到整条计算记录。在正式发生限制之前，函数包含三项数据。
+
+```text
+f : (x : A₀) → T(B₀(x))
+g : (y : A₁) → T(B₁(y))
+h : (x : A₀) → T(s x)(f x) ≡ g(r x)
+```
+
+限制后保留 g。限制前比较函数时，h 也参与比较。`Pi.Context.beta` 和 `eta` 在任意额外参数图 Z 下证明抽象和应用互逆，包括路径 h 的运输。[RuntimeArrow.TraceMap](Cartesian/RuntimeArrow.agda) 与 `TraceLaws` 在每个观察深度处理返回、静默和请求，保留截短等式。`Programs.Local` 证明两种计算记录可以往返，并证明应用与限制交换。
+
+`Pi.Over.whole` 对整个函数对象给出 `Kan`，`Reindex.substitute` 比较任意维度代入前后的独立填充。这里采用两阶段图。任意环境限制可以触发从第一阶段到第二阶段的转换，之后保持在第二阶段。同一环境内，图的取值不随填充坐标变化，所以用起点给出填充值，再借助新鲜维度证明每道侧面。此结论覆盖完整的盒子和代入定律，尚未构造任意多次非平凡限制复合所需的高阶相容数据。
+
+[Collision.Test.Example](Cartesian/Collision.agda) 把两条不同路径带入同一个限制模型。`same-answers` 证明所有环境中的应用结果相等。[Cubical.Guarded.NonInvertible.distinct-fills](Cubical/Guarded.agda) 证明取恒等路径和取反自环得到的整函数仍可区分。代入到合并点后，`same-after` 和 `after` 分别证明限制结果相等、独立重新填充满足新侧面。
+
+两次限制为什么还需要新条件？设参数限制为 r、u，计算记录的限制分别为 R、U。假设复合映射逐字相同，直接限制和逐步限制之间仍要给出一条路径。
+
+```text
+h_(u ∘ r)(x) ≡ cong U (h_r(x)) · h_u(r x)
+```
+
+两边都是从限制后的旧回答到最终回答的路径。若复合律只给出等式，还要先沿复合律运输，使两端类型一致。三次限制有两种组合上述等式的次序，需要继续比较它们。仅有 [Operation.runs](Cartesian/Kripke.agda) 对每次限制各给一条路径，无法直接读出这些比较。
 
 ### 实例和限制
 
@@ -185,4 +234,4 @@ change_δ (fill_old(box) @t) ≡ fill_new(pull_δ(box)) @t
 
 [Cubical.Guarded.Decode](Cubical/Guarded.agda) 在固定参数域上验证 `(X : Set) → T(X)` 的完整填充。若仅凭逐点相等就允许任意参数线，`bad` 可让同一个 Bool 在右端的恒等代入沿取反自环运输。此时从左端填充到右端会要求存在取反的不动点。`no-unrestricted` 排除了这种填充。这条参数线违反恒等相干性。反例说明逐纤维有填充仍不足以保证上述纯结构，并未排除相干的依赖类型族。
 
-当参数限制不可逆且单个立方体内的外部相等也有高阶结构时，通用定理仍需给出满足上述接口的函数表示。这里没有证明所有这样的表示都存在。结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。
+[Cubical.Guarded.NewInput](Cubical/Guarded.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。若希望覆盖任意变化的高阶返回族，仍需把保留路径的函数表示推广到一般的限制图和随填充坐标变化的族。结论是模型中的等式。从源码到模型的保义翻译与源码定义归约仍需验证。`S-purity` 和 `S-path` 保持不变。

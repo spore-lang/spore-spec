@@ -178,6 +178,85 @@ module Runtime (R : Rules) (S : Signature) (commands : IsSet (Command S))
 
     module Apply {r φ} (b : Boundary computation r φ) = Fill K returns b
 
+-- Map a single trace along its result map. Source and target indices
+-- can come from different diagrams or different generic fibres.
+module TraceMap (R : Rules) (S : Signature) (commands : IsSet (Command S))
+                {X Y i j k l} {A : Line X i} {A′ : Line Y k} (B : Family A j) (B′ : Family A′ l)
+                {w t x v u y} (transform : Fib B w t x → Fib B′ v u y) where
+  open Model R S commands
+  open Derived R using (funext)
+  module U = Runtime R S commands B
+  module V = Runtime R S commands B′
+
+  go : ∀ n → U.View n w t x → V.View n v u y
+  part : ∀ n s → Fib (U.branch n s) w t x → Fib (V.branch n s) v u y
+  go zero _ = cut
+  go (suc n) (s , z) = s , part n s ∘ z
+  part n done = transform
+  part n delay = go n
+  part n (request _) = go n
+
+  square : ∀ n z → V.drop n (go (suc n) z) ≡ go n (U.drop n z)
+  square zero z = refl
+  square (suc n) (done , z) = refl
+  square (suc n) (delay , z) = cong (delay ,_) (funext λ i → square n (z i))
+  square (suc n) (request q , z) = cong (request q ,_) (funext λ i → square n (z i))
+
+  lift : U.Trace w t x → V.Trace v u y
+  V.observe (lift z) n = go n (U.observe z n)
+  V.truncate (lift z) n =
+    trans (square n (U.observe z (suc n))) (cong (go n) (U.truncate z n))
+
+-- Restricting a trace before or after mapping its return value.
+-- Neither operation inspects a command or evaluates its continuation.
+module TraceLaws (R : Rules) (S : Signature) (commands : IsSet (Command S))
+                 {X Y i j k l} {A : Line X i} {A′ : Line Y k}
+                 (B : Family A j) (B′ : Family A′ l) where
+  open Model R S commands using (done; delay; request)
+  open Derived R using (funext)
+  module U = Runtime R S commands B
+  module V = Runtime R S commands B′
+  module M = TraceMap R S commands B B′
+
+  module Post {w t x v z} (f : v ⇒ z) {u h} (e : act-dim (ren f) u ≡ h)
+              {y y′} (p : res A′ f e y ≡ y′) (g : Fib B w t x → Fib B′ v u y) where
+    module L = M {w} {t} {x} {v} {u} {y} g
+    module N = M {w} {t} {x} {z} {h} {y′} (push B′ f e p ∘ g)
+    step : ∀ n a → push (V.stage n) f e p (L.go n a) ≡ N.go n a
+    step zero _ = refl
+    step (suc n) (done , k) = refl
+    step (suc n) (delay , k) = cong (delay ,_) (funext λ r → step n (k r))
+    step (suc n) (request c , k) = cong (request c ,_) (funext λ r → step n (k r))
+
+    exact : ∀ a → push V.computation f e p (L.lift a) ≡ N.lift a
+    exact a = V.Equality.ext λ n → step n (U.observe a n)
+
+  module Pre {w v z} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u)
+             {x x′} (p : res A f e x ≡ x′) {h y} (g : Fib B v u x′ → Fib B′ z h y) where
+    module L = M {w} {t} {x} {z} {h} {y} (g ∘ push B f e p)
+    module N = M {v} {u} {x′} {z} {h} {y} g
+    step : ∀ n a → L.go n a ≡ N.go n (push (U.stage n) f e p a)
+    step zero _ = refl
+    step (suc n) (done , k) = refl
+    step (suc n) (delay , k) = cong (delay ,_) (funext λ r → step n (k r))
+    step (suc n) (request c , k) = cong (request c ,_) (funext λ r → step n (k r))
+
+    exact : ∀ a → L.lift a ≡ N.lift (push U.computation f e p a)
+    exact a = V.Equality.ext λ n → step n (U.observe a n)
+
+  module Round {w t x v u y} (f : Fib B w t x → Fib B′ v u y)
+               (g : Fib B′ v u y → Fib B w t x) (back-at : ∀ a → g (f a) ≡ a) where
+    module L = M {w} {t} {x} {v} {u} {y} f
+    module N = TraceMap R S commands B′ B {v} {u} {y} {w} {t} {x} g
+    step : ∀ n a → N.go n (L.go n a) ≡ a
+    step zero _ = refl
+    step (suc n) (done , k) = cong (done ,_) (funext λ r → back-at (k r))
+    step (suc n) (delay , k) = cong (delay ,_) (funext λ r → step n (k r))
+    step (suc n) (request c , k) = cong (request c ,_) (funext λ r → step n (k r))
+
+    exact : ∀ a → N.lift (L.lift a) ≡ a
+    exact a = U.Equality.ext λ n → step n (U.observe a n)
+
 -- A square for independent runs, including a change of the ambient
 -- cube. The result map is derived solely from the map on payloads.
 module Recompute (R : Rules) (S : Signature) (commands : IsSet (Command S))
@@ -192,25 +271,8 @@ module Recompute (R : Rules) (S : Signature) (commands : IsSet (Command S))
   module V = Runtime R S commands B′
   module Payload = Compare {B = B} {B′ = B′} f g
 
-  module Point (w : World Y) {t u} (e : link d w t u) {x y} (p : apply f w e x ≡ y) where
-    go : ∀ n → U.View n (back d w) t x → V.View n w u y
-    part : ∀ n s → Fib (U.branch n s) (back d w) t x → Fib (V.branch n s) w u y
-    go zero _ = cut
-    go (suc n) (s , z) = s , part n s ∘ z
-    part n done = g w e p
-    part n delay = go n
-    part n (request _) = go n
-
-    square : ∀ n z → V.drop n (go (suc n) z) ≡ go n (U.drop n z)
-    square zero z = refl
-    square (suc n) (done , z) = refl
-    square (suc n) (delay , z) = cong (delay ,_) (funext λ i → square n (z i))
-    square (suc n) (request q , z) = cong (request q ,_) (funext λ i → square n (z i))
-
-    lift : U.Trace (back d w) t x → V.Trace w u y
-    V.observe (lift z) n = go n (U.observe z n)
-    V.truncate (lift z) n =
-      trans (square n (U.observe z (suc n))) (cong (go n) (U.truncate z n))
+  module Point (w : World Y) {t u} (e : link d w t u) {x y} (p : apply f w e x ≡ y) =
+    TraceMap R S commands B B′ {back d w} {t} {x} {w} {u} {y} (g w e p)
 
   module Program = Compare {B = U.computation} {B′ = V.computation} f Point.lift
 

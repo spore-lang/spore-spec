@@ -19,13 +19,18 @@ open import Cartesian.Dependent using (Section; val; moves; Family; Fib; push; a
 -- loading the examples themselves in the interface-free proof pass.
 import Cartesian.Argument
 open import Cartesian.RuntimeArrow using (module Fixed; module Runtime)
-open import Cartesian.Kripke using (module Maps; one)
+open import Cartesian.Kripke using (module Maps; one; Product)
 import Cartesian.Bits
 import Cartesian.Context
 import Cartesian.Branch
 import Cartesian.Exponential
 import Cartesian.Reversible
+import Cartesian.Transition
+import Cartesian.Square
+import Cartesian.Collision as Collision
 import Cartesian.FunctionExamples as Functions
+import Cartesian.Components
+import Cartesian.Profiles as Profiles
 open import Cubical.Identity using (Path; constant; map; transport)
 open import Cubical.Erasure using (Empty)
 open import Cubical.Kernel using (model; module Bridge)
@@ -98,13 +103,13 @@ private
   trivial : ∀ {x y : ⊤} (q : x ≡ y) → cong point q ≡ refl
   trivial refl = refl
 
+  reject : refl ≡ Bridge.path-to-id (to-path negation) → Empty
+  reject h = distinct-loops (subst (λ p → Path (Bridge.id-to-path p) (to-path negation))
+                                 (sym h) (Bridge.round-path (to-path negation)))
+
 not-automatic : Lifts point → Empty
 not-automatic lifts with lifts tt (Bridge.path-to-id (to-path negation))
-... | q , e = distinct-loops (join (trans (sym (trivial q)) e))
-  where
-    join : refl ≡ Bridge.path-to-id (to-path negation) → Path (constant Bool) (to-path negation)
-    join h = subst (λ p → Path (Bridge.id-to-path p) (to-path negation))
-                   (sym h) (Bridge.round-path (to-path negation))
+... | q , e = reject (trans (sym (trivial q)) e)
 
 -- X ranges over types, and the return value inhabits X. In particular
 -- transporting a value over the negation loop cannot be erased.
@@ -222,8 +227,7 @@ module Witnesses where
         recover X refl = refl
 
   not-unique : M.Unique → Empty
-  not-unique unique = distinct-loops (subst (λ p → Path (Bridge.id-to-path p) (to-path negation))
-    (sym different) (Bridge.round-path (to-path negation)))
+  not-unique unique = reject different
     where
       p = Decode.switch
       at-id = one {w = generic {X = ⊤}} (end false)
@@ -232,3 +236,41 @@ module Witnesses where
       path = canonical generic (end false) at-id generic (end false) at-id tt tt refl
       different : refl ≡ p
       different = trans (cong (cong extract) (cancel path (cong (emit generic (end false)) p) eq)) (read p)
+
+-- This rules out every uniform implementation of the old interface,
+-- including implementations unrelated to the raw Σ presentation.
+no-uniform-product : ∀ {k : Set → Level} →
+  (∀ Y → Product (Collision.Test.T.computation model Y) (k Y)) → Empty
+no-uniform-product products = reject (Collision.Obstruction.collapse model products Decode.switch)
+
+module NonInvertible where
+  module E = Collision.Test model Bool
+  whole-arrow : Kan E.Whole.object
+  whole-arrow = E.Whole.whole
+
+  -- Equal answers before and after the collision, different functions.
+  different : E.code refl ≡ E.code Decode.switch → Empty
+  different h = reject (Collision.faithful model Bool refl Decode.switch h)
+
+  distinct-fills : fill (E.Example.solution refl) generic (end true) ≡
+                   fill (E.Example.solution Decode.switch) generic (end true) → Empty
+  distinct-fills h = different
+    (trans (sym (E.Example.retained refl)) (trans h (E.Example.retained Decode.switch)))
+
+-- A different non-invertible domain: the profile loop has no
+-- preimage, and its own return fibre is the universe of small types.
+module NewInput where
+  Value : Bool → Set₁
+  Value false = Set
+  Value true = (X : Set) → X
+
+  module L = Profiles.Higher model ∅ discrete Value
+  module D = L.Instance Bool
+  whole-arrow : Kan (L.H.functions {Bool})
+  whole-arrow = D.whole
+
+  higher : IsSet (Fib D.B.B Profiles.wide (end false) Profiles.loop) → Empty
+  higher h = distinct-loops (Bridge.id-set→set h _ _)
+
+  module Merge = L.Reindex {Bool} {⊤} (λ _ → var tt)
+  open Merge public using (substitute)
