@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --cubical --two-level #-}
 
 -- Higher families with noninvertible transitions. Load common
--- dependencies first in this interface-free check.
+-- dependencies first so each source file is checked once.
 module Cubical.Diagrams where
 
 import Foundation

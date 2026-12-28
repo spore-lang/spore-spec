@@ -12,22 +12,11 @@
 mise run test:proofs
 ```
 
-任务依次执行以下检查。
-
-```sh
-agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda
-agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda +RTS -M10G -A16m -RTS
-agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda
-agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda
-agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda
-agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -A16m -RTS
-agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Probes.agda +RTS -M10G -A16m -RTS
-agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Diagrams.agda +RTS -M10G -A16m -RTS
-```
+[任务定义](../mise.toml)列出每个入口实际使用的检查选项。所有入口都使用 `--safe`，将警告视为错误，并忽略已有接口。
 
 ## 入口与结构
 
-所有入口独立从源码检查。四个较大的入口用 `-M10G` 限制 GHC 堆，用 `-A16m` 调整分配区大小。堆上限不含进程的其他内存。
+各入口独立从源码检查。最大的 `Cubical.Diagrams` 入口在 `.artifacts/` 下使用一次性副本，允许 Agda 写出接口以减少常驻内存。检查结束后删除副本。四个较大的入口用 `-M10G` 限制 GHC 堆，用 `-A16m` 调整分配区大小。堆上限不含进程的其他内存。
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
 - [Cartesian/Products.agda](Cartesian/Products.agda) 汇总依赖运行时箭头的函数表示、填充和相干性实例。单独启动一次 Agda，使检查期间无需同时保留其余模型的推导。
