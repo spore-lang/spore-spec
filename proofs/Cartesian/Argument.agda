@@ -20,15 +20,12 @@ private
     X : Set
     A : Set i
 
-  right : ∀ {x y : A} (p : x ≡ y) → trans p refl ≡ p
-  right refl = refl
-
   cancel : ∀ {x y z : A} (p q : x ≡ y) (e : y ≡ z) → trans p e ≡ trans q e → p ≡ q
-  cancel p q refl h = trans (sym (right p)) (trans h (right q))
+  cancel p q refl h = trans (sym (trans-refl p)) (trans h (trans-refl q))
 
   conjugate : ∀ {x y : A} (p : x ≡ y) (e : x ≡ x) →
               Σ (y ≡ y) λ q → trans p q ≡ trans e p
-  conjugate refl e = e , sym (right e)
+  conjugate refl e = e , sym (trans-refl e)
 
   -- Being homotopic to the identity suffices. No computation rule
   -- for the endpoint witness, and no uniqueness of paths in A.
@@ -38,11 +35,11 @@ private
       q = fst (conjugate (h x) p)
       eq = snd (conjugate (h x) p)
       slide : ∀ {y} (u : x ≡ y) → trans (cong f u) (h y) ≡ trans (h x) u
-      slide refl = sym (right (h x))
+      slide refl = sym (trans-refl (h x))
 
   repair : ∀ {x y z : A} (h : x ≡ y) (q : y ≡ z) (p : x ≡ z) →
            Σ (y ≡ y) λ l → trans (trans h l) q ≡ p
-  repair refl refl p = p , right p
+  repair refl refl p = p , trans-refl p
 
 -- The same repair works with any local transport back to the target.
 -- No proof that the original naturality paths already commute with

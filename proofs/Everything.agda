@@ -19,35 +19,33 @@ import Arithmetic.Kernel
 import Arithmetic.Natural
 import Arithmetic.Primitive
 
--- Load Cartesian dependencies before their clients. With interface
--- writes disabled, a deep import can otherwise repeat the same checks.
-import Cartesian.Faces
-import Cartesian.Filling
-import Cartesian.Uniform
-import Cartesian.Coherence
-import Cartesian.Container
+import Cartesian.Argument
+import Cartesian.ArrowExamples
 import Cartesian.Bits
 import Cartesian.Cells
-import Cartesian.Decision
-import Cartesian.Cover
-import Cartesian.Extension
 import Cartesian.Checking
-import Cartesian.Glue
-import Cartesian.Substitution
-import Cartesian.Guarded
-import Cartesian.GuardedLimit
-import Cartesian.GuardedExamples
+import Cartesian.Coherence
+import Cartesian.Container
+import Cartesian.Cover
+import Cartesian.Decision
+import Cartesian.Dependent
 import Cartesian.Execution
+import Cartesian.Extension
+import Cartesian.Faces
+import Cartesian.Filling
+import Cartesian.Glue
+import Cartesian.Guarded
+import Cartesian.GuardedExamples
+import Cartesian.GuardedLimit
+import Cartesian.Products
+import Cartesian.RuntimeArrow
 import Cartesian.Store
+import Cartesian.StoreExamples
 import Cartesian.StoreExecution
 import Cartesian.StoreExtension
 import Cartesian.StoreHeap
-import Cartesian.StoreExamples
-import Cartesian.Dependent
-import Cartesian.Argument
-import Cartesian.RuntimeArrow
-import Cartesian.ArrowExamples
--- Cartesian.Products is checked in its own Agda process.
+import Cartesian.Substitution
+import Cartesian.Uniform
 
 import Data.Array
 import Data.CheckClosure

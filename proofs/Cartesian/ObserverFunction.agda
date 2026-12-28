@@ -8,7 +8,7 @@ open import Foundation
 open import Cartesian.ObserverEquality using (module Model)
 open import Cartesian.ObserverSyntax using (line; strict)
 open import Cartesian.Paired
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose)
+open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose; inverse)
 open import Cartesian.PointedEquality using (Mark; keep; other)
 open import Cartesian.Coherence using (module Functions)
 import Cartesian.RelatedFunction as RF
@@ -87,7 +87,7 @@ module For (M : Rules) (V : Set) {J h i j} (Γ : Pair J h) (A : FamilyAt Γ i)
   correspondence : Iso (Section Γ Outer) (Section Δ Inner)
   correspondence = compose (split Γ Outer)
     (compose (RF.lift (Witness Γ Outer) (Witness Δ Inner) X.step Y.step step)
-      (iso (decode finish) (encode finish) (forth finish) (back finish)))
+      (inverse finish))
 
   pointwise = encode correspondence
   funext = decode correspondence

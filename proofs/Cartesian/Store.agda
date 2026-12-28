@@ -7,7 +7,7 @@ module Cartesian.Store where
 
 open import Foundation hiding (here)
 open import Cartesian.Container using (Container; IsSet; container) renaming (pair-set to pair)
-open import Cartesian.Decision using (Decide; decided)
+open import Cartesian.Decision using (Decide; decided; bool?; choice?)
 open import Cartesian.Coherence using (module Functions)
 open import Cartesian.Execution using (Program; Step; tick; halt)
 open import PathRules using (Rules)
@@ -26,12 +26,6 @@ private
   ... | yes p = yes (cong suc p)
   ... | no n = no λ { refl → n refl }
 
-  bit : Decide Bool
-  bit false false = yes refl
-  bit false true = no λ ()
-  bit true false = no λ ()
-  bit true true = yes refl
-
   arrow : (R : Rules) → IsSet Y → IsSet (X → Y)
   arrow R h {a = f} p q = Functions.Paths.unique R f p q λ x → h _ _
 
@@ -41,12 +35,8 @@ Slot zero = ⊥
 Slot (suc n) = ⊤ ⊎ Slot n
 
 equal : ∀ n → Decide (Slot n)
-equal (suc n) (inl _) (inl _) = yes refl
-equal (suc n) (inl _) (inr _) = no λ ()
-equal (suc n) (inr _) (inl _) = no λ ()
-equal (suc n) (inr x) (inr y) with equal n x y
-... | yes p = yes (cong inr p)
-... | no m = no λ { refl → m refl }
+equal zero ()
+equal (suc n) = choice? (λ _ _ → yes refl) (equal n)
 
 slot-set : ∀ n → IsSet (Slot n)
 slot-set n = decided (equal n)
@@ -131,7 +121,7 @@ module Machine (R : Rules) (L : Layout) where
 
   private
     small : IsSet Frame
-    small = pair (decided nat) λ n → pair (decided bit) λ _ →
+    small = pair (decided nat) λ n → pair (decided bool?) λ _ →
             arrow R (pair discrete λ _ → arrow R (slot-set n))
 
   -- A whole live machine is a single shape plus its captured values.

@@ -8,7 +8,7 @@ module Cartesian.Matching where
 open import Foundation
 open import Cartesian.Strings using (Base)
 open import Cartesian.Directed using (Diagram; Val; send; unchanged; twice)
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; rebase)
+open import Cartesian.Higher using (Iso; iso; id-iso; encode; decode; back; forth; rebase)
 open import Cartesian.Singular using (module Orders)
 
 private
@@ -88,7 +88,7 @@ Body (layer C J) (Z , W) (A , H) j (D , V) =
 evaluate C Z A j D b z =
   apply C A j D (act C {A = Z} {B = Pi C A j D} (encode (abstracts C Z A j D) b) z)
 
-abstracts empty _ _ _ _ = iso id id (λ _ → refl) (λ _ → refl)
+abstracts empty _ _ _ _ = id-iso
 abstracts (layer C J) (Z , W) (A , H) j (D , V) = rebase (abstracts C Z A j D)
   (λ f → ∀ u z → W u z → ∀ x a →
     V u x a (apply C A j D (act C {A = Z} {B = Pi C A j D} f z) x))

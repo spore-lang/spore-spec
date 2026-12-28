@@ -83,15 +83,13 @@ module For (R : Rules) (V : Set) {J i} (u : Univalence i) (A B : Type J i) where
       left-shared = trans (cong sym (shared (align s) l)) (orientation s)
       inverse : ∀ {X Y : Set i} (d : X ≡ Y) → d ≡ sym (sym d)
       inverse refl = refl
-      id-right : ∀ {X Y : Set i} (d : X ≡ Y) → trans d refl ≡ d
-      id-right refl = refl
 
     right-shared : cong fst right ≡ refl
     right-shared = trans (shared (align centre) r) (cong (cong fst) straight)
 
     classifies : encode (Edge.classify A B) glued ≡ U₀.ua e
     classifies = trans (Edge.reads A B table left right) (cong₂ _,_
-      (trans (cong₂ trans left-shared right-shared) (id-right p))
+      (trans (cong₂ trans left-shared right-shared) (trans-refl p))
       (cong (λ q α v → subst (λ X → X → Pointed i) q (snd B α))
         (trans (inverse (cong fst left)) (cong sym left-shared))))
 

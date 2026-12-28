@@ -115,12 +115,7 @@ module Run (R : Rules) where
   side = diagonal (var false) (var true)
 
   open-box : ∀ n → Tube (Stage n A) (end false) side
-  cap (box (open-box n) w) = spin n w (end false)
-  wall (box (open-box n) w) t _ = spin n w t
-  attach (box (open-box n) w) _ = refl
-  agree (box (open-box n) w) _ _ _ = refl
-  base-res (open-box n) f = spin-res n f {end false} refl
-  wall-res (open-box n) f {t} e _ _ = spin-res n f {t} e
+  open-box n = SectionsOf.tube (Stage n A) (spin n) (spin-res n) (end false) side
 
   consecutive : ∀ n → Matches (T.drop n) (open-box (suc n)) (open-box n)
   caps (consecutive n) w = spin-drop n w (end false)

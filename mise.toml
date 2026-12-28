@@ -72,20 +72,7 @@ run = "npm test"
 description = "Check the typed core, Cartesian rules, path model and Glue computation with Agda"
 tools = { "github:agda/agda" = "2.9.0" }
 usage = 'flag "-h --help" help="Show help"'
-run = [
-  "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Everything.agda",
-  # Keep large proof groups in separate heaps. A larger nursery reduces repeated collections.
-  "agda --safe --without-K --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cartesian/Products.agda +RTS -M10G -A16m -RTS",
-  "agda --safe --cubical=no-glue --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Everything.agda",
-  # Exercise the typed heap in a separate Cubical Agda pass.
-  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Reference.agda",
-  # Only the entry module enables Glue. Do not pass that option to its no-glue dependencies.
-  "agda --safe --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Glue.agda",
-  # Check the Cartesian theorem against a higher payload without changing its own mode.
-  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Guarded.agda +RTS -M10G -A16m -RTS",
-  "agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces --no-write-interfaces -i proofs proofs/Cubical/Probes.agda +RTS -M10G -A16m -RTS",
-  # Let Agda serialize this large graph without reading or changing local interfaces.
-  '''
+run = '''
 set -eu
 mkdir -p .artifacts
 scratch=$(mktemp -d .artifacts/agda.XXXXXXXX)
@@ -93,10 +80,29 @@ trap 'rm -rf "$scratch"' EXIT
 cp -R proofs "$scratch/"
 (
   cd "$scratch"
-  agda --safe --cubical=compatible --no-libraries --warning=error --ignore-interfaces -i proofs proofs/Cubical/Diagrams.agda +RTS -M10G -A16m -RTS
+  # Start clean. Agda can write interfaces in the copy to avoid repeated
+  # checks within a pass. Each process rechecks its sources independently.
+  find proofs -name '*.agdai' -delete
+  check_proof() {
+    agda --safe --no-libraries --warning=error --ignore-interfaces -i proofs "$@"
+  }
+
+  check_proof --without-K proofs/Everything.agda +RTS -M10G -A16m -RTS
+  check_proof --cubical=no-glue proofs/Cubical/Everything.agda
+  check_proof --cubical=compatible proofs/Cubical/Reference.agda
+  # Only the entry module enables Glue.
+  check_proof proofs/Cubical/Glue.agda
+  check_proof --cubical=compatible proofs/Cubical/Diagrams.agda +RTS -M10G -A16m -RTS
+
+  # A removed transitive import must not silently drop a proof.
+  find proofs -name '*.agda' -type f | while IFS= read -r source; do
+    if [ ! -f "${source}i" ]; then
+      echo "No Agda entry point checked $source" >&2
+      exit 1
+    fi
+  done
 )
-''',
-]
+'''
 
 [tasks.test]
 description = "Run language, conformance, CST, and proof checks"

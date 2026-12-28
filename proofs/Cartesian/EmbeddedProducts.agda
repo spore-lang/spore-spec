@@ -6,8 +6,8 @@
 module Cartesian.EmbeddedProducts where
 
 open import Foundation
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose; rebase; module Fibre)
-open import Cartesian.ConnectedLimit using (over) renaming (module Laws to Graph)
+open import Cartesian.Higher using (Iso; id-iso; encode; decode; back; forth; compose; inverse; over;
+  rebase; module Fibre; module FunctionSpace)
 open import Cartesian.Pointed using (basepoint; Unit; star; reset)
 import Cartesian.Pointed as P
 open import Cartesian.Container using (IsSet)
@@ -49,7 +49,7 @@ module Arguments (R : Rules) {i j k} {A : Set i} {B : Set j} (e : Iso A B) (D : 
 module For (R : Rules) {V} (eq : Decide V) {k} (I : Set k) (ends : Bool → I)
            (shrink : ∀ s → ends false ≡ s) where
   open Derived R using (funext)
-  open Graph R using (each)
+  open FunctionSpace R using (each)
   open Embed.For R eq I ends shrink using (Image; code; shared; trivial)
   open Cartesian.FamilySpace.Space R I ends shrink using (Context)
 
@@ -66,7 +66,7 @@ module For (R : Rules) {V} (eq : Decide V) {k} (I : Set k) (ends : Bool → I)
               (G : ∀ a → F a → Set j) where
     direct : Branch A G j
     family direct a = (G a ∘ encode (shared A a)) , λ _ _ _ _ → reset (Unit j) star
-    labels direct a x = iso id id (λ _ → refl) (λ _ → refl)
+    labels direct a x = id-iso
     contract direct a α x u y star = refl
 
     module Given {l} (D : Branch A G l) where
@@ -93,7 +93,7 @@ module For (R : Rules) {V} (eq : Decide V) {k} (I : Set k) (ends : Bool → I)
         computational : Branch A (λ a x → Program (G a x)) l
         family computational a = protect (code A a) (family D a)
         labels computational a x = compose (over (λ _ → each (λ _ → labels D a x)))
-          (iso (Colour.write _) (Colour.read _) (Colour.back-to-tree _) (Colour.back-to-program _))
+          (inverse (Colour.representation _))
         contract computational a α x u y h = funext λ b → contract D a α x u (snd y b) (h b)
 
   module Runtime (S : Signature) (s : IsSet (Command S)) {X i j k′ l}

@@ -114,6 +114,64 @@ open Filler public
 Kan : Line X i → Set (lsuc i)
 Kan A = ∀ {r φ} (b : Tube A r φ) → Filler b
 
+-- The two ends of every attachment come from the same section.
+-- This constructs the input of a Kan operation, independently of it.
+module SectionsOf {X i} (A : Line X i) where
+  Values : Set (lsuc lzero ⊔ i)
+  Values = (w : World X) (t : Coord w) → El A w t
+
+  Moves : Values → Set (lsuc lzero ⊔ i)
+  Moves z = ∀ {w v} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u) →
+            res A f e (z w t) ≡ z v u
+
+  tube : (z : Values) → Moves z → ∀ r φ → Tube A r φ
+  cap (box (tube z h r φ) w) = z w (start r w)
+  wall (box (tube z h r φ) w) t _ = z w t
+  attach (box (tube z h r φ) w) _ = refl
+  agree (box (tube z h r φ) w) _ _ _ = refl
+  base-res (tube z h r φ) {w} f = h f {start r w} (at-source f r)
+  wall-res (tube z h r φ) f {t} e _ _ = h f {t} e
+
+-- Sufficient data for lines whose two readings of one fresh
+-- section are related by transport. This is stronger than Kan.
+record AxisTransport (A : Line X i) : Set (lsuc i) where
+  private
+    read : ∀ w (t : Coord w) → El A (fresh w) (var (bound tt)) → El A w t
+    read w t = res A (use {w = w} t) {var (bound tt)} refl
+
+  field
+    slide : ∀ w s t → El A w s → El A w t
+    stays : ∀ w s x → slide w s s x ≡ x
+    specializes : ∀ w s t g → slide w s t (read w s g) ≡ read w t g
+    square : ∀ {w v} (f : w ⇒ v) {s t u d}
+             (p : act-dim (ren f) s ≡ u) (q : act-dim (ren f) t ≡ d) x →
+             res A f q (slide w s t x) ≡ slide v u d (res A f p x)
+
+  private
+    compare : ∀ w s t g {x y} → read w s g ≡ x → read w t g ≡ y → slide w s t x ≡ y
+    compare w s t g refl refl = specializes w s t g
+
+  whole : Kan A
+  fill (whole {r} b) w t = slide w (start r w) t (cap (box b w))
+  same (whole {r} b) w = stays w (start r w) _
+  on-wall (whole {r} {φ} b) w t h =
+    let z = var (bound tt)
+        s = start r w
+        p = extend φ w h
+    in compare w s t (wall (box b (fresh w)) z p)
+         (trans (wall-res b (use s) {z} refl p h) (attach (box b w) h))
+         (wall-res b (use t) {z} refl p h)
+  natural (whole {r} b) {w} {v} f {t} {u} e =
+    trans (square f {start r w} {t} (at-source f r) e _) (cong (slide v (start r v) u) (base-res b f))
+
+  -- The same argument applies to any filler, including off the walls.
+  determined : ∀ {r φ} (b : Tube A r φ) (d : Filler b) w t → fill (whole b) w t ≡ fill d w t
+  determined {r} b d w t =
+    let z = var (bound tt)
+        s = start r w
+    in compare w s t (fill d (fresh w) z)
+         (trans (natural d (use s) {z} refl) (same d w)) (natural d (use t) {z} refl)
+
 -- Compare two independently filled diagrams. This extra law distinguishes
 -- restricting the answer from running the algorithm again on restricted
 -- inputs. It also expresses forgetting one observation step.
@@ -191,36 +249,6 @@ module FacesOf {X Y} (δ : X → Dim Y) where
   original (both φ ψ) w (p , q) = original φ w p , original ψ w q
   original (either φ ψ) w (inl p) = inl (original φ w p)
   original (either φ ψ) w (inr q) = inr (original ψ w q)
-
--- Restrict the *whole* tube. In particular no premise that a face
--- already held at the generic point is needed.
-module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
-  open FacesOf δ public using (original)
-  private
-    cast-cap : ∀ {r φ} (b : Tube A r φ) (w : World Y) →
-               El (reindex δ A) w (start (act-dim δ r) w)
-    cast-cap {r} b w = apply (restriction δ A) w (source (sub δ) r w)
-                             (cap (box b (pull δ w)))
-
-    coherent : ∀ {r φ} (b : Tube A r φ) {w v} (f : w ⇒ v) →
-               res (reindex δ A) f (at-source f (act-dim δ r)) (cast-cap b w) ≡ cast-cap b v
-    coherent {end a} b f = base-res b (pull-map δ f)
-    coherent {var x} b f = base-res b (pull-map δ f)
-
-  tube : ∀ {r φ} → Tube A r φ → Tube (reindex δ A) (act-dim δ r) (restrict δ φ)
-  cap (box (tube b) w) = cast-cap b w
-  wall (box (tube {φ = φ} b) w) t p = wall (box b (pull δ w)) t (original φ w p)
-  attach (box (tube {end _} {φ} b) w) p = attach (box b (pull δ w)) (original φ w p)
-  attach (box (tube {var _} {φ} b) w) p = attach (box b (pull δ w)) (original φ w p)
-  agree (box (tube {φ = φ} b) w) t p q =
-    agree (box b (pull δ w)) t (original φ w p) (original φ w q)
-  base-res (tube b) = coherent b
-  wall-res (tube {φ = φ} b) f e p q =
-    wall-res b (pull-map δ f) e (original φ _ p) (original φ _ q)
-
-  matches : ∀ {r φ} (b : Tube A r φ) → Matches (restriction δ A) b (tube b)
-  caps (matches b) w = refl
-  walls (matches {φ = φ} b) w {t} refl p q = agree (box b (pull δ w)) t p (original φ w q)
 
 -- Identities and composites are stated on elements, with the chosen
 -- Cartesian coordinate equality. No equality of substitution proofs.
@@ -307,7 +335,7 @@ module ChangeTube {X Y i j} {P : Line X i} {Q : Line Y j}
                                     (g : El P (pull δ w) t) →
                     res Q f e (apply change w refl g) ≡ apply change v refl (res P (pull-map δ f) e g)) where
   private
-    old = Pull.original {A = P} δ
+    old = FacesOf.original δ
 
   tube : ∀ {φ} r → Tube P r φ → Tube Q (act-dim δ r) (restrict δ φ)
   cap (box (tube r b) w) = apply change w (source (sub δ) r w) (cap (box b (pull δ w)))
@@ -329,6 +357,23 @@ module ChangeTube {X Y i j} {P : Line X i} {Q : Line Y j}
   caps (match b) w = refl
   walls (match {φ = φ} b) w {t} refl h k = cong (apply change w refl) (agree (box b (pull δ w)) t h (old φ w k))
 
+  -- A matched tube need not be definitionally the pullback.
+  -- Map any filler into it before comparing the two algorithms.
+  image : ∀ {r φ} {b : Tube P r φ} {c} → Matches change b c → Filler b → Filler c
+  fill (image m d) w t = apply change w refl (fill d (pull δ w) t)
+  same (image {end _} m d) w = trans (cong (apply change w refl) (same d (pull δ w))) (caps m w)
+  same (image {var _} m d) w = trans (cong (apply change w refl) (same d (pull δ w))) (caps m w)
+  on-wall (image {φ = φ} m d) w t p = trans
+    (cong (apply change w refl) (on-wall d (pull δ w) t (old φ w p)))
+    (walls m w refl (old φ w p) p)
+  natural (image m d) {w} {v} f {t} e = trans (natural-change f {t} e (fill d (pull δ w) t))
+    (cong (apply change v refl) (natural d (pull-map δ f) e))
+
+  by-uniqueness : (K : Kan P) (L : Kan Q) →
+    (∀ {r φ} (c : Tube Q r φ) (d : Filler c) w t → fill (L c) w t ≡ fill d w t) →
+    Preserves change K L
+  by-uniqueness K L unique {b = b} {c} m w {t} refl = sym (unique c (image m (K b)) w t)
+
   substitute : {K : Kan P} {L : Kan Q} → Preserves change K L →
                ∀ {r φ} (b : Tube P r φ) w t →
                apply change w refl (fill (K b) (pull δ w) t) ≡ fill (L (tube r b)) w t
@@ -339,3 +384,14 @@ module ChangeTube {X Y i j} {P : Line X i} {Q : Line Y j}
                        apply change w refl (fill (K b) (pull δ w) t) ≡ wall (box (tube r b) w) t p
   on-restricted-wall {K} {L} stable {r} b w t p =
     trans (substitute {K} {L} stable b w t) (on-wall (L (tube r b)) w t p)
+
+-- Ordinary restriction is the same construction with no change
+-- of representation. A side can first become active after δ.
+module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
+  open FacesOf δ public using (original)
+  private
+    module T = ChangeTube δ (restriction δ A) (λ f e g → refl)
+
+  tube : ∀ {r φ} → Tube A r φ → Tube (reindex δ A) (act-dim δ r) (restrict δ φ)
+  tube {r} = T.tube r
+  matches = T.match

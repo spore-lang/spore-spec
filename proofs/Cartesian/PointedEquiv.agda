@@ -7,7 +7,7 @@ module Cartesian.PointedEquiv where
 open import Foundation
 open import Cartesian.Pointed
 open import Cartesian.PointedEquality using (lift; module Lines)
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; module Fibre; module Globe)
+open import Cartesian.Higher using (Iso; id-iso; encode; decode; back; forth; module Fibre; module Globe)
 open import Cartesian.ProbeFamily using (evaluate)
 open import PathRules using (Rules; module Derived)
 
@@ -34,7 +34,7 @@ equiv : {X : Set i} {Y : Set j} → Iso X Y → Equiv X Y
 equiv e = encode e , λ y → Fibre.coherent e y zero Globe.origin
 
 identity : (X : Set i) → Equiv X X
-identity X = equiv (iso id id (λ _ → refl) (λ _ → refl))
+identity X = equiv id-iso
 
 path-to-equiv : {X Y : Set i} → X ≡ Y → Equiv X Y
 path-to-equiv {X = X} refl = identity X

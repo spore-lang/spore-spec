@@ -27,10 +27,7 @@ module Input (X : Set) where
   travel D a t = arg a
   returns D a = refl
   across D f _ = value f
-  triangle D f = right (value f)
-    where
-      right : ∀ {U : Set} {x y : U} (p : x ≡ y) → trans p refl ≡ p
-      right refl = refl
+  triangle D f = trans-refl (value f)
 
   module Free (R : Rules) (w : World X) where
     open Derived R using (funext)

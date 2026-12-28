@@ -17,7 +17,7 @@ open import Cartesian.ProbeTypes
 open import Cartesian.ProbeFamily
 open import Cartesian.Traces using (module Trees)
 open import Cartesian.Leaves using (module Control)
-open import Cartesian.Higher using (Iso; iso; encode; decode; compose)
+open import Cartesian.Higher using (Iso; iso; encode; decode; compose; inverse)
 open import Cartesian.Singular using (module Orders)
 open import Task.Tree using (Signature; Command)
 open import PathRules using (Rules; module Derived)
@@ -53,9 +53,9 @@ module Interpretation (R : Rules) (S : Signature) (commands : IsSet (Command S))
         (λ (s , f) → (s , (λ l → fst (f l))) , λ ρ l → snd (f l) ρ)
         (λ _ → refl) (λ _ → refl)
 
-      module C = Colour (Result A D a) using (write; read; back-to-tree; back-to-program)
+      module C = Colour (Result A D a) using (representation)
       representation : Iso (Result A (protected A D) a) (Program (Result A D a))
-      representation = compose pack (iso C.write C.read C.back-to-tree C.back-to-program)
+      representation = compose pack (inverse C.representation)
       module Observations = Orders representation
 
     call : Value (arrow A D) → (a : Value A) → Program (Result A D a)

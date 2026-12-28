@@ -26,9 +26,6 @@ identity-lifts x p = p , same p
     same refl = refl
 
 private
-  cancel : {x y : A} (p : x ≡ y) → trans (sym p) p ≡ refl
-  cancel refl = refl
-
   compose : ∀ (g : B → C) (f : A → B) {x y} (p : x ≡ y) →
             cong g (cong f p) ≡ cong (λ z → g (f z)) p
   compose g f refl = refl
@@ -71,7 +68,7 @@ module Functions (R : Rules) where
         restore : ∀ {g : F} → (∀ x → f x ≡ g x) → f ≡ g
         restore k = trans (sym loop) (funext k)
         recover : ∀ {g : F} (e : f ≡ g) → restore (point e) ≡ e
-        recover refl = cancel loop
+        recover refl = sym-trans loop
 
   branches : {X : Set} {f : A → B} → Lifts f → Lifts (λ (k : X → A) → f ∘ k)
   branches {X = X} {f = f} lift k p = q , Paths.unique (f ∘ k) _ _ λ x →
@@ -116,16 +113,13 @@ module Sum {i j} {S : Set} (unique : ∀ {s t : S} (p q : s ≡ t) → p ≡ q)
              (trans (cong (cong (tag s)) eq) r))
 
 private
-  right : ∀ {x y : A} (p : x ≡ y) → trans p refl ≡ p
-  right refl = refl
-
   -- An existing path between the upper endpoints lets us reduce the
   -- lifting problem to a loop, with no surjectivity on points.
   adjust : {f : A → B} → Lifts f → ∀ {x y} → x ≡ y → ∀ {u v}
            (a : f x ≡ u) (b : f y ≡ v) (p : u ≡ v) →
            Σ (x ≡ y) λ q → trans a p ≡ trans (cong f q) b
   adjust l {x} refl refl refl p with l x p
-  ... | q , h = q , trans (sym h) (sym (right _))
+  ... | q , h = q , trans (sym h) (sym (trans-refl _))
 
 module Tower (R : Rules) {i} (V : ℕ → Set i) (d : ∀ n → V (suc n) → V n) where
   open Functions R
@@ -157,7 +151,7 @@ module Tower (R : Rules) {i} (V : ℕ → Set i) (d : ∀ n → V (suc n) → V 
               (∀ n → trans (a n) (Paths.point x e n) ≡
                      trans (cong (d n) (Paths.point x e (suc n))) (c n)) →
               subst Edge e a ≡ c
-      close refl c h = Derived.funext R λ n → trans (sym (right (a n))) (h n)
+      close refl c h = Derived.funext R λ n → trans (sym (trans-refl (a n))) (h n)
 
     coherent : subst Edge (fst chosen) a ≡ b
     coherent = close (fst chosen) b commute

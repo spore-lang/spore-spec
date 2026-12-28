@@ -10,7 +10,6 @@ open import Cartesian.Container using (IsSet; discrete)
 open import Cartesian.Dependent using (push)
 open import Cartesian.Faces using (end; var; diagonal)
 open import Cartesian.Filling using (Box)
-open Box
 open import Cartesian.Guarded using (Cut; cut; module Model)
 open import Cartesian.Kripke using (Product; Operation; run; runs)
 open import Cartesian.Reversible using (Reversible; inverse; contract)
@@ -20,6 +19,7 @@ open import Cartesian.Transition
 open import Cartesian.Uniform
 open import PathRules using (Rules)
 open import Task.Tree using (∅; Command)
+open Box using (wall)
 
 Args : Bool → Set
 Args false = Bool
@@ -132,12 +132,7 @@ module Test (R : Rules) (Y : Set) where
         (advance at-zero (to w)) (advance at-zero f) (advance at-zero (to v)) (code p)
 
     input : Y ≡ Bool → Tube Whole.object (end false) φ
-    cap (box (input p) w) = section p w (end false)
-    wall (box (input p) w) t h = section p w t
-    attach (box (input p) w) h = refl
-    agree (box (input p) w) t h k = refl
-    base-res (input p) f = compatible p f (end false) (end false)
-    wall-res (input p) f {t} {u} e h k = compatible p f t u
+    input p = SectionsOf.tube Whole.object (section p) (λ f {t} {u} _ → compatible p f t u) (end false) φ
 
     solution : ∀ p → Filler (input p)
     solution p = Whole.whole (input p)

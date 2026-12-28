@@ -9,7 +9,7 @@ module Cartesian.Embedding where
 open import Foundation hiding (map)
 open import Cartesian.Uniform hiding (back)
 open import Cartesian.Faces using (Dim; act-dim)
-open import Cartesian.Higher using (Iso; iso; compose; encode; decode; back; forth)
+open import Cartesian.Higher using (Iso; iso; id-iso; compose; encode; decode; back; forth)
 open import Cartesian.Presentation using (Equivalent; cells; commuting; put; get; at; tube; send;
   reflect; module From; module SquareOf)
 open import Cartesian.Singular using (module Cubes; module Orders)
@@ -46,7 +46,7 @@ module For (M : Rules) {V} (eq : Decide V) {k} (I : Set k) (ends : Bool → I)
 
   embed : {X : Set} (F : Context X → Set i) → Image F i
   code (embed F) a = constant _ (F a)
-  shared (embed F) a = iso id id (λ _ → refl) (λ _ → refl)
+  shared (embed F) a = id-iso
   trivial (embed F) a α z star = refl
 
   module AtPoint {X i j} (F : Context X → Set i) (A : Image F j) (a : Context X) where

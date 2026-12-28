@@ -161,21 +161,12 @@ module Model (R : Rules) {U} (eq : Decide U) where
       moves f e = cong (z ,_) (carries f)
 
       input : ∀ r φ → Tube object r φ
-      cap (box (input r φ) w) = section w (start r w)
-      wall (box (input r φ) w) t _ = section w t
-      attach (box (input r φ) w) p = refl
-      agree (box (input r φ) w) t p q = refl
-      base-res (input r φ) f = cong (z ,_) (carries f)
-      wall-res (input r φ) f e p q = cong (z ,_) (carries f)
+      input = SectionsOf.tube object section moves
 
       aligned : ∀ r φ → Problem.Common (input r φ)
       Sum.Boundary.tag (aligned r φ) = z
-      cap (box (Sum.Boundary.parts (aligned r φ)) w) = table w
-      wall (box (Sum.Boundary.parts (aligned r φ)) w) t _ = table w
-      attach (box (Sum.Boundary.parts (aligned r φ)) w) p = refl
-      agree (box (Sum.Boundary.parts (aligned r φ)) w) t p q = refl
-      base-res (Sum.Boundary.parts (aligned r φ)) f = carries f
-      wall-res (Sum.Boundary.parts (aligned r φ)) f e p q = carries f
+      Sum.Boundary.parts (aligned r φ) =
+        SectionsOf.tube (Fibre.line z) (λ w _ → table w) (λ f _ → carries f) r φ
       Sum.Boundary.bottom (aligned r φ) w = refl
       Sum.Boundary.sides (aligned r φ) w t p = refl
 

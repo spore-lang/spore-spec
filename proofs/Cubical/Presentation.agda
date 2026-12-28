@@ -37,10 +37,7 @@ private
 
   conjugate : ∀ {x y : A} (p : x ≡ y) (q : x ≡ x) →
               subst (λ z → z ≡ z) p q ≡ trans (sym p) (trans q p)
-  conjugate refl q = unit q
-    where
-      unit : ∀ {i} {X : Set i} {a b : X} (p : a ≡ b) → p ≡ trans p refl
-      unit refl = refl
+  conjugate refl q = sym (trans-refl q)
 
   along : ∀ {x y : A} (p : Path x y) (a : F x) (b : F y) →
           subst F (path-to-id p) a ≡ b → PathP (λ r → F (p r)) a b
@@ -91,22 +88,19 @@ private
       by-parts : ∀ {e : Aut} (p : unit ≡ e) → cong look p ≡ cong (λ f → f base) (cong fst p)
       by-parts refl = refl
 
-  inverse : ∀ {x y : A} (p : x ≡ y) → trans (sym p) p ≡ refl
-  inverse refl = refl
-
   -- A factorization through a set would kill this loop even if
   -- the triangle only commuted up to a specified homotopy.
   cannot-factor : {S : Set i} → IsSet S → (f : Aut → S) (g : S → Circle) →
                   (∀ e → g (f e) ≡ look e) → Empty
   cannot-factor small f g h = nontrivial
-    (trans (sym (inverse (h unit)))
+    (trans (sym (sym-trans (h unit)))
       (trans (cong (restore {unit}) (small refl (cong f rotation))) (trans (triangle rotation) detects)))
     where
       restore : ∀ {e} → f unit ≡ f e → base ≡ look e
       restore {e} p = trans (sym (h unit)) (trans (cong g p) (h e))
 
       triangle : ∀ {e} (p : unit ≡ e) → restore {e} (cong f p) ≡ cong look p
-      triangle refl = inverse (h unit)
+      triangle refl = sym-trans (h unit)
 
   ua : Aut → Circle ≡ Circle
   ua e = path-to-id (to-path e)

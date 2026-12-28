@@ -18,7 +18,7 @@ open import Cartesian.ProbeTypes using (module Model)
 open import Cartesian.Cocycle using (module Boundary)
 open import Cartesian.Bundle using (module Sum)
 open import Cartesian.Presentation using (Equivalent; cells; commuting; module From; Map; carries; tube)
-open import Cartesian.Higher using (iso)
+open import Cartesian.Higher using (id-iso)
 open import PathRules using (Rules; module Derived)
 open Box
 
@@ -34,7 +34,7 @@ module Fixed (R : Rules) (Y : Set) where
   module P = Probes R {⊤} (λ _ _ → yes refl) using (Env; sub-probe; module Family)
   module F = P.Family {Bool} (λ _ → ⊤ ⊎ Y) using (line; whole)
   rep : Equivalent (fixed-colour Y) F.line
-  cells rep w t = iso id id (λ _ → refl) (λ _ → refl)
+  cells rep w t = id-iso
   commuting rep f e g = Derived.funext R λ ρ → constant (P.sub-probe f ρ) (g (ρ · ren f))
     where
       constant : ∀ {a b : P.Env Bool} (p : a ≡ b) x → x ≡ subst (λ _ → ⊤ ⊎ Y) p x
@@ -136,7 +136,7 @@ module Example (R : Rules) (twist : Bool ≡ Bool) (flips : cast twist true ≡ 
   module Classifier = P.Classifier {Bool} lzero using (module Type)
 
   rep : Equivalent Code.target Classifier.Type.object
-  cells rep w t = iso id id (λ _ → refl) (λ _ → refl)
+  cells rep w t = id-iso
   commuting rep f e (Y , k) = cong (Y ,_) (funext λ ρ →
     constant (P.sub-probe f ρ) (k (ρ · ren f)))
     where

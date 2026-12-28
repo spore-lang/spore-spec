@@ -51,10 +51,7 @@ module Interpret (M : Rules) (S : Symbols) {J V level} (dv : Decide V) (D : With
             R.read r′ (branch r′ (trans e (cong (render α) d)) k q) t
     align {r = r} e refl refl {l} refl p q t = trans
       (cong (λ w → R.read r w t) (agree {r = r} e {l} refl p q))
-      (cong (λ h → R.read r (branch r h l q) t) (sym (right e)))
-      where
-        right : ∀ {i} {T : Set i} {u v : T} (a : u ≡ v) → trans a refl ≡ a
-        right refl = refl
+      (cong (λ h → R.read r (branch r h l q) t) (sym (trans-refl e)))
 
   module WithCap {X A φ} (σ : J → X → Dim V) (r : Dim X) (a : Normal X A)
     (c : Cover X (Line X A) φ) (ok : Box.Compatible r a c) (cap : Realizes (λ α → sub (σ α) a)) where

@@ -11,7 +11,7 @@ open import Cartesian.ProbeTypes using (Code; Value; Hom; family; pi)
 open import Cartesian.ProbeFamily using (Result)
 open import Cartesian.ProbeContext using (extend)
 open import Cartesian.ProbeArrow using (module Interpretation)
-open import Cartesian.Higher using (Iso; iso)
+open import Cartesian.Higher using (Iso; id-iso)
 open import Task.Tree using (Signature; Command)
 open import PathRules using (Rules)
 
@@ -63,7 +63,7 @@ U : ∀ J i → Type J (lsuc i)
 U J i = Set i , λ _ Z → retain (Z → Pointed i) (λ _ → reset (Unit i) star)
 
 codes : ∀ J i → Iso (El (U J i)) (Type J i)
-codes J i = iso id id (λ _ → refl) (λ _ → refl)
+codes J i = id-iso
 
 -- A displayed type is precisely a map to the same universe.
 Family : Type J i → ∀ j → Set (i ⊔ lsuc j)

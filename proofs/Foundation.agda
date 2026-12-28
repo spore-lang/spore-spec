@@ -49,11 +49,20 @@ sym refl = refl
 trans : {x y z : A} → x ≡ y → y ≡ z → x ≡ z
 trans refl q = q
 
+trans-refl : {x y : A} (p : x ≡ y) → trans p refl ≡ p
+trans-refl refl = refl
+
+sym-trans : {x y : A} (p : x ≡ y) → trans (sym p) p ≡ refl
+sym-trans refl = refl
+
 cong : {x y : A} (f : A → B) → x ≡ y → f x ≡ f y
 cong f refl = refl
 
 cong₂ : {x y : A} {u v : B} (f : A → B → C) → x ≡ y → u ≡ v → f x u ≡ f y v
 cong₂ f refl refl = refl
+
+inr-injective : {x y : B} → inr {A = A} x ≡ inr y → x ≡ y
+inr-injective {x = x} = cong (λ { (inl _) → x ; (inr y) → y })
 
 subst : (P : A → Set j) {x y : A} → x ≡ y → P x → P y
 subst P refl p = p
@@ -89,3 +98,23 @@ data At {i} {A : Set i} (x : A) : List A → Set i where
 data Dec (A : Set i) : Set i where
   yes : A → Dec A
   no : ¬ A → Dec A
+
+-- Only the equality selected by the decision procedure is constant.
+-- Correct for its value at refl before recovering an arbitrary path.
+module DecidableEquality (X : Set i) (decide : (x y : X) → Dec (x ≡ y)) where
+  choose : {x y : X} → x ≡ y → x ≡ y
+  choose {x} {y} p with decide x y
+  ... | yes q = q
+  ... | no ne = abort (ne p)
+
+  constant : {x y : X} (p q : x ≡ y) → choose p ≡ choose q
+  constant {x} {y} p q with decide x y
+  ... | yes _ = refl
+  ... | no ne = abort (ne p)
+
+  factor : {x y : X} (p : x ≡ y) → trans (sym (choose refl)) (choose p) ≡ p
+  factor refl = sym-trans (choose refl)
+
+  paths : (x y : X) → (p q : x ≡ y) → p ≡ q
+  paths x y p q = trans (sym (factor p))
+    (trans (cong (trans (sym (choose refl))) (constant p q)) (factor q))

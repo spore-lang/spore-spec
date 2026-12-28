@@ -7,21 +7,14 @@ module Cartesian.ConnectedLimit where
 open import Foundation hiding (map)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Descent hiding (root; join)
-open import Cartesian.Coherence using (module Functions)
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose; rebase; paths)
+open import Cartesian.Higher public using (over)
+open import Cartesian.Higher using (Iso; iso; id-iso; encode; decode; back; forth; compose; inverse;
+  rebase; paths; module FunctionSpace)
 open import PathRules using (Rules; module Derived)
 
 private
   variable
     i j k l : Level
-
--- Change an entire family of fibres without changing its base.
-over : ∀ {X : Set i} {A : X → Set j} {B : X → Set k} →
-       (∀ x → Iso (A x) (B x)) → Iso (Σ X A) (Σ X B)
-encode (over e) (x , a) = x , encode (e x) a
-decode (over e) (x , b) = x , decode (e x) b
-back (over e) (x , a) = cong (x ,_) (back (e x) a)
-forth (over e) (x , b) = cong (x ,_) (forth (e x) b)
 
 -- Both endpoints and the path in the fibre are retained.
 components : ∀ {X : Set i} {A : X → Set j} (a b : Σ X A) →
@@ -32,25 +25,11 @@ back (components (x , u) (.x , .u)) (refl , refl) = refl
 forth (components a .a) refl = refl
 
 adjust : ∀ {X : Set i} {a b c d : X} → a ≡ c → b ≡ d → Iso (a ≡ b) (c ≡ d)
-adjust refl refl = iso id id (λ _ → refl) (λ _ → refl)
+adjust refl refl = id-iso
 
 module Laws (R : Rules) where
   open Derived R using (funext)
-  open Functions R using (module Paths)
-
-  each : ∀ {X : Set i} {A : X → Set j} {B : X → Set k} →
-         (∀ x → Iso (A x) (B x)) → Iso (∀ x → A x) (∀ x → B x)
-  encode (each e) f x = encode (e x) (f x)
-  decode (each e) g x = decode (e x) (g x)
-  back (each e) f = funext λ x → back (e x) (f x)
-  forth (each e) g = funext λ x → forth (e x) (g x)
-
-  pointwise : ∀ {X : Set i} {A : X → Set j} (f g : ∀ x → A x) →
-              Iso (∀ x → f x ≡ g x) (f ≡ g)
-  encode (pointwise f g) p = fst (Paths.realize f p)
-  decode (pointwise f g) = Paths.point f
-  back (pointwise f g) p = funext (snd (Paths.realize f p))
-  forth (pointwise f g) e = Paths.unique f _ _ (snd (Paths.realize f (Paths.point f e)))
+  open FunctionSpace R public using (each; pointwise)
 
   module Polynomial (S : Set) (small : IsSet S) (L : S → Set) where
     P : Set i → Set i
@@ -166,7 +145,7 @@ module Laws (R : Rules) where
 
         result : Iso (T (Limit D)) (Limit lifted)
         result = compose (rep (Limit D)) (compose whole
-          (iso (decode compare) (encode compare) (forth compare) (back compare)))
+          (inverse compare))
 
         get : ∀ a → Limit D → X a
         get a x = fst x a

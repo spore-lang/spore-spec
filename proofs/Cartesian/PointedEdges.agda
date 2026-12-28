@@ -10,7 +10,7 @@ open import Cartesian.Faces using (Dim; var; end; bound)
 open import Cartesian.Uniform using (World; fresh; use; res)
 import Cartesian.Uniform as U₀
 open import Cartesian.Decision using (Decide)
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose; rebase)
+open import Cartesian.Higher using (Iso; iso; id-iso; encode; decode; back; forth; compose; rebase)
 open import Cartesian.Singular using (module Orders)
 open import Cartesian.Pointed
 open import Cartesian.PointedEquality using (module Lines)
@@ -112,7 +112,7 @@ module AtWorld (R : Rules) {V} (eq : Decide V) {X i}
       recode : ∀ u → ((face u false ≡ a) × (face u true ≡ b)) ≡ D.Boundary a b (encode change u)
       recode u = cong₂ (λ l r → (l ≡ a) × (r ≡ b)) (sym (agrees u false)) (sym (agrees u true))
       convert : ∀ {S T : Set i} → S ≡ T → Iso S T
-      convert refl = iso id id (λ _ → refl) (λ _ → refl)
+      convert refl = id-iso
       shift : Iso (Edge a b) (Σ Fresh (D.Boundary a b ∘ encode change))
       shift = convert (cong (Σ Fresh) (funext recode))
 

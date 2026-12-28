@@ -16,16 +16,16 @@ mise run test:proofs
 
 ## 入口与结构
 
-各入口独立从源码检查。最大的 `Cubical.Diagrams` 入口在 `.artifacts/` 下使用一次性副本，允许 Agda 写出接口以减少常驻内存。检查结束后删除副本。四个较大的入口用 `-M10G` 限制 GHC 堆，用 `-A16m` 调整分配区大小。堆上限不含进程的其他内存。
+五个入口各自从源码检查。任务把 `proofs/` 复制到 `.artifacts/` 下的一次性目录，清掉副本中已有的接口。每个 Agda 进程忽略先前的接口，写出本次检查的接口，避免在同一进程中重复检查共享依赖。结束时核对每个 `.agda` 文件都生成了接口，随后删除副本。`Everything` 和 `Cubical.Diagrams` 用 `-M10G` 限制 GHC 堆，用 `-A16m` 调整分配区大小。堆上限不含进程的其他内存。
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
-- [Cartesian/Products.agda](Cartesian/Products.agda) 汇总依赖运行时箭头的函数表示、填充和相干性实例。单独启动一次 Agda，使检查期间无需同时保留其余模型的推导。
+  - [Cartesian/Products.agda](Cartesian/Products.agda) 在同一进程中检查依赖运行时箭头的函数表示、填充和相干性实例。
 - [Cubical/Everything.agda](Cubical/Everything.agda) 在 `--cubical=no-glue` 下验证路径、Kan 运输、身份桥接与纯任务运输。
 - [Cubical/Reference.agda](Cubical/Reference.agda) 用 `--cubical=compatible` 检查共享堆模型，再用模块自身的 `--cubical` 检查引用填充和取反运输。
 - [Cubical/Glue.agda](Cubical/Glue.agda) 单独启用 `--cubical`，复用前一入口的相等桥接。由模块自身指定该选项，避免给共享依赖全局开启 Glue。
-- [Cubical/Guarded.agda](Cubical/Guarded.agda) 在共享依赖启用 `--cubical=compatible` 时，将高阶结果的 Cartesian 定理实例化到含非平凡自环的例子。这个入口还检查高阶立方体的计算比较和统一编码的反例。
-- [Cubical/Probes.agda](Cubical/Probes.agda) 检查参数不可逆、局部新增实参、高阶返回值等探测实例。
-- [Cubical/Diagrams.agda](Cubical/Diagrams.agda) 检查[同一层级中的依赖箭头](Cartesian/README.md)、开放项的填充、机器、单价性和两次运行的隔离定理，以及不相干盒子的反例。观察者的推导使用 `--two-level`，语义仍在普通的 Agda 宇宙中。
+- [Cubical/Diagrams.agda](Cubical/Diagrams.agda) 检查[同一层级中的依赖箭头](Cartesian/README.md)、开放项的填充、机器、单价性和两次运行的隔离定理，以及不相干盒子的反例。观察者的推导使用 `--two-level`，语义仍在普通的 Agda 宇宙中。这个入口同时检查以下两组实例，共享依赖使用 `--cubical=compatible`。
+  - [Cubical/Guarded.agda](Cubical/Guarded.agda) 将 Cartesian 定理实例化到含非平凡自环的高阶结果，并检查高阶立方体的计算比较和统一编码的反例。
+  - [Cubical/Probes.agda](Cubical/Probes.agda) 检查参数限制不可逆、局部新增实参、高阶返回值等实例。
 
 > [Replay.agda](Replay.agda) 保留给外部编译器回放验证器（`open import Replay`）复用，不依赖任何特定实现仓库。
 
@@ -341,8 +341,8 @@ El F w t  = (p : Shape (Names w)) → F (local(w,t,p))
 
 限制一个截面时，先沿名字代入预合成，再沿底空间里的比较路径运输。底空间 Θ 可缩，所以同一对点之间的路径相等。纤维 F 的路径可以任意复杂。`Family.represent` 在给定赋值处把截面空间和那一点的纤维互相还原。`Higher.cells` 对指定边界逐阶给出相应等价。
 
-- `Family.whole` 在每个赋值处沿底空间路径运输起点。取一条带新名字的侧面，分别代到起点和目标，就能验证侧面律。`determined` 用相同方法证明这个表示里任意填充对同一个盒子给出的答案相等，未断言证明字段相等。
-- `Reindex` 分别构造原来的族和代入后的族，证明限制、填充及新生效的侧面相容。可任意取端点、重命名、合并名字。
+- [Uniform.SectionsOf.tube](Cartesian/Uniform.agda) 从与限制相容的截面构造起点和侧面。`AxisTransport` 给出从盒子构造填充的充分条件。起点与目标重合时运输保持原值，运输与限制交换，对新鲜坐标上的同一截面求值时，从起点的值运输到目标恰好得到目标的值。[FamilySpace](Cartesian/FamilySpace.agda) 和 [Directed](Cartesian/Directed.agda) 分别验证这些条件。`whole` 用起点的运输给出整条填充，`determined` 证明同一盒子的任意填充逐点相等。这里没有要求证明字段相等，也没有要求所有 Kan 类型都满足这三个条件。
+- `Reindex` 分别构造原来的族和代入后的族。`ChangeTube.image` 把填充映到起点和侧面匹配的新盒子，覆盖代入后才生效的侧面。`by-uniqueness` 用目标中的逐点唯一性比较映射结果与独立重算。
 - `Universe.U` 对常值族 `Set i` 应用同一个构造，因而也有 `whole`。它在带一个新名字的通用立方体上的单元就是 `Code X`。`round` 将这种代码与整族 `Θ → Set i` 双向还原。`AllOrders` 保留所有阶的等式，`PullCode.stable` 验证实际限制代码与重新编码交换。
 
 [Cubical.Singular](Cubical/Singular.agda) 用带两端和一条路径的高阶归纳区间实现 I。`Lines.relative` 保留指定端点和依赖路径，`Fresh.edge` 把多一个坐标的立方体读成两张面和其间的路径。例子 `CartesianFlip.flipped` 在两端类型均为 Bool 的取反路径上填空侧面盒，把 true 运成 false。这里用到的区间交只出现在元模型中。

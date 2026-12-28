@@ -84,10 +84,7 @@ module Proof (R : Rules) where
   travel transport a t = arg a
   returns transport a = refl
   across transport f e = value f
-  triangle transport f = right (value f)
-    where
-      right : ∀ {V : Set} {u v : V} (p : u ≡ v) → trans p refl ≡ p
-      right refl = refl
+  triangle transport f = trans-refl (value f)
 
   module O = Over transport
 

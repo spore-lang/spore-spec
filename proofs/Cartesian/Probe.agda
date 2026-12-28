@@ -219,12 +219,7 @@ module Moving (R : Rules) (S : Signature) (commands : IsSet (Command S)) where
     runs program f {t} e {x} p = T.Equality.ext λ n → next n f {t} e {x} p
 
   boundary : Tube C.O.functions (end false) φ
-  cap (box boundary w) = C.P.abstract-op program w (end false)
-  wall (box boundary w) t _ = C.P.abstract-op program w t
-  attach (box boundary w) p = refl
-  agree (box boundary w) t p q = refl
-  base-res boundary f = C.P.restrict-op program f {end false} refl
-  wall-res boundary f e p q = C.P.restrict-op program f e
+  boundary = SectionsOf.tube C.O.functions (C.P.abstract-op program) (C.P.restrict-op program) (end false) φ
 
   no-force : ¬ (∀ x → T.Trace wide (end false) x → Fib M.O.B wide (end false) x)
   no-force force = force loop (C.P.call wide (end false)

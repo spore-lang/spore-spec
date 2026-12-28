@@ -148,10 +148,7 @@ same-path : ∀ p → FillTop p p
 same-path p = refl
 
 detect : ∀ p → FillTop refl p → refl ≡ p
-detect p h = trans h (right-unit p)
-  where
-    right-unit : ∀ {X Y : Set} (r : X ≡ Y) → trans r refl ≡ r
-    right-unit refl = refl
+detect p h = trans h (trans-refl p)
 
 -- Compare actual programs at the bottom, for an arbitrary varying
 -- domain and result. The caller supplies the bottom argument directly.

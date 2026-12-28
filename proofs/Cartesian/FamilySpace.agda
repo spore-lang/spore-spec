@@ -6,13 +6,11 @@ module Cartesian.FamilySpace where
 
 open import Foundation hiding (map)
 open import Cartesian.Faces using (Dim; end; var; bound; free; _+ᵈ_; act-dim; embed; lift)
-open import Cartesian.Filling using (Box)
 open import Cartesian.Uniform hiding (back)
 open import Cartesian.Higher using (Iso; iso)
 open import Cartesian.Container using (IsSet; module SetRules)
 open import Cartesian.Singular using (module Cubes; module Orders)
 open import PathRules using (Rules; module Derived)
-open Box
 
 module Space (R : Rules) {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s → ends false ≡ s) where
   open Derived R using (funext)
@@ -100,43 +98,19 @@ module Space (R : Rules) {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s →
       trans (twice (local v u (specialize (ren g) p)) (h (specialize (ren f) (specialize (ren g) p))))
             (compare w t h _ _)
 
-    -- Read a single section at the fresh name in two ways. The
-    -- change of valuations may identify names or choose endpoints.
-    private
-      specialize-pair : ∀ w (s t : Coord w) (g : El line (fresh w) (var (bound tt)))
-                        (x : El line w s) (y : El line w t) →
-                        res line (use {w = w} s) {var (bound tt)} refl g ≡ x →
-                        res line (use {w = w} t) {var (bound tt)} refl g ≡ y →
-                        (λ p → move-to (x p)) ≡ y
-      specialize-pair w s t g x y h l = funext λ p →
-        let at = λ u → specialize (ren (use {w = w} u)) p in
-        trans (cong move-to (sym (cong (λ a → a p) h)))
-          (trans (twice (local w s p) (g (at s)))
-            (trans (compare (fresh w) (var (bound tt)) g (at s) (at t)) (cong (λ a → a p) l)))
+    -- Specialize the same fresh section at both coordinates.
+    transport : AxisTransport line
+    AxisTransport.slide transport w s t x p = move-to (x p)
+    AxisTransport.stays transport w s x = funext λ p → stays (x p)
+    AxisTransport.specializes transport w s t g = funext λ p →
+      let at = λ u → specialize (ren (use {w = w} u)) p in
+      trans (twice (local w s p) (g (at s)))
+            (compare (fresh w) (var (bound tt)) g (at s) (at t))
+    AxisTransport.square transport {w} {v} f {s} {t} {u} {d} e h g = funext λ p →
+      let q = specialize (ren f) p in
+      trans (twice (local w t q) (g q)) (sym (twice (local v u p) (g q)))
 
-    whole : Kan line
-    fill (whole b) w t p = move-to (cap (box b w) p)
-    same (whole b) w = funext λ p → stays (cap (box b w) p)
-    on-wall (whole {r = r} {φ} b) w t h =
-      let s = start r w
-          z = var (bound tt)
-          q = extend φ w h
-      in specialize-pair w s t (wall (box b (fresh w)) z q) (cap (box b w)) (wall (box b w) t h)
-           (trans (wall-res b (use {w = w} s) {z} refl q h) (attach (box b w) h))
-           (wall-res b (use {w = w} t) {z} refl q h)
-    natural (whole {r = r} b) {w} {v} f {t} {u} e = funext λ p →
-      let x = cap (box b w) (specialize (ren f) p) in
-      trans (twice (local w t (specialize (ren f) p)) x)
-        (trans (sym (twice (local v (start r v) p) x)) (cong move-to (cong (λ g → g p) (base-res b f))))
-
-    -- Every filler in this presentation gives the same answers.
-    determined : ∀ {r φ} (b : Tube line r φ) (d : Filler b) w t →
-                 fill (whole b) w t ≡ fill d w t
-    determined {r} b d w t =
-      let s = start r w
-          z = var (bound tt)
-      in specialize-pair w s t (fill d (fresh w) z) (cap (box b w)) (fill d w t)
-           (trans (natural d (use {w = w} s) {z} refl) (same d w)) (natural d (use {w = w} t) {z} refl)
+    open AxisTransport transport public using (whole; determined)
 
   module Reindex {X Y : Set} {i} (F : Context X → Set i) (δ : X → Dim Y) where
     module L = Family F
@@ -162,16 +136,9 @@ module Space (R : Rules) {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s →
       trans (compatible {local w t q} {local v u p} _)
         (trans (L.twice (δ′ (local w t q)) (g q)) (sym (L.twice (local (pull δ v) u p) (g q))))
 
+    module Tubes = ChangeTube δ map square
     uniform : Preserves map L.whole N.whole
-    uniform {r} {b = b} {c} m w {t} {u} e = funext λ p →
-      let x = cap (box b (pull δ w)) p
-          q = local w (start (act-dim δ r) w) p
-      in trans (L.twice (local (pull δ w) t p) x)
-           (trans (sym (L.twice (δ′ q) x))
-             (trans (sym (compatible {q} {local w u p} (L.move-to x)))
-                    (cong N.move-to (cong (λ g → g p) (caps m w)))))
-
-    module Tubes = ChangeTube {P = L.line} {Q = N.line} δ map square
+    uniform = Tubes.by-uniqueness L.whole N.whole N.determined
     substitute = Tubes.substitute {K = L.whole} {L = N.whole} uniform
     new-wall = Tubes.on-restricted-wall {K = L.whole} {L = N.whole} uniform
 

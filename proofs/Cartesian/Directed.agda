@@ -8,13 +8,11 @@ open import Foundation
 open import Cartesian.Faces using (Dim; var; end; bound; act-dim; embed; act-assoc)
 open import Cartesian.Uniform
 open import Cartesian.Kripke using (module Category)
-open import Cartesian.Filling using (Box)
 import Cartesian.Higher as H
 open import Cartesian.Strings using (Base)
 open import Cartesian.FamilySpace using (module Space)
 open import Cartesian.Singular using (module Cubes; module CodePaths)
 open import PathRules using (Rules; module Derived)
-open Box
 
 -- Using a name introduced solely to compare walls must not itself
 -- change the external transition. This leaves the action on the old
@@ -120,53 +118,25 @@ module Model (R : Rules) {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s →
             (cong (act (step J (chain f g)) r)
               (trans (V.twice (site J w) (local v t q) x) (V.compare (site J w) w s h _ _)))))
 
-    private
-      specialize-pair : ∀ w (s t : Coord w) (g : El object (fresh w) (var (bound tt)))
-                        (x : El object w s) (y : El object w t) →
-                        res object (use {w = w} s) {var (bound tt)} refl g ≡ x →
-                        res object (use {w = w} t) {var (bound tt)} refl g ≡ y →
-                        (λ p → V.move-to (site J w) (x p)) ≡ y
-      specialize-pair w s t g x y h l = funext λ p →
-        let at = λ u → specialize (ren (use {w = w} u)) p
-            r = local w t p
-            c = site J (fresh w)
-            α = step J (use {w = w} s)
-            β = step J (use {w = w} t)
-        in trans (cong (V.move-to (site J w)) (sym (cong (λ a → a p) h)))
-          (trans (commutes α {local w s p} _)
-            (trans (cong (λ m → act m r _) (fresh-axis J w s t))
-              (trans (cong (act β r) (trans (V.twice c (local w s p) (g (at s)))
-                (V.compare c (fresh w) (var (bound tt)) g (at s) (at t)))) (cong (λ a → a p) l))))
-
-    whole : Kan object
-    fill (whole b) w t p = V.move-to (site J w) (cap (box b w) p)
-    same (whole b) w = funext λ p → V.stays (site J w) (cap (box b w) p)
-    on-wall (whole {r = r} {φ} b) w t h =
-      let s = start r w
-          z = var (bound tt)
-          q = extend φ w h
-      in specialize-pair w s t (wall (box b (fresh w)) z q) (cap (box b w)) (wall (box b w) t h)
-           (trans (wall-res b (use {w = w} s) {z} refl q h) (attach (box b w) h))
-           (wall-res b (use {w = w} t) {z} refl q h)
-    natural (whole {r = r} b) {w} {v} f {t} {u} e = funext λ p →
-      let q = specialize (ren f) p
-          c = site J w
-          d = site J v
-          x = cap (box b w) q
+    transport : AxisTransport object
+    AxisTransport.slide transport w s t x p = V.move-to (site J w) (x p)
+    AxisTransport.stays transport w s x = funext λ p → V.stays (site J w) (x p)
+    AxisTransport.specializes transport w s t g = funext λ p →
+      let r = local w t p
+          c = site J (fresh w)
+          α = step J (use {w = w} s)
+          β = step J (use {w = w} t)
+      in trans (commutes α {local w s p} _)
+        (trans (cong (λ m → act m r _) (fresh-axis J w s t))
+          (cong (act β r) (cong (λ a → a p) (AxisTransport.specializes (V.transport c) w s t g))))
+    AxisTransport.square transport {w} {v} f {s} {t} {u} {d} e h g = funext λ p →
+      let c = site J w
           α = step J f
-      in trans (cong (act α (local v u p))
-          (trans (V.twice c (local w t q) x) (sym (V.twice c (local v (start r v) p) x))))
-        (trans (sym (commutes α {local v (start r v) p} _))
-               (cong (V.move-to d) (cong (λ g → g p) (base-res b f))))
+      in trans (cong (act α (local v d p))
+          (cong (λ a → a p) (AxisTransport.square (V.transport c) f {s} {t} e h g)))
+        (sym (commutes α {local v u p} _))
 
-    determined : ∀ {r φ} (b : Tube object r φ) (d : Filler b) w t →
-                 fill (whole b) w t ≡ fill d w t
-    determined {r} b d w t =
-      let s = start r w
-          z = var (bound tt)
-      in specialize-pair w s t (fill d (fresh w) z) (cap (box b w)) (fill d w t)
-           (trans (natural d (use {w = w} s) {z} refl) (same d w))
-           (natural d (use {w = w} t) {z} refl)
+    open AxisTransport transport public using (whole; determined)
 
     -- Any natural global element supplies a genuine tube. Its
     -- restriction to a cube computes the filler of this tube.
@@ -186,12 +156,7 @@ module Model (R : Rules) {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s →
         in trans (cong (act (step J f) h) (carried (site J w) q)) (acts (step J f) h)
 
       input : ∀ r φ → Tube object r φ
-      cap (box (input r φ) w) = section w (start r w)
-      wall (box (input r φ) w) t _ = section w t
-      attach (box (input r φ) w) p = refl
-      agree (box (input r φ) w) t p q = refl
-      base-res (input r φ) {w} f = compatible f {start r w} (at-source f r)
-      wall-res (input r φ) f {t} e p q = compatible f {t} e
+      input = SectionsOf.tube object section compatible
 
       retained : ∀ r φ w t → fill (whole (input r φ)) w t ≡ section w t
       retained r φ w t = funext λ p →
@@ -222,24 +187,12 @@ module Model (R : Rules) {k} (I : Set k) (ends : Bool → I) (shrink : ∀ s →
     square {w} {v} f {t} {u} e g = funext λ p →
       let c = site P.chart w
           α = step P.chart f
-          q = specialize (ren f) p
-      in trans (cong (send D α (δ′ (local v u p)))
-          (trans (AtSite.compatible c {local w t q} {local v u p} _)
-            (trans (L.V.twice c (δ′ (local w t q)) (g q))
-                   (sym (L.V.twice c (local (pull δ v) u p) (g q))))))
-        (sym (L.commutes α {local (pull δ v) u p} _))
+      in trans (cong (send D α (δ′ (local v u p))) (cong (λ a → a p) (AtSite.square c f {t} e g)))
+               (sym (L.commutes α {local (pull δ v) u p} _))
 
+    module Tubes = ChangeTube δ comparison square
     uniform : Preserves comparison L.whole N.whole
-    uniform {r} {b = b} {c} m w {t} {u} e = funext λ p →
-      let x = cap (box b (pull δ w)) p
-          q = local w (start (act-dim δ r) w) p
-          a = site P.chart w
-      in trans (L.V.twice a (local (pull δ w) t p) x)
-           (trans (sym (L.V.twice a (δ′ q) x))
-             (trans (sym (AtSite.compatible a {q} {local w u p} (L.V.move-to a x)))
-                    (cong (N.V.move-to a) (cong (λ g → g p) (caps m w)))))
-
-    module Tubes = ChangeTube {P = L.object} {Q = N.object} δ comparison square
+    uniform = Tubes.by-uniqueness L.whole N.whole N.determined
     substitute = Tubes.substitute {K = L.whole} {L = N.whole} uniform
     new-wall = Tubes.on-restricted-wall {K = L.whole} {L = N.whole} uniform
 

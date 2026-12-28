@@ -26,10 +26,7 @@ private
   reverse : (x : a ≡ b) (y : a ≡ c) (f : b ≡ c) (p : d ≡ b) (q : e ≡ c) (g : d ≡ e) →
     trans x f ≡ y → trans g q ≡ trans p f →
     trans (trans x (sym p)) g ≡ trans y (sym q)
-  reverse refl _ refl refl refl g refl h = trans (right g) h
-    where
-      right : (u : a ≡ b) → u ≡ trans u refl
-      right refl = refl
+  reverse refl _ refl refl refl g refl h = trans (sym (trans-refl g)) h
 
   forward : (x : a ≡ b) (y : a ≡ c) (f : b ≡ c) (p : b ≡ d) (q : c ≡ e) (g : d ≡ e) →
     trans x f ≡ y → trans p g ≡ trans f q →

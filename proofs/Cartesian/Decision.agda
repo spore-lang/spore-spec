@@ -17,24 +17,14 @@ private
 Decide : Set i → Set i
 Decide X = (a b : X) → Dec (a ≡ b)
 
-private
-  normalize : ∀ {x y : Z} → Dec (x ≡ y) → x ≡ y → x ≡ y
-  normalize (yes p) _ = p
-  normalize (no n) q = abort (n q)
-
-  unique : ∀ {x y : Z} (d : Dec (x ≡ y)) (p q : x ≡ y) → normalize d p ≡ normalize d q
-  unique (yes _) p q = refl
-  unique (no n) p q = abort (n p)
-
 decided : Decide Z → IsSet Z
-decided d {x} {y} p q =
-  trans (sym (recover p)) (trans (cong (trans (sym loop)) (unique (d x y) p q)) (recover q))
-  where
-    loop = normalize (d x x) refl
-    cancel : ∀ {y} (p : x ≡ y) → trans (sym p) p ≡ refl
-    cancel refl = refl
-    recover : ∀ {y} (e : x ≡ y) → trans (sym loop) (normalize (d x y) e) ≡ e
-    recover refl = cancel loop
+decided d {x} {y} = DecidableEquality.paths _ d x y
+
+bool? : Decide Bool
+bool? false false = yes refl
+bool? false true = no λ ()
+bool? true false = no λ ()
+bool? true true = yes refl
 
 end? : (r : Dim V) (b : Bool) → Dec (r ≡ end b)
 end? (var x) b = no (λ ())
@@ -48,17 +38,19 @@ and? (yes p) (yes q) = yes (p , q)
 and? (no n) _ = no (n ∘ fst)
 and? _ (no n) = no (n ∘ snd)
 
+or? : ∀ {A B : Set} → Dec A → Dec B → Dec (A ⊎ B)
+or? (yes p) _ = yes (inl p)
+or? (no _) (yes q) = yes (inr q)
+or? (no m) (no n) = no λ where
+  (inl p) → m p
+  (inr q) → n q
+
 holds? : (φ : Face X) (σ : X → Dim V) → Dec (Holds φ σ)
 holds? (const true) _ = yes tt
 holds? (const false) _ = no (λ ())
 holds? (at x b) σ = end? (σ x) b
 holds? (meet p q) σ = and? (holds? p σ) (holds? q σ)
-holds? (join p q) σ with holds? p σ | holds? q σ
-... | yes h | _ = yes (inl h)
-... | _ | yes h = yes (inr h)
-... | no a | no b = no λ where
-  (inl x) → a x
-  (inr y) → b y
+holds? (join p q) σ = or? (holds? p σ) (holds? q σ)
 
 choice? : ∀ {A B : Set} → Decide A → Decide B → Decide (A ⊎ B)
 choice? da db (inl a) (inl b) with da a b
@@ -68,7 +60,7 @@ choice? da db (inl _) (inr _) = no λ ()
 choice? da db (inr _) (inl _) = no λ ()
 choice? da db (inr a) (inr b) with db a b
 ... | yes p = yes (cong inr p)
-... | no n = no λ e → n (cong (λ { (inr x) → x ; _ → a }) e)
+... | no n = no (n ∘ inr-injective)
 
 block : ∀ {I V} → Decide I → Decide V → Decide (I +ᵈ V)
 block di eq (bound a) (bound b) with di a b
@@ -82,13 +74,6 @@ block di eq (free a) (free b) with eq a b
 
 under : ∀ {V} → Decide V → Decide (⊤ +ᵈ V)
 under = block (λ _ _ → yes refl)
-
-or? : ∀ {A B : Set} → Dec A → Dec B → Dec (A ⊎ B)
-or? (yes p) _ = yes (inl p)
-or? (no _) (yes q) = yes (inr q)
-or? (no m) (no n) = no λ where
-  (inl p) → m p
-  (inr q) → n q
 
 module Test {U : Set} (eq : Decide U) where
   private

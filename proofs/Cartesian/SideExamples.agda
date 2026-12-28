@@ -4,19 +4,13 @@ module Cartesian.SideExamples where
 
 open import Foundation
 open import Cartesian.Faces using (Dim; end; var; bound; free; at; const; join; either; diagonal; surface; Cof; Active)
-open import Cartesian.Decision using (Decide)
+open import Cartesian.Decision public using () renaming (bool? to bit)
 open import Cartesian.Uniform using (Side)
 open import Cartesian.Kripke using (carry)
 open import Cartesian.FaceCases using (module Names)
 open import Cartesian.SideTerms using (Symbols; module Syntax)
 open import Cartesian.CheckSystem using (Cover; one; union)
 open import Cartesian.CheckSides using (module Checks)
-
-bit : Decide Bool
-bit false false = yes refl
-bit false true = no λ ()
-bit true false = no λ ()
-bit true true = yes refl
 
 -- Two independent paths with the same endpoints, and one binary
 -- operation. Either path can be a nontrivial universe loop.

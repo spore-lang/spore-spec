@@ -39,10 +39,7 @@ module Extension {i j k l} {P : Set i} {Q : Set j} (forget : P → Q)
                 Σ (put (forget x) refl ≡ put y e) λ q →
                   trans (cong forget q) (fixes y e) ≡ trans (fixes (forget x) refl) p
       lift-at refl e with discrete e refl
-      ... | refl = refl , sym (right (fixes (forget x) refl))
-        where
-          right : ∀ {a b : Q} (p : a ≡ b) → trans p refl ≡ p
-          right refl = refl
+      ... | refl = refl , sym (trans-refl (fixes (forget x) refl))
 
   -- Transport the section to its actual basepoint, then cancel
   -- its possible residual loop by conjugation.
@@ -57,10 +54,7 @@ module Extension {i j k l} {P : Set i} {Q : Set j} (forget : P → Q)
         ans = solve (trans (sym e) (trans p e))
         cancel : ∀ {u v : Q} {q r : v ≡ v} (d : v ≡ u) →
                  trans q d ≡ trans d (trans (sym d) (trans r d)) → q ≡ r
-        cancel refl h = trans (sym (right _)) (trans h (right _))
-          where
-            right : ∀ {a b : Q} (s : a ≡ b) → trans s refl ≡ s
-            right refl = refl
+        cancel refl h = trans (sym (trans-refl _)) (trans h (trans-refl _))
 
   lifts : Lifts forget
   lifts x = normalize (round x) (PackAt.fixes x _ refl) (λ p → PackAt.lift-at x p refl)

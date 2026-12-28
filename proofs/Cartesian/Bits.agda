@@ -5,10 +5,9 @@ module Cartesian.Bits where
 
 open import Foundation
 open import Cartesian.Faces
-open import Cartesian.Filling using (Box)
 open import Cartesian.Uniform
 open import Cartesian.Container using (IsSet)
-open Box
+open import Cartesian.Decision using (decided; bool?)
 
 private
   variable
@@ -34,33 +33,19 @@ lawful : Laws {X = X} bits
 unit lawful w t b = twice t b
 comp lawful f g {t} {u} {h} p q b = cong (label h) (twice u (label t b))
 
--- Compare every section to the value at the fresh coordinate.
-bits-kan : Kan {X = X} bits
-fill (bits-kan {r = r} b) w t = label t (label (start r w) (cap (box b w)))
-same (bits-kan {r = r} b) w = twice (start r w) _
-on-wall (bits-kan {r = r} {φ = φ} b) w t h =
-  trans (cong (label t) (trans (cong (label (start r w))
-    (sym (trans (side (start r w)) (attach (box b w) h)))) (twice (start r w) _))) (side t)
-  where
-    z = var (bound tt)
-    side : ∀ s → label s (wall (box b (fresh w)) z (extend φ w h)) ≡ wall (box b w) s h
-    side s = wall-res b (use s) {z} refl (extend φ w h) h
-natural (bits-kan {r = r} b) {w} {v} f {t} {u} e =
-  cong (label u) (trans (twice t _) (trans (sym (twice (start r v) _))
-                                        (cong (label (start r v)) (base-res b f))))
-
 private
-  normalize : ∀ {a b : Bool} → a ≡ b → a ≡ b
-  normalize {false} {false} p = refl
-  normalize {true} {true} p = refl
+  action : AxisTransport (bits {X})
+  AxisTransport.slide action w s t b = label t (label s b)
+  AxisTransport.stays action w s = twice s
+  AxisTransport.specializes action w s t b = cong (label t) (twice s b)
+  AxisTransport.square action f {s} {t} {u} {d} p q b =
+    cong (label d) (trans (twice t _) (sym (twice u _)))
 
-  recover : ∀ {a b : Bool} (p : a ≡ b) → normalize p ≡ p
-  recover {false} refl = refl
-  recover {true} refl = refl
+bits-kan : Kan {X = X} bits
+bits-kan = AxisTransport.whole action
 
 bits-set : IsSet Bool
-bits-set {false} {false} p q = trans (sym (recover p)) (recover q)
-bits-set {true} {true} p q = trans (sym (recover p)) (recover q)
+bits-set = decided bool?
 
 cancel : ∀ {i} (C : Bool → Set i) {x y z} (e : x ≡ y) (p : y ≡ z) (q : x ≡ z)
          (v : C x) → subst C p (subst C e v) ≡ subst C q v

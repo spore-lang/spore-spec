@@ -8,7 +8,7 @@ module Cartesian.PointedGlue where
 open import Foundation
 open import Cartesian.Pointed
 open import Cartesian.PointedEquiv using (Equiv; IsEquiv; path-to-equiv; identity; Fib; module Internal)
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose)
+open import Cartesian.Higher using (Iso; iso; id-iso; encode; decode; back; forth; compose)
 
 private
   variable
@@ -48,15 +48,9 @@ module Shared {i} (Z : Set i) where
     straight = cancel (align centre) (align centre) (sym (loop (align centre)))
       where
         loop : ∀ {s} (p : centre ≡ s) → trans (align centre) p ≡ align s
-        loop refl = right (align centre)
-          where
-            right : ∀ {s} (p : centre ≡ s) → trans p refl ≡ p
-            right refl = refl
+        loop refl = trans-refl (align centre)
         cancel : ∀ {s} (q : centre ≡ s) (p : centre ≡ centre) → q ≡ trans p q → p ≡ refl
-        cancel refl p e = trans (right p) (sym e)
-          where
-            right : ∀ {s} (p : centre ≡ s) → p ≡ trans p refl
-            right refl = refl
+        cancel refl p e = trans (sym (trans-refl p)) (sym e)
 
     unit : path centre ≡ refl
     unit = cong fst (snd (u Z Z (identity Z)) (refl , refl))
@@ -106,7 +100,7 @@ module Row (V : Set) {i} {Z : Set i} (K : Z → Pointed i) where
     forth (full d ._) ((z , a) , refl) = refl
 
     across : ∀ {c c′} → c ≡ c′ → ∀ b → Iso (Input c b) (Input c′ b)
-    across refl b = iso id id (λ _ → refl) (λ _ → refl)
+    across refl b = id-iso
 
   module With (u : Univalence i) where
     open Given u using (align)

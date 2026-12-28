@@ -21,7 +21,7 @@ open import Cartesian.PointedEquality using (module Lines)
 open import Cartesian.OpenProducts using (evaluate)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.PointedGlue using (Univalence)
-open import Cartesian.Decision using (Decide)
+open import Cartesian.Decision using (Decide; choice?)
 open import Cartesian.Faces using (Dim; end; Cof)
 open import Task.Tree using (Command; Signature)
 open import PathRules using (Rules)
@@ -36,19 +36,9 @@ module Syntax (S : Signature) (X : Set) where
     fork : ∀ {I J} → Paths a I → Paths a J → Paths a (I ⊎ J)
 
   private
-    sum-eq : ∀ {I J : Set} → Decide I → Decide J → Decide (I ⊎ J)
-    sum-eq f g (inl x) (inl y) with f x y
-    ... | yes p = yes (cong inl p)
-    ... | no n = no (λ p → n (cong (λ { (inl z) → z ; (inr _) → x }) p))
-    sum-eq f g (inl _) (inr _) = no (λ ())
-    sum-eq f g (inr _) (inl _) = no (λ ())
-    sum-eq f g (inr x) (inr y) with g x y
-    ... | yes p = yes (cong inr p)
-    ... | no n = no (λ p → n (cong (λ { (inl _) → x ; (inr z) → z }) p))
-
     equal : ∀ {a : Tm Γ pure A} {I} → Paths a I → Decide I
     equal (entry _) _ _ = yes refl
-    equal (fork f g) = sum-eq (equal f) (equal g)
+    equal (fork f g) = choice? (equal f) (equal g)
 
   check : ∀ {a : Tm Γ pure A} {I φ} → Decide X → Paths a I → (c : Cover X I φ) → Outcome.Result c
   check dx entries = Check.decide dx (equal entries)

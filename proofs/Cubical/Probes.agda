@@ -1,32 +1,15 @@
 {-# OPTIONS --safe --cubical #-}
 
--- Probe examples and their prerequisites, checked independently of
--- the larger development of coherent products.
+-- Probe examples for noninvertible transitions and higher results.
 module Cubical.Probes where
 
 open import Foundation
-import CartesianFaces
 open import Cartesian.Faces using (end; var)
-import Cartesian.Filling
 open import Cartesian.Uniform using (Kan; generic)
-import PathRules
-import Cartesian.Coherence
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Dependent using (Fib)
-import Cartesian.Kripke
 open import Task.Tree using (∅; Command)
-import Cartesian.Guarded
-import Cartesian.GuardedLimit
-import Cartesian.Argument
-import Cartesian.RuntimeArrow
-import Cartesian.Reversible
-import Cartesian.Context
-import Cartesian.Branch
-import Cartesian.Exponential
-import Cartesian.Bits
 import Cartesian.FunctionExamples as Functions
-import Cartesian.Decision
-import Cartesian.Components
 import Cartesian.Profiles as Profiles
 import Cartesian.Probe
 

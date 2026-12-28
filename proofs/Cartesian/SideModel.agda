@@ -132,10 +132,7 @@ module With (S : Symbols) (J V : Set) (level : Symbols.Sort S → Level) where
       natural σ δ (neutral e x) with δ x
       ... | end false = refl
       ... | end true = arrives _ (val (ends e false)) (val (ends e true)) (path e)
-      ... | var y = cong (_ ,_) (funext λ α → right (endpoint e (probe α) (σ α y)))
-        where
-          right : ∀ {i} {T : Set i} {x y : T} (p : x ≡ y) → trans p refl ≡ p
-          right refl = refl
+      ... | var y = cong (_ ,_) (funext λ α → trans-refl (endpoint e (probe α) (σ α y)))
       natural σ δ (node f a b) = trans
         (compose-pair f (λ α → comp (σ α) δ a) (λ α → comp (σ α) δ b)
           (realize σ (sub δ a)) (realize σ (sub δ b)))

@@ -11,7 +11,7 @@ open import Cartesian.Traces using (module Trees)
 open import Cartesian.Dependent using (Fib)
 open import Cartesian.Container using (IsSet; Pos; discrete; module SetRules)
 open import Cartesian.Guarded using (Cut; cut; module Model)
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose)
+open import Cartesian.Higher using (Iso; iso; id-iso; encode; decode; back; forth; compose; inverse)
 open import Cartesian.Singular using (module Orders)
 open import Task.Tree using (Signature; Command)
 open import PathRules using (Rules; module Derived)
@@ -19,9 +19,6 @@ open import PathRules using (Rules; module Derived)
 private
   variable
     i j k : Level
-
-  inverse : ∀ {A : Set i} {B : Set j} → Iso A B → Iso B A
-  inverse e = iso (decode e) (encode e) (forth e) (back e)
 
   Has : ∀ {A : Set i} {B : Set} → (A → B) → B → Set i
   Has {A = A} f y = Σ A λ x → f x ≡ y
@@ -238,7 +235,7 @@ module Control (R : Rules) (S : Signature) (commands : IsSet (Command S)) where
       V n = Label n (obs n)
       private
         move : ∀ n {a b} → a ≡ b → Iso (Label n a) (Label n b)
-        move n refl = iso id id (λ _ → refl) (λ _ → refl)
+        move n refl = id-iso
         carries : ∀ n {a b} (p : a ≡ b) z → fst (encode (move n p) z) ≡ fst z
         carries n refl _ = refl
 

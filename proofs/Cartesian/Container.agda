@@ -64,10 +64,8 @@ module SetRules (R : Rules) where
   prop : ∀ {i} {A : Set i} → (∀ x y → _≡_ {A = A} x y) → IsSet A
   prop h {a} refl q = trans (sym (norm refl)) (norm q)
     where
-      cancel : ∀ {i} {A : Set i} {x y : A} (p : x ≡ y) → trans (sym p) p ≡ refl
-      cancel refl = refl
       norm : ∀ {b} (p : a ≡ b) → trans (sym (h a a)) (h a b) ≡ p
-      norm refl = cancel (h a a)
+      norm refl = sym-trans (h a a)
 
 record Container : Set₁ where
   constructor container

@@ -91,21 +91,16 @@ record Diagram (i : Level) : Set (lsuc i) where
   unit (laws P) w t = identity (advance P (keep w))
   comp (laws P) f g e d = compose (advance P f) (advance P g) (advance P (chain f g))
 
+  private
+    action : (P : Phase X) → AxisTransport (line P)
+    AxisTransport.slide (action P) w s t = id
+    AxisTransport.stays (action P) w s x = refl
+    AxisTransport.specializes (action P) w s t g = cong (λ e → act e g)
+      (unique {state P (fresh w)} {state P w} (advance P (use s)) (advance P (use t)))
+    AxisTransport.square (action P) f p q x = refl
+
   kan : (P : Phase X) → Kan (line P)
-  fill (kan P b) w _ = cap (box b w)
-  same (kan P b) _ = refl
-  natural (kan P b) f _ = base-res b f
-  on-wall (kan P {r} {φ} b) w t h =
-    trans (sym (trans (side (start r w)) (attach (box b w) h))) (side t)
-    where
-      z = var (bound tt)
-      base-value = wall (box b (fresh w)) z (extend φ w h)
-      side : ∀ u → act (advance P (use {w = w} t)) base-value ≡ wall (box b w) u h
-      side u = trans
-        (cong (λ e → act e base-value)
-          (unique {state P (fresh w)} {state P w}
-            (advance P (use {w = w} t)) (advance P (use {w = w} u))))
-        (wall-res b (use u) {z} refl (extend φ w h) h)
+  kan P = AxisTransport.whole (action P)
 
   uniform : (P : Phase X) (δ : X → Dim Y) →
             Preserves (restriction δ (line P)) (kan P) (kan (change δ P))
@@ -116,10 +111,7 @@ record Diagram (i : Level) : Set (lsuc i) where
   travel (transport P) a _ = arg a
   returns (transport P) a = refl
   across (transport P) f _ = value f
-  triangle (transport P) f = right (value f)
-    where
-      right : ∀ {A : Set i} {x y : A} (p : x ≡ y) → trans p refl ≡ p
-      right refl = refl
+  triangle (transport P) f = trans-refl (value f)
 open Diagram public
 
 record Payload (A : Diagram i) (j : Level) : Set (i ⊔ lsuc j) where

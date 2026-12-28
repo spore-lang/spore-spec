@@ -7,34 +7,22 @@ module Cubical.Guarded where
 
 open import Foundation hiding (map)
 open import Task.Tree using (∅; Command)
-open import Cartesian.Faces using (end; var; bound)
-open import Cartesian.Filling using (Box)
+open import Cartesian.Faces using (end; var)
 open import Cartesian.Uniform
 open import Cartesian.Coherence using (Lifts)
 open import Cartesian.Container using (IsSet)
 open import Cartesian.Guarded using (module Model; cut)
 open import Cartesian.GuardedLimit using (module Constant)
 open import Cartesian.Dependent using (Section; val; moves; Family; Fib; push; along)
--- Keep the shared dependencies of the examples in scope before
--- loading the examples themselves in the interface-free proof pass.
-import Cartesian.Argument
 open import Cartesian.RuntimeArrow using (module Fixed; module Runtime)
 open import Cartesian.Kripke using (module Maps; one; Product)
 import Cartesian.Bits
-import Cartesian.Context
-import Cartesian.Branch
-import Cartesian.Exponential
 import Cartesian.Reversible
 import Cartesian.Transition
-import Cartesian.Square
 import Cartesian.Collision as Collision
 import Cartesian.Associativity as Assoc
 import Cartesian.Higher
-import Cartesian.Singular
-import Cartesian.FamilySpace
 import Cartesian.SingularArrow as ArrowProbes
-import Cartesian.Descent
-import Cartesian.Strings
 import Cartesian.Generic as Generic
 open import Cubical.Identity using (Path; constant; map; transport)
 open import Cubical.Erasure using (Empty)
@@ -42,7 +30,6 @@ open import Cubical.Kernel using (model; module Bridge)
 open import Cubical.Glue using (negation; to-path; distinct-loops; via-id; flip)
 import Cubical.Presentation
 import Cubical.Singular as Segments
-open Box
 
 private
   module Flat {i} (A : Set i) where
@@ -50,16 +37,14 @@ private
     El line _ _ = A
     res line _ _ a = a
 
+    action : AxisTransport line
+    AxisTransport.slide action w s t = id
+    AxisTransport.stays action w s x = refl
+    AxisTransport.specializes action w s t g = refl
+    AxisTransport.square action f p q x = refl
+
     K : Kan line
-    fill (K b) w _ = cap (box b w)
-    same (K b) w = refl
-    on-wall (K {r = r} {φ = φ} b) w t p =
-      trans (sym (trans (side (start r w)) (attach (box b w) p))) (side t)
-      where
-        z = var (bound tt)
-        side : ∀ s → wall (box b (fresh w)) z (extend φ w p) ≡ wall (box b w) s p
-        side s = wall-res b (use s) {z} refl (extend φ w p) p
-    natural (K b) f e = base-res b f
+    K = AxisTransport.whole action
 
   codes = Flat.line Set
   K = Flat.K Set
@@ -306,8 +291,5 @@ no-single-cell small write read section = reject
     lift : ∀ {Y} → write Bool ≡ write Y → Bool ≡ Y
     lift {Y} p = trans (sym (section Bool)) (trans (cong read p) (section Y))
 
-    cancel : ∀ {X Y : Set} (p : X ≡ Y) → trans (sym p) p ≡ refl
-    cancel refl = refl
-
     recover : ∀ {Y} (p : Bool ≡ Y) → lift {Y} (cong write p) ≡ p
-    recover refl = cancel (section Bool)
+    recover refl = sym-trans (section Bool)

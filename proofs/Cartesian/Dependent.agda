@@ -20,12 +20,7 @@ private
     i j : Level
     A : Line X i
 
-Values : (A : Line X i) → Set (lsuc lzero ⊔ i)
-Values A = (w : World _) (t : Coord w) → El A w t
-
-Moves : (A : Line X i) → Values A → Set (lsuc lzero ⊔ i)
-Moves A z = ∀ {w v} (f : w ⇒ v) {t u} (e : act-dim (ren f) t ≡ u) →
-            res A f e (z w t) ≡ z v u
+open SectionsOf public using (Values; Moves)
 
 record Section (A : Line X i) : Set (lsuc i) where
   constructor section

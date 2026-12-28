@@ -16,7 +16,7 @@ open import Cartesian.ProbeTest using (module Test)
 open import Cartesian.Observed using (module AtProbe)
 open import Cartesian.Axis using (module Display)
 open import Cartesian.BindAxis using (module Bind)
-open import Cartesian.Higher using (iso)
+open import Cartesian.Higher using (id-iso)
 open import Cartesian.Presentation using (Equivalent; cells; commuting; module From)
 open import PathRules using (Rules; module Derived)
 
@@ -69,7 +69,7 @@ module Family (R : Rules) {U} (eq : Decide U) {X i} (A : Code (Model.Env R eq X)
         same-at a (var _) = refl
 
     rep : Equivalent (Realize.object L) (object L′)
-    cells rep w t = iso id id (λ _ → refl) (λ _ → refl)
+    cells rep w t = id-iso
     commuting rep f {t} e (z , g) = cong (z ,_) (funext λ ρ →
       agree z (sub-probe f ρ) (follow f {t} e ρ) (g (ρ · ren f)))
       where

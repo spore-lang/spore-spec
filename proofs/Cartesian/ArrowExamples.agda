@@ -43,43 +43,32 @@ module ByBit (R : Rules) (S : Signature) (commands : IsSet (Command S))
       name : ∀ w t → Bool
       name w t = label t (val a w t)
 
-      edge : ∀ w t u → name w t ≡ name w u
-      edge w t u = trans (sym (loc t)) (loc u)
-        where
-          z = var (bound tt)
-          loc : ∀ v → name (fresh w) z ≡ name w v
-          loc v = tag (use {w = w} v) {z} refl {val a (fresh w) z} (moves a (use {w = w} v) {z} refl)
-
       route : ∀ {w v} (f : w ⇒ v) {t u} → act-dim (ren f) t ≡ u → name w t ≡ name v u
       route {w} f {t} e = tag f {t} e {val a w t} (moves a f {t} e)
+
+      from-fresh : ∀ w t → name (fresh w) (var (bound tt)) ≡ name w t
+      from-fresh w t = route (use t) {var (bound tt)} refl
+
+      edge : ∀ w t u → name w t ≡ name w u
+      edge w t u = trans (sym (from-fresh w t)) (from-fresh w u)
 
       laws : Laws (along B a)
       unit laws w t x = cong (λ p → subst Value p x) (bits-set (route (keep w) {t} (id-dim t)) refl)
       comp laws f g {t} {u} p q x = cancel Value (route f {t} p) (route g {u} q)
         (route (chain f g) {t} (join-coord f g {t} p q)) x
 
+      action : AxisTransport (along B a)
+      AxisTransport.slide action w s t = subst Value (edge w s t)
+      AxisTransport.stays action w s x = cong (λ p → subst Value p x) (bits-set (edge w s s) refl)
+      AxisTransport.specializes action w s t =
+        cancel Value (from-fresh w s) (edge w s t) (from-fresh w t)
+      AxisTransport.square action {w} {v} f {s} {t} {u} {d} p q x =
+        let via = trans (route f {s} p) (edge v u d) in
+        trans (cancel Value (edge w s t) (route f {t} q) via x)
+              (sym (cancel Value (route f {s} p) (edge v u d) via x))
+
       K : Kan (along B a)
-      fill (K {r} b) w t = subst Value (edge w (start r w) t) (cap (box b w))
-      same (K {r} b) w = cong (λ p → subst Value p (cap (box b w)))
-        (bits-set (edge w (start r w) (start r w)) refl)
-      on-wall (K {r} {φ} b) w t h =
-        trans (cong (subst Value (edge w (start r w) t)) (sym (trans (wall-at (start r w)) (attach (box b w) h))))
-              (trans (cancel Value (path (start r w)) (edge w (start r w) t) (path t) value) (wall-at t))
-        where
-          z = var (bound tt)
-          value = wall (box b (fresh w)) z (extend φ w h)
-          path : ∀ v → name (fresh w) z ≡ name w v
-          path v = tag (use {w = w} v) {z} refl {val a (fresh w) z} (moves a (use {w = w} v) {z} refl)
-          wall-at : ∀ v → subst Value (path v) value ≡ wall (box b w) v h
-          wall-at v = wall-res b (use v) {z} refl (extend φ w h) h
-      natural (K {r} b) {w} {v} f {t} {u} e =
-        trans (cancel Value (edge w (start r w) t) (route f {t} e) q x)
-          (trans (sym (cancel Value p (edge v (start r v) u) q x))
-                 (cong (subst Value (edge v (start r v) u)) (base-res b f)))
-        where
-          x = cap (box b w)
-          p = route f {start r w} (at-source f r)
-          q = trans p (edge v (start r v) u)
+      K = AxisTransport.whole action
 
       stable : Preserves (T.Along.unchanged a K) K K
       stable {r} m w {t} refl = cong (subst Value (edge w (start r w) t)) (caps m w)

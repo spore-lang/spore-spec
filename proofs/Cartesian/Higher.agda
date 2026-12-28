@@ -7,6 +7,7 @@
 module Cartesian.Higher where
 
 open import Foundation
+import Cartesian.Coherence as Coherence
 open import PathRules using (Rules; module Derived)
 
 private
@@ -25,22 +26,52 @@ record Iso (A : Set i) (B : Set j) : Set (i ⊔ j) where
     forth : ∀ b → encode (decode b) ≡ b
 open Iso public
 
+id-iso : Iso A A
+id-iso = iso id id (λ _ → refl) (λ _ → refl)
+
+inverse : Iso A B → Iso B A
+inverse e = iso (decode e) (encode e) (forth e) (back e)
+
 compose : Iso A B → Iso B C → Iso A C
 encode (compose e d) = encode d ∘ encode e
 decode (compose e d) = decode e ∘ decode d
 back (compose e d) a = trans (cong (decode e) (back d (encode e a))) (back e a)
 forth (compose e d) c = trans (cong (encode d) (forth e (decode d c))) (forth d c)
 
+-- Change an entire family of fibres without changing its base.
+over : ∀ {X : Set i} {A : X → Set j} {B : X → Set k} →
+       (∀ x → Iso (A x) (B x)) → Iso (Σ X A) (Σ X B)
+encode (over e) (x , a) = x , encode (e x) a
+decode (over e) (x , b) = x , decode (e x) b
+back (over e) (x , a) = cong (x ,_) (back (e x) a)
+forth (over e) (x , b) = cong (x ,_) (forth (e x) b)
+
+module FunctionSpace (R : Rules) where
+  open Derived R using (funext)
+  open Coherence.Functions R using (module Paths)
+
+  each : ∀ {X : Set i} {A : X → Set j} {B : X → Set k} →
+         (∀ x → Iso (A x) (B x)) → Iso (∀ x → A x) (∀ x → B x)
+  encode (each e) f x = encode (e x) (f x)
+  decode (each e) g x = decode (e x) (g x)
+  back (each e) f = funext λ x → back (e x) (f x)
+  forth (each e) g = funext λ x → forth (e x) (g x)
+
+  -- The inverse evaluates the specified path at each argument.
+  pointwise : ∀ {X : Set i} {A : X → Set j} (f g : ∀ x → A x) →
+              Iso (∀ x → f x ≡ g x) (f ≡ g)
+  encode (pointwise f g) p = fst (Paths.realize f p)
+  decode (pointwise f g) = Paths.point f
+  back (pointwise f g) p = funext (snd (Paths.realize f p))
+  forth (pointwise f g) e = Paths.unique f _ _ (snd (Paths.realize f (Paths.point f e)))
+
 private
   close : ∀ {x y z w : A} → x ≡ y → z ≡ w → x ≡ z → y ≡ w
   close a b p = trans (sym a) (trans p b)
 
-  unit : ∀ {x y : A} (p : x ≡ y) → trans p refl ≡ p
-  unit refl = refl
-
   cancel : ∀ {x y z w : A} (a : x ≡ y) (b : z ≡ w) {p q : x ≡ z} →
            close a b p ≡ close a b q → p ≡ q
-  cancel refl refl {p} {q} e = trans (sym (unit p)) (trans e (unit q))
+  cancel refl refl {p} {q} e = trans (sym (trans-refl p)) (trans e (trans-refl q))
 
   retract : (f : A → B) (g : B → A) (a : ∀ v → g (f v) ≡ v) →
             ∀ {x y} (p : x ≡ y) → close (a x) (a y) (cong g (cong f p)) ≡ p
@@ -99,15 +130,12 @@ module Identity {i j} {A : Set i} (x : A) (E : A → Set j) (center : E x)
     contract : ∀ z → point ≡ z
     contract z = trans (sym (shrink point)) (shrink z)
 
-    cancel-loop : ∀ {i} {U : Set i} {a b : U} (p : a ≡ b) → trans (sym p) p ≡ refl
-    cancel-loop refl = refl
-
     out : ∀ {y} → x ≡ y → E y
     out refl = center
     read : ∀ {y} → E y → x ≡ y
     read {y} h = cong fst (contract (y , h))
     beta : ∀ {y} (p : x ≡ y) → read (out p) ≡ p
-    beta refl = cong (cong fst) (cancel-loop (shrink point))
+    beta refl = cong (cong fst) (sym-trans (shrink point))
 
     compute : ∀ {z : Total} (p : point ≡ z) → out (cong fst p) ≡ snd z
     compute refl = refl
@@ -186,10 +214,7 @@ module Globe {i} (T : Set i) where
       path = snd (all-orders h n b)
       point = trans (sym (path x)) (path y)
       unique-at : ∀ z (p : x ≡ z) → trans (sym (path x)) (path z) ≡ p
-      unique-at .x refl = cancel-loop (path x)
-        where
-          cancel-loop : ∀ {a c : Cell n b} (q : a ≡ c) → trans (sym q) q ≡ refl
-          cancel-loop refl = refl
+      unique-at .x refl = sym-trans (path x)
       unique : ∀ p → point ≡ p
       unique = unique-at y
 
@@ -216,7 +241,7 @@ module Fibre {i j} {A : Set i} {B : Set j} (e : Iso A B) (b : B) where
     join {x} {p = p} {q} refl h = cong (x ,_) (cancel-out p q h)
       where
         cancel-out : ∀ {v w : B} (a c : v ≡ w) → refl ≡ trans a (sym c) → a ≡ c
-        cancel-out a refl u = trans (sym (unit a)) (sym u)
+        cancel-out a refl u = trans (sym (trans-refl a)) (sym u)
 
     shrink : ∀ z → center ≡ z
     shrink (x , p) = join (decode r u) (forth r u)

@@ -12,7 +12,7 @@ open import Cartesian.Relations using (over)
 open import Cartesian.PointedEquality using (module Lines; module Based)
 import Cartesian.Pointed as T
 import Cartesian.RelatedFunction as RF
-open import Cartesian.Higher using (Iso; iso; encode; decode; back; forth; compose)
+open import Cartesian.Higher using (Iso; encode; decode; back; forth; compose; inverse)
 open import PathRules using (Rules)
 
 -- Pointwise Id premises use the actual Id.to_path operation
@@ -56,7 +56,7 @@ module For (M : Rules) (V : Set) {J i j} (A : Pair J i) (B : FamilyAt A j)
     back (unpack H) _ = refl
     forth (unpack H) _ = refl
 
-    pack = iso (decode (unpack E)) (encode (unpack E)) (forth (unpack E)) (back (unpack E))
+    pack = inverse (unpack E)
 
     module Fibre = RF.For.AtInputs M (relates A) (D B) (fst (first f)) (fst (second f))
       (holds f) using (steps)
