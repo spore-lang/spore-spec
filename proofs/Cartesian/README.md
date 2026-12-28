@@ -399,17 +399,23 @@ fn pick[A: Type@<0>, x: A]() -> A { x }
 | `forward(x, q)` | `[Int]` | 把实参 `x` 同时代入第二个参数和结果类型 | `q : Id[Int, x, x]` |
 | `pick[_, x]()` | `[Int, x]` | 仅由显式给出的 `x` 的类型确定 `A` | `x : Int` |
 
+`pick` 的声明会触发 Rust 检查器的 `W_IMPLICIT_UNINFERABLE`。它既没有普通参数，也没有能确定 `x` 的结果索引。因此调用者要补传 `x`，只有 `A` 可以留作占位符。
+
 **求解与赋型。** [Matching](../Inference/Matching.agda) 处理任意有限个位置。模式由刚性代码、隐式参数、先前的普通参数和可分解的名义构造组成。`Grounded` 只看每个待解位置是否在约束中出现。`Problem.recover` 证明任意长度正确、满足全部等式且有上述来源的解都由搜索恢复。`solve` 判定是否存在这样的解，`principal` 给出唯一性。解的唯一性针对规范形代码。
 
 [Call](../Inference/Call.agda) 从调用环境、声明、补传实参、普通实参和可选的期望类型产生这些约束。[Telescope.assemble](../Inference/Telescope.agda) 依声明顺序重建整组有类型的实参。每个参数的类型只代入它前面的实参，结尾记录实际输入向量。比如另一个 `y : Int` 并不使 [`Id[Int, y, y]` 可以代替 `Id[Int, x, x]`](../../spec/conformance/cases/static/reject/dependent-implicit-index.sp)。缺少 `B` 的来源时不能默认求解，显式指定的 `B` 也[不能随侧面改写](../../spec/conformance/cases/static/reject/dependent-implicit-result.sp)。
 
 **转换保义。** [Spine.beta](../Kernel/Spine.agda) 对任意有限串依赖应用，证明逐项应用和同时代入开放函数体之间的内核转换。[Elaboration](../Kernel/Elaboration.agda) 的 `Implements` 要求为声明提供开放的内核项、逐参数的读入规则以及结果类型的解释。返回变量用它离末尾的绑定数表示，`Return.Select` 限定同一函数体在内核中取哪个变量或构造空列表。每个调用的实参、归约和 `refl` 证明都由 `Given` 和 `Compiled` 生成。[Model](../Model.agda) 解释跨越绑定、复合转换和反向转换的计算规则。[CallDefinitions](CallDefinitions.agda) 给出表中声明和 `empty` 的解释。[开放上下文实例](CallExamples.agda)保留输入的证明变量，不要求任意两个 `Id` 证明相等。`recall(q) ~= y` 在 [`refl(y)` 处失败](../../spec/conformance/cases/static/reject/dependent-implicit-conversion.sp)。
 
+**开放上下文。** [CallContext](CallContext.agda) 用内核已有的依赖积和依赖对表示查找表。先按类型代码取出载体，再按局部变量位置取值，最后按证明变量位置取出关于该值的等式见证。这个表是证明用的开放变量，不增加 Spore 的语言构造。给定表外位置的填充值，`Locals.Extend` 把有限上下文的赋值放入表中。`reads-value` 和 `reads-proof` 证明在已赋型的位置上读回原值和原见证，后者沿前者给出的等式运输。回放用到的 `Int`、`Bool` 和 `List` 都可给出表外填充值。一般依赖应用和侧面代入定理不要求类型有默认值。
+
+例如，`x` 和 `y` 都是 `Int`，`v` 和 `w` 都是 `Id[Int, y, y]`。对照 `other` 和 `last_proof`，`recall(w)` 归约到第二个值 `y`，`forward(y, w)` 归约到第二个证明 `w`。仅凭类型相同[不能用 `refl(v)` 证明返回值等于 `v`](../../spec/conformance/cases/static/reject/dependent-implicit-witness.sp)。
+
 **后续代入。** [FibreCheck](FibreCheck.agda) 同时服务于原来的列表规则和[一般调用](CallClauses.agda)。`Change.From.rechecked` 比较重新拆分后的整列推导，`Given.inferred` 比较全部隐式实参。[CallKernel.Wall.stable](CallKernel.agda) 将任意进一步的维度代入和普通内核代入放在一起，证明原调用的解释沿实际索引等式运输后，等于新推导归约所得的解释。`Recheck.Accepted.commutes` 允许重写条件后重新检查。`square` 的两个形式维度合并后只留下 `build[Bool, Bool](x, q)`，不必把新子句和旧子句按位置配对。结果类型可以有非平凡的路径。维度作用于条件和期望类型，声明和普通实参的代码在这里保持固定。
 
 **与 Rust 的连接。** [CallReplay](CallReplay.agda) 接收从声明和未赋型调用投影出的代码，独立计算结果。`verified` 从成功的比较恢复推导，`impossible` 从失败的判定排除推导。[Guard](Guard.agda) 证明同一子句内按维度位置排序、消除重复赋值双向保持满足关系。各子句和对应调用仍逐行比较。
 
-在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls` 时，观察器把解析后的声明逐个与 `CallDefinitions` 中的声明对照，再比较调用上下文、隐式实参、普通实参、各参数代入后的类型、返回类型及头归约结果。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
+在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls` 时，观察器把解析后的声明逐个与 `CallDefinitions` 中的声明对照，再比较调用上下文、隐式实参、普通实参、各参数代入后的类型、返回类型及头归约结果。每次成功都把 `verified` 的推导交给同一个声明解释。`Direct.Kernel` 给出应用和归约，`Compare.Kernel` 还生成等式证明，`Side.Kernel` 对各子句给出应用并证明代入稳定。`Match.Exact` 逐项比较这些开放内核项的归约结果和 Rust 读出的结果，要求构造子参数或变量位置完全相同。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
 
 | 检查器步骤 | 对应的证明或核对项 |
 | --- | --- |

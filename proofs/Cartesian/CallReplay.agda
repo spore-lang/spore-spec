@@ -13,6 +13,11 @@ open import Inference.Telescope nat? using (telescope; module Over)
 open import Cartesian.Faces public using (Face; at; const; meet; join; var; bound; _+ᵈ_)
 open import Cartesian.Cover ℕ nat? using (Clause)
 open import Cartesian.Guard using (tests; arrange)
+open import Agda.Primitive using (SSetω)
+open import Kernel.Elaboration nat? using (module InContext)
+open import Cartesian.CallKernel nat? using (module ForCall)
+import Syntax as K
+import Model as M
 
 -- Disjoint names for builtins and caller locals. Universe levels have
 -- already been fixed to the small universe by this fragment.
@@ -114,6 +119,43 @@ module Query (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) where
       feed = assemble f a want d
       t = A.output want d
 
+-- A realization is attached to the declaration and caller context,
+-- independently of any call, expected type, guard or observation.
+record Realization (Γ : List Code) (src : Program) : SSetω where
+  constructor realize
+  field
+    {g} : Level
+    {Δ} : K.Ctx g
+    {A} : K.Ty Δ (lsuc lzero)
+    {body} : K.Tm Δ A
+    decode : Code → M.Env Δ → Set
+    schema : InContext.Implements (infer Γ) decode src K.ident body
+
+-- Keep each open call together with its proved reduct. The finite
+-- list lives in Set. The indexed kernel terms live in the strict layer.
+record Results {g} (Δ : K.Ctx g) : SSetω where
+  constructor results
+  field
+    {D} : Set
+    entries : List D
+    target : D → K.Ty Δ lzero
+    applied normal : ∀ d → K.Tm Δ (target d)
+    reduces : ∀ d → K._≃_ (applied d) (normal d)
+
+private
+  Solution : List Code → Program → Arguments → Set
+  Solution Γ src a = Σ (Choice Code) (In.Apply.Derivation (infer Γ) (signature src) a)
+
+  module Apply {Γ src} (r : Realization Γ src) (a : Arguments) (s : Solution Γ src a) where
+    open Realization r
+    open InContext (infer Γ) decode using (module Given; module Compiled)
+    open Compiled (Given.synth src schema a (fst s) (snd s)) public
+      using (term; target; reduced; reduces; preserves; reflexivity)
+
+  collect : ∀ {Γ src} (r : Realization Γ src) (a : Arguments) →
+    List (Solution Γ src a) → Results (Realization.Δ r)
+  collect r a ds = results ds (Apply.target r a) (Apply.term r a) (Apply.reduced r a) (Apply.reduces r a)
+
 module Direct (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (want : Choice Code) where
   open In.Apply (infer Γ) (signature src) a want public
 
@@ -121,6 +163,15 @@ module Direct (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (want
   read d = returned (Query.call Γ key src a want d) (output d)
 
   open Inspect Γ read check public
+
+  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
+    private
+      sol : Solution Γ src a
+      sol = want , fst (verified p)
+    observation = snd obs
+    outcomes = collect r a (sol ∷ [])
+    open Apply r a sol public
+      using (term; target; reduced; reduces; preserves)
 
 -- Check the restricted refl(z) rule for a goal f(args) ~= z. The
 -- head must reduce to this exact local, even when several locals
@@ -154,6 +205,17 @@ module Compare (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
 
   open Inspect Γ read decide public
 
+  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
+    private
+      sol : Solution Γ src a
+      sol = miss , fst (fst (verified p))
+    observation = snd obs
+    outcomes = collect r a (sol ∷ [])
+    open Apply r a sol public
+      using (term; target; reduced; reduces; preserves; reflexivity)
+    returned-local : Converts (fst (fst (verified p)))
+    returned-local = snd (fst (verified p))
+
 module Side (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
     (i : ℕ) (l r : Code) (φ : Face ℕ) where
   ends : ⊤ → Bool → Code
@@ -166,17 +228,27 @@ module Side (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
   open F.Wall nat? n φ using (module C; cs; Result)
   open F.Wall nat? n φ public using (passes; verdict)
 
-  table : ∀ cs → C.Each cs → List (Clause × Call)
-  table [] _ = []
-  table (c ∷ cs) ((t , d , _) , ds) =
-    (tests (arrange c) , Query.call Γ key src a (hit t) d) ∷ table cs ds
+  private
+    -- Read and compile the same list, including its clause order.
+    rows : ∀ cs → C.Each cs → List (Clause × Solution Γ src a)
+    rows [] _ = []
+    rows (c ∷ cs) ((t , d , _) , ds) = (tests (arrange c) , hit t , d) ∷ rows cs ds
+
+    observe : Clause × Solution Γ src a → Clause × Call
+    observe (c , t , d) = c , Query.call Γ key src a t d
 
   read : C.Accepted cs → Observation
-  read d = boundary i l r (table cs (fst d))
-
+  read d = boundary i l r (map observe (rows cs (fst d)))
   private
     to-dec : Result → Dec (C.Accepted cs)
     to-dec (inl d) = yes d
     to-dec (inr bad) = no (C.rejects bad)
 
   open Inspect Γ read (to-dec verdict) public
+
+  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
+    open Realization r
+    observation = snd obs
+    outcomes = collect r a (map snd (rows cs (fst (fst (verified p)))))
+    open ForCall.Wall (infer Γ) decode src schema (λ _ _ → yes refl) ends a
+      nat? n φ (passes verdict (fst (verified p))) public using (typed; stable)

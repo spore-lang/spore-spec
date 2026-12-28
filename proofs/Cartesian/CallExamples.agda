@@ -8,8 +8,9 @@ open import Cartesian.CallReplay
 open import Cartesian.CallDefinitions
 open import Cartesian.Faces using (end)
 open import Evidence.Decision using (nat?)
+open import Cartesian.CallContext
 open import Cartesian.CallKernel nat? using (module ForCall)
-open import Arithmetic.Integer using (ℤ)
+open import Arithmetic.Integer using (ℤ; pos)
 import Syntax as K
 import Model as M
 
@@ -21,7 +22,7 @@ index = λ a → id-type ∙ a ∙ x ∙ x
 rhs = args [] (x ∷ q ∷ [])
 both = join (at 0 false) (at 0 true)
 
-module Line = Side Γ 0 build rhs 0 (list ∙ int) (list ∙ bool) both using (replay; n; ends; verified; passes; verdict)
+module Line = Side Γ 0 build rhs 0 (list ∙ int) (list ∙ bool) both using (replay; module Kernel)
 built : Code → Call
 built t = invoke 0 (int ∷ t ∷ []) (x ∷ q ∷ [])
   (type ∷ type ∷ int ∷ index int ∷ []) (list ∙ t) (hit (nil t))
@@ -30,11 +31,11 @@ observed : Line.replay ≡ hit (Γ , boundary 0 (list ∙ int) (list ∙ bool)
    (((0 , true) ∷ []) , built bool) ∷ []))
 observed = refl
 
-module Recall = Direct Γ 1 recall (args [] (q ∷ [])) miss using (replay; verified)
+module Recall = Direct Γ 1 recall (args [] (q ∷ [])) miss using (replay; module Kernel)
 recalled = invoke 1 (int ∷ x ∷ []) (q ∷ []) (type ∷ int ∷ index int ∷ []) int (hit (named x))
 inferred : Recall.replay ≡ hit (Γ , returned recalled int)
 inferred = refl
-module Same = Compare Γ 1 recall (args [] (q ∷ [])) x using (replay)
+module Same = Compare Γ 1 recall (args [] (q ∷ [])) x using (replay; module Kernel)
 same : Same.replay ≡ hit (Γ , assertion recalled int x)
 same = refl
 module Different = Compare (int ∷ int ∷ index int ∷ []) 0 recall
@@ -44,7 +45,7 @@ distinct = Different.impossible refl
 module Explicit = Direct Γ 1 recall (args (miss ∷ hit x ∷ []) (q ∷ [])) miss using (replay)
 supplied : Explicit.replay ≡ Recall.replay
 supplied = refl
-module Indexed = Direct Γ 2 forward rhs miss using (replay; verified)
+module Indexed = Direct Γ 2 forward rhs miss using (replay; module Kernel)
 indexed : Indexed.replay ≡ hit (Γ , returned
   (invoke 2 (int ∷ []) (x ∷ q ∷ []) (type ∷ int ∷ index int ∷ []) (index int) (hit (named q))) (index int))
 indexed = refl
@@ -55,7 +56,7 @@ nested = refl
 
 -- No result hint and no ordinary operand. x : Int is the sole
 -- source for the earlier placeholder A.
-module FromInput = Direct (int ∷ []) 3 pick (args (miss ∷ hit x ∷ []) []) miss using (replay)
+module FromInput = Direct (int ∷ []) 3 pick (args (miss ∷ hit x ∷ []) []) miss using (replay; module Kernel)
 from-input : FromInput.replay ≡ hit ((int ∷ []) , returned
   (invoke 3 (int ∷ x ∷ []) [] (type ∷ int ∷ []) int (hit (named x))) int)
 from-input = refl
@@ -83,91 +84,94 @@ module BadClassifier = Direct (bool ∷ (id-type ∙ int ∙ x ∙ x) ∷ [])
   1 recall (args [] (q ∷ [])) miss using (impossible)
 wrong-kind = BadClassifier.impossible refl
 
--- x and q are the only term variables in these callers. Restrict
--- generic type inputs to the small codes accepted by CallReplay.infer.
-module Locals (n : ℕ) where
-  env = ref n ∷ index (ref n) ∷ []
-
-  only : ∀ {v} (o : Origin v) u → hit type ≡ infer env u →
-    hit u ≡ classifier env o → (u ≡ ref n) × (v ≡ x)
-  only (bound-at 0) u k h = inj h , refl
-  only (bound-at 1) u k h = abort (subst Witness (trans k (cong (infer env) (inj h))) tt)
-  only (bound-at (suc (suc _))) u k ()
-  only small u k h = abort (subst Witness (trans k (cong (infer env) (inj h))) tt)
-  only unknown u k ()
-
-  only-proof : ∀ {w} (o : Origin w) u v → hit (id-type ∙ u ∙ v ∙ v) ≡ classifier env o → w ≡ q
-  only-proof (bound-at 0) _ _ ()
-  only-proof (bound-at 1) _ _ _ = refl
-  only-proof (bound-at (suc (suc _))) _ _ ()
-  only-proof small _ _ ()
-  only-proof unknown _ _ ()
-
-Carrier : Code → Set
-Carrier (ref 1) = ℤ
-Carrier (ref 2) = Bool
-Carrier (ref 3 ∙ a) = List (Carrier a)
-Carrier _ = ⊥
-
--- A term and its arbitrary Id witness, both open. Only B needs a
--- decoder for types without a corresponding value in this context.
-module Caller (n : ℕ) (X : K.Ty K.ε lzero) where
-  open Locals n public
-  open K using (_▻_; _[_]; _⟨_⟩; wk; top)
-  Δ = K.ε ▻ X ▻ K.Id top top
-  A : K.Ty Δ lzero
-  A = X [ wk ] [ wk ]
-
-  first : K.Tm Δ A
-  first = top ⟨ wk ⟩
-  second : K.Tm Δ (K.Id first first)
-  second = K.cast (K.sub-Id wk) top
-
-  private
-    read : ∀ {u v} → (u ≡ ref n) × (v ≡ x) → K.Tm Δ A
-    read _ = first
-
-    evidence : ∀ {w} → w ≡ q → K.Tm Δ (K.Id first first)
-    evidence _ = second
-
-  module D = Definitions (infer env) (λ _ → A)
-    (λ u k v h → read (only (origin env v) u k h))
-    (λ u _ v _ w e → evidence (only-proof (origin env w) u v e))
-  module B = D.Build (λ t → K.payload (Carrier t))
-
 module Open where
-  open Caller 1 K.Int using (Δ; first; second; module D; module B)
-  module Checked = ForCall.Wall (infer Γ) B.decode build B.schema (λ _ _ → yes refl) Line.ends rhs
-    nat? Line.n both (Line.passes Line.verdict (fst (Line.verified observed)))
-    using (stable; typed)
+  open ForContext Γ using (module B)
+  first = value int x
+  second = proof int x q
+  module Checked = Line.Kernel observed using (typed; stable; observation; outcomes)
+  normals : Match.Exact Checked.outcomes Checked.observation
+  normals = Match.exact Checked.outcomes Checked.observation
   open Checked public using (stable)
 
   module Left = B.Compiled (Checked.typed (λ _ → end {⊥} false) (inl refl))
   module Right = B.Compiled (Checked.typed (λ _ → end {⊥} true) (inr refl))
-  left : K.Tm Δ (K.List (K.payload ℤ))
+  left : K.Tm Δ (K.List (T int))
   left = Left.term
-  right : K.Tm Δ (K.List (K.payload Bool))
+  right : K.Tm Δ (K.List (T bool))
   right = Right.term
   left-value : ∀ γ → M.sound left γ ≡ []
   left-value = Left.preserves K.ident
   right-value : ∀ γ → M.sound right γ ≡ []
   right-value = Right.preserves K.ident
 
-  d = fst (Recall.verified inferred)
-  module Recovered = D.Recall.Compiled (D.Recall.synth (args [] (q ∷ [])) miss d)
+  module Recovered = Recall.Kernel inferred using (term; reduces; preserves)
   returns-input : K._≃_ Recovered.term first
   returns-input = Recovered.reduces
-  recall-value : K.Tm Δ (K.Id Recovered.term first)
-  recall-value = Recovered.reflexivity
+  module Asserted = Same.Kernel same using (term; reflexivity)
+  recall-value : K.Tm Δ (K.Id Asserted.term first)
+  recall-value = Asserted.reflexivity
 
-  module Forwarded = D.Forward.Compiled (D.Forward.synth rhs miss (fst (Indexed.verified indexed)))
+  module Forwarded = Indexed.Kernel indexed using (term; reduces; preserves)
   returns-evidence : K._≃_ Forwarded.term second
   returns-evidence = Forwarded.reduces
-  forward-proof : K.Tm Δ (K.Id Forwarded.term second)
-  forward-proof = Forwarded.reflexivity
+  module Witness = Compare Γ 2 forward rhs q using (module Kernel)
+  module Returned = Witness.Kernel refl using (term; reflexivity)
+  forward-proof : K.Tm Δ (K.Id Returned.term second)
+  forward-proof = Returned.reflexivity
 
-  carried : ∀ (z : ℤ) (p : z ≡ z) → M.sound Forwarded.term ((tt , z) , p) ≡ p
-  carried z p = Forwarded.preserves K.ident ((tt , z) , p)
+  module Picked = FromInput.Kernel from-input using (term; reduces)
+  returns-only : K._≃_ Picked.term first
+  returns-only = Picked.reduces
+
+  -- Instantiate the table at the small carriers in the actual examples.
+  -- Values outside the checked context are never used by the two calls.
+  small-carrier : Code → Σ Set (λ A → A)
+  small-carrier (ref 1) = ℤ , pos 0
+  small-carrier (ref 2) = Bool , false
+  small-carrier (ref 3 ∙ t) = List (fst (small-carrier t)) , []
+  small-carrier _ = ⊤ , tt
+  X = λ t → fst (small-carrier t)
+  unused = λ t → snd (small-carrier t)
+
+  module Actual (a : Locals.Assignment Γ X) where
+    open Locals.Assignment a
+    open Locals.Extend Γ X a unused
+    slot : Locals.Slot Γ X int x
+    slot = refl , refl
+
+    recovered : M.sound Recovered.term env ≡ local-value int x slot
+    recovered = trans (Recovered.preserves K.ident env) (reads-value int x slot)
+
+    carried : subst (λ z → z ≡ z) (reads-value int x slot) (M.sound Forwarded.term env) ≡
+      local-proof int x slot q refl
+    carried = trans (cong (subst (λ z → z ≡ z) (reads-value int x slot))
+      (Forwarded.preserves K.ident env)) (reads-proof int x slot q refl)
+
+-- Even two locals at the same type and two proofs at exactly the
+-- same index must retain their own positions.
+module Repeated where
+  y = local 1
+  w = local 3
+  ii = id-type ∙ int ∙ y ∙ y
+  env = int ∷ int ∷ ii ∷ ii ∷ []
+  module Other = Direct env 1 recall (args [] (w ∷ [])) miss using (module Kernel)
+  module OtherValue = Other.Kernel refl using (term; reduces; outcomes; observation)
+  other-normal : Match.Exact OtherValue.outcomes OtherValue.observation
+  other-normal = Match.exact OtherValue.outcomes OtherValue.observation
+  keeps-y : K._≃_ OtherValue.term (value int y)
+  keeps-y = OtherValue.reduces
+  module Last = Compare env 2 forward (args [] (y ∷ w ∷ [])) w using (module Kernel)
+  module LastProof = Last.Kernel refl using (term; reflexivity; outcomes; observation)
+  last-normal : Match.Exact LastProof.outcomes LastProof.observation
+  last-normal = Match.exact LastProof.outcomes LastProof.observation
+  keeps-w : K.Tm Δ (K.Id LastProof.term (proof int y w))
+  keeps-w = LastProof.reflexivity
+
+  -- The same proof type is not enough for refl(v) to prove
+  -- forward(x, w) ~= v.
+  module WrongWitness = Compare (int ∷ index int ∷ index int ∷ []) 0 forward
+    (args [] (x ∷ local 2 ∷ [])) q using (impossible)
+  wrong-witness = WrongWitness.impossible refl
 
 -- Compare fresh inference after identifying the axes. Only the second
 -- original clause survives. A coordinate not mentioned by the faces
@@ -175,11 +179,13 @@ module Open where
 module Diagonal where
   guard = join (meet (at 1 true) (at 0 false))
     (meet (meet (at 0 false) (at 1 false)) (at 0 false))
-  open Caller 2 K.Bool using (env; module B)
+  env = bool ∷ index bool ∷ []
+  open ForContext env using (module B)
   given = args (hit bool ∷ miss ∷ []) (x ∷ q ∷ [])
-  module Square = Side env 0 build given 1 (list ∙ bool) (list ∙ int) guard using (ends; n; inputs)
+  module Square = Side env 0 build given 1 (list ∙ bool) (list ∙ int) guard using (ends; n; inputs; verified; passes; verdict)
   module Cut = ForCall.Wall.Recheck (infer env) B.decode build B.schema (λ _ _ → yes refl) Square.ends
-    given nat? Square.n guard tt {Y = ⊥} nat? (λ _ → var 0) (λ ())
+    given nat? Square.n guard (Square.passes Square.verdict (fst (Square.verified refl))) {Y = ⊥}
+    nat? (λ _ → var 0) (λ ())
     using (sufficient; rechecked; module Accepted)
   fresh = Cut.sufficient (λ ())
   rerun = Cut.rechecked fresh

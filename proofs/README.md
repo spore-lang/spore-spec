@@ -404,4 +404,4 @@ read    : (X : Set) → Realize (code X) → X
 
 [Cubical.Probes.NewInput](Cubical/Probes.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。
 
-以上结论是模型中的等式。[侧面语法和定义归约](Cartesian/README.md#从侧面语法到内核计算)另外验证了带普通项转换推导、局部依赖分支和维度投影的片段。[空列表示例](Cartesian/README.md#按面推断空列表的元素类型)从一份 `empty()` 生成各子句的赋型推导，证明后续代入的一致性，并说明空面上重新推断的限制。[依赖调用](Cartesian/README.md#从隐式调用到依赖应用)从声明和实参共同恢复隐式类型与值，按绑定顺序重建依赖应用，并对有内核解释的一阶片段证明转换保义。[回放接口](Cartesian/CallReplay.agda)把选定的 Rust 检查结果与独立生成的推导对照。全语言的源码保义性仍需验证。`S-purity` 和 `S-path` 保持不变。
+以上结论是模型中的等式。[侧面语法和定义归约](Cartesian/README.md#从侧面语法到内核计算)另外验证了带普通项转换推导、局部依赖分支和维度投影的片段。[空列表示例](Cartesian/README.md#按面推断空列表的元素类型)从一份 `empty()` 生成各子句的赋型推导，证明后续代入的一致性，并说明空面上重新推断的限制。[依赖调用](Cartesian/README.md#从隐式调用到依赖应用)从声明和实参共同恢复隐式类型与值，按绑定顺序重建依赖应用，并对有内核解释的一阶片段证明转换保义。[回放接口](Cartesian/CallReplay.agda)把选定的 Rust 检查结果与独立生成的推导对照，并将成功推导送入[开放内核解释](Cartesian/CallContext.agda)逐项核对归约结果。全语言的源码保义性仍需验证。`S-purity` 和 `S-path` 保持不变。

@@ -21,6 +21,11 @@ fn from_input(x: Int) { pick[_, x]() }
 fn recall_value(x: Int, q: Id[Int, x, x]) -> (recall(q) ~= x) { refl(x) }
 fn forward_proof(x: Int, q: Id[Int, x, x]) -> (forward(x, q) ~= q) { refl(q) }
 
+fn other(x: Int, y: Int, v: Id[Int, y, y], w: Id[Int, y, y]) { recall(w) }
+fn last_proof(x: Int, y: Int, v: Id[Int, y, y], w: Id[Int, y, y]) -> (forward(y, w) ~= w) {
+    refl(w)
+}
+
 fn left(
     x: Int, q: Id[Int, x, x], p: Path[Type@<0>, List[Int], List[Bool]],
     f: @i -> p@i @[i = 0 | i = 1 => build(x, q)]
