@@ -300,7 +300,7 @@ fill  = @z => hcom A (i → z) cap walls
 hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
 ```
 
-`i = 0` 时才有 `B(p@i) ≡ B(a)`。无需把 q 延拓到每个 `B(x)`。在这一面上，目标 t 处应当得到 `q@t`，在 1 处得到 y。把条件换成全体或把起点改成 1 都未必合法。[BoundaryExamples.LeftWall](BoundaryExamples.agda) 给出接受、拒绝和计算推导。[实际源码](../../spec/conformance/cases/static/accept/boundary-restricted-fibre.sp)也可只在起点使用 `x : B(a)`，[扩大到两个端点](../../spec/conformance/cases/static/reject/boundary-wrong-fibre.sp)会失败。
+`i = 0` 时才有 `B(p@i) ≡ B(a)`。无需把 q 延拓到每个 `B(x)`。在这一面上，目标 t 处应当得到 `q@t`，在 1 处得到 y。把条件换成全体或把起点改成 1 都未必合法。[BoundaryExamples.Example.LeftWall](BoundaryExamples.agda) 给出接受、拒绝和计算推导。[实际源码](../../spec/conformance/cases/static/accept/boundary-restricted-fibre.sp)也可只在起点使用 `x : B(a)`，[扩大到两个端点](../../spec/conformance/cases/static/reject/boundary-wrong-fibre.sp)会失败。
 
 [FibreRules](FibreRules.agda) 允许每个分支在指定顶点的纤维中单独给出声明。相交的分支必须选用同一组局部声明，并通过整条线的比较。初值由纯函数 f 应用到索引项得到。[FibreFill](FibreFill.agda) 和 [FibreSection](FibreSection.agda) 沿指定的索引等式比较值。[SourceFibre](SourceFibre.agda) 给出最终的源码结论。
 
@@ -338,13 +338,13 @@ hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
 @i -> B(p@i) @[i = 0 | i = 1 => f(p@i)]
 ```
 
-[BoundaryExamples.Map.generated](BoundaryExamples.agda) 算出与手写 `i = 0 => f(a)` 和 `i = 1 => f(b)` 完全相同的两条剩余表达式。`expand` 和 `recover` 分别证明原分支在拆分后仍有对应项，以及每个生效的子句都能还原为原表达式。条件不可能成立时，没有输出行，原表达式仍须是作用域内的纯项。
+[BoundaryExamples.Example.Map.generated](BoundaryExamples.agda) 算出与手写 `i = 0 => f(a)` 和 `i = 1 => f(b)` 完全相同的两条剩余表达式。`expand` 和 `recover` 分别证明原分支在拆分后仍有对应项，以及每个生效的子句都能还原为原表达式。条件不可能成立时，没有输出行，原表达式仍须是作用域内的纯项。
 
-[SourceClauses.Check.decide](SourceClauses.agda) 只检查拆分后的行，返回原声明的相容性证明或冲突见证。[BoundaryRules.Along](BoundaryRules.agda) 在同一份代入下把每条生效的子句映回原分支。原声明相容时，各子句也相容。若检查发现冲突，`report` 给出对应的两个原分支和原封不动的失败代入。
+[SourceClauses.For.Check.decide](SourceClauses.agda) 只检查拆分后的行，返回原声明的相容性证明或冲突见证。[BoundaryRules.Source.AtType.Along](BoundaryRules.agda) 在同一份代入下把每条生效的子句映回原分支。原声明相容时，各子句也相容。若检查发现冲突，`report` 给出对应的两个原分支和原封不动的失败代入。
 
 如果单行的类型就有问题，两个分支可以指向同一行。例如把上例的右侧换成[只在起点纤维中给出的 `x : B(a)`](../../spec/conformance/cases/static/reject/boundary-wrong-fibre.sp)，[AtStart.at-end](BoundaryExamples.agda) 直接算出失败发生在 `i = 1`，此时要求的是 `B(b)`。
 
-[RefineExtension](RefineExtension.agda) 只要求两组边界在任意代入下都能相互匹配，匹配的剩余表达式相等。因此也能处理重排和重复。`preserve` 与 `reflect` 证明两边同时通过或同时不通过边界检查，`introduce` 与 `invert` 对维度抽象给出相同结论。`TermsAt.reduces` 证明每次投影的弱头形式一致，包含两边都没有命中边界的情况。`SourceClauses.Check.Given.Apply.computes` 把拆分后的投影直接与原右侧表达式在原条件下的解释比较。
+[RefineExtension](RefineExtension.agda) 只要求两组边界在任意代入下都能相互匹配，匹配的剩余表达式相等。因此也能处理重排和重复。`preserve` 与 `reflect` 证明两边同时通过或同时不通过边界检查，`introduce` 与 `invert` 对维度抽象给出相同结论。`TermsAt.reduces` 证明每次投影的弱头形式一致，包含两边都没有命中边界的情况。`SourceClauses.For.Check.Given.Apply.computes` 把拆分后的投影直接与原右侧表达式在原条件下的解释比较。
 
 **为什么要规范化接合证据。** [Extension.Ext](Extension.agda) 包含应用结果及其在每个面上的接合证明。若两次声明相同的全体边界，两个接合证明可以分别是恒等路径和取反自环。[ProjectionExamples.Duplicate](ProjectionExamples.agda) 给出投影结果完全相同、原始记录却不相等的例子。这说明一种直接解释会丢失信息，不能据此推断 Rust 检查器接受了错误程序。
 
@@ -390,6 +390,17 @@ hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
 | 2. 普通转换与投影 | [ObserverModel.computation](ObserverModel.agda) 解释已列出的转换。[BoundaryView](BoundaryView.agda) 验证指定的视图和重定型。 | 覆盖一般记录、归纳消去、类型导向的转换、递归展开和预算耗尽。还需把 [Syntax](../Syntax.agda) 中相关判断及 Rust 检查器的实际归约逐步对应到这些推导，证明成功的转换保义。完整规范化和判等完备性仍是独立问题。 |
 | 3. 一般依赖侧面 | [SourceFibre](SourceFibre.agda) 允许只在指定顶点有类型的侧面。初值来自纯函数应用，相交分支共享局部声明。 | 对任意有类型的初值和不同局部声明，构造交集上的比较及其代入律。必须保留实际索引路径上的运输，单凭依赖对相等不够。 |
 | 4. 运行时与资源 | [StrictProjection](StrictProjection.agda) 保留取得维度函数的求值次序。[Observers](Observers.agda) 排除在所给语言中纯粹地取出任意计算的返回值。 | 将这些定理与完整求值、擦除、纯度多态以及可变引用、缓冲区和主机句柄的语义接合。分别证明拟开放的操作仍保持隔离。 |
+
+**第一项缺口可以用空列表复现。** 下面的 `empty()` 只写了一次。
+
+```spore
+fn empty[A: Type]() -> List[A] { [] }
+fn line(p: Path[Type@<0>, List[Int], List[Bool]]) {
+    @i -> p@i @[i = 0 | i = 1 => empty()]
+}
+```
+
+在 `i = 0` 处，预期类型是 `List[Int]`，在 `i = 1` 处则是 `List[Bool]`。[检查器](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L178-L201) 在每个端点重新推断隐式实参。写成 `empty[Int]()` 会在终点失败，写成 `empty[Bool]()` 会在起点失败。[直接写 `[]`](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-driver/tests/language/dimensions.rs#L576-L591) 也依赖各自的预期类型。现有 `Expand.CheckedRhs` 允许为支持的片段分别提供分支推导。还需要解释这里的列表和隐式应用，并证明两次推断都来自同一处源码且在后续代入下保持一致。
 
 **已有反例的两种推广。** [RawBoundary](RawBoundary.agda) 给出 `Unit ~> Type` 上不可填的裸盒子，任意选择的外部比较路径需要额外的相干条件。[ObserverWalls](ObserverWalls.agda) 中的 `Path.induct` 在反身处与基例有路径相连，局部读数却可不同。把这条路径直接提升为定义等式会破坏当前解释。
 
