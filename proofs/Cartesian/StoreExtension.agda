@@ -28,10 +28,7 @@ private
 lift : Embedding n m → Embedding (suc n) (suc m)
 send (lift e) = extend (send e)
 injective (lift e) {inl _} {inl _} _ = refl
-injective (lift {m = m} e) {inr x} {inr y} p = cong inr (injective e (strip p))
-  where
-    strip : ∀ {a b : Slot m} → inr {A = ⊤} a ≡ inr b → a ≡ b
-    strip refl = refl
+injective (lift e) {inr x} {inr y} p = cong inr (injective e (inr-injective p))
 
 -- Comparison can simultaneously change the payload representation.
 -- No injectivity, inverse or set property is needed for the payload.

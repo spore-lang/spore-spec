@@ -107,26 +107,7 @@ literal-unique n x = unique (literal n x)
 
 -- The equality kept *inside* the chosen integer arm can also be shown
 -- unique, separately, from decidability. No rule for arbitrary Id follows.
-module Discrete (X : Set i) (decide : (x y : X) → Dec (x ≡ y)) where
-  choose : {x y : X} → x ≡ y → x ≡ y
-  choose {x} {y} p with decide x y
-  ... | yes q = q
-  ... | no ne = abort (ne p)
-
-  constant : {x y : X} (p q : x ≡ y) → choose p ≡ choose q
-  constant {x} {y} p q with decide x y
-  ... | yes _ = refl
-  ... | no ne = abort (ne p)
-
-  cancel : {x y : X} (p : x ≡ y) → trans (sym p) p ≡ refl
-  cancel refl = refl
-
-  factor : {x y : X} (p : x ≡ y) → trans (sym (choose refl)) (choose p) ≡ p
-  factor refl = cancel (choose refl)
-
-  paths : (x y : X) → Subsingleton (x ≡ y)
-  paths x y p q = trans (sym (factor p))
-    (trans (cong (trans (sym (choose refl))) (constant p q)) (factor q))
+module Discrete = DecidableEquality
 
 integer-paths : (x y : ℤ) → Subsingleton (x ≡ y)
 integer-paths = Discrete.paths ℤ integer?

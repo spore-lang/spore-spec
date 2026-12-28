@@ -6,7 +6,8 @@
 module Cartesian.Store where
 
 open import Foundation hiding (here)
-open import Cartesian.Container using (Container; IsSet; container)
+open import Cartesian.Container using (Container; IsSet; container) renaming (pair-set to pair)
+open import Cartesian.Decision using (Decide; decided; bool?; choice?)
 open import Cartesian.Coherence using (module Functions)
 open import Cartesian.Execution using (Program; Step; tick; halt)
 open import PathRules using (Rules)
@@ -17,27 +18,6 @@ private
     X Y : Set
 
   -- Discreteness is only needed for control and addresses.
-  Decide : Set → Set
-  Decide X = (a b : X) → Dec (a ≡ b)
-
-  normalize : ∀ {x y : X} → Dec (x ≡ y) → x ≡ y → x ≡ y
-  normalize (yes p) _ = p
-  normalize (no n) q = abort (n q)
-
-  unique : ∀ {x y : X} (d : Dec (x ≡ y)) (p q : x ≡ y) → normalize d p ≡ normalize d q
-  unique (yes _) p q = refl
-  unique (no n) p q = abort (n p)
-
-  decided : Decide X → IsSet X
-  decided {X} d {x} {y} p q =
-    trans (sym (recover p)) (trans (cong (trans (sym loop)) (unique (d x y) p q)) (recover q))
-    where
-      loop = normalize (d x x) refl
-      cancel : ∀ {y} (p : x ≡ y) → trans (sym p) p ≡ refl
-      cancel refl = refl
-      recover : ∀ {y} (e : x ≡ y) → trans (sym loop) (normalize (d x y) e) ≡ e
-      recover refl = cancel loop
-
   nat : Decide ℕ
   nat zero zero = yes refl
   nat zero (suc _) = no λ ()
@@ -45,29 +25,6 @@ private
   nat (suc x) (suc y) with nat x y
   ... | yes p = yes (cong suc p)
   ... | no n = no λ { refl → n refl }
-
-  bit : Decide Bool
-  bit false false = yes refl
-  bit false true = no λ ()
-  bit true false = no λ ()
-  bit true true = yes refl
-
-  pair : ∀ {A : Set} {B : A → Set} → IsSet A → (∀ a → IsSet (B a)) → IsSet (Σ A B)
-  pair {A} {B} base fibre {a = a , b} refl q = recover q
-    where
-      combine : ∀ {a′ b′} (e : a ≡ a′) → subst B e b ≡ b′ → (a , b) ≡ (a′ , b′)
-      combine refl refl = refl
-
-      split : ∀ {x} (p : (a , b) ≡ x) →
-              Σ (a ≡ fst x) λ e → Σ (subst B e b ≡ snd x) λ u →
-              combine e u ≡ p
-      split refl = refl , refl , refl
-
-      recover : (p : (a , b) ≡ (a , b)) → refl ≡ p
-      recover p with split p
-      ... | e , u , r with base e refl
-      ... | refl with fibre a u refl
-      ... | refl = r
 
   arrow : (R : Rules) → IsSet Y → IsSet (X → Y)
   arrow R h {a = f} p q = Functions.Paths.unique R f p q λ x → h _ _
@@ -78,12 +35,8 @@ Slot zero = ⊥
 Slot (suc n) = ⊤ ⊎ Slot n
 
 equal : ∀ n → Decide (Slot n)
-equal (suc n) (inl _) (inl _) = yes refl
-equal (suc n) (inl _) (inr _) = no λ ()
-equal (suc n) (inr _) (inl _) = no λ ()
-equal (suc n) (inr x) (inr y) with equal n x y
-... | yes p = yes (cong inr p)
-... | no m = no λ { refl → m refl }
+equal zero ()
+equal (suc n) = choice? (λ _ _ → yes refl) (equal n)
 
 slot-set : ∀ n → IsSet (Slot n)
 slot-set n = decided (equal n)
@@ -168,7 +121,7 @@ module Machine (R : Rules) (L : Layout) where
 
   private
     small : IsSet Frame
-    small = pair (decided nat) λ n → pair (decided bit) λ _ →
+    small = pair (decided nat) λ n → pair (decided bool?) λ _ →
             arrow R (pair discrete λ _ → arrow R (slot-set n))
 
   -- A whole live machine is a single shape plus its captured values.

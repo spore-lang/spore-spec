@@ -8,7 +8,7 @@ open import Cubical.Identity
 open import Cubical.Kernel using (module Bridge)
 open import Cubical.Erasure using (Empty; no-path)
 open import Agda.Builtin.Bool using (Bool; false; true)
-open import Agda.Builtin.Sigma using (_,_; fst; snd)
+open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
 open import Agda.Builtin.Cubical.Glue using
   (primGlue; prim^unglue; _≃_; isEquiv; equiv-proof; equivFun; pathToEquiv)
 open import Agda.Builtin.Cubical.Equiv using (module Helpers)
@@ -55,16 +55,20 @@ private
       (j = i0) → h (h y i) t
       (j = i1) → h z t) x
 
-  unique : {f : A → B} (u v : isEquiv f) → Path u v
-  unique u v i .equiv-proof y = centers (equiv-proof u y) (equiv-proof v y) i
+equiv-unique : {f : A → B} (u v : isEquiv f) → Path u v
+equiv-unique u v i .equiv-proof y = centers (equiv-proof u y) (equiv-proof v y) i
 
+private
   lift : (e f : A ≃ B) → Path (equivFun e) (equivFun f) → Path e f
   lift (g , u) (h , v) p =
     path-induction (λ k _ → (w : isEquiv k) → Path (g , u) (k , w))
-                   (λ w i → g , unique u w i) p v
+                   (λ w i → g , equiv-unique u w i) p v
 
 round-equiv : (e : A ≃ B) → Path (to-equiv (to-path e)) e
 round-equiv e = lift _ e (λ i x → compute e x i)
+
+identity-path : (A : Set ℓ) → Path (identity A) (to-equiv (constant A))
+identity-path A = lift _ _ (λ i x → primTransp (λ _ → A) (~ i) x)
 
 private
   -- Grow a face carrying the identity equivalence until it covers
@@ -75,10 +79,7 @@ private
 
   at-constant : (A : Set ℓ) → Path (to-path (to-equiv (constant A))) (constant A)
   at-constant A = path-transport (λ e → Path (to-path e) (constant A))
-    (λ i → compare (~ i)) (at-identity A)
-    where
-      compare : Path (to-equiv (constant A)) (identity A)
-      compare = lift _ _ (λ i x → primTransp (λ _ → A) i x)
+    (identity-path A) (at-identity A)
 
 round-path : (p : Path A B) → Path (to-path (to-equiv p)) p
 round-path {A = A} p = path-induction (λ _ q → Path (to-path (to-equiv q)) q)
@@ -131,3 +132,14 @@ flip-via-id = via-id (to-path negation) true
 -- Transport of true distinguishes two loops with identical endpoints.
 distinct-loops : Path (constant Bool) (to-path negation) → Empty
 distinct-loops q = no-path (λ j → path-transport (λ X → X) (q j) true)
+
+-- The space of targets equipped with an equivalence from a
+-- fixed source is contractible, with the actual identity as center.
+Target : ∀ {j} → Set j → Set (lsuc j)
+Target {j} X = Σ (Set j) (X ≃_)
+
+single : ∀ {j} (X : Set j) (z : Target X) → Id (X , identity X) z
+single X (Y , e) = Bridge.path-to-id (λ r → primHComp (λ t → λ where
+    (r = i0) → X , identity-path X (~ t)
+    (r = i1) → Y , round-equiv e t)
+  (to-path e r , to-equiv (λ s → to-path e (r ∧ s))))

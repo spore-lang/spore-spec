@@ -7,6 +7,7 @@ open import Foundation
 module Cartesian.Cover (X : Set) (eq : (x y : X) → Dec (x ≡ y)) where
 
 open import Cartesian.Faces
+open import Cartesian.Decision using (end?; and?; holds?)
 
 private
   variable
@@ -50,12 +51,23 @@ after : ∀ {a : A} {ys} (xs : List A) → At a ys → At a (xs ++ ys)
 after [] i = i
 after (_ ∷ xs) i = there (after xs i)
 
+-- Split membership while its list index is still free. This
+-- keeps the cover solver computational in Cubical Agda as well.
+Case : A → List A → Set
+Case a [] = ⊥
+Case a (b ∷ bs) = (a ≡ b) ⊎ At a bs
+
+view : ∀ {a : A} {xs} → At a xs → Case a xs
+view here = inl refl
+view (there i) = inr i
+
 locate : ∀ {a : A} (xs : List A) {ys} → At a (xs ++ ys) → At a xs ⊎ At a ys
 locate [] i = inr i
-locate (_ ∷ _) here = inl here
-locate (_ ∷ xs) (there i) with locate xs i
-... | inl j = inl (there j)
-... | inr j = inr j
+locate (_ ∷ xs) i with view i
+... | inl refl = inl here
+... | inr k with locate xs k
+...   | inl j = inl (there j)
+...   | inr j = inr j
 
 prefix : At c cs → At (a ++ c) (map (a ++_) cs)
 prefix here = here
@@ -63,9 +75,11 @@ prefix (there i) = there (prefix i)
 
 unprefix : (a : Clause) {cs : Cover} → At c (map (a ++_) cs) →
            Σ Clause (λ d → At d cs × (c ≡ a ++ d))
-unprefix a {d ∷ ds} here = d , here , refl
-unprefix a {d ∷ ds} (there i) with unprefix a i
-... | t , j , e = t , there j , e
+unprefix a {[]} ()
+unprefix a {d ∷ ds} i with view i
+... | inl e = d , here , e
+... | inr k with unprefix a k
+...   | t , j , e = t , there j , e
 
 together : At a cs → At c ds → At (a ++ c) (intersections cs ds)
 together here j = before (prefix j)
@@ -103,7 +117,9 @@ normalize (join φ ψ) σ (inr h) with normalize ψ σ h
 restore : (φ : Face X) (σ : X → Dim V) → Satisfies (cover φ) σ → Holds φ σ
 restore (const true) σ _ = tt
 restore (const false) σ (_ , () , _)
-restore (at x b) σ (_ , here , e , _) = e
+restore (at x b) σ (c , i , h) with view i
+... | inl refl = fst h
+... | inr ()
 restore (meet φ ψ) σ (c , i , h) with separate (cover φ) (cover ψ) i
 ... | a , b , k , l , refl with split a h
 ...   | p , q = restore φ σ (a , k , p) , restore ψ σ (b , l , q)
@@ -126,20 +142,22 @@ factor ((y , b) ∷ c) (p , h) x with eq x y
 ... | yes refl = sym p
 ... | no _ = factor c h x
 
+private
+  lookup : (a : Clause) {ρ : X → Dim V} {k : X × Bool} →
+           Fits a ρ → At k a → ρ (fst k) ≡ end (snd k)
+  lookup [] _ ()
+  lookup (_ ∷ a) (p , h) i with view i
+  ... | inl refl = p
+  ... | inr k = lookup a h k
+
 force : (c : Clause) {σ : X → Dim V} → Fits c σ → At (x , b) c → point c x ≡ end b
-force ((y , d) ∷ c) (p , h) here with eq y y
-... | yes _ = refl
-... | no n = abort (n refl)
-force {x = x} ((y , d) ∷ c) (p , h) (there i) with eq x y
-... | no _ = force c h i
-... | yes refl = cong end (cancel (trans (sym p) (lookup c h i)))
-  where
-    cancel : ∀ {Z : Set} {a b} → end {Z} a ≡ end b → a ≡ b
-    cancel refl = refl
-    lookup : (a : Clause) {ρ : X → Dim V} {z : X} {v : Bool} →
-             Fits a ρ → At (z , v) a → ρ z ≡ end v
-    lookup (_ ∷ _) (p , _) here = p
-    lookup (_ ∷ a) (_ , h) (there i) = lookup a h i
+force [] _ ()
+force {x = x} ((y , d) ∷ c) (p , h) i with eq x y
+-- Both sides are endpoints, so any renaming into X preserves them.
+... | yes refl = cong (act-dim (λ _ → var x)) (trans (sym p) (lookup ((x , d) ∷ c) (p , h) i))
+... | no n with view i
+...   | inl e = abort (n (cong fst e))
+...   | inr k = force c h k
 
 generic : (c : Clause) {σ : X → Dim V} → Fits c σ → Fits c (point c)
 generic c p = build c id
@@ -148,37 +166,12 @@ generic c p = build c id
     build [] incl = tt
     build ((x , b) ∷ a) incl = force c p (incl here) , build a (λ h → incl (there h))
 
-end? : (r : Dim V) (b : Bool) → Dec (r ≡ end b)
-end? (var x) b = no (λ ())
-end? (end false) false = yes refl
-end? (end false) true = no (λ ())
-end? (end true) false = no (λ ())
-end? (end true) true = yes refl
-
-and? : ∀ {A B : Set} → Dec A → Dec B → Dec (A × B)
-and? (yes p) (yes q) = yes (p , q)
-and? (no n) _ = no (n ∘ fst)
-and? _ (no n) = no (n ∘ snd)
-
 fits? : (c : Clause) (σ : X → Dim V) → Dec (Fits c σ)
 fits? [] σ = yes tt
 fits? ((x , b) ∷ c) σ = and? (end? (σ x) b) (fits? c σ)
 
 consistent? : (c : Clause) → Dec (Fits c (point c))
 consistent? c = fits? c (point c)
-
-holds? : (φ : Face X) (σ : X → Dim V) → Dec (Holds φ σ)
-holds? (const true) _ = yes tt
-holds? (const false) _ = no (λ ())
-holds? (at x b) σ = end? (σ x) b
-holds? (meet p q) σ = and? (holds? p σ) (holds? q σ)
-holds? (join p q) σ with holds? p σ | holds? q σ
-... | yes h | _ = yes (inl h)
-... | _ | yes h = yes (inr h)
-... | no a | no b = no λ where
-  (inl x) → a x
-  (inr y) → b y
-
 
 post : (φ : Face X) {σ : X → Dim V} (τ : V → Dim W) → Holds φ σ → Holds φ (τ · σ)
 post (const true) τ h = tt
@@ -210,18 +203,20 @@ Generic cs φ = ∀ c → At c cs → Fits c (point c) → Holds φ (point c)
 Failure : Cover → Face X → Set
 Failure cs φ = Σ Clause (λ c → At c cs × Fits c (point c) × (¬ Holds φ (point c)))
 
+private
+  add : ∀ {c cs φ} → (Fits c (point c) → Holds φ (point c)) → Generic cs φ → Generic (c ∷ cs) φ
+  add f g a i with view i
+  ... | inl refl = f
+  ... | inr k = g a k
+
 verify : (cs : Cover) (φ : Face X) → Generic cs φ ⊎ Failure cs φ
 verify [] φ = inl (λ c ())
 verify (c ∷ cs) φ with verify cs φ
 ... | inr (u , i , p , n) = inr (u , there i , p , n)
 ... | inl ih with consistent? c | holds? φ (point c)
 ...   | yes p | no n = inr (c , here , p , n)
-...   | no n | _ = inl λ where
-    .c here h → abort (n h)
-    a (there i) → ih a i
-...   | yes _ | yes p = inl λ where
-    .c here _ → p
-    a (there i) → ih a i
+...   | no n | _ = inl (add (abort ∘ n) ih)
+...   | yes _ | yes p = inl (add (λ _ → p) ih)
 
 -- Quantification over ALL ambient worlds is large. A failing world is
 -- small and explicit. The two alternatives have different universes.

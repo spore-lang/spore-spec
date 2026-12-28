@@ -43,8 +43,15 @@ module Termination {i k} {S : Signature} {A : Set i} {X : Set k} (m : Machine S 
   ... | ()
   self-edge edge (interacts q k eq p) with trans (sym edge) eq
   ... | ()
-  self-edge edge (reduces y eq p) with trans (sym edge) eq
-  ... | refl = self-edge edge p
+  self-edge {x} edge (reduces y eq p) = self-edge (subst (λ z → m z ≡ tick y) target eq) p
+    where
+      -- Project the successor explicitly. Matching on injectivity of
+      -- tick here would block computation on cubical transports.
+      next : Step S A X → X
+      next (tick z) = z
+      next _ = x
+      target : x ≡ y
+      target = cong next (trans (sym edge) eq)
 
 -- Each transition is simulated in lockstep. Under a request the other
 -- computation can be stopped or supplied the exact same dependent reply.
@@ -94,9 +101,9 @@ module Simulation {i j k ℓ r} {S : Signature} {A : Set i} {B : Set j} {X : Set
                Agrees V (observe test m x) (observe test n y)
   compatible stop p = both-cut
   compatible {x} {y} (more wait test) p with m x | n y | preserve p
-  ... | halt a | halt b | end v = both-return v
-  ... | tick u | tick v | silent r = both-delay (compatible wait r)
-  ... | send q f | send .q g | same-request .q h with snd (test q)
+  ... | ._ | ._ | end v = both-return v
+  ... | ._ | ._ | silent r = both-delay (compatible wait r)
+  ... | ._ | ._ | same-request q h with snd (test q)
   ...   | inl u = both-send q (compatible (fst (test q) u) (h u))
   ...   | inr _ = both-send q both-cut
 
@@ -125,16 +132,32 @@ hidden-cycle (suc n) = cong delay (hidden-cycle n)
 no-certificate : ¬ Termination.Certificate again tt
 no-certificate = Termination.self-edge again refl
 
+private
+  drop-delay : Observation S A → Observation S A
+  drop-delay (delay a) = a
+  drop-delay a = a
+
 -- Lockstep preservation reflects as well as preserves divergence.
 delay-right : {V : A → B → Set r} {x : Observation S A} {y : Observation S B} →
               (n : ℕ) → Agrees V x y → x ≡ delays n → y ≡ delays n
-delay-right zero both-cut refl = refl
-delay-right (suc n) (both-delay p) refl = cong delay (delay-right n p refl)
+delay-right zero both-cut _ = refl
+delay-right zero (both-return _) ()
+delay-right zero (both-delay _) ()
+delay-right zero (both-send _ _) ()
+delay-right (suc n) both-cut ()
+delay-right (suc n) (both-return _) ()
+delay-right (suc n) (both-send _ _) ()
+delay-right (suc n) (both-delay p) e = cong delay (delay-right n p (cong drop-delay e))
 
 delay-left : {V : A → B → Set r} {x : Observation S A} {y : Observation S B} →
              (n : ℕ) → Agrees V x y → y ≡ delays n → x ≡ delays n
-delay-left zero both-cut refl = refl
-delay-left (suc n) (both-delay p) refl = cong delay (delay-left n p refl)
+delay-left {V = V} n p = delay-right n (swap p)
+  where
+    swap : ∀ {a b} → Agrees V a b → Agrees (λ u v → V v u) b a
+    swap both-cut = both-cut
+    swap (both-return v) = both-return v
+    swap (both-delay q) = both-delay (swap q)
+    swap (both-send c q) = both-send c (swap q)
 
 divergence : {m : Machine S A X} {n : Machine S B Y} {x : X} {y : Y} →
              (V : A → B → Set r) →

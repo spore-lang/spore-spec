@@ -20,6 +20,53 @@ private
 IsSet : Set i → Set i
 IsSet S = ∀ {a b : S} (p q : a ≡ b) → p ≡ q
 
+-- Paths starting at one particular point can be unique even
+-- when the rest of the type carries higher paths.
+SetAt : {S : Set i} → S → Set i
+SetAt {S = S} a = ∀ {b : S} (p q : a ≡ b) → p ≡ q
+
+-- Reuse uniqueness on the right end of a matching comparison.
+ending : ∀ {A : Set i} {a b : A} → SetAt b → (p q : a ≡ b) → p ≡ q
+ending s refl q = s refl q
+
+pair-at : ∀ {A : Set i} {B : A → Set j} {a : A} {b : B a} →
+          SetAt a → SetAt b → SetAt {S = Σ A B} (a , b)
+pair-at {A = A} {B} {a} {b} base fibre refl q = recover q
+  where
+    combine : ∀ {a′ b′} (e : a ≡ a′) → subst B e b ≡ b′ → (a , b) ≡ (a′ , b′)
+    combine refl refl = refl
+
+    split : ∀ {x} (p : (a , b) ≡ x) →
+            Σ (a ≡ fst x) λ e → Σ (subst B e b ≡ snd x) λ u →
+            combine e u ≡ p
+    split refl = refl , refl , refl
+
+    recover : (p : (a , b) ≡ (a , b)) → refl ≡ p
+    recover p with split p
+    ... | e , u , r with base e refl
+    ... | refl with fibre u refl
+    ... | refl = r
+
+pair-set : ∀ {A : Set i} {B : A → Set j} → IsSet A → (∀ a → IsSet (B a)) → IsSet (Σ A B)
+pair-set base fibre {a = a , b} = pair-at base (fibre a)
+
+module SetRules (R : Rules) where
+  open Functions R using (module Paths)
+
+  pi-at : ∀ {i j} {A : Set i} {B : A → Set j} {f : (x : A) → B x} →
+          (∀ a → SetAt (f a)) → SetAt f
+  pi-at {f = f} s p q = Paths.unique f p q λ x → s x _ _
+
+  pi : ∀ {i j} {A : Set i} {B : A → Set j} →
+       (∀ a → IsSet (B a)) → IsSet ((a : A) → B a)
+  pi s {a} = pi-at (λ x → s x)
+
+  prop : ∀ {i} {A : Set i} → (∀ x y → _≡_ {A = A} x y) → IsSet A
+  prop h {a} refl q = trans (sym (norm refl)) (norm q)
+    where
+      norm : ∀ {b} (p : a ≡ b) → trans (sym (h a a)) (h a b) ≡ p
+      norm refl = sym-trans (h a a)
+
 record Container : Set₁ where
   constructor container
   field
