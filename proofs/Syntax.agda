@@ -4,6 +4,7 @@ module Syntax where
 
 open import PathRules using (Rules)
 import Foundation as F
+import Arithmetic.Natural as N
 import Arithmetic.Integer as I
 import Arithmetic.Euclidean as D
 import Arithmetic.Primitive as P
@@ -21,6 +22,18 @@ infix 4 _≈_ _≃_
 -- universe Set i, including Id, Path and all of their endpoints.
 -- Intrinsically typed syntax. The context index bounds the levels of its
 -- entries. Sub Δ Γ supplies one term in Δ for each variable of Γ.
+-- A finite group of independent assumptions over one prefix. A key
+-- identifies a source position, including when several assumptions have
+-- exactly the same type. There is no elimination of a fibrant index
+-- into the strict syntax of a chain of de Bruijn projections.
+record Positions (X : Set) : Set where
+  constructor positions
+  field
+    limit : F.ℕ
+    offset : X → F.ℕ
+    bounded : ∀ x → offset x N.< limit
+    distinct : ∀ {x y} → offset x F.≡ offset y → x F.≡ y
+
 data Ctx : Level → SSetω
 data Ty : ∀ {g} → Ctx g → Level → SSetω
 data Tm : ∀ {g i} (Γ : Ctx g) → Ty Γ i → SSetω
@@ -40,9 +53,12 @@ variable
 data Ctx where
   ε : Ctx lzero
   _▻_ : (Γ : Ctx g) → Ty Γ i → Ctx (g ⊔ i)
+  block : (Γ : Ctx g) → Positions X → (X → Ty Γ i) → Ctx (g ⊔ i)
 
 variable
   B : Ty (Γ ▻ A) j
+  slots : Positions X
+  fields : X → Ty Γ i
 
 data Ty where
   Empty Unit Nat Bool Int Str : Ty Γ lzero
@@ -70,6 +86,8 @@ data Ty where
 data Sub where
   ident : Sub Γ Γ
   wk : Sub (Γ ▻ A) Γ
+  drop-block : Sub (block Γ slots fields) Γ
+  supply : (σ : Sub Δ Γ) → ((x : X) → Tm Δ (fields x [ σ ])) → Sub Δ (block Γ slots fields)
   _∘_ : Sub Δ Γ → Sub Θ Δ → Sub Θ Γ
   extend : (σ : Sub Δ Γ) → Tm Δ (A [ σ ]) → Sub Δ (Γ ▻ A)
   lift : (σ : Sub Δ Γ) → Sub (Δ ▻ A [ σ ]) (Γ ▻ A)
@@ -94,6 +112,7 @@ data Sub where
 
 data Tm where
   top : Tm (Γ ▻ A) (A [ wk ])
+  slot : (x : X) → Tm (block Γ slots fields) (fields x [ drop-block ])
   _⟨_⟩ : Tm Γ A → (σ : Sub Δ Γ) → Tm Δ (A [ σ ])
   cast : {A D : Ty Γ i} → A ≈ D → Tm Γ A → Tm Γ D
   literal : X → Tm Γ (payload X)
@@ -184,6 +203,8 @@ data _≈_ where
     B [ lift σ ] [ single a ] ≈ B [ extend σ a ]
   extend-wk : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) (D : Ty Γ j) →
     D [ wk ] [ extend σ a ] ≈ D [ σ ]
+  supply-drop : (σ : Sub Δ Γ) (xs : (x : X) → Tm Δ (fields x [ σ ])) (D : Ty Γ j) →
+    D [ drop-block {slots = slots} ] [ supply σ xs ] ≈ D [ σ ]
   sub-U : (σ : Sub Δ Γ) → U i [ σ ] ≈ U i
   sub-El : (σ : Sub Δ Γ) (t : Tm Γ (U i)) →
     El t [ σ ] ≈ El (cast (sub-U σ) (t ⟨ σ ⟩))
@@ -264,6 +285,8 @@ data _≃_ where
     cast (extend-at σ a) (b ⟨ lift σ ⟩ ⟨ single a ⟩) ≃ b ⟨ extend σ a ⟩
   sub-top : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) →
     cast (extend-wk σ a A) (top ⟨ extend σ a ⟩) ≃ a
+  sub-slot : (σ : Sub Δ Γ) (xs : (x : X) → Tm Δ (fields x [ σ ])) (x : X) →
+    cast (supply-drop {slots = slots} σ xs (fields x)) (slot x ⟨ supply σ xs ⟩) ≃ xs x
   sub-wk : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) {D : Ty Γ j} (b : Tm Γ D) →
     cast (extend-wk σ a D) (b ⟨ wk ⟩ ⟨ extend σ a ⟩) ≃ b ⟨ σ ⟩
   β-var : (a : Tm Γ A) → cast (cancel a A) (top ⟨ single a ⟩) ≃ a

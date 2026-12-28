@@ -80,6 +80,7 @@ computation : {x y : Tm Γ A} → x ≃ y → sound x ≡ sound y
 
 Env ε = ⊤
 Env (Γ ▻ A) = Pair (Env Γ) (interpret A)
+Env (block Γ _ fields) = Pair (Env Γ) (λ ρ → ∀ x → interpret (fields x) ρ)
 
 interpret Empty ρ = ⊥
 interpret Unit ρ = ⊤
@@ -108,6 +109,8 @@ interpret (A [ σ ]) ρ = interpret A (substitute σ ρ)
 
 substitute ident ρ = ρ
 substitute wk ρ = π₁ ρ
+substitute drop-block ρ = π₁ ρ
+substitute (supply σ xs) ρ = substitute σ ρ , λ x → sound (xs x) ρ
 substitute (σ ∘ τ) ρ = substitute σ (substitute τ ρ)
 substitute (extend σ a) ρ = substitute σ ρ , sound a ρ
 substitute (single a) ρ = ρ , sound a ρ
@@ -128,6 +131,7 @@ substitute (at-sign sign) ρ = π₁ ρ , sign (π₂ ρ)
 substitute next ρ = π₁ ρ , s (π₂ ρ)
 
 sound top ρ = π₂ ρ
+sound (slot x) ρ = π₂ ρ x
 sound (t ⟨ σ ⟩) ρ = sound t (substitute σ ρ)
 sound (cast p t) ρ = transport (cong (λ F → F ρ) (conversion p)) (sound t ρ)
 sound (literal a) ρ = a
@@ -210,6 +214,7 @@ conversion (cancel a D) = rfl
 conversion (under p σ) = cong (λ F ρ → F (substitute σ ρ)) (conversion p)
 conversion (extend-at σ a) = rfl
 conversion (extend-wk σ a D) = rfl
+conversion (supply-drop σ xs D) = rfl
 conversion (sub-U σ) = rfl
 conversion (sub-El σ t) = rfl
 conversion (lookup-extend σ t) = rfl
@@ -277,6 +282,7 @@ computation (app-cong {Γ = Γ} {B = B} p a) =
 computation (sub-lam σ b) = rfl
 computation (sub-body σ b a) = rfl
 computation (sub-top σ a) = rfl
+computation (sub-slot σ xs x) = rfl
 computation (sub-wk σ a b) = rfl
 computation (β-var a) = rfl
 computation (β-app b a) = rfl

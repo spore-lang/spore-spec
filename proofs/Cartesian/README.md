@@ -405,17 +405,33 @@ fn choose[A: Type@<0>, x: A, e: Id[A, x, x]]() -> Id[A, x, x] { e }
 
 Rust 检查器会为 `pick` 的 `x` 和 `choose` 的 `e` 给出 `W_IMPLICIT_UNINFERABLE`。这两个参数无法从普通实参或结果类型推断，需要由调用者补传。对 `choose`，补传的证明还约束了前两个参数。若先把第二个参数固定为另一个 `x : Int`，关于 `y` 的证明[不能通过该次检查](../../spec/conformance/cases/static/reject/dependent-implicit-supplied.sp)。
 
+[有序端点用例](../../spec/conformance/cases/static/accept/dependent-implicit-endpoints.sp)进一步区分了等式的两个端点。下面的 `q : Id[Int, x, y]` 可以同时确定 `A`、`x` 和 `y`。
+
+```spore
+fn finish[A: Type@<0>, x: A, y: A](e: Id[A, x, y]) -> A { y }
+fn carry[A: Type@<0>, x: A, y: A, e: Id[A, x, y]]() -> Id[A, x, y] { e }
+fn relay[A: Type@<0>, x: A, y: A, z: A](q: Id[A, x, y], r: Id[A, y, z]) -> Id[A, x, y] { q }
+```
+
+- `finish(q)` 归约到 `y`。即使上下文里有 `q`，[用 `refl(x)` 证明 `finish(q) ~= x`](../../spec/conformance/cases/static/reject/dependent-implicit-reflection.sp) 仍然失败。一个等式证明不会让两个变量在转换中变成同一个变量。
+- `carry[_, _, _, q]()` 恢复出 `[Int, x, y, q]`，返回 `q`。[交换两个端点](../../spec/conformance/cases/static/reject/dependent-implicit-orientation.sp)会使补传的证明失去所需类型。
+- `relay(q, r)` 从两个证明中推断同一个中间参数。若 `r : Id[Int, y, z]`，返回 `q`。若 `r : Id[Int, x, z]`，[两次推断冲突](../../spec/conformance/cases/static/reject/dependent-implicit-middle.sp)。
+
 **求解与赋型。** [Matching](../Inference/Matching.agda) 处理任意有限个位置。模式由刚性代码、隐式参数、先前的普通参数和可分解的名义构造组成。`Grounded` 只看每个待解位置是否在约束中出现。`Problem.recover` 证明任意长度正确、满足全部等式且有上述来源的解都由搜索恢复。`solve` 判定是否存在这样的解，`principal` 给出唯一性。解的唯一性针对规范形代码。
 
 [Call](../Inference/Call.agda) 从调用环境、声明、补传实参、普通实参和可选的期望类型产生这些约束。[Telescope.assemble](../Inference/Telescope.agda) 依声明顺序重建整组有类型的实参。每个参数的类型只代入它前面的实参，结尾记录实际输入向量。比如另一个 `y : Int` 并不使 [`Id[Int, y, y]` 可以代替 `Id[Int, x, x]`](../../spec/conformance/cases/static/reject/dependent-implicit-index.sp)。缺少 `B` 的来源时不能默认求解，显式指定的 `B` 也[不能随侧面改写](../../spec/conformance/cases/static/reject/dependent-implicit-result.sp)。
 
-**从声明到内核。** [CallDefinitions](CallDefinitions.agda) 中的 `Shape.Builds` 从左到右检查任意有限个绑定。可以引入小类型 `A : Type@<0>`、某个先前类型的值 `x : A`，以及关于先前某个值的证明 `q : Id[A, x, x]`。这些绑定不必相邻。函数体可以构造 `[] : List[A]`，也可以返回任意一个已绑定的值或证明，返回类型必须相符。例如表中最后两行取 `x : Int`、`y : Bool`、`q : Id[Int, x, x]` 和 `r : Id[Bool, y, y]`。在 [`unpack`](../../spec/conformance/cases/static/accept/dependent-implicit-call.sp) 的声明里，`x` 和 `y` 也是隐式参数。
+**从声明到内核。** [CallDefinitions](CallDefinitions.agda) 中的 `Shape.Builds` 从左到右检查任意有限个绑定。可以引入小类型 `A : Type@<0>`、某个先前类型的值 `x : A`，以及两个先前的值之间的证明 `q : Id[A, x, y]`。这些绑定不必相邻。两个端点可以重合，可以一个隐式、一个显式，也可以按声明顺序的逆序出现。`Find` 和 `Search` 分别定位它们，检查所引用的是同一个类型绑定。函数体可以构造 `[] : List[A]`，也可以返回任意一个已绑定的值或证明，返回类型必须相符。上表最后两行取 `x : Int`、`y : Bool`、`q : Id[Int, x, x]` 和 `r : Id[Bool, y, y]`。在 [`unpack`](../../spec/conformance/cases/static/accept/dependent-implicit-call.sp) 的声明里，`x` 和 `y` 也是隐式参数。
 
 `Compile.compile` 沿着同一份结构推导建立开放内核上下文、函数体和 [`Implements`](../Kernel/Elaboration.agda) 所需的解释。每个前缀都记录源码的类型和取值位置，以及它们与内核变量的对应。每加入一个绑定，[Telescope.Extension](../Inference/Telescope.agda) 保证已读出的旧位置保持不变。`Compile.readback` 证明对该声明的任一成功调用，源码展开和内核归约选中同一个列表构造或同一个局部变量，且分类相符。证明只用声明和调用推导，无需为每个函数编写实例。
 
 **转换保义。** [Spine.beta](../Kernel/Spine.agda) 对任意有类型的开放函数体和有限串依赖应用，证明逐项应用和同时代入之间的内核转换。[Elaboration](../Kernel/Elaboration.agda) 的 `Return.Select` 记录函数体如何取出一个变量或构造空列表。`Given` 和 `Compiled` 从实参推导产生应用、归约和 `refl` 证明。[Model](../Model.agda) 解释跨越绑定、复合转换和反向转换的计算规则。[开放上下文实例](CallExamples.agda)保留输入的证明变量，不要求任意两个 `Id` 证明相等。`recall(q) ~= y` 在 [`refl(y)` 处失败](../../spec/conformance/cases/static/reject/dependent-implicit-conversion.sp)。
 
-**开放上下文。** [CallContext](CallContext.agda) 用内核已有的依赖积和依赖对表示查找表。先按类型代码取出载体，再按局部变量位置取值，最后按证明变量位置取出关于该值的等式见证。这个表是证明用的开放变量，不增加 Spore 的语言构造。给定表外位置的填充值，`Locals.Extend` 把有限上下文的赋值放入表中。`reads-value` 和 `reads-proof` 证明在已赋型的位置上读回原值和原见证，后者沿前者给出的等式运输。回放用到的 `Int`、`Bool` 和 `List` 都可给出表外填充值。一般依赖应用和侧面代入定理不要求类型有默认值。
+**开放上下文。** [CallReplay.Context](CallReplay.agda) 按源码顺序验证调用者的每个声明。每个类型只能使用此前的绑定，失败查询也要单独通过这项检查。[CallLocals](CallLocals.agda) 先为每个已声明的值保留一个位置，再按载体、左右端点和证明变量取出相应的等式见证。只有合法的查找能构成位置。无需为未声明的值或任意两个端点提供填充值或证明。
+
+Agda 的[内核模型](../Syntax.agda)用 `block` 在同一前缀上同时引入一组互不依赖的变量。`Positions` 要求每个位置都有界，且不同的键对应不同的位置。[模型解释](../Model.agda)将它们解释为按键取值的依赖函数。`supply` 同时代入，`sub-slot` 给出取回指定实参的计算规则。该分组只用于表示证明上下文，没有增加 Spore 的源码构造或判等规则。
+
+`Caller.Reading` 给出任意赋值下的读回定理。`Instantiate.Evaluate.commutes` 证明先代入开放内核项再求值，与先求出实参的值再建立赋值一致。证明变量的代入沿同一组值变量的转换进行。`CallExamples.Endpoints.AssignmentAt` 对任意载体上的 `a, b` 和任意 `p, r : a ≡ b` 验证 `finish` 读回 `b`，`carry` 读回实际传入的 `r`。
 
 例如，`x` 和 `y` 都是 `Int`，`v` 和 `w` 都是 `Id[Int, y, y]`。对照 `other` 和 `last_proof`，`recall(w)` 归约到第二个值 `y`，`forward(y, w)` 归约到第二个证明 `w`。仅凭类型相同[不能用 `refl(v)` 证明返回值等于 `v`](../../spec/conformance/cases/static/reject/dependent-implicit-witness.sp)。
 
@@ -425,7 +441,7 @@ Rust 检查器会为 `pick` 的 `x` 和 `choose` 的 `e` 给出 `W_IMPLICIT_UNIN
 
 在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls` 时，观察器从解析树投影声明和调用，另从 `check_package` 的结果读取观察值。Agda 用 [`elaborate`](CallContext.agda) 为每种声明结构生成解释，再独立重算调用，与观察值比较调用上下文、隐式实参、普通实参、各参数代入后的类型、返回类型及头归约结果。`verified` 将成功推导交给同一个声明解释。
 
-`Direct.Kernel` 给出应用和归约，`Compare.Kernel` 还生成等式证明，`Side.Kernel` 对各子句给出应用并证明代入稳定。三种推导都给出一份 `Trace`。`Trace.aligned` 证明从推导读出的整列调用等于实际观测中的整列调用，保留顺序和次数。[`Elaborated.exact`](CallContext.agda) 对其中任一合法解应用 `Compile.readback`，证明归约后的构造子参数或变量位置与该行完全相同。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
+`Direct.Kernel` 给出应用、归约和反身性证明，`Compare.Kernel` 还检查反身性目标引用的具体变量，`Side.Kernel` 对各子句给出应用并证明代入稳定。三种推导都给出一份 `Trace`。`Trace.aligned` 证明从推导读出的整列调用等于实际观测中的整列调用，保留顺序和次数。[`Elaborated.exact`](CallContext.agda) 对其中任一合法解应用 `Compile.readback`，证明归约后的构造子参数或变量位置与该行完全相同。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
 
 | 检查器步骤 | 对应的证明或核对项 |
 | --- | --- |
@@ -434,7 +450,7 @@ Rust 检查器会为 `pick` 的 `x` 和 `choose` 的 `e` 给出 `W_IMPLICIT_UNIN
 | [逐子句限制并检查](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/dimensions.rs#L178-L201) | `FibreCheck`、`Side.replay` 和实际的 `Cube` |
 | [透明展开和参数代入](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L238-L286) | `Compiled.reduces`、`Compare.replay` 和 `Image::whnf` 的输出 |
 
-这里假定纯调用目标已经唯一解析，声明和调用者环境合法，实参可以独立合成，类型已经化到上述一阶片段，转换不插入强制转换项。回放中的隐式类型实参限于小宇宙里的 `Int`、`Bool` 和嵌套 `List`，`Id` 用作依赖参数和结果类型。Rust 回放只核对选定源码，解析、名字解析、语法树投影和整个 Rust 实现尚未形式化。模型没有穷举所有定义相等的隐式解，也没有对一般递归定义、重载或依赖期望类型才能引入的实参给出完整算法。
+这里假定纯调用目标已经唯一解析，名称和宇宙层级已确定，实参可以独立合成，类型已经化到上述一阶片段，转换不插入强制转换项。回放中的隐式类型实参限于小宇宙里的 `Int`、`Bool` 和嵌套 `List`，`Id` 用作依赖参数和结果类型。Rust 回放只核对选定源码，解析、名字解析、语法树投影和整个 Rust 实现尚未形式化。模型没有穷举所有定义相等的隐式解，也没有对一般递归定义、重载或依赖期望类型才能引入的实参给出完整算法。
 
 ## 其他限制图
 

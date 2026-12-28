@@ -7,6 +7,7 @@ module Cartesian.CallReplay where
 
 open import Foundation public
 open import Evidence.Decision using (nat?)
+open import Cartesian.Decision using (and?; or?)
 open import Cartesian.CallClauses nat? public hiding (nat?)
 open import Inference.Telescope nat? public using (Body; empty; use; Program; program; signature; returns)
 open import Inference.Telescope nat? using (telescope; module Over)
@@ -54,6 +55,54 @@ origin Γ _ = unknown
 
 infer : List Code → Code → Choice Code
 infer Γ v = classifier Γ (origin Γ v)
+
+Slot : List Code → Code → Code → Set
+Slot Γ u x = (hit type ≡ infer Γ u) × (hit u ≡ infer Γ x)
+
+About : List Code → Code → Code → Code → Code → Set
+About Γ u x y q = hit (id-type ∙ u ∙ x ∙ y) ≡ infer Γ q
+
+slot? : ∀ Γ u x → Dec (Slot Γ u x)
+slot? Γ u x = and? (choice codes (hit type) (infer Γ u)) (choice codes (hit u) (infer Γ x))
+
+-- Project each part separately so Cubical Agda need not invert
+-- constructor paths by indexed pattern matching.
+parts : Code → Code × Code × Code
+parts (a ∙ u ∙ x ∙ y) = u , x , y
+parts t = t , t , t
+
+-- Check the caller in source order, before splitting it into groups
+-- of independent value and proof slots. In particular a forward
+-- reference does not become valid by looking in the final context.
+module Context where
+  private
+    endpoints : List Code → Code → Code → Code → Code → Set
+    endpoints Γ t u x y = (t ≡ id-type ∙ u ∙ x ∙ y) × Slot Γ u x × Slot Γ u y
+
+  Form : List Code → Code → Set
+  Form Γ t = let u , x , y = parts t in
+    (t ≡ type) ⊎ (hit type ≡ infer Γ t) ⊎ endpoints Γ t u x y
+
+  form? : ∀ Γ t → Dec (Form Γ t)
+  form? Γ t = let u , x , y = parts t in
+    or? (codes t type) (or? (choice codes (hit type) (infer Γ t))
+      (and? (codes t (id-type ∙ u ∙ x ∙ y)) (and? (slot? Γ u x) (slot? Γ u y))))
+
+  Typed : List Code → List Code → Set
+  Typed Γ [] = ⊤
+  Typed Γ (t ∷ ts) = Form Γ t × Typed (Γ ++ t ∷ []) ts
+
+  check : ∀ Γ ts → Dec (Typed Γ ts)
+  check Γ [] = yes tt
+  check Γ (t ∷ ts) = and? (form? Γ t) (check (Γ ++ t ∷ []) ts)
+
+  private
+    accept : ∀ {A : Set} → Dec A → Choice A
+    accept (yes p) = hit p
+    accept (no _) = miss
+
+  admit : ∀ Γ → Witness (accept (check [] Γ)) → Typed [] Γ
+  admit Γ = extract (accept (check [] Γ))
 
 -- Read only transparent bodies in the observer. A projection uses the
 -- actual substitution, even when its binder was absent from the source
@@ -115,6 +164,7 @@ module Inspect {D : Set} (Γ : List Code) (read : D → Observation) (test : Dec
     reject (yes _) ()
     reject (no bad) _ = bad
 
+  locals = Context.admit Γ
   replay = observe test
   verified = capture test
   impossible = reject test
@@ -167,6 +217,7 @@ reported Γ key src a (want , d) = Query.call Γ key src a want d
 record Trace (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (o : Observation) : Set where
   constructor trace
   field
+    valid : Context.Typed [] Γ
     steps : List (Solution Γ src a)
     aligned : map (reported Γ key src a) steps ≡ calls o
 
@@ -178,14 +229,14 @@ module Direct (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (want
 
   open Inspect Γ read check public
 
-  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
+  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) (valid : Context.Typed [] Γ) where
     private
       sol : Solution Γ src a
       sol = want , fst (verified p)
     source-trace : Trace Γ key src a (snd obs)
-    source-trace = trace (sol ∷ []) (cong (calls ∘ snd) (snd (verified p)))
+    source-trace = trace valid (sol ∷ []) (cong (calls ∘ snd) (snd (verified p)))
     open Application r a sol public
-      using (term; target; reduced; reduces; preserves)
+      using (term; target; reduced; reduces; preserves; reflexivity)
 
 -- Check the restricted refl(z) rule for a goal f(args) ~= z. The
 -- head must reduce to this exact local, even when several locals
@@ -219,12 +270,12 @@ module Compare (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
 
   open Inspect Γ read decide public
 
-  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
+  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) (valid : Context.Typed [] Γ) where
     private
       sol : Solution Γ src a
       sol = miss , fst (fst (verified p))
     source-trace : Trace Γ key src a (snd obs)
-    source-trace = trace (sol ∷ []) (cong (calls ∘ snd) (snd (verified p)))
+    source-trace = trace valid (sol ∷ []) (cong (calls ∘ snd) (snd (verified p)))
     open Application r a sol public
       using (term; target; reduced; reduces; preserves; reflexivity)
     returned-local : Converts (fst (fst (verified p)))
@@ -264,10 +315,10 @@ module Side (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
 
   open Inspect Γ read (to-dec verdict) public
 
-  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
+  module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) (valid : Context.Typed [] Γ) where
     open Realization r
     source-trace : Trace Γ key src a (snd obs)
     source-trace = let xs = rows cs (fst (fst (verified p))) in
-      trace (map snd xs) (trans (align xs) (cong (calls ∘ snd) (snd (verified p))))
+      trace valid (map snd xs) (trans (align xs) (cong (calls ∘ snd) (snd (verified p))))
     open ForCall.Wall (infer Γ) decode src schema (λ _ _ → yes refl) ends a
       nat? n φ (passes verdict (fst (verified p))) public using (typed; stable; module Point; module Recheck)

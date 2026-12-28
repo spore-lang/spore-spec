@@ -26,34 +26,32 @@ private
 module Return {d j} {Δ : K.Ctx d} where
   open K using (Ty; Tm; Sub; _≈_; _≃_; _[_]; _⟨_⟩; extend; top; wk; rev; chain; extend-wk)
 
+  -- The conversion is an index. Two variables with a common declared
+  -- domain cross the very same conversion when used together in Id.
   data Select : ∀ {g} {Γ : K.Ctx g} {A : Ty Γ j} →
-      Body → Sub Δ Γ → Tm Γ A → {T : Ty Δ j} → Tm Δ T → SSetω where
+      Body → (σ : Sub Δ Γ) → Tm Γ A → {T : Ty Δ j} → Tm Δ T → A [ σ ] ≈ T → SSetω where
     nil : ∀ {A : Ty Γ j} {T : Ty Δ j} {σ : Sub Δ Γ} →
-      A [ σ ] ≈ T → Select empty σ (K.nil {A = A}) (K.nil {A = T})
+      (p : A [ σ ] ≈ T) → Select empty σ (K.nil {A = A}) (K.nil {A = T})
+        (chain (K.sub-List σ) (K.List-cong p))
     here : ∀ {A : Ty Γ j} {T : Ty Δ j} {σ : Sub Δ Γ}
       (p : A [ σ ] ≈ T) (x : Tm Δ T) →
-      Select (use 0) (extend σ (K.cast (rev p) x)) top x
+      Select (use 0) (extend σ (K.cast (rev p) x)) top x (chain (extend-wk σ (K.cast (rev p) x) _) p)
     there : ∀ {A : Ty Γ i} {B : Ty Γ j} {T : Ty Δ j} {σ : Sub Δ Γ}
-      {n} {t : Tm Γ B} {x : Tm Δ T} (y : Tm Δ (A [ σ ])) →
-      Select (use n) σ t x → Select (use (suc n)) (extend σ y) (t ⟨ wk ⟩) x
-
-  convert : ∀ {A : Ty Γ j} {T : Ty Δ j} {σ : Sub Δ Γ} {b} {t : Tm Γ A} {x : Tm Δ T} →
-    Select b σ t x → A [ σ ] ≈ T
-  convert (nil {σ = σ} p) = chain (K.sub-List σ) (K.List-cong p)
-  convert (here {σ = σ} p x) = chain (extend-wk σ (K.cast (rev p) x) _) p
-  convert (there {σ = σ} y s) = chain (extend-wk σ y _) (convert s)
+      {n} {t : Tm Γ B} {x : Tm Δ T} {p : B [ σ ] ≈ T} (y : Tm Δ (A [ σ ])) →
+      Select (use n) σ t x p →
+      Select (use (suc n)) (extend σ y) (t ⟨ wk ⟩) x (chain (extend-wk σ y B) p)
 
   reduces : ∀ {A : Ty Γ j} {T : Ty Δ j} {σ : Sub Δ Γ} {b} {t : Tm Γ A} {x : Tm Δ T}
-    (s : Select b σ t x) → K.cast (convert s) (t ⟨ σ ⟩) ≃ x
+    {p : A [ σ ] ≈ T} → Select b σ t x p → K.cast p (t ⟨ σ ⟩) ≃ x
   reduces (nil {σ = σ} p) = K.then-eq (K.cast-chain (K.sub-List σ) (K.List-cong p) _)
     (K.then-eq (K.cast-cong (K.List-cong p) (K.sub-nil σ)) (K.cast-nil p))
   reduces (here {σ = σ} p x) =
     let y = K.cast (rev p) x in
     K.then-eq (K.cast-chain (extend-wk σ y _) p _)
       (K.then-eq (K.cast-cong p (K.sub-top σ y)) (K.cast-back p x))
-  reduces (there {σ = σ} {t = t} y s) =
-    K.then-eq (K.cast-chain (extend-wk σ y _) (convert s) _)
-      (K.then-eq (K.cast-cong (convert s) (K.sub-wk σ y t)) (reduces s))
+  reduces (there {σ = σ} {t = t} {p = p} y s) =
+    K.then-eq (K.cast-chain (extend-wk σ y _) p _)
+      (K.then-eq (K.cast-cong p (K.sub-wk σ y t)) (reduces s))
 
 module InContext {d j} {Δ : K.Ctx d} (infer : Code → Choice Code)
     (decode : Code → M.Env Δ → Set j) where
@@ -66,7 +64,7 @@ module InContext {d j} {Δ : K.Ctx d} (infer : Code → Choice Code)
   data Schema (p : Pattern) (body : Body) : ∀ {g i} {Γ : K.Ctx g} {A : K.Ty Γ i} →
       Prefix → List Binder → K.Sub Δ Γ → K.Tm Γ A → SSetω where
     end : ∀ {A : K.Ty Γ j} {b : K.Tm Γ A} {σ : K.Sub Δ Γ} {ρ}
-      {T : K.Ty Δ j} {x : K.Tm Δ T} → Return.Select body σ b x →
+      {T : K.Ty Δ j} {x : K.Tm Δ T} {c : K._≈_ (K._[_] A σ) T} → Return.Select body σ b x c →
       (∀ t → inst (static ρ) (values ρ) p ≡ hit t → M.interpret T ≡ decode t) →
       Schema p body ρ [] σ b
     bind : ∀ {A : K.Ty Γ i} {B : K.Ty (K._▻_ Γ A) k} {b : K.Tm (K._▻_ Γ A) B}
@@ -101,8 +99,8 @@ module InContext {d j} {Δ : K.Ctx d} (infer : Code → Choice Code)
   apply-feed : ∀ {A : K.Ty Γ i} {b : K.Tm Γ A} {σ : K.Sub Δ Γ} {p body ρ ls τ t} →
     Schema p body ρ ls σ b → Feed ρ ls τ →
     inst (static τ) (values τ) p ≡ hit t → Compiled σ b t
-  apply-feed {b = b} {σ} {p} {τ = τ} {t} (end {T = T} {x = x} s eq) h r =
-    compiled _ T (K._⟨_⟩ b σ) S.done (Return.convert s) x (Return.reduces s) (eq t
+  apply-feed {b = b} {σ} {p} {τ = τ} {t} (end {T = T} {x = x} {c = c} s eq) h r =
+    compiled _ T (K._⟨_⟩ b σ) S.done c x (Return.reduces s) (eq t
       (trans (cong (λ γ → inst (static γ) (values γ) p) h) r))
   apply-feed (bind read next) (v , h , rest) r =
     let open Compiled (apply-feed (next v h) rest r)
