@@ -56,6 +56,9 @@ module ForCall {d j g i} {Δ : K.Ctx d} {Γ : K.Ctx g} {A : K.Ty Γ i}
     typed : ∀ (α : I +ᵈ X → Dim V) (h : Holds φ (α ∘ bound)) → Compiled σ b (fst (derive α h))
     typed α h = compile (derive α h)
 
+    module Point (α : I +ᵈ X → Dim V) (h : Holds φ (α ∘ bound)) where
+      open Compiled (typed α h) public using (term; preserves; reduces)
+
     stable : ∀ (α : I +ᵈ X → Dim V) (β : V → Dim W) h k (τ : K.Sub Θ Δ) (γ : M.Env Θ) →
       subst (λ t → decode t (M.substitute τ γ)) (consistent α β h k)
         (At.initial (derive α h) τ γ) ≡ At.final (derive (β · α) k) τ γ

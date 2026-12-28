@@ -61,16 +61,28 @@ infer Γ v = classifier Γ (origin Γ v)
 data Value : Set where
   nil named : Code → Value
 
+private
+  named-at : Code → Code → Choice Code → Choice Value
+  named-at t v miss = miss
+  named-at t v (hit u) with codes u t
+  ... | yes _ = hit (named v)
+  ... | no _ = miss
+
 unfold : List Code → Body → List Code → Code → Choice Value
 unfold Γ empty xs (ref 3 ∙ t) = hit (nil t)
 unfold Γ empty xs _ = miss
-unfold Γ (use i) xs t = then-match (lookup i xs) λ v → check v (infer Γ v)
+unfold Γ (use i) xs t = then-match (lookup i xs) λ v → named-at t v (infer Γ v)
+
+unfold-variable : ∀ Γ i xs t v → lookup i xs ≡ hit v → hit t ≡ infer Γ v →
+  unfold Γ (use i) xs t ≡ hit (named v)
+unfold-variable Γ i xs t v pos ty =
+  trans (cong (λ a → then-match a (λ x → named-at t x (infer Γ x))) pos)
+    (trans (cong (named-at t v) (sym ty)) same)
   where
-    check : Code → Choice Code → Choice Value
-    check v miss = miss
-    check v (hit u) with codes u t
-    ... | yes _ = hit (named v)
-    ... | no _ = miss
+    same : named-at t v (hit t) ≡ hit (named v)
+    same with codes t t
+    ... | yes _ = refl
+    ... | no bad = abort (bad refl)
 
 record Call : Set where
   constructor invoke
@@ -126,35 +138,37 @@ record Realization (Γ : List Code) (src : Program) : SSetω where
   field
     {g} : Level
     {Δ} : K.Ctx g
-    {A} : K.Ty Δ (lsuc lzero)
+    {level} : Level
+    {A} : K.Ty Δ level
     {body} : K.Tm Δ A
     decode : Code → M.Env Δ → Set
     schema : InContext.Implements (infer Γ) decode src K.ident body
 
--- Keep each open call together with its proved reduct. The finite
--- list lives in Set. The indexed kernel terms live in the strict layer.
-record Results {g} (Δ : K.Ctx g) : SSetω where
-  constructor results
+Solution : List Code → Program → Arguments → Set
+Solution Γ src a = Σ (Choice Code) (In.Apply.Derivation (infer Γ) (signature src) a)
+
+module Application {Γ src} (r : Realization Γ src) (a : Arguments) (s : Solution Γ src a) where
+  open Realization r
+  open InContext (infer Γ) decode using (module Given; module Compiled)
+  open Compiled (Given.synth src schema a (fst s) (snd s)) public
+    using (term; target; reduced; reduces; preserves; reflexivity)
+
+calls : Observation → List Call
+calls (returned c _) = c ∷ []
+calls (assertion c _ _) = c ∷ []
+calls (boundary _ _ _ rows) = map snd rows
+
+reported : ∀ Γ key src a → Solution Γ src a → Call
+reported Γ key src a (want , d) = Query.call Γ key src a want d
+
+-- The entire sequence of observations comes from the derivations
+-- extracted by verified. This includes the empty sequence and repeated
+-- live clauses, in the order in which the source was checked.
+record Trace (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (o : Observation) : Set where
+  constructor trace
   field
-    {D} : Set
-    entries : List D
-    target : D → K.Ty Δ lzero
-    applied normal : ∀ d → K.Tm Δ (target d)
-    reduces : ∀ d → K._≃_ (applied d) (normal d)
-
-private
-  Solution : List Code → Program → Arguments → Set
-  Solution Γ src a = Σ (Choice Code) (In.Apply.Derivation (infer Γ) (signature src) a)
-
-  module Apply {Γ src} (r : Realization Γ src) (a : Arguments) (s : Solution Γ src a) where
-    open Realization r
-    open InContext (infer Γ) decode using (module Given; module Compiled)
-    open Compiled (Given.synth src schema a (fst s) (snd s)) public
-      using (term; target; reduced; reduces; preserves; reflexivity)
-
-  collect : ∀ {Γ src} (r : Realization Γ src) (a : Arguments) →
-    List (Solution Γ src a) → Results (Realization.Δ r)
-  collect r a ds = results ds (Apply.target r a) (Apply.term r a) (Apply.reduced r a) (Apply.reduces r a)
+    steps : List (Solution Γ src a)
+    aligned : map (reported Γ key src a) steps ≡ calls o
 
 module Direct (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (want : Choice Code) where
   open In.Apply (infer Γ) (signature src) a want public
@@ -168,9 +182,9 @@ module Direct (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (want
     private
       sol : Solution Γ src a
       sol = want , fst (verified p)
-    observation = snd obs
-    outcomes = collect r a (sol ∷ [])
-    open Apply r a sol public
+    source-trace : Trace Γ key src a (snd obs)
+    source-trace = trace (sol ∷ []) (cong (calls ∘ snd) (snd (verified p)))
+    open Application r a sol public
       using (term; target; reduced; reduces; preserves)
 
 -- Check the restricted refl(z) rule for a goal f(args) ~= z. The
@@ -209,9 +223,9 @@ module Compare (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
     private
       sol : Solution Γ src a
       sol = miss , fst (fst (verified p))
-    observation = snd obs
-    outcomes = collect r a (sol ∷ [])
-    open Apply r a sol public
+    source-trace : Trace Γ key src a (snd obs)
+    source-trace = trace (sol ∷ []) (cong (calls ∘ snd) (snd (verified p)))
+    open Application r a sol public
       using (term; target; reduced; reduces; preserves; reflexivity)
     returned-local : Converts (fst (fst (verified p)))
     returned-local = snd (fst (verified p))
@@ -235,7 +249,11 @@ module Side (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
     rows (c ∷ cs) ((t , d , _) , ds) = (tests (arrange c) , hit t , d) ∷ rows cs ds
 
     observe : Clause × Solution Γ src a → Clause × Call
-    observe (c , t , d) = c , Query.call Γ key src a t d
+    observe (c , s) = c , reported Γ key src a s
+
+    align : ∀ xs → map (reported Γ key src a) (map snd xs) ≡ map snd (map observe xs)
+    align [] = refl
+    align ((c , s) ∷ xs) = cong (reported Γ key src a s ∷_) (align xs)
 
   read : C.Accepted cs → Observation
   read d = boundary i l r (map observe (rows cs (fst d)))
@@ -248,7 +266,8 @@ module Side (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
 
   module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) where
     open Realization r
-    observation = snd obs
-    outcomes = collect r a (map snd (rows cs (fst (fst (verified p)))))
+    source-trace : Trace Γ key src a (snd obs)
+    source-trace = let xs = rows cs (fst (fst (verified p))) in
+      trace (map snd xs) (trans (align xs) (cong (calls ∘ snd) (snd (verified p))))
     open ForCall.Wall (infer Γ) decode src schema (λ _ _ → yes refl) ends a
-      nat? n φ (passes verdict (fst (verified p))) public using (typed; stable)
+      nat? n φ (passes verdict (fst (verified p))) public using (typed; stable; module Point; module Recheck)

@@ -98,16 +98,15 @@ module InContext {d j} {Δ : K.Ctx d} (infer : Code → Choice Code)
       M.sound (K._⟨_⟩ term τ) γ ≡ M.sound (K._⟨_⟩ reduced τ) γ
     preserves τ γ = cong (λ v → v γ) (M.computation (K.reindex reduces τ))
 
-  private
-    compile : ∀ {A : K.Ty Γ i} {b : K.Tm Γ A} {σ : K.Sub Δ Γ} {p body ρ ls τ t} →
-      Schema p body ρ ls σ b → Feed ρ ls τ →
-      inst (static τ) (values τ) p ≡ hit t → Compiled σ b t
-    compile {b = b} {σ} {p} {τ = τ} {t} (end {T = T} {x = x} s eq) h r =
-      compiled _ T (K._⟨_⟩ b σ) S.done (Return.convert s) x (Return.reduces s) (eq t
-        (trans (cong (λ γ → inst (static γ) (values γ) p) h) r))
-    compile (bind read next) (v , h , rest) r with compile (next v h) rest r
-    ... | compiled R T r′ s e x step eq =
-      compiled R T r′ (S.more (read v h) s) e x step eq
+  apply-feed : ∀ {A : K.Ty Γ i} {b : K.Tm Γ A} {σ : K.Sub Δ Γ} {p body ρ ls τ t} →
+    Schema p body ρ ls σ b → Feed ρ ls τ →
+    inst (static τ) (values τ) p ≡ hit t → Compiled σ b t
+  apply-feed {b = b} {σ} {p} {τ = τ} {t} (end {T = T} {x = x} s eq) h r =
+    compiled _ T (K._⟨_⟩ b σ) S.done (Return.convert s) x (Return.reduces s) (eq t
+      (trans (cong (λ γ → inst (static γ) (values γ) p) h) r))
+  apply-feed (bind read next) (v , h , rest) r =
+    let open Compiled (apply-feed (next v h) rest r)
+    in compiled raw target substituted (S.more (read v h) spine) convert reduced lookup-step represents
 
   Implements : ∀ {A : K.Ty Γ i} → Program → K.Sub Δ Γ → K.Tm Γ A → SSetω
   Implements src = Schema (result (signature src)) (returns src) (prefix [] []) (telescope (signature src))
@@ -117,10 +116,10 @@ module InContext {d j} {Δ : K.Ctx d} (infer : Code → Choice Code)
     private f = signature src
     open In infer
     synth : ∀ a want (d : Apply.Derivation f a want) → Compiled σ b (Apply.output f a want d)
-    synth a want d = compile schema (assemble f a want d) (output-type f a want d)
+    synth a want d = apply-feed schema (assemble f a want d) (output-type f a want d)
 
     check : ∀ a t → Apply.Derivation f a (hit t) → Compiled σ b t
-    check a t d = compile schema (assemble f a (hit t) d) (checked-result f a t (snd d))
+    check a t d = apply-feed schema (assemble f a (hit t) d) (checked-result f a t (snd d))
 
     -- Interpret the checked call at its *declared* result code. Compare
     -- two independent solutions along the supplied index path. Equality

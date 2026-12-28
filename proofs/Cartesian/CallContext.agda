@@ -6,10 +6,11 @@
 module Cartesian.CallContext where
 
 open import Cartesian.CallReplay
-open import Cartesian.CallDefinitions
+open import Cartesian.CallDefinitions using (module Compile; module Shape)
+open Shape public using (Builds; type-param; value-param; id-param; list-body; var-body; skip)
 open import Cartesian.Decision using (decided; and?)
 open import Kernel.Spine using (parameter; indexed)
-open import Agda.Primitive using (SSetω)
+open import Agda.Primitive using (SSet; SSetω)
 import Syntax as K
 import Model as M
 open K using (_▻_; _[_]; _≈_; wk; top; Π; Id; U; payload; extend; extend-wk; chain)
@@ -54,8 +55,9 @@ private
   θ : ∀ u → K.Sub Δ (K.ε ▻ Key ▻ U lzero)
   θ u = extend (σ u) (left (σ u) (fetch wk top u))
 
-T : Code → K.Ty Δ lzero
-T u = parameter [ θ u ]
+opaque
+  T : Code → K.Ty Δ lzero
+  T u = parameter [ θ u ]
 
 private
   ρ : ∀ u x → K.Sub Δ (K.ε ▻ Key ▻ U lzero ▻ Key)
@@ -67,6 +69,7 @@ private
 
 -- Keep the projections folded when comparing calls at the same key.
 opaque
+  unfolding T
   value : ∀ u → Code → K.Tm Δ (T u)
   value u x = coerce (domain u x) (raw u x)
 
@@ -87,14 +90,25 @@ module Reading (X : Code → Set) (xs : ∀ u → Code → Row (X u)) where
   env : M.Env Δ
   env = tt , λ u → X u , xs u
 
-  reads-type : ∀ u → M.interpret (T u) env ≡ X u
-  reads-type u = refl
+  opaque
+    unfolding T
+    reads-type : ∀ u → M.interpret (T u) env ≡ X u
+    reads-type u = refl
+
+  decode : ∀ u → M.interpret (T u) env → X u
+  decode u = cast (reads-type u)
+
+  decode-proof : ∀ u {x} → x ≡ x → decode u x ≡ decode u x
+  decode-proof u = along (reads-type u)
+    where
+      along : ∀ {A B : Set} (e : A ≡ B) {x : A} → x ≡ x → cast e x ≡ cast e x
+      along refl p = p
 
   observed : ∀ u → Code → Row (X u)
-  observed u x = M.sound (value u x) env , λ q → M.sound (proof u x q) env
+  observed u x = decode u (M.sound (value u x) env) , λ q → decode-proof u (M.sound (proof u x q) env)
 
   opaque
-    unfolding value proof
+    unfolding T reads-type value proof
     reads-row : ∀ u x → observed u x ≡ xs u x
     reads-row u x = refl
 
@@ -149,67 +163,74 @@ module Locals (Γ : List Code) (X : Code → Set) where
       along refl q = refl
 
     private module R = Reading X (λ u x → entry u x (at-slot u x))
-    open R public using (env; reads-type)
+    open R public using (env; reads-type; decode; decode-proof)
 
     private
       reads : ∀ u x h → R.observed u x ≡ valid u x h
       reads u x h = trans (R.reads-row u x) (lookup-value u x h (at-slot u x))
 
-    reads-value : ∀ u x h → M.sound (value u x) env ≡ local-value u x h
+    reads-value : ∀ u x h → decode u (M.sound (value u x) env) ≡ local-value u x h
     reads-value u x h = cong fst (reads u x h)
 
     reads-proof : ∀ u x h q e →
-      subst (λ z → z ≡ z) (reads-value u x h) (M.sound (proof u x q) env) ≡ local-proof u x h q e
+      subst (λ z → z ≡ z) (reads-value u x h) (decode-proof u (M.sound (proof u x q) env)) ≡
+      local-proof u x h q e
     reads-proof u x h q e =
       trans (along {u} (reads u x h) q) (lookup-proof u x h q e (evidence u x q))
 
-module ForContext (Γ : List Code) where
-  module E = Empty (infer Γ) T
-  module D = Definitions (infer Γ) T (λ u _ x _ → value u x) (λ u _ x _ q _ → proof u x q)
-  module B = D.Build T
+    returns-value : ∀ u x h {t} → K._≃_ t (value u x) → decode u (M.sound t env) ≡ local-value u x h
+    returns-value u x h step = trans (cong (λ f → decode u (f env)) (M.computation step)) (reads-value u x h)
 
-instance
-  from-empty : ∀ {Γ} → Realization Γ empty-list
-  from-empty {Γ} = realize (ForContext.E.decode Γ) (ForContext.E.schema Γ)
+    returns-proof : ∀ u x h q e {t} → K._≃_ t (proof u x q) →
+      subst (λ z → z ≡ z) (reads-value u x h) (decode-proof u (M.sound t env)) ≡ local-proof u x h q e
+    returns-proof u x h q e step = trans (cong (λ f →
+      subst (λ z → z ≡ z) (reads-value u x h) (decode-proof u (f env))) (M.computation step))
+      (reads-proof u x h q e)
 
-  from-pick : ∀ {Γ} → Realization Γ pick
-  from-pick {Γ} = realize (λ t → M.interpret (T t)) (ForContext.D.Pick.schema Γ)
-
-  from-build : ∀ {Γ} → Realization Γ build
-  from-build {Γ} = realize (ForContext.B.decode Γ) (ForContext.B.schema Γ)
-
-  from-recall : ∀ {Γ} → Realization Γ recall
-  from-recall {Γ} = realize (λ t → M.interpret (T t)) (ForContext.D.Recall.schema Γ)
-
-  from-forward : ∀ {Γ} → Realization Γ forward
-  from-forward {Γ} = realize (ForContext.D.Forward.decode Γ) (ForContext.D.Forward.schema Γ)
+module ForContext (Γ : List Code) = Compile T value proof Γ
 
 -- The symbolic readback and the open kernel use different syntax.
--- An instance must match both the classifier and the very same key
+-- Each constructor matches the classifier and the very same key
 -- (or empty constructor). No propositional equality of values is used.
-data Reflects : Code → Choice Value → {A : K.Ty Δ lzero} → K.Tm Δ A → SSetω where
-  instance
-    empty-at : ∀ {u} → Reflects (list ∙ u) (hit (nil u)) (K.nil {A = T u})
-    value-at : ∀ {u x} → Reflects u (hit (named x)) (value u x)
-    proof-at : ∀ {u x q} → Reflects (id-type ∙ u ∙ x ∙ x) (hit (named q)) (proof u x q)
+data Reflects (t : Code) (v : Choice Value) : {A : K.Ty Δ lzero} → K.Tm Δ A → SSetω where
+  empty-at : ∀ {u} → list ∙ u ≡ t → hit (nil u) ≡ v → Reflects t v (K.nil {A = T u})
+  value-at : ∀ {u x} → u ≡ t → hit (named x) ≡ v → Reflects t v (value u x)
+  proof-at : ∀ {u x q} → id-type ∙ u ∙ x ∙ x ≡ t → hit (named q) ≡ v → Reflects t v (proof u x q)
 
-module Match (r : Results Δ) where
-  open Results r
-  data All : List D → List Call → SSetω where
-    instance
-      none : All [] []
-      more : ∀ {d ds c cs} →
-        ⦃ _ : Reflects (specialized c) (reduced c) (normal d) ⦄ →
-        ⦃ _ : All ds cs ⦄ → All (d ∷ ds) (c ∷ cs)
+private
+  reflect : ∀ Γ {t v A} {x : K.Tm Δ A} → ForContext.Reads Γ t v x → Reflects t v x
+  reflect Γ (ForContext.as-list _ e p) = empty-at e p
+  reflect Γ (ForContext.as-local (ForContext.is-type _) _ e p) = value-at e p
+  reflect Γ (ForContext.as-local (ForContext.is-id _ _) _ e p) = proof-at e p
 
-  private
-    calls : Observation → List Call
-    calls (returned c _) = c ∷ []
-    calls (assertion c _ _) = c ∷ []
-    calls (boundary _ _ _ rows) = map snd rows
+-- Only the binder shape is resolved by instance search. Generate both
+-- the open implementation and its readback theorem from that same plan.
+record Elaborated (p : Program) : SSet where
+  constructor compiled
+  field
+    plan : Builds p
 
-  Exact : Observation → SSetω
-  Exact o = All entries (calls o)
+  schema : ∀ Γ → Realization Γ p
+  schema Γ = ForContext.build Γ plan
 
-  exact : ∀ o → ⦃ p : Exact o ⦄ → Exact o
-  exact o ⦃ p ⦄ = p
+  -- Trace.aligned identifies the ordered sequence of observations.
+  -- Each solution, including every row in that sequence, carries the
+  -- kernel reduction and its exact correspondence with source readback.
+  record Exact {Γ key a o} (h : Trace Γ key p a o) : SSetω where
+    constructor agree
+    open Trace h public
+    module Applied (s : Solution Γ p a) = Application (schema Γ) a s
+    field
+      checked : ∀ s → let c = reported Γ key p a s in
+        Reflects (specialized c) (reduced c) (Applied.reduced s)
+
+  exact : ∀ {Γ key a o} (h : Trace Γ key p a o) → Exact h
+  exact {Γ} {key} {a} h = agree
+    (λ s → reflect Γ (ForContext.readback Γ p ⦃ plan ⦄ key a (fst s) (snd s)))
+
+elaborate : ∀ p → ⦃ _ : Builds p ⦄ → Elaborated p
+elaborate p ⦃ d ⦄ = compiled d
+
+instance
+  from-declaration : ∀ {Γ p} → ⦃ d : Builds p ⦄ → Realization Γ p
+  from-declaration {Γ} {p} ⦃ d ⦄ = Elaborated.schema (elaborate p ⦃ d ⦄) Γ

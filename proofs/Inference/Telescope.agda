@@ -41,6 +41,61 @@ snoc (prefix us xs) (ordinary _) v = prefix us (xs ++ (v ∷ []))
 telescope : Declaration → List Binder
 telescope f = map generic (implicit f) ++ map ordinary (slots f)
 
+-- A reference to an earlier binder remains valid when extending the
+-- telescope. Generic and ordinary arguments use separate source indices.
+module Extension where
+  read : Prefix → Pattern → Choice Code
+  read ρ = inst (static ρ) (values ρ)
+
+  -- Extending a prefix keeps every successful old lookup.
+  keep : ∀ i (xs : List Code) v {x} → lookup i xs ≡ hit x → lookup i (xs ++ v ∷ []) ≡ hit x
+  keep i [] v ()
+  keep zero (x ∷ xs) v e = e
+  keep (suc i) (x ∷ xs) v e = keep i xs v e
+
+  Keeps : Choice Code → Choice Code → Set
+  Keeps a b = ∀ {x} → a ≡ hit x → b ≡ hit x
+
+  both : ∀ a b {a′ b′} → Keeps a a′ → Keeps b b′ → Keeps (a ⊛ b) (a′ ⊛ b′)
+  both (hit x) (hit y) f g e = trans (cong₂ _⊛_ (f refl) (g refl)) e
+  both (hit _) miss f g ()
+  both miss _ f g ()
+
+  grow : ∀ ρ b v p {x} → read ρ p ≡ hit x → read (snoc ρ b v) p ≡ hit x
+  grow ρ b v (rigid _) e = e
+  grow ρ (generic _) v (meta i) e = keep i (static ρ) v e
+  grow ρ (ordinary _) v (meta i) e = e
+  grow ρ (generic _) v (prior i) e = e
+  grow ρ (ordinary _) v (prior i) e = keep i (values ρ) v e
+  grow ρ b v (p ∗ q) = both (read ρ p) (read ρ q) (grow ρ b v p) (grow ρ b v q)
+
+  size : Prefix → ℕ × ℕ
+  size ρ = length (static ρ) , length (values ρ)
+
+  bump : Binder → ℕ × ℕ → ℕ × ℕ
+  bump (generic _) (i , j) = suc i , j
+  bump (ordinary _) (i , j) = i , suc j
+
+  name : Binder → ℕ × ℕ → Pattern
+  name (generic _) (i , j) = meta i
+  name (ordinary _) (i , j) = prior j
+
+  last-slot : ∀ (xs : List Code) v → lookup (length xs) (xs ++ v ∷ []) ≡ hit v
+  last-slot [] v = refl
+  last-slot (_ ∷ xs) v = last-slot xs v
+
+  new-slot : ∀ ρ b v → read (snoc ρ b v) (name b (size ρ)) ≡ hit v
+  new-slot ρ (generic _) v = last-slot (static ρ) v
+  new-slot ρ (ordinary _) v = last-slot (values ρ) v
+
+  longer : ∀ (xs : List Code) v → length (xs ++ v ∷ []) ≡ suc (length xs)
+  longer [] v = refl
+  longer (_ ∷ xs) v = cong suc (longer xs v)
+
+  count : ∀ ρ b v → size (snoc ρ b v) ≡ bump b (size ρ)
+  count ρ (generic _) v = cong (_, length (values ρ)) (longer (static ρ) v)
+  count ρ (ordinary _) v = cong (length (static ρ) ,_) (longer (values ρ) v)
+
 module Over (infer : Code → Choice Code) where
   open In infer
 
