@@ -9,7 +9,7 @@ open import Foundation
 open import Cartesian.Faces using
   (Dim; end; var; Face; const; meet; join; test; test-in; test-out; Holds; act-dim; _·_;
    Cof; surface; diagonal; both; either; Active) renaming (restrict to pull-face)
-open import Cartesian.Decision using (Decide)
+open import Cartesian.Decision using (Decide; module Verdict)
 open import Cartesian.Uniform using (World; world; to; restrict-side; module FacesOf)
 open import Cartesian.Kripke using (carry)
 import Cartesian.Cover as Original
@@ -171,18 +171,7 @@ module Audit {X L : Set} (P : L → L → World X → Set) where
 
   module Outcome {φ : Cof X} (c : Cover X L φ) where
     Valid = Compatible c
-    Result = Valid ⊎ Conflict c c
-    Pass : Result → Set
-    Pass (inl _) = ⊤
-    Pass (inr _) = ⊥
-    accept : ∀ r → Pass r → Valid
-    accept (inl ok) _ = ok
-    accept (inr _) n = abort n
-    failure : ∀ r → ¬ Pass r → Conflict c c
-    failure (inl _) n = abort (n tt)
-    failure (inr conflict) _ = conflict
-    rejects : ∀ r → ¬ Pass r → ¬ Valid
-    rejects r n = reject c (failure r n)
+    open Verdict Valid (Conflict c c) (reject c) public
 
 module Labels {X L : Set} = Audit {X} {L} (λ l k _ → l ≡ k)
 open Labels public using (Agreement; Compatible; Conflict; reject; module Outcome)

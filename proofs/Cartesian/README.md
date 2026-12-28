@@ -352,7 +352,33 @@ hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
 
 `RefineExtension.Interpret.Apply.whole` 进一步比较拆分前后的完整记录。它沿新分支选中的旧分支延续接合，再用 [BoundaryModel.same-trans](BoundaryModel.agda) 证明这条复合路径等于直接从新语法重建的接合。这里比较的是按给定分支对应关系转换后的规范表示，没有声称任意两套原始接合都能互相还原。
 
-`--two-level` 把语法推导放在外层严格宇宙。上述比较针对从已解析、已赋型的片段生成的规范表示。完整源码与内核实现的对应见[适用范围](#适用范围)。
+`--two-level` 把语法推导放在外层严格宇宙。上述比较从已解析、已赋型的片段生成规范表示。下面进一步从一份尚未赋型的右侧表达式生成各个分支。
+
+### 按面推断空列表的元素类型
+
+[这个例子](../../spec/conformance/cases/static/accept/boundary-implicit-result.sp)的难点是 `p@i` 只有在端点才显露出列表类型。同一个 `empty()` 需要两个不同的隐式实参。
+
+```spore
+fn empty[A: Type]() -> List[A] { [] }
+fn line(p: Path[Type@<0>, List[Int], List[Bool]]) {
+    @i -> p@i @[i = 0 | i = 1 => empty()]
+}
+```
+
+| 子句 | 受限的期望类型 | 生成的调用 | 归约结果 |
+| --- | --- | --- | --- |
+| `i = 0` | `List[Int]` | `empty[Int]()` | `[] : List[Int]` |
+| `i = 1` | `List[Bool]` | `empty[Bool]()` | `[] : List[Bool]` |
+
+[ImplicitLists](ImplicitLists.agda) 的输入是解析后的 `[]`、省略实参的调用或带显式实参的调用。环境标明哪个名字指向这条纯定义，哪些名字未绑定或有副作用。元素类型使用可判等的语法标签。路径的两个端点可以是不同的列表类型，也可以不是列表。固定实参为 [`Int`](../../spec/conformance/cases/static/reject/boundary-explicit-result.sp) 会在终点失败。若把条件改成 [`i = 0 | j = 1`](../../spec/conformance/cases/static/reject/boundary-implicit-neutral.sp)，第二条子句的 `i` 仍自由，无法推断实参。
+
+1. [ListClauses.Check](ListClauses.agda) 对每个保留的子句只代入已知坐标，向同一个右侧提供[受限的期望类型](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L178-L201)。调用据此[收集结果约束](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/calls.rs#L106-L113)。`sound` 和 `complete` 证明，逐子句成功等价于在原条件成立的所有代入下都有赋型推导。`Output.combine` 还允许 `empty()`、`[]` 与 `empty[Bool]()` 在同一边界上相交。
+2. [ListBoundary 中的 `Build`](ListBoundary.agda) 的 `generate` 生成既有的 `Expand.CheckedRhs`。`Spine` 只给出列表的形状，由 Agda 从具体子句自动恢复。`exact` 证明经原接口编译得到的行逐一等于检查器输出。[ListExamples](ListExamples.agda) 以绑定的 `p` 为参数，`left` 和 `right` 分别具有表中的内核类型。
+3. [ListCall.reduces](ListCall.agda) 把隐式参数解释为类型代码。展开定义、做 β 归约、把代入推入空列表，再转换元素类型，就得到 `call A ≃ nil`。[Model.computation](../Model.agda) 证明这些步骤保义。`At.source` 沿实际索引等式运输透明调用的结果，`Apply.kernel` 证明命中原面时投影的结果和纯内核的解释相同。给定满足边界的 `f`，`Project.Given.start-value` 和 `finish-value` 分别把 `f@0` 和 `f@1` 对应到 `left` 和 `right`。
+
+**后续代入可以改变子句，仍然生效的推导保持一致。** `Given.stable` 允许任意选择两次的面证据。`Change.From` 允许把维度改名、设成端点或合并，还可同时代入外围变量。`agrees` 在对齐两次的期望类型后比较完整推导，`rechecked` 比较独立检查得到的整列推导和从原推导重建的结果。例如把 `(i = 1 & j = 0) | (i = 0 & j = 0)` 限制到 `j = i`，第一条子句消失，第二条留下 `empty[Int]()`。这只要求语法标签可判等，没有对解释后的元素或其路径作相同要求。
+
+**空面需要区分两种操作。** 令条件为 `i = 0 & j = 0`，代入 `j = 1` 后已检查的边界没有剩余行。若保留原始 `empty()` 并用恒假的条件重新检查，[实现仍会在外围上下文合成纯项](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L179-L183)。此时 `p@i` 仍自由，调用缺少类型提示。`sufficient` 和 `necessary` 刻画了重查成功的充要条件，`no-rerun` 给出上述反例。显式调用在空面上仍要检查名字和纯度。这里讨论的是重写条件后从头检查源码。[部分应用](../../spec/dimensions.md#s-dimension-apply全应用和稳定的部分应用)按原形式维度投影已有的边界。
 
 ## 其他限制图
 
@@ -386,21 +412,10 @@ hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
 
 | 环节 | 已有的起点 | 还需证明 |
 | --- | --- | --- |
-| 1. 从检查结果得到推导 | [SourceBoundary 中的 `Raw`](SourceBoundary.agda) 已给定名字、纯度和到选定代表的转换。[SourceClauses](SourceClauses.agda) 可自动拆分这种表达式。 | 从未赋型表达式和期望类型生成这些证据。若子句各自决定引入形式或隐式实参，还要把分别得到的推导连回同一份源码。 |
+| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[空列表示例](#按面推断空列表的元素类型)进一步生成每个子句的赋型、隐式实参与转换推导。 | 对接实际语法树和声明环境，验证名字解析、纯度与类型标签的来源。把这个构造推广到一般隐式调用、依赖参数和由期望类型决定的引入形式。 |
 | 2. 普通转换与投影 | [ObserverModel.computation](ObserverModel.agda) 解释已列出的转换。[BoundaryView](BoundaryView.agda) 验证指定的视图和重定型。 | 覆盖一般记录、归纳消去、类型导向的转换、递归展开和预算耗尽。还需把 [Syntax](../Syntax.agda) 中相关判断及 Rust 检查器的实际归约逐步对应到这些推导，证明成功的转换保义。完整规范化和判等完备性仍是独立问题。 |
 | 3. 一般依赖侧面 | [SourceFibre](SourceFibre.agda) 允许只在指定顶点有类型的侧面。初值来自纯函数应用，相交分支共享局部声明。 | 对任意有类型的初值和不同局部声明，构造交集上的比较及其代入律。必须保留实际索引路径上的运输，单凭依赖对相等不够。 |
 | 4. 运行时与资源 | [StrictProjection](StrictProjection.agda) 保留取得维度函数的求值次序。[Observers](Observers.agda) 排除在所给语言中纯粹地取出任意计算的返回值。 | 将这些定理与完整求值、擦除、纯度多态以及可变引用、缓冲区和主机句柄的语义接合。分别证明拟开放的操作仍保持隔离。 |
-
-**第一项缺口可以用空列表复现。** 下面的 `empty()` 只写了一次。
-
-```spore
-fn empty[A: Type]() -> List[A] { [] }
-fn line(p: Path[Type@<0>, List[Int], List[Bool]]) {
-    @i -> p@i @[i = 0 | i = 1 => empty()]
-}
-```
-
-在 `i = 0` 处，预期类型是 `List[Int]`，在 `i = 1` 处则是 `List[Bool]`。[检查器](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L178-L201) 在每个端点重新推断隐式实参。写成 `empty[Int]()` 会在终点失败，写成 `empty[Bool]()` 会在起点失败。[直接写 `[]`](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-driver/tests/language/dimensions.rs#L576-L591) 也依赖各自的预期类型。现有 `Expand.CheckedRhs` 允许为支持的片段分别提供分支推导。还需要解释这里的列表和隐式应用，并证明两次推断都来自同一处源码且在后续代入下保持一致。
 
 **已有反例的两种推广。** [RawBoundary](RawBoundary.agda) 给出 `Unit ~> Type` 上不可填的裸盒子，任意选择的外部比较路径需要额外的相干条件。[ObserverWalls](ObserverWalls.agda) 中的 `Path.induct` 在反身处与基例有路径相连，局部读数却可不同。把这条路径直接提升为定义等式会破坏当前解释。
 

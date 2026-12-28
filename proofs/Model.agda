@@ -45,6 +45,14 @@ either-elim : {X : Set i} {Y : Set j} (C : X F.⊎ Y → Set k) →
 either-elim C l r (F.inl x) = l x
 either-elim C l r (F.inr y) = r y
 
+-- Transporting the empty list along a change of element family.
+private
+  nil-conversion : ∀ {E : Set g} {A B : E → Set i} (q : A ≡ B) →
+    _≡_ {A = (ρ : E) → F.List (B ρ)}
+      (λ ρ → transport (cong (λ (T : E → Set i) → T ρ)
+        (cong (λ (T : E → Set i) ρ → F.List (T ρ)) q)) F.[]) (λ _ → F.[])
+  nil-conversion rfl = rfl
+
 -- Each judgment gets its own interpretation. In particular a conversion
 -- must compute an equality of the two carriers before a term can cross it.
 Env : Ctx g → Set g
@@ -217,6 +225,7 @@ conversion (sub-Path σ) = rfl
 conversion (sub-Id σ) = rfl
 conversion (forget-proof D p) = rfl
 conversion (sub-next C n h) = rfl
+conversion (List-cong p) = cong (λ F ρ → F.List (F ρ)) (conversion p)
 conversion (Π-cong {A = A} p) =
   cong (λ F ρ → (a : interpret A ρ) → F (ρ , a)) (conversion p)
 conversion (Σ-cong {A = A} p) =
@@ -234,6 +243,11 @@ computation equal = rfl
 computation (reverse p) = inverse (computation p)
 computation (then-eq p q) = trans (computation p) (computation q)
 computation (reindex p σ) = cong (λ f ρ → f (substitute σ ρ)) (computation p)
+computation (cast-cong {Γ = Γ} {D = D} p q) =
+  cong {Y = (ρ : Env Γ) → interpret D ρ}
+    (λ f ρ → transport (cong (λ F → F ρ) (conversion p)) (f ρ)) (computation q)
+computation (sub-nil σ) = rfl
+computation (cast-nil p) = nil-conversion (conversion p)
 computation (lam-cong p) = cong (λ f ρ a → f (ρ , a)) (computation p)
 computation (app-cong {Γ = Γ} {B = B} p a) =
   cong {Y = (ρ : Env Γ) → interpret B (ρ , sound a ρ)}

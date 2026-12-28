@@ -156,6 +156,7 @@ module Language (S : Signature) where
     identical : {t : Tm Γ pure A} → t ≃ t
     reverse : {a b : Tm Γ pure A} → a ≃ b → b ≃ a
     chain : {a b c : Tm Γ pure A} → a ≃ b → b ≃ c → a ≃ c
+    code-cong : {A B : Ty Γ i} → A ≈ B → code A ≃ code B
     reindex : {a b : Tm Γ pure A} → a ≃ b → (σ : Sub Δ Γ) → use a σ ≃ use b σ
     as-type : {A C : Ty Γ i} {a b : Tm Γ pure A} (h : A ≈ C) → a ≃ b → cast h a ≃ cast h b
     under-lam : {a b : Tm (Γ ▻ A) pure B} → a ≃ b → lam a ≃ lam b

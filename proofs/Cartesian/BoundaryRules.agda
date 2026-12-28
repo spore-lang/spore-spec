@@ -112,6 +112,17 @@ module Source {K T} (H : Heads K T) (I Δ : Set) where
     Well : Rows φ → Set₁
     Well w = Test.Compatible (system w)
 
+    -- A syntax-directed checker can establish the judgment on rows
+    -- directly, without rebuilding the generic search on the cover.
+    from-sides : (w : Rows φ) →
+      (∀ {V} (α : Xs → Dim V) p q → Matches a
+        (side w (α ∘ bound) p) (side w (α ∘ bound) q) (Cartesian.Uniform.world V α)) → Well w
+    from-sides w ok α p q =
+      let j , u = split w α p
+          k , v = split w α q
+          match = λ b c → Matches a b c (Cartesian.Uniform.world _ α)
+      in cast (sym (cong₂ match u v)) (ok α j k)
+
     joint : {c : Rows φ} {d : Rows ψ} → Well c → Well d →
       (∀ {V} (ρ : Δ → Dim V) σ p q → replace (merge σ ρ) (side c σ p) ≡
         replace (merge σ ρ) (side d σ q)) → Well (more c d)

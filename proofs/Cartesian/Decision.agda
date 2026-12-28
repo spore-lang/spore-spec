@@ -75,6 +75,25 @@ block di eq (free a) (free b) with eq a b
 under : ∀ {V} → Decide V → Decide (⊤ +ᵈ V)
 under = block (λ _ _ → yes refl)
 
+-- Both face checking and source elaboration return constructive
+-- failures. Examples can inspect either branch by computation.
+module Verdict {i j} (Valid : Set i) (Failure : Set j) (reject : Failure → ¬ Valid) where
+  Result = Valid ⊎ Failure
+  Pass : Result → Set
+  Pass (inl _) = ⊤
+  Pass (inr _) = ⊥
+  passes : ∀ r → Valid → Pass r
+  passes (inl _) _ = tt
+  passes (inr bad) v = abort (reject bad v)
+  accept : ∀ r → Pass r → Valid
+  accept (inl ok) _ = ok
+  accept (inr _) n = abort n
+  failure : ∀ r → ¬ Pass r → Failure
+  failure (inl _) n = abort (n tt)
+  failure (inr conflict) _ = conflict
+  rejects : ∀ r → ¬ Pass r → ¬ Valid
+  rejects r n = reject (failure r n)
+
 module Test {U : Set} (eq : Decide U) where
   private
     inject : ∀ {x y : U} → var x ≡ var y → x ≡ y

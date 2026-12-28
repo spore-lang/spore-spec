@@ -8,7 +8,8 @@ open import Cartesian.Decision using (Decide)
 
 module Cartesian.Clauses {I : Set} (eq : Decide I) where
 
-open import Cartesian.Faces using (Face; const; at; meet; join; Dim; end; Holds)
+open import Cartesian.Faces using (Face; const; at; meet; join; Dim; end; Holds; var; act-dim; act-assoc;
+  _+ᵈ_; bound; free; _·_)
 open import Cartesian.Cover I eq
 
 private
@@ -235,3 +236,15 @@ empty-if φ n = none (clauses φ) (λ {c} i → n (point c) (recover φ (c , i ,
     none : (cs : Cover) → (∀ {c} → At c cs → ⊥) → cs ≡ []
     none [] _ = refl
     none (c ∷ cs) absent = abort (absent here)
+
+module Specialize (Δ : Set) where
+  private Xs = I +ᵈ Δ
+  -- Preserve all ambient variables and all unbound formal ones.
+  restrict : Clause → Xs → Dim Xs
+  restrict c (free z) = var (free z)
+  restrict c (bound x) = act-dim (var ∘ bound) (point c x)
+
+  fixes : ∀ (c : Clause) (α : Xs → Dim V) → Fits c (α ∘ bound) →
+      ∀ z → (α · restrict c) z ≡ α z
+  fixes c α h (free _) = refl
+  fixes c α h (bound x) = trans (act-assoc α (var ∘ bound) (point c x)) (factor c h x)

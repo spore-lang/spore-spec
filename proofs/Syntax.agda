@@ -229,6 +229,7 @@ data _≈_ where
     D [ wk ] [ at-id p ] ≈ D [ single b ]
   sub-next : (C : Ty (Γ ▻ Nat) j) (n : Tm Γ Nat) (h : Tm Γ (C [ single n ])) →
     C [ next ] [ wk ] [ extend (single n) h ] ≈ C [ single (suc n) ]
+  List-cong : {A D : Ty Γ i} → A ≈ D → List A ≈ List D
   Π-cong : {B D : Ty (Γ ▻ A) j} → B ≈ D → Π A B ≈ Π A D
   Σ-cong : {B D : Ty (Γ ▻ A) j} → B ≈ D → Σ A B ≈ Σ A D
   Path-cong : {a b c d : Tm Γ A} → a ≃ c → b ≃ d → Path R a b ≈ Path R c d
@@ -241,6 +242,9 @@ data _≃_ where
   reverse : {s t : Tm Γ A} → s ≃ t → t ≃ s
   then-eq : {s t u : Tm Γ A} → s ≃ t → t ≃ u → s ≃ u
   reindex : {s t : Tm Γ A} → s ≃ t → (σ : Sub Δ Γ) → s ⟨ σ ⟩ ≃ t ⟨ σ ⟩
+  cast-cong : {D : Ty Γ i} (p : A ≈ D) {s t : Tm Γ A} → s ≃ t → cast p s ≃ cast p t
+  sub-nil : {A : Ty Γ i} (σ : Sub Δ Γ) → cast (sub-List σ) (nil {A = A} ⟨ σ ⟩) ≃ nil
+  cast-nil : {D : Ty Γ i} (p : A ≈ D) → cast (List-cong p) nil ≃ nil
   lam-cong : {s t : Tm (Γ ▻ A) B} → s ≃ t → lam s ≃ lam t
   app-cong : {f h : Tm Γ (Π A B)} → f ≃ h → (a : Tm Γ A) → app f a ≃ app h a
   β-var : (a : Tm Γ A) → cast (cancel a A) (top ⟨ single a ⟩) ≃ a

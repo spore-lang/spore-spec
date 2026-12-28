@@ -162,6 +162,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   computation identical = refl
   computation (reverse p) = sym (computation p)
   computation (chain p q) = trans (computation p) (computation q)
+  computation (code-cong {Γ = Γ} h) = cong (apply-iso (families (Env Γ) _)) (equal h)
   computation (reindex {Γ = Γ} {A = A} {Δ = Δ} p σ) =
     cong (ChangeOf.Input.body id (Env Γ) (Env Δ) (sub σ) (ty A) pure) (computation p)
   computation (as-type {Γ = Γ} h p) = cong (subst (Section (Env Γ)) (equal h)) (computation p)

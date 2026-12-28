@@ -7,8 +7,7 @@ module Cartesian.SourceClauses where
 
 open import Foundation
 open import Task.Tree using (Signature; Command)
-open import Cartesian.Faces using (Dim; end; var; act-dim; Face; join; const; Holds;
-  _+ᵈ_; bound; free; merge; _·_)
+open import Cartesian.Faces using (Dim; Face; join; const; Holds; merge)
 open import Cartesian.Decision using (Decide)
 open import Cartesian.SideTerms using (Symbols; module Syntax)
 open import Cartesian.SideSyntax using (module Source)
@@ -39,10 +38,8 @@ module For (S : Signature) {K T level g} {Γ : Language.Ctx S g}
       φ : Face I
       V : Set
 
-  -- Preserve all ambient variables and all unbound formal ones.
-  restrict : C.Clause → Xs → Dim Xs
-  restrict c (free z) = var (free z)
-  restrict c (bound x) = act-dim (var ∘ bound) (C.point c x)
+  open F.Specialize Δ public using (restrict)
+  open F.Specialize Δ using (fixes)
 
   at-clause : C.Clause → Raw Xs → Raw Xs
   at-clause c (app f t e x) = app f t e (beta x (restrict c))
@@ -52,15 +49,6 @@ module For (S : Signature) {K T level g} {Γ : Language.Ctx S g}
     specializes : ∀ c t → reduce (at-clause c t) ≡ E.replace (restrict c) (reduce t)
     specializes c (app _ _ _ _) = refl
     specializes c (local _ _ _ _) = refl
-
-    factor : ∀ (c : C.Clause) (ρ : Δ → Dim V) σ → C.Fits c σ →
-      ∀ z → (merge σ ρ · restrict c) z ≡ merge σ ρ z
-    factor c ρ σ h (free _) = refl
-    factor c ρ σ h (bound x) = trans (formal (C.point c x)) (C.factor c h x)
-      where
-        formal : (r : Dim I) → act-dim (merge σ ρ) (act-dim (var ∘ bound) r) ≡ act-dim σ r
-        formal (end _) = refl
-        formal (var _) = refl
 
     instances : Raw Xs → (cs : C.Cover) → R.Rows (F.formula cs)
     instances t [] = R.empty
@@ -75,7 +63,7 @@ module For (S : Signature) {K T level g} {Γ : Language.Ctx S g}
     agree t (c ∷ cs) ρ σ (inr h) = agree t cs ρ σ h
     agree t (c ∷ cs) ρ σ (inl h) =
       trans (cong (E.replace δ) (specializes c t)) (trans (E.compose δ (restrict c) (reduce t))
-        (cong (fst (reduce t) ,_) (resp (factor c ρ σ (F.parse c h)) (snd (reduce t)))))
+        (cong (fst (reduce t) ,_) (resp (fixes c (merge σ ρ) (F.parse c h)) (snd (reduce t)))))
       where δ = merge σ ρ
 
   shape : Walls φ → Face I
