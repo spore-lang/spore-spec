@@ -53,14 +53,13 @@ after (_ ∷ xs) i = there (after xs i)
 
 -- Split membership while its list index is still free. This
 -- keeps the cover solver computational in Cubical Agda as well.
-private
-  Case : A → List A → Set
-  Case a [] = ⊥
-  Case a (b ∷ bs) = (a ≡ b) ⊎ At a bs
+Case : A → List A → Set
+Case a [] = ⊥
+Case a (b ∷ bs) = (a ≡ b) ⊎ At a bs
 
-  view : ∀ {a : A} {xs} → At a xs → Case a xs
-  view here = inl refl
-  view (there i) = inr i
+view : ∀ {a : A} {xs} → At a xs → Case a xs
+view here = inl refl
+view (there i) = inr i
 
 locate : ∀ {a : A} (xs : List A) {ys} → At a (xs ++ ys) → At a xs ⊎ At a ys
 locate [] i = inr i

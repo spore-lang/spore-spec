@@ -15,6 +15,7 @@ import Cartesian.Container
 import Cartesian.Bits
 import Cartesian.Decision
 import Cartesian.Cover
+import Cartesian.Clauses
 import Cartesian.Dependent
 import Cartesian.Argument
 import Cartesian.Kripke
@@ -152,6 +153,29 @@ import Cartesian.FibreSection
 import Cartesian.SourceFibre
 import Cartesian.ObserverSides
 import Cartesian.SourceLoop
+import Cartesian.BoundaryTerms
+import Cartesian.BoundaryRules
+import Arithmetic.Natural
+import Arithmetic.Integer
+import Arithmetic.Euclidean
+import Arithmetic.Primitive
+import Syntax
+import Data.Induction
+import Model
+import Cartesian.Extension
+import Cartesian.Projection
+import Cartesian.BoundaryModel
+import Cartesian.CanonicalExtension
+import Cartesian.RefineExtension
+import Cartesian.Checking
+import Cartesian.BoundaryView
+import Cartesian.StrictProjection
+import Cartesian.Reachable
+import Cartesian.ProjectionExamples
+import Cartesian.SourceBoundary
+import Cartesian.SourceClauses
+import Cartesian.BoundaryExamples
+import Cartesian.LocalObserver
 import Cartesian.PairedEdges
 import Cartesian.PairedFunction
 import Cartesian.PairedGlue
@@ -189,6 +213,15 @@ import Cubical.PointedUniverse
 import Cubical.InternalUnivalence
 import Cubical.Diamond
 import Cubical.Palette
+
+module LocalObserver = Cartesian.LocalObserver.For Cubical.Kernel.model
+  Cartesian.OrderExample.S Cartesian.OrderExample.s Cartesian.BoundaryExamples.single
+  Cubical.InternalUnivalence.external using (independent; module Run)
+
+module DiagonalUse = Cartesian.ProjectionExamples.Diagonal using (accepted; witness)
+module CheckedViews = Cartesian.ProjectionExamples.ViewsAt Cubical.Kernel.model using (reordered; distinct)
+module Duplicate = Cartesian.ProjectionExamples.Duplicate Cubical.Kernel.model
+  Cubical.Palette.twist Cubical.Palette.flips using (different; identical)
 
 module Order (J : Set) = Cartesian.OrderExample.Run Cubical.Kernel.model J using (order)
 

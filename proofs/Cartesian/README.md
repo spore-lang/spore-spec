@@ -10,7 +10,7 @@
 | 外部盒子，投到共享部分的比较满足四条相容律 | 得到原盒子的 `Filler`，保留指定的对齐方式 | [PointedKan.Cubes.For.Fill](PointedKan.agda) |
 | 只给出外部盒子的逐次比较 | 可填充当且仅当边界能统一到同一个共享值。宇宙和 `Unit ~> Type` 都有不满足条件的盒子 | [Bundle](Bundle.agda)、[RawBoundary](RawBoundary.agda) |
 
-默认的复查命令是仓库根目录的 `mise run test:proofs`。[Cubical.Diagrams](../Cubical/Diagrams.agda) 汇总依赖并在含单价性的元理论中检查实例。下文用 `≡` 写 Agda 的相等类型，用 `Path` 和 `Id` 指模型中解释的两个构造。Agda 证明的等式不会自动成为 Spore 的定义归约。
+如果要核对编译器处理的边界和投影，见[从侧面语法到内核计算](#从侧面语法到内核计算)。复查命令是仓库根目录的 `mise run test:proofs`。[Cubical.Diagrams](../Cubical/Diagrams.agda) 汇总依赖并在含单价性的元理论中检查实例。下文用 `≡` 写 Agda 的相等类型，用 `Path` 和 `Id` 指模型中解释的两个构造。Agda 证明的等式不会自动成为 Spore 的定义归约。
 
 ## 同一层级如何容纳运行时箭头
 
@@ -233,7 +233,7 @@ walls = [(i = 0) ⇒ j.p@j, (i = 1) ⇒ j.q@j, (i = 1) ⇒ j.q@j]
 fill  = @j => hcom A (0 → j) a walls
 ```
 
-[CheckSystem](CheckSystem.agda) 要求每个交集上的分支都引用**同一个表项**。当维度名字的相等可判定时，`ObserverSystem.Syntax.check` 从路径表导出标签的判等，返回相容证据或使两个不同标签同时生效的具体代入。这个检查可以拒绝分别写在两个表项中、实际却定义相等的路径。它没有实现任意项的转换检查。
+[CheckSystem.Labels](CheckSystem.agda) 在这个特例中要求每个交集上的分支都引用**同一个表项**。当维度名字的相等可判定时，`ObserverSystem.Syntax.check` 从路径表导出标签的判等，返回相容证据或使两个不同标签同时生效的具体代入。这个检查可以拒绝分别写在两个表项中、实际却定义相等的路径。它没有实现任意项的转换检查。
 
 判定是否存在冲突时，可以把自由坐标同时代成 0。面条件只用相等、交、并和常量，已经生效的面会继续生效，分支标签也不变。于是对角线 `r = s` 可以在寻找交集时展开成“两者同为 0 或同为 1”，再交给原有的[面覆盖检查](Cover.agda)。反过来，两者取同一个端点就真的满足对角线。这个论证只用于交集是否非空。不能用两个端点覆盖自由坐标，也不能只检查路径两端就断言整条路径相等。
 
@@ -253,7 +253,102 @@ fill  = @j => hcom A (0 → j) a walls
 | 把宇宙路径转成等价，再转回路径，沿它运输 `true` | [Cubical.Diagrams.Clients](../Cubical/Diagrams.agda) 在取反环上得到 `false`，在恒等环上得到 `true`。 |
 | [ObserverTransport](ObserverTransport.agda) 在开放环境中比较语法运输和模型的 `coe` | 完整值相等，包括所有局部读数。经 `Path.to_id` 消去的路线也一致。从等价造路径时，还可与沿 `Glue` 的运输比较。 |
 
-`--two-level` 只用于把推导放在 Agda 的外层严格宇宙。该片段尚未覆盖 [Syntax](../Syntax.agda) 的全部构造与转换，也没有把任意 Spore 源码推导翻译成这里的语法。一般起点和任意局部侧面的 `hcom` 仍以合法侧面系统作为模型输入。路径表片段只涉及从 0 出发、分支在整个上下文中有定义的路径，尚未覆盖只在指定面下良构的侧面表达式。
+## 从侧面语法到内核计算
+
+从两条具体边界开始。令 `p, q : Path[Int, 0, 1]`，`f : Int -> Int`。
+
+```spore
+@(i, j) -> Int @[
+    i = 0 => f(p@j),
+    j = 0 => f(q@i)
+]
+```
+
+两条边界只需在 `i = j = 0` 的角上相等，此处都算出 `f(0)`。现在把第二行改成 `i = 0 => f(q@j)`。交集扩大到整条线，`j` 仍然自由。两端的结果都相等也不足以接受这次改动。反过来，若 `echo(p)` 展开并化简为 `p`，则 `f(echo(p)@j)` 可以替代 `f(p@j)`。
+
+可用[接受](../../spec/conformance/cases/static/accept/boundary-open-coordinate.sp)、[重叠冲突](../../spec/conformance/cases/static/reject/boundary-open-overlap.sp)和[目标边界不匹配](../../spec/conformance/cases/static/reject/dimension-view-open-coordinate.sp)三个源文件复查这些行为。[ProjectionExamples.Corner](ProjectionExamples.agda) 证明两个端点检查都成功，并计算出失败的代入 `i ↦ 0, j ↦ j`。
+
+### 检查了哪一层语法
+
+输入从已解析的名字、纯度标记和赋型推导开始。普通纯项用 [ObserverSyntax](ObserverSyntax.agda) 的 `Tm Γ pure A` 表示。`a ≃ b` 是这个片段中的计算推导，可以组合、放进已列出的项上下文并沿普通代入重索引。`A ≈ B` 表示类型转换。改变依赖索引时，`inst` 要求实参的计算推导。
+
+[ObserverModel.computation](ObserverModel.agda) 从 `a ≃ b` 推出 `term a ≡ term b`。它同时比较左右解释及关系证据。覆盖透明定义的展开、纯函数 β 和 η、纯 `let`、依赖对投影和重建、已知布尔分支、`Id.induct` 和 `Id.transport` 在反身处的计算、`Id.to_path` 和 `Id.pointwise` 在反身处的计算，以及纯函数上 `Path.funext` 和 `Path.pointwise` 的双向复合。[ObserverWalls.For.Induction.no-conversion](ObserverWalls.agda) 在路径归纳的反身处给出反例。结果与基例有路径相连，局部读数却不同。这里没有把相等证明自动反射成计算规则。
+
+[SideSyntax](SideSyntax.agda) 用纯项表示顶点、路径和多种类型间的二元操作。表达式可以嵌套操作、投射路径或反身路径、应用维度抽象。每次引用携带到选定代表的计算推导。`normal` 把已知端点和代入化简，只留下[顶点、自由投影和操作树](SideTerms.agda)。只需名字可判等。不同名字即使有相同的解释，也可能被拒绝。这里没有从任意两个 `Tm` 搜索转换推导。
+
+[SideInterpretation](SideInterpretation.agda) 给出两种独立的求值。`direct` 在一次维度赋值下解释原表达式，`section` 同时保留共享值和全部局部读数。`preserves` 和 `correct` 分别证明先化简再解释会得到相同的结果。`slice-section` 连接两种求值。把自由名字代成终点时，共享值可能改变。[SideModel.natural](SideModel.agda) 用原路径比较新旧值，连同和各次读数接合的证据一起运输。
+
+### 从局部条件构造填充
+
+[FaceCases](FaceCases.agda) 为端点、维度等式、交和并生成有限组代入。每组都是实际解，任意解都由其中一组继续代入得到。在 `i = j` 下可以只合并名字，无需确定端点。因此 `i = j` 不能推出 `j = 0 | j = 1`。这里的对角线属于[内核面条件](../../spec/glue.md#s-glue)，源码 `@[...]` 的条件仍限于本组名字和端点。
+
+[CheckSides](CheckSides.agda) 在每个面下比较侧面在 r 处的值和起点，在每个交集上保留新鲜填充坐标 z，比较整条线。[SideExamples.Local](SideExamples.agda) 的例子用下列内核记号表示。
+
+```text
+cap   = f(p@i, a)
+walls = [(j = 0) ⇒ z.f(p@z, p@j), (i = j) ⇒ z.f(p@z, a)]
+fill  = @z => hcom A (i → z) cap walls
+```
+
+设 `p@0 ≡ a`。第一条侧面依靠 `j = 0` 才能接上起点，删除条件会被拒绝。合并 i、j 后第二条处处成立。[SideFill](SideFill.agda) 构造合成所需的侧面和接合证据。`Recompute.Again.project` 证明沿任意维度代入重新检查并构造的填充与之前的填充一致。[SideSection](SideSection.agda) 和 `SideInterpretation.Restricted.whole` 进一步证明，在代入后生效的面上，完整结果等于对相应源码侧面直接求值的结果。
+
+### 只在指定面下有类型的返回值
+
+设 `p : a ~~ b`，`f : (x : A) -> B(x)`，`y : B(a)` 且 `q : f(a) ~~ y`。考虑
+
+```text
+hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
+```
+
+`i = 0` 时才有 `B(p@i) ≡ B(a)`。无需把 q 延拓到每个 `B(x)`。在这一面上，目标 t 处应当得到 `q@t`，在 1 处得到 y。把条件换成全体或把起点改成 1 都未必合法。[BoundaryExamples.LeftWall](BoundaryExamples.agda) 给出接受、拒绝和计算推导。[实际源码](../../spec/conformance/cases/static/accept/boundary-restricted-fibre.sp)也可只在起点使用 `x : B(a)`，[扩大到两个端点](../../spec/conformance/cases/static/reject/boundary-wrong-fibre.sp)会失败。
+
+[FibreRules](FibreRules.agda) 允许每个分支在指定顶点的纤维中单独给出声明。相交的分支必须选用同一组局部声明，并通过整条线的比较。初值由纯函数 f 应用到索引项得到。[FibreFill](FibreFill.agda) 和 [FibreSection](FibreSection.agda) 沿指定的索引等式比较值。[SourceFibre](SourceFibre.agda) 给出最终的源码结论。
+
+| 定理 | 在模型中得到的等式 |
+| --- | --- |
+| `Fill.at-cap` | 填充在 r 处等于 f 应用到原始索引项的结果。 |
+| `Restricted.along` | 先解释原始项，再按编译、代入和局部索引匹配产生的那条路径运输结果，得到原侧面的值。 |
+| `Restricted.whole` | 把索引和结果打包成依赖对，两边的完整值相等。 |
+
+第二条比只比较依赖对更强。[Cubical.Diagrams.SourcePaths](../Cubical/Diagrams.agda) 从使用透明定义和两种 β 归约的侧面恢复布尔取反自环。沿这条路径运输 `true` 得到 `false`，所以 `(Bool, true)` 和 `(Bool, false)` 作为依赖对相等。若换成恒等路径，运输后仍为 `true`。
+
+[ObserverSides.Observe.independent](ObserverSides.agda) 把两类合成的结果依次绑定到同一个纯观察程序。后续步骤可依赖之前实际得到的值。在相关环境中，把依赖运行时箭头的输入换成任意另一个闭包，最终 `atom Y` 观察相等。证明中用共享值构造参考程序。它不允许把 `hcom` 直接重写成初值。
+
+[LocalObserver](LocalObserver.agda) 给出一次这样的观察。取闭包 `c : Unit ~> Bool`，用 `c ~= c` 的两个证明做上例中 p 的端点。返回族为 `B(x) = (x ~= x)`。后续程序先沿返回的证明运输布尔值，再沿 x 运输。索引在两端分别带有 `other` 和 `keep` 标记，纯观察对返回任一布尔值的闭包都算出 `true`。`independent` 还证明换成任意两个该类型的闭包，观察结果仍然相等。这里对运行时闭包使用路径的能力只存在于模型中。
+
+### 维度类型和投影的源码归约
+
+下表对照[维度规则](../../spec/dimensions.md)和 [Spore 提交 `b25929f`](https://github.com/spore-lang/spore/commit/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994)。左栏是实现中处理该判断的位置，右栏是 Agda 中重建的规则与证明。
+
+| 内核步骤 | 已验证的性质 |
+| --- | --- |
+| [分解面条件](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/dimensions.rs#L6-L97) | [Clauses](Clauses.agda) 对并做插入，对交做带冲突检查的组合，删去已覆盖的子句。`live`、`include`、`recover` 证明保留下来的每个子句可满足，分解前后在所有代入下都覆盖同一批点。列表中重复的相同赋值表示同一个映射。 |
+| [按受限的返回类型检查每条边界](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/dimensions.rs#L159-L222) | [SourceBoundary.Block](SourceBoundary.agda) 区分本组和外围名字。右侧能同时使用两组。可以从一个右侧表达式自动生成所有分支，也可在各子句下分别提供已赋型的纯项。`BoundaryRules.Well` 比较受限的类型和交集处的结果。 |
+| [检查维度抽象](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/dimensions.rs#L223-L288) | [BoundaryRules.Introduces](BoundaryRules.agda) 把函数体作为全体上的分支加入检查。`SourceBoundary.Model` 同时解释普通依赖调用和只在某个顶点有类型的调用。`on-face` 分别处理化简实参和对齐预期类型这两步产生的运输。 |
+| [完整投影](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/normalize.rs#L379-L395) | [Projection](Projection.agda) 先查原始边界，再展开透明头并做 β，仍未决定时保留中性投影。`Move.stable` 允许后续代入使更早的分支生效。`SourceBoundary.AtType.Given.Apply.reduction` 比较归约结果与规范化后整个维度函数的应用。 |
+| [部分应用](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/dimensions.rs#L300-L354) | [SourceBoundary.Prefix](SourceBoundary.agda) 用新鲜前缀证明，先分解成子句再投影，与投影原条件得到同一形状。`Save.original` 保留完整应用的原始边界计算，哪怕在剩余类型中已经看不到这个面。 |
+| [检查更强目标与边界形状](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/dimensions.rs#L389-L470) | `Projection.Against.verify` 在每条目标子句的通用代入下计算源投影。成功时推出任意代入的结果，失败时给出具体反例。[BoundaryView.Candidate](BoundaryView.agda) 证明该比较与此表达式片段内的目标要求互相推出。类型相等还要求双向覆盖。 |
+| [类型导向的比较](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/views.rs#L171-L222)和[省略已存视图的投影比较](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/normalize.rs#L854) | `UnitAt` 允许 `Unit` 的值满足额外边界。`Retype.After.sound-at` 在同一个环境按已检查的边界转换后，证明先前相等的投影在进一步代入后仍有相同的解释，比较时包含返回值转换。[ViewsAt.Get](ProjectionExamples.agda) 中两边在代入端点后甚至有不同的弱头形式。 |
+| [检查实际经过的纤维](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/kan.rs#L425-L453) | [Reachable](Reachable.agda) 沿实际坐标拉回条件，并对已暴露的表达式检查后续应用。`Diagonal` 验证 `p@(i,i)` 不经过 `x = 1 & y = 0`，却会在 `i = 1` 经过 `x = 1 & y = 1`。后续检查须在已暴露的项上对代入稳定。 |
+| [严格取得带效果的维度函数](https://github.com/spore-lang/spore/blob/b25929f257b56bd0bb4c0d54a86b7eb5c2e36994/crates/sporec-typeck/src/dimensions.rs#L343-L354) | [StrictProjection](StrictProjection.agda) 在受保护计算模型内证明，后续不使用结果、多次使用结果、直接命中边界时都保留取得函数的计算。一次请求仍然只有一次，永远静默的计算仍然静默。 |
+
+**从一份右侧表达式生成各个子句。** [SourceClauses](SourceClauses.agda) 从一组带条件的表达式出发。对每个保留下来的子句，把它指定的维度代成端点，其余维度和外围变量保持自由。例如[这段源码](../../spec/conformance/cases/static/accept/boundary-restricted-fibre.sp)只写了一次 `f(p@i)`。
+
+```spore
+@i -> B(p@i) @[i = 0 | i = 1 => f(p@i)]
+```
+
+[BoundaryExamples.Map.generated](BoundaryExamples.agda) 算出与手写 `i = 0 => f(a)` 和 `i = 1 => f(b)` 完全相同的两条剩余表达式。`expand` 和 `recover` 分别证明原分支在拆分后仍有对应项，以及每个生效的子句都能还原为原表达式。条件不可能成立时，没有输出行，原表达式仍须是作用域内的纯项。
+
+[RefineExtension](RefineExtension.agda) 只要求两组边界在任意代入下都能相互匹配，匹配的剩余表达式相等。因此也能处理重排和重复。`preserve` 与 `reflect` 证明两边同时通过或同时不通过边界检查，`introduce` 与 `invert` 对维度抽象给出相同结论。`TermsAt.reduces` 证明每次投影的弱头形式一致，包含两边都没有命中边界的情况。`SourceClauses.Check.Given.Apply.computes` 把拆分后的投影直接与原右侧表达式在原条件下的解释比较。
+
+**为什么要规范化接合证据。** [Extension.Ext](Extension.agda) 包含应用结果及其在每个面上的接合证明。若两次声明相同的全体边界，两个接合证明可以分别是恒等路径和取反自环。[ProjectionExamples.Duplicate](ProjectionExamples.agda) 给出投影结果完全相同、原始记录却不相等的例子。这说明一种直接解释会丢失信息，不能据此推断 Rust 检查器接受了错误程序。
+
+[CanonicalExtension](CanonicalExtension.agda) 先在新鲜坐标上归约。得到表达式时从剩余语法的相容等式重建接合，保留中性头时仍从环境取值。只对可判等的语法使用等式证据唯一性。`converts` 把新鲜比较提升到整个规范表示，`Substitute.sound` 证明把普通变量换成另一个维度函数后仍然保义。这个构造没有要求高阶载体的路径唯一。
+
+`RefineExtension.Interpret.Apply.whole` 进一步比较拆分前后的完整记录。它沿新分支选中的旧分支延续接合，再用 [BoundaryModel.same-trans](BoundaryModel.agda) 证明这条复合路径等于直接从新语法重建的接合。这里比较的是按给定分支对应关系转换后的规范表示，没有声称任意两套原始接合都能互相还原。
+
+**验证边界。** [SourceBoundary](SourceBoundary.agda) 和 [SourceFibre](SourceFibre.agda) 处理的是特定的依赖项语法。自动拆分从一份已经解析并带有普通项转换推导的表达式开始。若不同子句下需要不同的引入形式或隐式实参，仍须分别提供推导。尚未覆盖未赋型源码的解析与推断、所有记录、归纳消去、递归展开预算或任意视图转换。`--two-level` 把语法推导放在外层严格宇宙。上述结果没有把 [Syntax](../Syntax.agda) 的全部推导或 Rust 实现机械地翻译到模型中。
 
 ## 其他限制图
 
