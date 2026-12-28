@@ -431,7 +431,7 @@ fn relay[A: Type@<0>, x: A, y: A, z: A](q: Id[A, x, y], r: Id[A, y, z]) -> Id[A,
 
 Agda 的[内核模型](../Syntax.agda)用 `block` 在同一前缀上同时引入一组互不依赖的变量。`Positions` 要求每个位置都有界，且不同的键对应不同的位置。[模型解释](../Model.agda)将它们解释为按键取值的依赖函数。`supply` 同时代入，`sub-slot` 给出取回指定实参的计算规则。该分组只用于表示证明上下文，没有增加 Spore 的源码构造或判等规则。
 
-`Caller.Reading` 给出任意赋值下的读回定理。`Instantiate.Evaluate.commutes` 证明先代入开放内核项再求值，与先求出实参的值再建立赋值一致。证明变量的代入沿同一组值变量的转换进行。`CallExamples.Endpoints.AssignmentAt` 对任意载体上的 `a, b` 和任意 `p, r : a ≡ b` 验证 `finish` 读回 `b`，`carry` 读回实际传入的 `r`。
+`Caller.Reading` 给出任意赋值下的读回定理。反过来，`Caller.FromEnv` 从任意内核环境取出值和证明，`roundtrip` 证明依这些赋值重建的是原环境。`Instantiate.Evaluate.commutes` 证明先代入开放内核项再求值，与先求出实参的值再建立赋值一致。证明变量的代入沿同一组值变量的转换进行。`CallExamples.Endpoints.AssignmentAt` 对任意载体上的 `a, b` 和任意 `p, r : a ≡ b` 验证 `finish` 读回 `b`，`carry` 读回实际传入的 `r`。
 
 例如，`x` 和 `y` 都是 `Int`，`v` 和 `w` 都是 `Id[Int, y, y]`。对照 `other` 和 `last_proof`，`recall(w)` 归约到第二个值 `y`，`forward(y, w)` 归约到第二个证明 `w`。仅凭类型相同[不能用 `refl(v)` 证明返回值等于 `v`](../../spec/conformance/cases/static/reject/dependent-implicit-witness.sp)。
 
@@ -441,7 +441,20 @@ Agda 的[内核模型](../Syntax.agda)用 `block` 在同一前缀上同时引入
 
 在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls` 时，观察器从解析树投影声明和调用，另从 `check_package` 的结果读取观察值。Agda 用 [`elaborate`](CallContext.agda) 为每种声明结构生成解释，再独立重算调用，与观察值比较调用上下文、隐式实参、普通实参、各参数代入后的类型、返回类型及头归约结果。`verified` 将成功推导交给同一个声明解释。
 
-`Direct.Kernel` 给出应用、归约和反身性证明，`Compare.Kernel` 还检查反身性目标引用的具体变量，`Side.Kernel` 对各子句给出应用并证明代入稳定。三种推导都给出一份 `Trace`。`Trace.aligned` 证明从推导读出的整列调用等于实际观测中的整列调用，保留顺序和次数。[`Elaborated.exact`](CallContext.agda) 对其中任一合法解应用 `Compile.readback`，证明归约后的构造子参数或变量位置与该行完全相同。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
+`Direct.Kernel` 给出应用、归约和反身性证明，`Compare.Kernel` 还检查反身性目标引用的具体变量，`Side.Kernel` 对各子句给出应用并证明代入稳定。三种推导都给出一份 `Trace`。`Trace.aligned` 证明从推导读出的整列调用等于实际观测中的整列调用，保留顺序和次数。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
+
+**从一行观察结果取得保义证明。** 对第 `i` 行的实际调用 `c`，给出 `lookup i (calls o) ≡ hit c` 即可。[观察记录](CallReplay.agda)的 `Trace.recover` 在推导表的同一位置取出源码推导。`Elaborated.Exact.Row` 用它构造有类型的内核应用，`matches` 核对整行，`readback` 固定该行的结果类型和构造子参数或变量位置。[逐行定理](CallContext.agda)对普通调用、`refl` 和侧面使用同一个接口。
+
+- `computes` 在任意合法赋值下证明原应用的值等于该行所指的空列表、局部值或证明。最后一种等式在给定两个端点之间的证明类型内成立。
+- `after` 允许先对原应用作任意普通内核代入，再在新环境里求值。从代入得到的环境经 `roundtrip` 回到相同赋值，结论仍在该行的类型内成立。取行时不需要提供隐式参数的解，也不需要预先指定语义上的返回值。
+
+例如，跨仓库回放生成的 `normal9` 对应 `line` 中的 `build(x, q)`。下面从下标 1 取出第二个侧面。`right-arguments` 直接检查所恢复的隐式实参。[开放例子](CallExamples.agda)还检验两个端点和同类型的两个证明能否分别取回。
+
+```agda
+module Right = C.Elaborated.Exact.Row normal9 1 refl using (solution; computes; after)
+right-arguments : fst (snd Right.solution) ≡ int ∷ bool ∷ []
+right-arguments = refl
+```
 
 | 检查器步骤 | 对应的证明或核对项 |
 | --- | --- |

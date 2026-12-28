@@ -145,9 +145,8 @@ module Caller (Γ : List Code) where
         decode-proof u x y h k (M.sound (proof u x y h k q e) env) ≡ local-proof u x y h k q e
       reads-proof u x y h k q e = refl
 
-    private
-      at-env : ∀ {A : K.Ty Δ lzero} {t z : K.Tm Δ A} → K._≃_ t z → M.sound t env ≡ M.sound z env
-      at-env {A} step = cong (λ (f : (ρ : M.Env Δ) → M.interpret A ρ) → f env) (M.computation step)
+    at-env : ∀ {A : K.Ty Δ lzero} {t z : K.Tm Δ A} → K._≃_ t z → M.sound t env ≡ M.sound z env
+    at-env {A} step = cong (λ (f : (ρ : M.Env Δ) → M.interpret A ρ) → f env) (M.computation step)
 
     returns-value : ∀ u x h {t} → K._≃_ t (value u x h) → decode u (M.sound t env) ≡ local-value u x h
     returns-value u x h step = trans (cong (decode u) (at-env step)) (reads-value u x h)
@@ -156,6 +155,21 @@ module Caller (Γ : List Code) where
       decode-proof u x y h k (M.sound t env) ≡ local-proof u x y h k q e
     returns-proof u x y h k q e step = trans (cong (decode-proof u x y h k) (at-env step))
       (reads-proof u x y h k q e)
+
+  -- Recover an assignment from any kernel environment, including
+  -- those obtained by an arbitrary substitution into the caller.
+  module FromEnv (ρ : M.Env Δ) where
+    opaque
+      unfolding Δ Reading.env
+      X : Code → Set
+      X = snd (fst (fst ρ))
+
+      assignment : Assignment X
+      Assignment.local-value assignment u x h = snd (fst ρ) (point u x h)
+      Assignment.local-proof assignment u x y h k q e = snd ρ (edge u x y h k q e)
+
+      roundtrip : ρ ≡ Reading.env assignment
+      roundtrip = refl
 
   -- An arbitrary simultaneous substitution, built in dependency order.
   -- Each equality is supplied only after its two endpoints have been

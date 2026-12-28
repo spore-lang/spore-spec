@@ -211,6 +211,13 @@ calls (boundary _ _ _ rows) = map snd rows
 reported : ∀ Γ key src a → Solution Γ src a → Call
 reported Γ key src a (want , d) = Query.call Γ key src a want d
 
+private
+  at-index : ∀ {X Y : Set} (f : X → Y) i xs {y} → lookup i (map f xs) ≡ hit y →
+    Σ X λ x → (lookup i xs ≡ hit x) × (f x ≡ y)
+  at-index f _ [] ()
+  at-index f zero (x ∷ _) e = x , refl , inj e
+  at-index f (suc i) (_ ∷ xs) e = at-index f i xs e
+
 -- The entire sequence of observations comes from the derivations
 -- extracted by verified. This includes the empty sequence and repeated
 -- live clauses, in the order in which the source was checked.
@@ -220,6 +227,12 @@ record Trace (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (o : O
     valid : Context.Typed [] Γ
     steps : List (Solution Γ src a)
     aligned : map (reported Γ key src a) steps ≡ calls o
+
+  -- Index into the observed sequence. Equal calls at different
+  -- positions still recover their own source derivations.
+  recover : ∀ i {c} → lookup i (calls o) ≡ hit c →
+    Σ (Solution Γ src a) λ s → (lookup i steps ≡ hit s) × (reported Γ key src a s ≡ c)
+  recover i e = at-index (reported Γ key src a) i steps (trans (cong (lookup i) aligned) e)
 
 module Direct (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) (want : Choice Code) where
   open In.Apply (infer Γ) (signature src) a want public

@@ -128,6 +128,12 @@ module Open where
   normals = Elaborated.exact (elaborate build) Checked.source-trace
   open Checked public using (stable)
 
+  -- Recover the second row from the observed table. Keep the
+  -- generated derivation folded while checking its implicit arguments.
+  module Second = Elaborated.Exact.Row normals 1 {c = built bool} refl using (solution; computes; after)
+  right-arguments : fst (snd Second.solution) ≡ int ∷ bool ∷ []
+  right-arguments = refl
+
   module Left = Checked.Point (λ _ → end {⊥} false) (inl refl)
   module Right = Checked.Point (λ _ → end {⊥} true) (inr refl)
   nil-value : ∀ u {t} → K._≃_ t (K.nil {A = T u}) → ∀ γ → M.sound t γ ≡ []
@@ -167,6 +173,7 @@ module Open where
 
     recovered = returns-value int x slot (Computes.reduces returns-input)
     carried = returns-proof int x x slot slot q refl (Computes.reduces forwarding)
+    on-right = Second.computes a
 
 -- Even two locals at the same type and two proofs at exactly the
 -- same index must retain their own positions.
@@ -189,13 +196,11 @@ module Repeated where
   keeps-w : Computes LastProof.term (proof int y y (refl , refl) (refl , refl) w refl)
   keeps-w = check-reduction LastProof.reduces LastProof.reflexivity
 
+  module Input = Elaborated.Exact.Row other-normal 0 refl using (computes)
+  module Given = Elaborated.Exact.Row last-normal 0 refl using (computes)
   module Actual (a : Assignment Open.X) where
-    open Reading a using (returns-value; returns-proof)
-    slot : Slot env int y
-    slot = refl , refl
-
-    recovered = returns-value int y slot (Computes.reduces keeps-y)
-    carried = returns-proof int y y slot slot w refl (Computes.reduces keeps-w)
+    recovered = Input.computes a
+    carried = Given.computes a
 
   -- Returning w fails the goal forward(x, w) ~= v even at the same index.
   module WrongWitness = Compare (int ∷ index int ∷ index int ∷ []) 0 forward
@@ -239,14 +244,18 @@ module Endpoints where
   supplied-proof = args (miss ∷ miss ∷ miss ∷ hit w ∷ []) []
 
   module Endpoint = Compare env 0 finish (args [] (w ∷ [])) y using (locals; module Kernel)
-  module Last = Endpoint.Kernel refl (Endpoint.locals tt) using (term; reflexivity; reduces)
-  returns-y : Computes Last.term (value int y (refl , refl))
-  returns-y = check-reduction Last.reduces Last.reflexivity
+  module Last = Endpoint.Kernel refl (Endpoint.locals tt) using (source-trace)
+  module Returned = Elaborated.Exact.Row (Elaborated.exact (elaborate finish) Last.source-trace)
+    0 refl using (term; reflexivity; reduces)
+  returns-y : Computes Returned.term (value int y (refl , refl))
+  returns-y = check-reduction Returned.reduces Returned.reflexivity
 
   module Selected = Compare env 1 carry supplied-proof w using (locals; module Kernel)
-  module Proof = Selected.Kernel refl (Selected.locals tt) using (term; reflexivity; reduces)
-  returns-w : Computes Proof.term (proof int x y (refl , refl) (refl , refl) w refl)
-  returns-w = check-reduction Proof.reduces Proof.reflexivity
+  module Proof = Selected.Kernel refl (Selected.locals tt) using (source-trace)
+  module Passed = Elaborated.Exact.Row (Elaborated.exact (elaborate carry) Proof.source-trace)
+    0 refl using (term; reflexivity; reduces)
+  returns-w : Computes Passed.term (proof int x y (refl , refl) (refl , refl) w refl)
+  returns-w = check-reduction Passed.reduces Passed.reflexivity
 
   module OtherPoint = Compare env 0 finish (args [] (w ∷ [])) x using (impossible)
   module OtherProof = Compare env 1 carry supplied-proof v using (impossible)
