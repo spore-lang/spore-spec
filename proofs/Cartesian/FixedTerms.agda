@@ -37,6 +37,13 @@ module For (M : Rules) {V} (eq : Decide V) where
     solve : ∀ {P r} → Part.System r P → Dec P → Dim V → fst (H z)
     solve {r = r} b h = compose (Op.hcom h) (Aligned.aligned r b)
 
+    -- Compare two checks of the same box, allowing different
+    -- coordinates, face witnesses and representations of walls.
+    compare-systems : ∀ {r r′ P Q} → r ≡ r′ → (b : Part.System r P) (c : Part.System r′ Q)
+      (f : P → Q) (g : Q → P) → (∀ t p → Part.read r (Part.System.side b p) t ≡
+        Part.read r′ (Part.System.side c (f p)) t) → ∀ h k t → solve b h t ≡ solve c k t
+    compare-systems refl b c f g h = Op.stable (Aligned.aligned _ b) (Aligned.aligned _ c) f g refl h
+
     -- Exactly when does the constant-family instance of dependent
     -- composition give the very same answer at every target?
     Resets = homogeneous (H z) a ≡ basepoint (H z)

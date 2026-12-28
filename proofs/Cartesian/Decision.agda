@@ -60,13 +60,28 @@ holds? (join p q) σ with holds? p σ | holds? q σ
   (inl x) → a x
   (inr y) → b y
 
-under : ∀ {V} → Decide V → Decide (⊤ +ᵈ V)
-under eq (bound _) (bound _) = yes refl
-under eq (bound _) (free _) = no λ ()
-under eq (free _) (bound _) = no λ ()
-under eq (free a) (free b) with eq a b
+choice? : ∀ {A B : Set} → Decide A → Decide B → Decide (A ⊎ B)
+choice? da db (inl a) (inl b) with da a b
+... | yes p = yes (cong inl p)
+... | no n = no λ e → n (cong (λ { (inl x) → x ; _ → a }) e)
+choice? da db (inl _) (inr _) = no λ ()
+choice? da db (inr _) (inl _) = no λ ()
+choice? da db (inr a) (inr b) with db a b
+... | yes p = yes (cong inr p)
+... | no n = no λ e → n (cong (λ { (inr x) → x ; _ → a }) e)
+
+block : ∀ {I V} → Decide I → Decide V → Decide (I +ᵈ V)
+block di eq (bound a) (bound b) with di a b
+... | yes p = yes (cong bound p)
+... | no n = no λ p → n (cong (λ { (free _) → a ; (bound x) → x }) p)
+block di eq (bound _) (free _) = no λ ()
+block di eq (free _) (bound _) = no λ ()
+block di eq (free a) (free b) with eq a b
 ... | yes p = yes (cong free p)
 ... | no n = no λ p → n (cong (λ { (bound _) → a ; (free x) → x }) p)
+
+under : ∀ {V} → Decide V → Decide (⊤ +ᵈ V)
+under = block (λ _ _ → yes refl)
 
 or? : ∀ {A B : Set} → Dec A → Dec B → Dec (A ⊎ B)
 or? (yes p) _ = yes (inl p)

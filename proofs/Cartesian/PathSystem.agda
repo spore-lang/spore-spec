@@ -6,10 +6,10 @@
 module Cartesian.PathSystem where
 
 open import Foundation
-open import Cartesian.Faces using (Dim; end; var; Cof; either; diagonal; Active; restrict; act-dim; act-assoc; _·_)
-open import Cartesian.CheckSystem using (Cover; one; union; pick; Compatible)
+open import Cartesian.Faces using (Dim; end; var; Cof; diagonal; Active; restrict; act-dim; act-assoc; _·_)
+open import Cartesian.CheckSystem using (Cover; one; pick; Compatible; module Reindex)
 open import Cartesian.Decision using (Decide; module Test)
-open import Cartesian.Uniform using (world; restrict-side; module Pull)
+open import Cartesian.Uniform using (world; restrict-side)
 open import Cartesian.Pointed using (Type; El; forget; pull)
 open import Cartesian.PointedEquality using (module Lines)
 open import Cartesian.PointedEdges using (module Edges)
@@ -17,7 +17,6 @@ open import Cartesian.Higher using (encode)
 open import Cartesian.OpenBox using (module Row)
 open import Cartesian.FixedTerms using (module For)
 open import Cartesian.Filling using (module Composition)
-open import Cartesian.ProbeTypes using (module Model)
 open import PathRules using (Rules; module Derived)
 
 private
@@ -26,14 +25,11 @@ private
     φ : Cof X
 
 shift : (δ : X → Dim Y) → Cover X L φ → Cover Y L (restrict δ φ)
-shift δ (one l) = one l
-shift δ (union c d) = union (shift δ c) (shift δ d)
+shift δ = Reindex.Apply.shift δ id
 
 same-label : (δ : X → Dim Y) (c : Cover X L φ) (α : Y → Dim V) (p : Active φ (α · δ)) →
   pick c (α · δ) p ≡ pick (shift δ c) α (restrict-side δ φ (world V α) p)
-same-label δ (one _) _ _ = refl
-same-label δ (union c d) α (inl p) = same-label δ c α p
-same-label δ (union c d) α (inr q) = same-label δ d α q
+same-label δ = Reindex.Apply.forward δ id
 
 -- Read a based path in the fibre over its source. The far end
 -- has to be brought back along the actual shared equality.
@@ -120,20 +116,13 @@ module Change (M : Rules) {V} (eq : Decide V) {X Y L i} {φ : Cof X}
   open Test eq using (active?)
   open Derived M using (funext)
   private
-    module Real = Model.Realize M eq (forget A) using (object)
-    module Original = Pull {A = Real.object} δ using (original)
     old : ∀ {W} (α : Y → Dim W) → Active (restrict δ φ) α → Active φ (α · δ)
-    old {W} α = Original.original φ (world W α)
-
-    back-label : ∀ {W} (d : Cof X) (k : Cover X L d) (α : Y → Dim W) p →
-      pick k (α · δ) (Original.original d (world W α) p) ≡ pick (shift δ k) α p
-    back-label d (one _) α p = refl
-    back-label (either _ _) (union d e) α (inl p) = back-label _ d α p
-    back-label (either _ _) (union d e) α (inr p) = back-label _ e α p
+    old = Reindex.old δ φ
+    before : ∀ {W} (α : Y → Dim W) p → pick (shift δ c) α p ≡ pick c (α · δ) (old α p)
+    before = Reindex.Apply.before δ id c
 
   compatible : Compatible (shift δ c)
-  compatible α p q = trans (sym (back-label φ c α p))
-    (trans (agree (α · δ) (old α p) (old α q)) (back-label φ c α q))
+  compatible α p q = trans (before α p) (trans (agree (α · δ) (old α p) (old α q)) (sym (before α q)))
 
   pull-value : ∀ {k} (T : Type (X → Dim V) k) → El T → El (pull (λ α → α · δ) T)
   pull-value T x = fst x , λ α → snd x (α · δ)

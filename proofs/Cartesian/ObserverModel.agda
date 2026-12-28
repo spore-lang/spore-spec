@@ -32,6 +32,15 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   module Equals = E.Model V using (module Both)
   module Induction = I.For V using (module Based; module Laws)
   private
+    change-equality : ∀ {g i} (Γ : Pair J g) {A B : FamilyAt Γ i} k (x y : Section Γ A) (p : A ≡ B) →
+      Equals.Both.eq Γ A x k y ≡ Equals.Both.eq Γ B (subst (Section Γ) p x) k (subst (Section Γ) p y)
+    change-equality Γ k x y refl = refl
+
+    applied-at : ∀ {g j h} {X : Set h} (Γ : Pair J g) (B : X → FamilyAt Γ j)
+      (f : ∀ x → Section Γ (B x)) {x y} (p : x ≡ y) →
+      subst (Section Γ) (cong B p) (f x) ≡ f y
+    applied-at Γ B f refl = refl
+
     reindex-arrow : ∀ {h k i j} (Γ : Pair J h) (Δ : Pair J k)
       (σ : Value (Π Δ (constant Δ Γ))) (A : FamilyAt Γ i) (B : FamilyAt (extend Γ A) j)
       (p : Purity) →
@@ -47,6 +56,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   term : Tm Γ p A → Body p (Env Γ) (ty A)
   equal : {A B : Ty Γ i} → A ≈ B → ty A ≡ ty B
 
+  computation : ∀ {a b : Tm Γ pure A} → a ≃ b → term a ≡ term b
   expansion : {A B C : Ty Γ i} → Shape A B C →
     ty C ≡ U₀.Predicate.equivalence V (Env Γ) (ty A) (ty B)
 
@@ -69,6 +79,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   sub (under {Δ = Δ} {Γ = Γ} σ A) = Change.under id (Env Γ) (Env Δ) (sub σ) (ty A)
 
   term (top {Γ = Γ} {A = A}) = Extra.variable₀ (Env Γ) (ty A)
+  term (defined a) = term a
   term {p = p} (use {Γ = Γ} {A = A} {Δ = Δ} a σ) =
     ChangeOf.Input.body id (Env Γ) (Env Δ) (sub σ) (ty A) p (term a)
   term {Γ = Γ} (literal x) = O.AtContext.literal (Env Γ) x
@@ -129,6 +140,14 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   equal U-sub = refl
   equal (sub-cong {Γ = Γ} {Δ = Δ} e σ) =
     cong (Change.reindex id (Env Γ) (Env Δ) (sub σ)) (equal e)
+  equal (inst {Γ = Γ} {A = A} D e) =
+    cong (λ x → Change.reindex id (extend (Env Γ) (ty A)) (Env Γ)
+      (Extra.insert (Env Γ) (ty A) x) (ty D)) (computation e)
+  equal (eq-cong {Γ = Γ} {A = A} {k = k} e f) =
+    cong₂ (λ x y → Equals.Both.eq (Env Γ) (ty A) x k y) (computation e) (computation f)
+  equal (eq-cast {Γ = Γ} {k = k} {a = a} {b = b} h) =
+    change-equality (Env Γ) k (term a) (term b) (equal h)
+  equal (decode-cong {Γ = Γ} p) = cong (encode (families (Env Γ) _)) (computation p)
   equal (cancel a) = refl
   equal (map-sub σ) = refl
   equal (eq-sub σ) = refl
@@ -137,6 +156,48 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) (J V : Set) (univ
   equal (arr-sub {Δ = Δ} {Γ = Γ} {p = p} {A = A} {B = B} σ) =
     reindex-arrow (Env Γ) (Env Δ) (sub σ) (ty A) (ty B) p
   equal (sum-sub σ) = refl
+
+  -- Conversion preserves the whole paired interpretation, including
+  -- the relation witness. These equalities are used by side checking.
+  computation identical = refl
+  computation (reverse p) = sym (computation p)
+  computation (chain p q) = trans (computation p) (computation q)
+  computation (reindex {Γ = Γ} {A = A} {Δ = Δ} p σ) =
+    cong (ChangeOf.Input.body id (Env Γ) (Env Δ) (sub σ) (ty A) pure) (computation p)
+  computation (as-type {Γ = Γ} h p) = cong (subst (Section (Env Γ)) (equal h)) (computation p)
+  computation (under-lam {Γ = Γ} {A = A} {B = B} p) =
+    cong (encode (Products.abstracts (Env Γ) (ty A) (ty B))) (computation p)
+  computation (app-cong {Γ = Γ} {A = A} {B = B} p a) =
+    cong (λ f → Operators.OverInput.app (Env Γ) (ty A) (ty B) pure f (term a)) (computation p)
+  computation (arg-cong {Γ = Γ} {A = A} {B = B} f p) = applied-at (Env Γ)
+    (λ x → Change.reindex id (extend (Env Γ) (ty A)) (Env Γ) (Extra.insert (Env Γ) (ty A) x) (ty B))
+    (Operators.OverInput.app (Env Γ) (ty A) (ty B) pure (term f)) (computation p)
+  computation (on-map {Γ = Γ} {A = A} {C = C} p q) =
+    cong₂ (Operators.OverInput.app (Env Γ) (ty A)
+      (Change.reindex id (Env Γ) (extend (Env Γ) (ty A)) (Extra.drop (Env Γ) (ty A)) (ty C)) pure)
+      (computation p) (computation q)
+  computation (on-first {Γ = Γ} {A = A} {B = B} p) =
+    cong (Operators.OverInput.one (Env Γ) (ty A) (ty B)) (computation p)
+  computation (unfold _) = refl
+  computation (β-var _) = refl
+  computation (β-app _ _) = refl
+  computation (β-let _ _) = refl
+  computation (β-top _) = refl
+  computation (η-pure _) = refl
+  computation (β-first _ _) = refl
+  computation (β-second _ _) = refl
+  computation (η-sum _) = refl
+  computation (β-true _ _) = refl
+  computation (β-false _ _) = refl
+  computation (β-id _ _) = refl
+  computation (β-move _ _) = refl
+  computation (β-to-path _) = refl
+  computation (β-id-pointwise {Γ = Γ} {A = A} {B = B} f) =
+    F.Refl.computes M V (Env Γ) (ty A) (ty B) (term f)
+  computation (β-funext {Γ = Γ} {A = A} {B = B} {f = f} {g = g} h) =
+    forth (F.For.correspondence M V (Env Γ) (ty A) (ty B) (term f) (term g)) (term h)
+  computation (η-funext {Γ = Γ} {A = A} {B = B} {f = f} {g = g} p) =
+    back (F.For.correspondence M V (Env Γ) (ty A) (ty B) (term f) (term g)) (term p)
 
   expansion expanded = refl
 

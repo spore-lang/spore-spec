@@ -101,6 +101,7 @@ import Cartesian.FillComparison
 import Cartesian.RealizeTerms
 import Cartesian.PointedComposition
 import Cartesian.FixedTerms
+import Cartesian.FaceCases
 import Cartesian.CheckSystem
 import Cartesian.PathSystem
 import Cartesian.FixedApplication
@@ -137,6 +138,20 @@ import Cartesian.ObserverExamples
 import Cartesian.ObserverComposition
 import Cartesian.ObserverSystem
 import Cartesian.ObserverWalls
+import Cartesian.SideTerms
+import Cartesian.CheckSides
+import Cartesian.SideExamples
+import Cartesian.SideModel
+import Cartesian.SideFill
+import Cartesian.SideSection
+import Cartesian.SideSyntax
+import Cartesian.SideInterpretation
+import Cartesian.FibreRules
+import Cartesian.FibreFill
+import Cartesian.FibreSection
+import Cartesian.SourceFibre
+import Cartesian.ObserverSides
+import Cartesian.SourceLoop
 import Cartesian.PairedEdges
 import Cartesian.PairedFunction
 import Cartesian.PairedGlue
@@ -254,3 +269,32 @@ module NewFace (V : Set) (eq : Cartesian.Decision.Decide V) where
   flipped = trans (Given.computes twist) flips
   unchanged : Given.read refl ≡ true
   unchanged = Given.computes refl
+
+-- Repeat the transport through two different source expressions
+-- for the side. Their common residual is computed by the checker.
+module SourcePaths (V : Set) (eq : Cartesian.Decision.Decide V) where
+  open Foundation using (Bool; true; false; _≡_; refl; trans; cast; Σ; _,_; fst; ¬_; sym)
+  open Cartesian.OrderExample using (S; s)
+  open Cubical.InternalUnivalence using (external)
+  open Cubical.Palette using (twist; flips)
+  module X = Cartesian.SourceLoop.Example.Given S Cubical.Kernel.model s eq external
+    using (read; computes; recovered)
+  flipped : X.read twist ≡ false
+  flipped = trans (X.computes twist) flips
+  unchanged : X.read refl ≡ true
+  unchanged = X.computes refl
+
+  -- Why the fibre equation must specify an index path. The
+  -- recovered loop identifies the pairs. Using refl cannot do so.
+  private
+    pointed = Σ Set (λ T → T)
+    total : ∀ {A B : Set} (e : A ≡ B) {x : A} {y : B} →
+      cast e x ≡ y → _≡_ {A = pointed} (A , x) (B , y)
+    total refl refl = refl
+    different : ¬ (true ≡ false)
+    different ()
+
+  same-pair : _≡_ {A = pointed} (Bool , true) (Bool , false)
+  same-pair = total (fst (X.recovered twist)) {x = true} flipped
+  wrong-index : ¬ (X.read refl ≡ false)
+  wrong-index e = different (trans (sym unchanged) e)

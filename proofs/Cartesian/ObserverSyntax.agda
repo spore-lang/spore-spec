@@ -16,13 +16,15 @@ data Equality : Set where
 module Language (S : Signature) where
   infixl 5 _▻_
   infixl 8 _[_]
-  infix 4 _≈_
+  infix 4 _≈_ _≃_
 
   data Ctx : Level → SSetω
   data Ty : ∀ {g} → Ctx g → Level → SSetω
   data Tm : ∀ {g i} (Γ : Ctx g) → Purity → Ty Γ i → SSetω
   data Sub : ∀ {d g} → Ctx d → Ctx g → SSetω
   data _≈_ : ∀ {g i} {Γ : Ctx g} → Ty Γ i → Ty Γ i → SSetω
+
+  data _≃_ : ∀ {g i} {Γ : Ctx g} {A : Ty Γ i} → Tm Γ pure A → Tm Γ pure A → SSetω
 
   variable
     g d i j : Level
@@ -67,6 +69,8 @@ module Language (S : Signature) where
 
   data Tm where
     top : Tm (Γ ▻ A) pure (A [ drop ])
+    -- A resolved, acyclic transparent reference carries its checked body.
+    defined : Tm Γ pure A → Tm Γ pure A
     use : Tm Γ p A → (σ : Sub Δ Γ) → Tm Δ p (A [ σ ])
     literal : ∀ {X} → X → Tm Γ pure (atom X)
     map-atom : ∀ {X Y} → (X → Y) → Tm Γ pure (atom X) → Tm Γ pure (atom Y)
@@ -122,6 +126,12 @@ module Language (S : Signature) where
     atom-sub : ∀ {X} {σ : Sub Δ Γ} → atom X [ σ ] ≈ atom X
     U-sub : ∀ {σ : Sub Δ Γ} → U i [ σ ] ≈ U i
     sub-cong : {A C : Ty Γ i} → A ≈ C → (σ : Sub Δ Γ) → A [ σ ] ≈ C [ σ ]
+    -- Only a computation derivation may change an index.
+    inst : (D : Ty (Γ ▻ A) j) {x y : Tm Γ pure A} → x ≃ y → D [ single x ] ≈ D [ single y ]
+    eq-cong : ∀ {k} {a b c d : Tm Γ pure A} → a ≃ c → b ≃ d → Eq k a b ≈ Eq k c d
+    eq-cast : ∀ {A C : Ty Γ i} {k} {a b : Tm Γ pure A} (h : A ≈ C) →
+      Eq k a b ≈ Eq k (cast h a) (cast h b)
+    decode-cong : {a b : Tm Γ pure (U i)} → a ≃ b → El a ≈ El b
     cancel : {C : Ty Γ j} (a : Tm Γ pure A) → C [ drop ] [ single a ] ≈ C
     map-sub : {A : Ty Γ i} {B : Ty Γ j} (σ : Sub Δ Γ) →
               maps A B [ σ ] ≈ maps (A [ σ ]) (B [ σ ])
@@ -139,6 +149,47 @@ module Language (S : Signature) where
 
   apply-map : {A : Ty Γ i} {B : Ty Γ j} → Tm Γ pure (maps A B) → Tm Γ pure A → Tm Γ pure B
   apply-map f a = cast (cancel a) (app f a)
+
+  -- Typed computation is distinct from both equality types. In
+  -- particular neither path induction nor runtime let has a beta rule.
+  data _≃_ where
+    identical : {t : Tm Γ pure A} → t ≃ t
+    reverse : {a b : Tm Γ pure A} → a ≃ b → b ≃ a
+    chain : {a b c : Tm Γ pure A} → a ≃ b → b ≃ c → a ≃ c
+    reindex : {a b : Tm Γ pure A} → a ≃ b → (σ : Sub Δ Γ) → use a σ ≃ use b σ
+    as-type : {A C : Ty Γ i} {a b : Tm Γ pure A} (h : A ≈ C) → a ≃ b → cast h a ≃ cast h b
+    under-lam : {a b : Tm (Γ ▻ A) pure B} → a ≃ b → lam a ≃ lam b
+    app-cong : {f g : Tm Γ pure (Arr pure A B)} → f ≃ g → ∀ a → app f a ≃ app g a
+    arg-cong : (f : Tm Γ pure (Arr pure A B)) {a b : Tm Γ pure A} (e : a ≃ b) →
+      cast (inst B e) (app f a) ≃ app f b
+    on-map : {C : Ty Γ j} {f g : Tm Γ pure (maps A C)} {a b : Tm Γ pure A} →
+      f ≃ g → a ≃ b → apply-map f a ≃ apply-map g b
+    on-first : {p q : Tm Γ pure (Sum A B)} → p ≃ q → first p ≃ first q
+
+    unfold : (a : Tm Γ pure A) → defined a ≃ a
+    β-var : (a : Tm Γ pure A) → cast (cancel a) (use top (single a)) ≃ a
+    β-app : (b : Tm (Γ ▻ A) pure B) (a : Tm Γ pure A) → app (lam b) a ≃ use b (single a)
+    β-let : {C : Ty Γ j} (a : Tm Γ pure A) (b : Tm (Γ ▻ A) pure (C [ drop ])) →
+      let-in a b ≃ cast (cancel a) (use b (single a))
+    β-top : (b : Tm (Γ ▻ A) pure B) → apply-top (lam b) ≃ b
+    η-pure : (f : Tm Γ pure (Arr pure A B)) → lam (apply-top f) ≃ f
+    β-first : (a : Tm Γ pure A) (b : Tm Γ pure (B [ single a ])) → first (pack {B = B} a b) ≃ a
+    β-second : (a : Tm Γ pure A) (b : Tm Γ pure (B [ single a ])) →
+      cast (inst B (β-first {B = B} a b)) (second (pack {B = B} a b)) ≃ b
+    η-sum : (p : Tm Γ pure (Sum A B)) → pack {B = B} (first p) (second p) ≃ p
+    β-true : (a b : Tm Γ pure A) → choose (literal true) a b ≃ a
+    β-false : (a b : Tm Γ pure A) → choose (literal false) a b ≃ b
+    β-id : {a : Tm Γ pure A} (C : Ty (Γ ▻ A ▻ paths strict a) j)
+      (d : Tm Γ pure (C [ at-proof (same strict a) ])) → induct C d (same strict a) ≃ d
+    β-move : {a : Tm Γ pure A} (C : Ty (Γ ▻ A) j) (d : Tm Γ pure (C [ single a ])) →
+      transport C (same strict a) d ≃ d
+    β-to-path : (a : Tm Γ pure A) → convert (same strict a) line ≃ same line a
+    β-id-pointwise : (f : Tm Γ pure (Arr pure A B)) →
+      id-pointwise (same strict f) ≃ same strict (apply-top f)
+    β-funext : {f g : Tm Γ pure (Arr pure A B)}
+      (h : Tm (Γ ▻ A) pure (Eq line (apply-top f) (apply-top g))) → pointwise (funext h) ≃ h
+    η-funext : {f g : Tm Γ pure (Arr pure A B)}
+      (p : Tm Γ pure (Eq line f g)) → funext (pointwise p) ≃ p
 
   change-map : {A : Ty Γ i} {B : Ty Γ j} → Tm Γ pure (maps A B) →
                (σ : Sub Δ Γ) → Tm Δ pure (maps (A [ σ ]) (B [ σ ]))

@@ -34,7 +34,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S))
   open LanguageAt S X
   open O.For M S s (X → Dim V) V u using (empty; module Boolean)
   open E.For M S s (X → Dim V) V u using (captured; Δ₀; give) renaming (C to Function)
-  open Sem.For M S s (X → Dim V) V u using (term)
+  open Sem.For M S s (X → Dim V) V u using (term; computation)
   open H.For M S s {X} eq u using (module Stage; module Observe; Inputs; run; defaults)
   module C = Observe {Γ = ε} (atom ⊤) (atom Bool) empty using (ctx)
 
@@ -87,7 +87,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S))
       result = induct D base evidence
 
     strict-computes : term (With.result strict) ≡ term (With.base strict)
-    strict-computes = refl
+    strict-computes = computation (β-id (With.D strict) (With.base strict))
     path-computes : Tm ε pure (Eq line (With.result line) (With.base line))
     path-computes = weak-compute (With.D line) (With.base line)
     different : ¬ (l (term (With.result line)) ≡ l (term (With.base line)))
@@ -95,6 +95,11 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S))
       where
         impossible : false ≡ true → ⊥
         impossible ()
+
+    -- A path witnessing the weak beta rule exists, but no
+    -- derivation of ordinary conversion can have these endpoints.
+    no-conversion : With.result line ≃ With.base line → ⊥
+    no-conversion e = different (cong l (computation e))
 
   -- Both sides are now typed terms. The end at 1 is deliberately
   -- listed twice. It is immaterial which evidence activates it.

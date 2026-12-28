@@ -183,9 +183,7 @@ restrict-side δ (both a b) w (p , q) = restrict-side δ a w p , restrict-side �
 restrict-side δ (either a b) w (inl p) = inl (restrict-side δ a w p)
 restrict-side δ (either a b) w (inr p) = inr (restrict-side δ b w p)
 
--- Restrict the *whole* tube. In particular no premise that a face
--- already held at the generic point is needed.
-module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
+module FacesOf {X Y} (δ : X → Dim Y) where
   original : ∀ φ w → Side (restrict δ φ) w → Side φ (pull δ w)
   original (surface a) w = restrict-out a δ (env w)
   original (diagonal r s) w e = trans (source (sub δ) r w)
@@ -194,6 +192,10 @@ module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
   original (either φ ψ) w (inl p) = inl (original φ w p)
   original (either φ ψ) w (inr q) = inr (original ψ w q)
 
+-- Restrict the *whole* tube. In particular no premise that a face
+-- already held at the generic point is needed.
+module Pull {X Y i} {A : Line X i} (δ : X → Dim Y) where
+  open FacesOf δ public using (original)
   private
     cast-cap : ∀ {r φ} (b : Tube A r φ) (w : World Y) →
                El (reindex δ A) w (start (act-dim δ r) w)
