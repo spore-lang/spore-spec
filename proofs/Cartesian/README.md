@@ -380,6 +380,46 @@ fn line(p: Path[Type@<0>, List[Int], List[Bool]]) {
 
 **空面需要区分两种操作。** 令条件为 `i = 0 & j = 0`，代入 `j = 1` 后已检查的边界没有剩余行。若保留原始 `empty()` 并用恒假的条件重新检查，[实现仍会在外围上下文合成纯项](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L179-L183)。此时 `p@i` 仍自由，调用缺少类型提示。`sufficient` 和 `necessary` 刻画了重查成功的充要条件，`no-rerun` 给出上述反例。显式调用在空面上仍要检查名字和纯度。这里讨论的是重写条件后从头检查源码。[部分应用](../../spec/dimensions.md#s-dimension-apply全应用和稳定的部分应用)按原形式维度投影已有的边界。
 
+### 从隐式调用到依赖应用
+
+[依赖调用用例](../../spec/conformance/cases/static/accept/dependent-implicit-call.sp)中的 `build` 有两个独立的推断来源。设 `x : Int`、`q : Id[Int, x, x]`，且 `p` 是从 `List[Int]` 到 `List[Bool]` 的类型路径。
+
+```spore
+fn build[A: Type@<0>, B: Type@<0>](x: A, e: Id[A, x, x]) -> List[B] { [] }
+fn recall[A: Type@<0>, x: A](e: Id[A, x, x]) -> A { x }
+fn forward[A: Type@<0>](x: A, e: Id[A, x, x]) -> Id[A, x, x] { e }
+fn pick[A: Type@<0>, x: A]() -> A { x }
+```
+
+| 源码 | 推断的隐式实参 | 如何检查 | 归约结果 |
+| --- | --- | --- | --- |
+| `build(x, q)` 在 `i = 0` | `[Int, Int]` | `x` 决定 `A`，`p@0` 决定 `B` | `[] : List[Int]` |
+| 同一次调用在 `i = 1` | `[Int, Bool]` | 仍须按 `Id[Int, x, x]` 检查 `q` | `[] : List[Bool]` |
+| `recall(q)` | `[Int, x]` | 从 `q` 的类型中同时恢复类型和值，两个端点必须相符 | `x : Int` |
+| `forward(x, q)` | `[Int]` | 把实参 `x` 同时代入第二个参数和结果类型 | `q : Id[Int, x, x]` |
+| `pick[_, x]()` | `[Int, x]` | 仅由显式给出的 `x` 的类型确定 `A` | `x : Int` |
+
+**求解与赋型。** [Matching](../Inference/Matching.agda) 处理任意有限个位置。模式由刚性代码、隐式参数、先前的普通参数和可分解的名义构造组成。`Grounded` 只看每个待解位置是否在约束中出现。`Problem.recover` 证明任意长度正确、满足全部等式且有上述来源的解都由搜索恢复。`solve` 判定是否存在这样的解，`principal` 给出唯一性。解的唯一性针对规范形代码。
+
+[Call](../Inference/Call.agda) 从调用环境、声明、补传实参、普通实参和可选的期望类型产生这些约束。[Telescope.assemble](../Inference/Telescope.agda) 依声明顺序重建整组有类型的实参。每个参数的类型只代入它前面的实参，结尾记录实际输入向量。比如另一个 `y : Int` 并不使 [`Id[Int, y, y]` 可以代替 `Id[Int, x, x]`](../../spec/conformance/cases/static/reject/dependent-implicit-index.sp)。缺少 `B` 的来源时不能默认求解，显式指定的 `B` 也[不能随侧面改写](../../spec/conformance/cases/static/reject/dependent-implicit-result.sp)。
+
+**转换保义。** [Spine.beta](../Kernel/Spine.agda) 对任意有限串依赖应用，证明逐项应用和同时代入开放函数体之间的内核转换。[Elaboration](../Kernel/Elaboration.agda) 的 `Implements` 要求为声明提供开放的内核项、逐参数的读入规则以及结果类型的解释。返回变量用它离末尾的绑定数表示，`Return.Select` 限定同一函数体在内核中取哪个变量或构造空列表。每个调用的实参、归约和 `refl` 证明都由 `Given` 和 `Compiled` 生成。[Model](../Model.agda) 解释跨越绑定、复合转换和反向转换的计算规则。[CallDefinitions](CallDefinitions.agda) 给出表中声明和 `empty` 的解释。[开放上下文实例](CallExamples.agda)保留输入的证明变量，不要求任意两个 `Id` 证明相等。`recall(q) ~= y` 在 [`refl(y)` 处失败](../../spec/conformance/cases/static/reject/dependent-implicit-conversion.sp)。
+
+**后续代入。** [FibreCheck](FibreCheck.agda) 同时服务于原来的列表规则和[一般调用](CallClauses.agda)。`Change.From.rechecked` 比较重新拆分后的整列推导，`Given.inferred` 比较全部隐式实参。[CallKernel.Wall.stable](CallKernel.agda) 将任意进一步的维度代入和普通内核代入放在一起，证明原调用的解释沿实际索引等式运输后，等于新推导归约所得的解释。`Recheck.Accepted.commutes` 允许重写条件后重新检查。`square` 的两个形式维度合并后只留下 `build[Bool, Bool](x, q)`，不必把新子句和旧子句按位置配对。结果类型可以有非平凡的路径。维度作用于条件和期望类型，声明和普通实参的代码在这里保持固定。
+
+**与 Rust 的连接。** [CallReplay](CallReplay.agda) 接收从声明和未赋型调用投影出的代码，独立计算结果。`verified` 从成功的比较恢复推导，`impossible` 从失败的判定排除推导。[Guard](Guard.agda) 证明同一子句内按维度位置排序、消除重复赋值双向保持满足关系。各子句和对应调用仍逐行比较。
+
+在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls` 时，观察器把解析后的声明逐个与 `CallDefinitions` 中的声明对照，再比较调用上下文、隐式实参、普通实参、各参数代入后的类型、返回类型及头归约结果。对失败用例，观察器还要求错误落在选定表达式内。规范仓库的 `mise run test:proofs` 只检查模型和实例。
+
+| 检查器步骤 | 对应的证明或核对项 |
+| --- | --- |
+| [补传与占位符](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/solve.rs#L150-L207)、[收集名义约束](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/solve.rs#L260-L304) | `Call.In`、`Matching.Problem` |
+| [收集实参和期望结果，检查依赖参数](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/calls.rs#L94-L211) | `Apply.check`、`Over.assemble`、实际的 `Call` 和 `Instantiate` |
+| [逐子句限制并检查](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/dimensions.rs#L178-L201) | `FibreCheck`、`Side.replay` 和实际的 `Cube` |
+| [透明展开和参数代入](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L238-L286) | `Compiled.reduces`、`Compare.replay` 和 `Image::whnf` 的输出 |
+
+这里假定纯调用目标已经唯一解析，声明和调用者环境合法，实参可以独立合成，类型已经化到上述一阶片段，转换不插入强制转换项。回放中的隐式类型实参限于小宇宙里的 `Int`、`Bool` 和嵌套 `List`，`Id` 用作依赖参数和结果类型。Rust 回放只核对选定源码，解析、名字解析、语法树投影和整个 Rust 实现尚未形式化。模型没有穷举所有定义相等的隐式解，也没有对一般递归定义、重载或依赖期望类型才能引入的实参给出完整算法。
+
 ## 其他限制图
 
 上面的宇宙从代码生成限制。给定一张外部限制图时，也可以分别检验它能否形成所需的函数。以下结果各自注明所用的额外结构。
@@ -412,8 +452,8 @@ fn line(p: Path[Type@<0>, List[Int], List[Bool]]) {
 
 | 环节 | 已有的起点 | 还需证明 |
 | --- | --- | --- |
-| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[空列表示例](#按面推断空列表的元素类型)进一步生成每个子句的赋型、隐式实参与转换推导。 | 对接实际语法树和声明环境，验证名字解析、纯度与类型标签的来源。把这个构造推广到一般隐式调用、依赖参数和由期望类型决定的引入形式。 |
-| 2. 普通转换与投影 | [ObserverModel.computation](ObserverModel.agda) 解释已列出的转换。[BoundaryView](BoundaryView.agda) 验证指定的视图和重定型。 | 覆盖一般记录、归纳消去、类型导向的转换、递归展开和预算耗尽。还需把 [Syntax](../Syntax.agda) 中相关判断及 Rust 检查器的实际归约逐步对应到这些推导，证明成功的转换保义。完整规范化和判等完备性仍是独立问题。 |
+| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[隐式调用](#从隐式调用到依赖应用)从一份调用为每个子句生成推导，允许类型和值参数依赖先前的实参。 | 验证解析、声明环境、纯度与语法树投影，自动构造一般声明的内核解释，覆盖依赖期望类型的引入形式和高阶约束。 |
+| 2. 普通转换与投影 | [ObserverModel.computation](ObserverModel.agda) 解释已列出的转换。[BoundaryView](BoundaryView.agda) 验证视图和重定型。[CallKernel](CallKernel.agda) 证明所支持依赖调用在后续代入和归约下保义。 | 把一般记录、归纳消去、类型导向的转换、递归展开和预算耗尽与实现逐步对应。完整规范化和判等完备性仍是独立问题。 |
 | 3. 一般依赖侧面 | [SourceFibre](SourceFibre.agda) 允许只在指定顶点有类型的侧面。初值来自纯函数应用，相交分支共享局部声明。 | 对任意有类型的初值和不同局部声明，构造交集上的比较及其代入律。必须保留实际索引路径上的运输，单凭依赖对相等不够。 |
 | 4. 运行时与资源 | [StrictProjection](StrictProjection.agda) 保留取得维度函数的求值次序。[Observers](Observers.agda) 排除在所给语言中纯粹地取出任意计算的返回值。 | 将这些定理与完整求值、擦除、纯度多态以及可变引用、缓冲区和主机句柄的语义接合。分别证明拟开放的操作仍保持隔离。 |
 

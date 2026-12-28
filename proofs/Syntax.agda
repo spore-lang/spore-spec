@@ -179,9 +179,16 @@ data _≈_ where
   subst₂ : (σ : Sub Δ Γ) (τ : Sub Θ Δ) → A [ σ ] [ τ ] ≈ A [ σ ∘ τ ]
   cancel : (a : Tm Γ A) (D : Ty Γ j) → D [ wk ] [ single a ] ≈ D
   under : {A D : Ty Γ i} → A ≈ D → (σ : Sub Δ Γ) → A [ σ ] ≈ D [ σ ]
+  -- Supplying the next argument under a simultaneous substitution.
+  extend-at : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) →
+    B [ lift σ ] [ single a ] ≈ B [ extend σ a ]
+  extend-wk : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) (D : Ty Γ j) →
+    D [ wk ] [ extend σ a ] ≈ D [ σ ]
   sub-U : (σ : Sub Δ Γ) → U i [ σ ] ≈ U i
   sub-El : (σ : Sub Δ Γ) (t : Tm Γ (U i)) →
     El t [ σ ] ≈ El (cast (sub-U σ) (t ⟨ σ ⟩))
+  lookup-extend : (σ : Sub Δ Γ) (t : Tm Δ (U i)) →
+    El (cast (sub-U wk) top) [ extend σ (cast (rev (sub-U σ)) t) ] ≈ El t
   lookup : (t : Tm Γ (U i)) → El (cast (sub-U wk) top) [ single t ] ≈ El t
   sub-Empty : (σ : Sub Δ Γ) → Empty [ σ ] ≈ Empty
   sub-Unit : (σ : Sub Δ Γ) → Unit [ σ ] ≈ Unit
@@ -233,6 +240,7 @@ data _≈_ where
   Π-cong : {B D : Ty (Γ ▻ A) j} → B ≈ D → Π A B ≈ Π A D
   Σ-cong : {B D : Ty (Γ ▻ A) j} → B ≈ D → Σ A B ≈ Σ A D
   Path-cong : {a b c d : Tm Γ A} → a ≃ c → b ≃ d → Path R a b ≈ Path R c d
+  Id-cast : {D : Ty Γ i} (p : A ≈ D) {a b : Tm Γ A} → Id a b ≈ Id (cast p a) (cast p b)
   Id-cong : {a b c d : Tm Γ A} → a ≃ c → b ≃ d → Id a b ≈ Id c d
   El-cong : {a b : Tm Γ (U i)} → a ≃ b → El a ≈ El b
   inst : (B : Ty (Γ ▻ A) j) {x y : Tm Γ A} → x ≃ y → B [ single x ] ≈ B [ single y ]
@@ -243,10 +251,21 @@ data _≃_ where
   then-eq : {s t u : Tm Γ A} → s ≃ t → t ≃ u → s ≃ u
   reindex : {s t : Tm Γ A} → s ≃ t → (σ : Sub Δ Γ) → s ⟨ σ ⟩ ≃ t ⟨ σ ⟩
   cast-cong : {D : Ty Γ i} (p : A ≈ D) {s t : Tm Γ A} → s ≃ t → cast p s ≃ cast p t
+  cast-chain : {D E : Ty Γ i} (p : A ≈ D) (q : D ≈ E) (x : Tm Γ A) →
+    cast (chain p q) x ≃ cast q (cast p x)
+  cast-back : {D : Ty Γ i} (p : A ≈ D) (x : Tm Γ D) → cast p (cast (rev p) x) ≃ x
   sub-nil : {A : Ty Γ i} (σ : Sub Δ Γ) → cast (sub-List σ) (nil {A = A} ⟨ σ ⟩) ≃ nil
   cast-nil : {D : Ty Γ i} (p : A ≈ D) → cast (List-cong p) nil ≃ nil
   lam-cong : {s t : Tm (Γ ▻ A) B} → s ≃ t → lam s ≃ lam t
   app-cong : {f h : Tm Γ (Π A B)} → f ≃ h → (a : Tm Γ A) → app f a ≃ app h a
+  sub-lam : (σ : Sub Δ Γ) (b : Tm (Γ ▻ A) B) →
+    cast (sub-Π σ) (lam b ⟨ σ ⟩) ≃ lam (b ⟨ lift σ ⟩)
+  sub-body : (σ : Sub Δ Γ) (b : Tm (Γ ▻ A) B) (a : Tm Δ (A [ σ ])) →
+    cast (extend-at σ a) (b ⟨ lift σ ⟩ ⟨ single a ⟩) ≃ b ⟨ extend σ a ⟩
+  sub-top : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) →
+    cast (extend-wk σ a A) (top ⟨ extend σ a ⟩) ≃ a
+  sub-wk : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) {D : Ty Γ j} (b : Tm Γ D) →
+    cast (extend-wk σ a D) (b ⟨ wk ⟩ ⟨ extend σ a ⟩) ≃ b ⟨ σ ⟩
   β-var : (a : Tm Γ A) → cast (cancel a A) (top ⟨ single a ⟩) ≃ a
   β-app : (b : Tm (Γ ▻ A) B) (a : Tm Γ A) → app (lam b) a ≃ b ⟨ single a ⟩
   β-fst : (a : Tm Γ A) (b : Tm Γ (B [ single a ])) → fst (pair a b) ≃ a

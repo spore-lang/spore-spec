@@ -53,6 +53,22 @@ private
         (cong (λ (T : E → Set i) ρ → F.List (T ρ)) q)) F.[]) (λ _ → F.[])
   nil-conversion rfl = rfl
 
+  change : {E : Set g} {A B : E → Set i} (p : A ≡ B) → ((ρ : E) → A ρ) → (ρ : E) → B ρ
+  change p f ρ = transport (cong (λ F → F ρ) p) (f ρ)
+
+  change-twice : ∀ {E : Set g} {A B C : E → Set i} (p : A ≡ B) (q : B ≡ C)
+    (f : (ρ : E) → A ρ) → change (trans p q) f ≡ change q (change p f)
+  change-twice rfl rfl f = rfl
+
+  change-back : ∀ {E : Set g} {A B : E → Set i} (p : A ≡ B)
+    (f : (ρ : E) → B ρ) → change p (change (inverse p) f) ≡ f
+  change-back rfl f = rfl
+
+  id-conversion : ∀ {E : Set g} {A B : E → Set i} (p : A ≡ B) (a b : (ρ : E) → A ρ) →
+    _≡_ {A = E → Set i} (λ ρ → a ρ ≡ b ρ)
+      (λ ρ → transport (cong (λ F → F ρ) p) (a ρ) ≡ transport (cong (λ F → F ρ) p) (b ρ))
+  id-conversion rfl a b = rfl
+
 -- Each judgment gets its own interpretation. In particular a conversion
 -- must compute an equality of the two carriers before a term can cross it.
 Env : Ctx g → Set g
@@ -192,8 +208,11 @@ conversion identity = rfl
 conversion (subst₂ σ τ) = rfl
 conversion (cancel a D) = rfl
 conversion (under p σ) = cong (λ F ρ → F (substitute σ ρ)) (conversion p)
+conversion (extend-at σ a) = rfl
+conversion (extend-wk σ a D) = rfl
 conversion (sub-U σ) = rfl
 conversion (sub-El σ t) = rfl
+conversion (lookup-extend σ t) = rfl
 conversion (lookup t) = rfl
 conversion (sub-Empty σ) = rfl
 conversion (sub-Unit σ) = rfl
@@ -233,6 +252,7 @@ conversion (Σ-cong {A = A} p) =
 conversion (Path-cong {R = R} {b = b} {c = c} p q) =
   trans (cong (λ f ρ → Rules.Path R (f ρ) (sound b ρ)) (computation p))
         (cong (λ f ρ → Rules.Path R (sound c ρ) (f ρ)) (computation q))
+conversion (Id-cast p {a} {b}) = id-conversion (conversion p) (sound a) (sound b)
 conversion (Id-cong {b = b} {c = c} p q) =
   trans (cong (λ f ρ → f ρ ≡ sound b ρ) (computation p))
         (cong (λ f ρ → sound c ρ ≡ f ρ) (computation q))
@@ -246,12 +266,18 @@ computation (reindex p σ) = cong (λ f ρ → f (substitute σ ρ)) (computatio
 computation (cast-cong {Γ = Γ} {D = D} p q) =
   cong {Y = (ρ : Env Γ) → interpret D ρ}
     (λ f ρ → transport (cong (λ F → F ρ) (conversion p)) (f ρ)) (computation q)
+computation (cast-chain p q x) = change-twice (conversion p) (conversion q) (sound x)
+computation (cast-back p x) = change-back (conversion p) (sound x)
 computation (sub-nil σ) = rfl
 computation (cast-nil p) = nil-conversion (conversion p)
 computation (lam-cong p) = cong (λ f ρ a → f (ρ , a)) (computation p)
 computation (app-cong {Γ = Γ} {B = B} p a) =
   cong {Y = (ρ : Env Γ) → interpret B (ρ , sound a ρ)}
     (λ f ρ → f ρ (sound a ρ)) (computation p)
+computation (sub-lam σ b) = rfl
+computation (sub-body σ b a) = rfl
+computation (sub-top σ a) = rfl
+computation (sub-wk σ a b) = rfl
 computation (β-var a) = rfl
 computation (β-app b a) = rfl
 computation (β-fst a b) = rfl

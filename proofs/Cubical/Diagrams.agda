@@ -34,6 +34,7 @@ import Cartesian.StrictProjection
 import Cartesian.ProjectionExamples
 import Cartesian.BoundaryExamples
 import Cartesian.ListExamples
+import Cartesian.CallExamples
 import Cartesian.LocalObserver
 import Cartesian.PairedFunction
 
