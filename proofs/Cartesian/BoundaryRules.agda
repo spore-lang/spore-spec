@@ -24,14 +24,14 @@ condition (at i b) = surface (at (bound i) b)
 condition (meet p q) = both (condition p) (condition q)
 condition (join p q) = either (condition p) (condition q)
 
-active : ∀ {I Δ} (φ : Face I) (ρ : Δ → Dim V) (σ : I → Dim V) →
-  Holds φ σ → Active (condition φ) (merge σ ρ)
-active (const true) ρ σ p = p
-active (const false) ρ σ ()
-active (at _ _) ρ σ p = p
-active (meet p q) ρ σ (u , v) = active p ρ σ u , active q ρ σ v
-active (join p q) ρ σ (inl u) = inl (active p ρ σ u)
-active (join p q) ρ σ (inr v) = inr (active q ρ σ v)
+active : ∀ {I Δ} (φ : Face I) (α : I +ᵈ Δ → Dim V) →
+  Holds φ (α ∘ bound) → Active (condition φ) α
+active (const true) α p = p
+active (const false) α ()
+active (at _ _) α p = p
+active (meet p q) α (u , v) = active p α u , active q α v
+active (join p q) α (inl u) = inl (active p α u)
+active (join p q) α (inr v) = inr (active q α v)
 
 module Source {K T} (H : Heads K T) (I Δ : Set) where
   open Syntax K hiding (at)
@@ -59,12 +59,12 @@ module Source {K T} (H : Heads K T) (I Δ : Set) where
   side (more a b) σ (inl p) = side a σ p
   side (more a b) σ (inr q) = side b σ q
 
-  chosen : (w : Rows φ) (ρ : Δ → Dim V) → ∀ σ p →
-    side w σ p ≡ pick (system w) (merge σ ρ) (active φ ρ σ p)
-  chosen empty _ _ ()
-  chosen (entry _) _ _ _ = refl
-  chosen (more a b) ρ σ (inl p) = chosen a ρ σ p
-  chosen (more a b) ρ σ (inr q) = chosen b ρ σ q
+  chosen : (w : Rows φ) (α : Xs → Dim V) → ∀ p →
+    side w (α ∘ bound) p ≡ pick (system w) α (active φ α p)
+  chosen empty _ ()
+  chosen (entry _) _ _ = refl
+  chosen (more a b) α (inl p) = chosen a α p
+  chosen (more a b) α (inr q) = chosen b α q
 
   -- Conversely every generic check on the combined context comes
   -- from some actual formal and ambient assignments.
@@ -115,16 +115,18 @@ module Source {K T} (H : Heads K T) (I Δ : Set) where
     joint : {c : Rows φ} {d : Rows ψ} → Well c → Well d →
       (∀ {V} (ρ : Δ → Dim V) σ p q → replace (merge σ ρ) (side c σ p) ≡
         replace (merge σ ρ) (side d σ q)) → Well (more c d)
-    joint u v e α (inl p) (inl q) = u α p q
-    joint u v e α (inr p) (inr q) = v α p q
-    joint {c = c} {d} u v e α (inl p) (inr q) = fst (u α p p) ,
-      trans (align α (snd s)) (trans (e (α ∘ free) (α ∘ bound) (fst s) (fst t)) (sym (align α (snd t))))
-      where s = split c α p
-            t = split d α q
-    joint {c = c} {d} u v e α (inr q) (inl p) = fst (v α q q) ,
-      trans (align α (snd t)) (trans (sym (e (α ∘ free) (α ∘ bound) (fst s) (fst t))) (sym (align α (snd s))))
-      where s = split c α p
-            t = split d α q
+    joint {c = c} {d} u v e α =
+      let cross : ∀ p q → replace α (pick (system c) α p) ≡ replace α (pick (system d) α q)
+          cross p q =
+            let s = split c α p
+                t = split d α q
+                middle = e (α ∘ free) (α ∘ bound) (fst s) (fst t)
+            in trans (align α (snd s)) (trans middle (sym (align α (snd t))))
+      in λ where
+        (inl p) (inl q) → u α p q
+        (inr p) (inr q) → v α p q
+        (inl p) (inr q) → fst (u α p p) , cross p q
+        (inr q) (inl p) → fst (v α q q) , sym (cross p q)
 
     -- Adding a total branch checks the body and all declared
     -- walls, including pairs belonging to different clauses.
@@ -138,22 +140,19 @@ module Source {K T} (H : Heads K T) (I Δ : Set) where
       check w = Finite.decide (system w)
 
       module Result (w : Rows φ) where
-        open Test.Outcome (system w) using (Pass; accept; failure)
-        Passes = Pass (check w)
-        sound : Passes → Well w
-        sound = accept (check w)
-        conflict : ¬ Passes → Test.Conflict (system w) (system w)
-        conflict = failure (check w)
-        rejects : ¬ Passes → ¬ Well w
-        rejects n = Test.reject (system w) (conflict n)
+        private module O = Test.Outcome (system w)
+        Passes = O.Pass (check w)
+        sound = O.accept (check w)
+        conflict = O.failure (check w)
+        rejects = O.rejects (check w)
 
     module Checked {φ} (w : Rows φ) (ok : Well w) where
       private
         chosen-at : ∀ (ρ : Δ → Dim V) σ p q →
           Matches a (side w σ p) (side w σ q) (Cartesian.Uniform.world V (merge σ ρ))
-        chosen-at ρ σ p q = subst (λ t → Matches a t (side w σ q) _) (sym (chosen w ρ σ p))
-          (subst (λ t → Matches a _ t _) (sym (chosen w ρ σ q))
-            (ok (merge σ ρ) (active φ ρ σ p) (active φ ρ σ q)))
+        chosen-at ρ σ p q = subst (λ t → Matches a t (side w σ q) _) (sym (chosen w (merge σ ρ) p))
+          (subst (λ t → Matches a _ t _) (sym (chosen w (merge σ ρ) q))
+            (ok (merge σ ρ) (active φ (merge σ ρ) p) (active φ (merge σ ρ) q)))
 
       typed : ∀ (ρ : Δ → Dim V) σ p →
         tag (replace (merge σ ρ) (side w σ p)) ≡ sub (merge σ ρ) a
@@ -163,21 +162,47 @@ module Source {K T} (H : Heads K T) (I Δ : Set) where
         replace (merge σ ρ) (side w σ p) ≡ replace (merge σ ρ) (side w σ q)
       common ρ σ p q = snd (chosen-at ρ σ p q)
 
-      -- Every pair in d maps to a pair already checked in w. The
-      -- converse direction requires a separate refinement.
-      inherit : ∀ {ψ} {d : Rows ψ} → Refines d w → Well d
-      inherit {ψ} {d} link α p q =
-        trans (sym (type-of α (pick (system d) α p)))
-          (trans (cong tag (snd u))
-            (trans (typed ρ σ (fst u)) (resp (λ { (bound _) → refl ; (free _) → refl }) a))) ,
-        trans (snd u) (trans (common ρ σ (fst u) (fst v)) (sym (snd v)))
-        where
-          ρ = α ∘ free
-          σ = α ∘ bound
-          find : ∀ h → Σ (Holds φ σ) λ k →
-            replace α (pick (system d) α h) ≡ replace (merge σ ρ) (side w σ k)
-          find h with split d α h
-          ... | j , e with link ρ σ j
-          ...   | k , e′ = k , trans (align α e) e′
-          u = find p
-          v = find q
+    -- A refinement selects a row at the very same substitution.
+    -- Agreement pulls back and a counterexample travels forward.
+    module Along {φ ψ} (c : Rows φ) (d : Rows ψ) (link : Refines c d) where
+      private
+        module Probe {V} (α : Xs → Dim V) where
+          find : ∀ p → Σ (Active (condition ψ) α) λ q →
+            replace α (pick (system c) α p) ≡ replace α (pick (system d) α q)
+          find p with split c α p
+          ... | j , e with link (α ∘ free) (α ∘ bound) j
+          ...   | k , r = active ψ α k , trans (align α e)
+            (trans r (sym (align α (sym (chosen d α k)))))
+
+          from into : Active (condition φ) α → Term
+          from = pick (system c) α
+          into p = pick (system d) α (fst (find p))
+          pull : ∀ p q → Matches a (into p) (into q) (Cartesian.Uniform.world V α) →
+            Matches a (from p) (from q) (Cartesian.Uniform.world V α)
+          pull p q (t , e) =
+            trans (sym (type-of α (from p)))
+              (trans (cong tag (snd (find p))) (trans (type-of α (into p)) t)) ,
+            trans (snd (find p)) (trans e (sym (snd (find q))))
+
+      inherit : Well d → Well c
+      inherit ok α p q = Probe.pull α p q (ok α (fst (Probe.find α p)) (fst (Probe.find α q)))
+
+      report : Test.Conflict (system c) (system c) → Test.Conflict (system d) (system d)
+      report (α , p , q , n) = α , fst (Probe.find α p) , fst (Probe.find α q) , n ∘ Probe.pull α p q
+
+    -- What a checked abstraction supplies at one choice of probe
+    -- names. These proofs refer only to the residual syntax.
+    BodyChecks : Set → Rows φ → Term → Set
+    BodyChecks V w b =
+      (∀ (ρ : Δ → Dim V) σ → tag (replace (merge σ ρ) b) ≡ sub (merge σ ρ) a) ×
+      (∀ (ρ : Δ → Dim V) σ h → replace (merge σ ρ) b ≡ replace (merge σ ρ) (side w σ h))
+
+    checked-body : ∀ {V} (w : Rows φ) b → Introduces w b → BodyChecks V w b
+    checked-body w b good = (λ ρ σ → All.typed ρ σ (inl tt)) ,
+      (λ ρ σ h → All.common ρ σ (inl tt) (inr h))
+      where module All = Checked (more (entry {φ = const true} b) w) good
+
+    inherit-body : {c : Rows φ} {d : Rows ψ} → Refines d c → ∀ b → Introduces c b → Introduces d b
+    inherit-body {c = c} {d} link b ok = Along.inherit (more body d) (more body c)
+      (combine (identity body) link) ok
+      where body = entry {φ = const true} b

@@ -6,7 +6,7 @@
 module Cartesian.CanonicalExtension where
 
 open import Foundation
-open import Cartesian.Faces using (Dim; Holds; merge; var; free; bound; _+ᵈ_; const)
+open import Cartesian.Faces using (Dim; Holds; merge; var; free; bound; _+ᵈ_)
 open import Cartesian.Decision using (Decide; decided; holds?)
 open import Cartesian.BoundaryTerms using (Heads; module Terms)
 open import Cartesian.BoundaryRules using (module Source)
@@ -24,38 +24,26 @@ module For (M : Rules) {K T V i} (H : Heads K T) (dv : Decide V)
     {L} (lookup : L → E.Ext (Model.Over.Block.walls H dv B read a w ok)) where
   open Derived M using (funext)
   open Source H I Δ
-  open AtType a using (Introduces; module Checked)
-  open Checked w ok using (typed)
+  open AtType a using (Introduces)
   open Terms H
-  module N = Syntax K using (sub; compare; unit; resp)
-  open Model.Over H dv B read using (into; same; module Block)
-  open Block a w ok using (walls; family; module Intro; module Evaluate)
+  module N = Syntax K using (compare; unit; resp)
+  open Model.Over H dv B read using (module Block)
+  open Block a w ok public using (Checks; rebuild)
+  open Block a w ok using (walls; module Intro; module Evaluate)
   open Evaluate L lookup using (meaning; weak; sound; conversion; equal-forms; module Project)
-  open Project using (Cube; variable₀; lam; alias; eta; branch; fresh; ambient; formal;
+  open Project using (Cube; variable₀; lam; alias; eta; fresh; ambient; formal;
                       whnf; subject-reduction; module Generic)
 
   -- The certificate lives entirely in residual syntax. At every
   -- valuation the names of *that* valuation have decidable equality.
-  Checks : Term → Set
-  Checks b = (∀ (ρ : Δ → Dim V) σ → tag (replace (merge σ ρ) b) ≡ N.sub (merge σ ρ) a) ×
-             (∀ (ρ : Δ → Dim V) σ h → replace (merge σ ρ) b ≡ branch ρ σ h)
   checks-unique : ∀ b (p q : Checks b) → p ≡ q
   checks-unique b (t , c) (u , d) = cong₂ _,_
     (funext λ ρ → funext λ σ → decided (N.compare dv) (t ρ σ) (u ρ σ))
     (funext λ ρ → funext λ σ → funext λ h → decided (equal dv) (c ρ σ h) (d ρ σ h))
 
-  rebuild : ∀ b → Checks b → E.Ext walls
-  rebuild b (t , c) = E.intro
-    (λ ρ σ → into (replace (merge σ ρ) b) (t ρ σ))
-    (λ _ ρ σ h → same (c ρ σ h) (t ρ σ) (typed ρ σ h))
-
-  private
-    argument : ∀ {a b : Expr V} → _≡_ {A = Project.Form V} (inr a) (inr b) → a ≡ b
-    argument {a} = cong (λ { (inl _) → a ; (inr t) → t })
-
   checks : ∀ p b → fresh p ≡ inr b → Checks b
   checks p b e = (λ ρ σ → subst (Project.Typed ρ σ) (sym (project ρ σ)) (subject-reduction p ρ σ)) ,
-    (λ ρ σ h → argument (trans (project ρ σ) (Project.on-face p ρ σ h)))
+    (λ ρ σ h → inr-injective (trans (project ρ σ) (Project.on-face p ρ σ h)))
     where project = Generic.applied (inr b) {V} p e
 
   -- On a neutral retain the actual environment, including the
@@ -96,15 +84,12 @@ module For (M : Rules) {K T V i} (H : Heads K T) (dv : Decide V)
 
   β : ∀ b (good : Introduces w b) → canonical (lam b good) ≡ Intro.abstraction b good
   β b good = trans (agree (lam b good) (inr b) e)
-    (cong (rebuild b) (checks-unique b (checks (lam b good) b e) derivation))
+    (cong (rebuild b) (checks-unique b (checks (lam b good) b e) (Intro.derivation b good)))
     where
       unit : ∀ t → replace (merge formal ambient) t ≡ t
       unit (f , x) = cong (f ,_) (trans
         (N.resp {ρ = var} (λ { (bound _) → refl ; (free _) → refl }) x) (N.unit x))
       e = trans (Project.β b good ambient formal) (cong inr (unit b))
-      module All = Checked (more (entry {φ = const true} b) w) good using (typed; common)
-      derivation : Checks b
-      derivation = (λ ρ σ → All.typed ρ σ (inl tt)) , (λ ρ σ h → All.common ρ σ (inl tt) (inr h))
 
   -- If the generic point is not on a wall, even arbitrary
   -- environment entries are preserved with all their paths.

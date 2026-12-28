@@ -29,7 +29,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S))
   open Examples.For M S s J V u using (Δ₀; captured)
   open Observers.For M S s J V u using (empty; module Boolean)
   open Sides.Syntax S ⊤ using (Program; finish)
-  module Sem = Sides.For M S s {⊤} dv u
+  module Sem = Sides.For M S s {⊤} dv u using (run; module Varying; module Observe)
   module C = H.For.Observe M S s {⊤} dv u {Γ = ε} (atom ⊤) (atom Bool) empty using (ctx)
   module Test = Sem.Observe {Γ = ε} (atom ⊤) (atom Bool) empty using (independent)
 
@@ -41,7 +41,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S))
   f : Tm Δ₀ pure (Arr pure A B)
   f = lam (same strict top)
   y = app f a
-  module Local = Wall.Example.LeftWall S A B a b (round b line) f y (same line y)
+  module Local = Wall.Example.LeftWall S A B a b (round b line) f y (same line y) using (next; box)
 
   Γ₂ = Δ₀ ▻ Sum A B
   pair : Tm Γ₂ pure (Sum (A [ drop ]) (B [ under drop A ]))

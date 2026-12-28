@@ -6,7 +6,7 @@
 module Cartesian.BoundaryModel where
 
 open import Foundation
-open import Cartesian.Faces using (Dim; Face; _+ᵈ_; merge; _·_; Holds; const; join; project)
+open import Cartesian.Faces using (Dim; Face; _+ᵈ_; merge; _·_; Holds; join; project)
 open import Cartesian.Decision using (Decide; decided; holds?)
 open import Cartesian.BoundaryTerms using (Heads; module Terms)
 open import Cartesian.BoundaryRules using (module Source)
@@ -43,7 +43,7 @@ module Over {K T V i} (H : Heads K T) (dv : Decide V)
   module Block {I Δ} (a : Source.TypeIndex H I Δ) {φ} (w : Source.Rows H I Δ φ)
                (ok : Source.AtType.Well H I Δ a w) where
     open Source H I Δ
-    open AtType a using (Introduces; module Checked)
+    open AtType a using (Introduces; BodyChecks; checked-body; module Checked)
     open Checked w ok using (typed; common)
 
     family : E.Family Δ I V i
@@ -58,14 +58,21 @@ module Over {K T V i} (H : Heads K T) (dv : Decide V)
     coherent : E.Coherent walls
     coherent _ _ ρ σ p q = same (common ρ σ p q) (typed ρ σ p) (typed ρ σ q)
 
+    -- A source lambda and a computed normal form use the same
+    -- construction, with the contacts supplied by their own checks.
+    Checks = BodyChecks V w
+    rebuild : ∀ b → Checks b → E.Ext walls
+    rebuild b (t , c) = E.intro
+      (λ ρ σ → into (replace (merge σ ρ) b) (t ρ σ))
+      (λ _ ρ σ h → same (c ρ σ h) (t ρ σ) (typed ρ σ h))
+
     module Intro (b : Term) (good : Introduces w b) where
-      module All = Checked (more (entry {φ = const true} b) w) good using (typed; common)
-      body : E.Body family
-      body ρ σ = into (replace (merge σ ρ) b) (All.typed ρ σ (inl tt))
-      fits : ∀ ρ σ p → body ρ σ ≡ clause ρ σ p
-      fits ρ σ p = same (All.common ρ σ (inl tt) (inr p)) (All.typed ρ σ (inl tt)) (typed ρ σ p)
+      derivation : Checks b
+      derivation = checked-body w b good
       abstraction : E.Ext walls
-      abstraction = E.intro body λ _ → fits
+      abstraction = rebuild b derivation
+      body = E.apply abstraction
+      fits = E.boundary abstraction tt
 
     module Evaluate (L : Set) (lookup : L → E.Ext walls) where
       -- Inputs are variables at the declared Extension type. A

@@ -54,15 +54,13 @@ module View {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ) {φ ψ}
       trans (P.on-face (variable₀ x) ρ σ (entails σ h))
         (cong inr (Checked.common (more src tgt) agree ρ σ (inl (entails σ h)) (inr h)))
     matches (lam b ok) intro ρ σ h = trans (P.β b ok ρ σ)
-      (cong inr (Checked.common (more (entry {φ = const true} b) tgt) intro ρ σ (inl tt) (inr h)))
-    matches (alias p) e ρ σ h = trans (P.δ p ρ σ) (matches p e ρ σ h)
-    matches (eta p) e ρ σ h = trans (P.η p ρ σ) (matches p e ρ σ h)
+      (cong inr (snd (checked-body tgt b intro) ρ σ h))
+    matches (alias p) = matches p
+    matches (eta p) = matches p
 
     -- A failed test really has a missing or mismatched target
     -- boundary within this residual language.
     private
-      argument : ∀ {V} {b c : Expr V} → _≡_ {A = P.Form V} (inr b) (inr c) → b ≡ c
-      argument {b = b} = cong (λ { (inl _) → b ; (inr t) → t })
       covered : ∀ x → Agrees (variable₀ x) → C.Entails ψ φ
       covered x h σ q with holds? φ σ | h (λ _ → end false) σ q
       ... | yes r | _ = r
@@ -70,12 +68,12 @@ module View {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ) {φ ψ}
 
     complete : ∀ p → Agrees p → Fits p
     complete (variable₀ x) h = covered x h , joint {c = src} {tgt} good valid
-      (λ ρ σ p q → argument (trans (sym (P.on-face (variable₀ x) ρ σ p)) (h ρ σ q)))
+      (λ ρ σ p q → inr-injective (trans (sym (P.on-face (variable₀ x) ρ σ p)) (h ρ σ q)))
     complete (lam b ok) h = joint {c = entry {φ = const true} b} {tgt}
       (λ α p q → ok α (inl p) (inl q)) valid
-      (λ ρ σ _ q → argument (trans (sym (P.β b ok ρ σ)) (h ρ σ q)))
-    complete (alias p) h = complete p (λ ρ σ q → trans (sym (P.δ p ρ σ)) (h ρ σ q))
-    complete (eta p) h = complete p (λ ρ σ q → trans (sym (P.η p ρ σ)) (h ρ σ q))
+      (λ ρ σ _ q → inr-injective (trans (sym (P.β b ok ρ σ)) (h ρ σ q)))
+    complete (alias p) = complete p
+    complete (eta p) = complete p
 
     check : ∀ p → Dec (Fits p)
     check p with P.Against.verify di dΔ p tgt

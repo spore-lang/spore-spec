@@ -74,9 +74,6 @@ module SyntaxOf (S : Signature) {K T C U Labels level g j} {Γ : Language.Ctx S 
       open Check.Outcome (compile w) public
       decide : Decide Labels → Decide X → Result
       decide dl dx = Check.decide dl dx (compile w)
-      Valid = Check.Compatible (compile w)
-      rejects : ∀ h → ¬ Pass h → ¬ Valid
-      rejects h no-pass = Check.reject (compile w) (failure h no-pass)
 
       result = Sum (type T) B
       base : Tm Γ pure result

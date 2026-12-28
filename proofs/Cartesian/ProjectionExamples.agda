@@ -43,12 +43,11 @@ module Duplicate (M : Rules) (loop : Bool ≡ Bool) (flip : cast loop true ≡ f
   b = inr tt , a
   w : Rows (join (const true) (const true))
   w = more (entry b) (entry b)
-  open AtType a
+  open AtType a using (Well; module Checker)
   ok : Well w
   ok = Checker.Result.sound (under (λ ())) w tt
 
-  module Sem = Model.Over heads unit? (λ _ → Set) (λ _ → Bool)
-  open Sem.Block a w ok using (walls; module Evaluate)
+  open Model.Over.Block heads unit? (λ _ → Set) (λ _ → Bool) a w ok using (walls; module Evaluate)
   record-at : Bool ≡ Bool → E.Ext walls
   E.apply (record-at l) _ _ = Bool
   E.boundary (record-at l) _ _ _ (inl _) = refl
@@ -92,10 +91,10 @@ module Corner where
   w : Rows φ
   w = more (entry r) (entry s)
   dx = block (under unit?) unit?
-  open AtType a
+  open AtType a using (Well; module Checker)
   ok : Well w
   ok = Checker.Result.sound dx w tt
-  open Projection.Over heads a w ok ⊤
+  open Projection.Over heads a w ok ⊤ using (variable₀; alias; eta; whnf; module Later; module Against)
   p = alias (eta (variable₀ tt))
   ρ : ⊤ → Dim ⊤
   ρ = var
@@ -134,7 +133,7 @@ module Corner where
   fails : ¬ Well incompatible
   fails = Checker.Result.rejects dx incompatible (λ ())
 
-  module Trial = Against (under unit?) unit? p
+  module Trial = Against (under unit?) unit? p using (Agrees; Failure; verify)
   -- The target itself is valid. At i=0 we need f(q@j), while the
   -- source exposes f(p@j). They agree at both endpoints of j.
   alone : Well target
@@ -153,7 +152,7 @@ module Corner where
   witness = refl , refl
 
   -- Prune a stronger first clause and discard an inconsistent one.
-  module D = Clauses (under unit?)
+  module D = Clauses (under unit?) using (clauses)
   redundant = join (meet (at i false) (at j true))
     (join (at i false) (meet (at j false) (at j true)))
   trimmed : D.clauses redundant ≡ ((i , false) ∷ []) ∷ []
@@ -176,16 +175,16 @@ module ViewsAt (M : Rules) where
   all = entry seven
   dx : Decide Xs
   dx = under (λ ())
-  open AtType a
+  open AtType a using (Well; module Checker)
   open Checker dx using (module Result)
   ok = Result.sound both tt
   fine = Result.sound reverse tt
   total = Result.sound all tt
   none = Result.sound empty tt
 
-  module Order = Views.View heads a both reverse ok fine unit? (λ ())
-  module Add = Views.View heads a empty all none total unit? (λ ())
-  module Lose = Views.View heads a both empty ok none unit? (λ ())
+  module Order = Views.View heads a both reverse ok fine unit? (λ ()) using (SameType; same?)
+  module Add = Views.View heads a empty all none total unit? (λ ()) using (module UnitAt; module Candidate)
+  module Lose = Views.View heads a both empty ok none unit? (λ ()) using (module Map; module Candidate)
   module U = Add.UnitAt M unit?
   private
     accepts : ∀ {P : Set₁} → Dec P → Set
@@ -221,10 +220,10 @@ module ViewsAt (M : Rules) where
     free-field : E.apply (adapt input allowed) (λ ()) var ≡ fst (E.apply p (λ ()) var)
     free-field = refl
 
-    module Change = Retype allowed
-    module Q = Change.Q
+    module Change = Retype allowed using (module Left; module Right; module Q; module After)
+    module Q = Change.Q using (variable₀; whnf)
     output = Q.variable₀ tt
-    module Close = Change.After (λ ()) var (λ _ → end false)
+    module Close = Change.After (λ ()) var (λ _ → end false) using (ρ′; σ′; sound-at)
     -- A comparison that ignores the view sees exactly the same
     -- neutral. At zero the two weak-head forms actually differ.
     now : P.whnf input (λ ()) var ≡ Q.whnf output (λ ()) var
@@ -251,7 +250,7 @@ module Diagonal where
   shape = λ b → join (at false false) (meet (at false true) (at true b))
   rows : ∀ b → Rows (shape b)
   rows b = more (entry q-at-y) (entry ref)
-  open AtType a
+  open AtType a using (Well; module Checker)
   open Checker (block bit unit?)
   ok : ∀ b → Well (rows b)
   ok false = Result.sound (rows false) tt
@@ -265,10 +264,10 @@ module Diagonal where
   stays f t e = cong (replace (ren f)) e
 
   module On (b : Bool) where
-    module P = Projection.Over heads a (rows b) (ok b) ⊤
+    module P = Projection.Over heads a (rows b) (ok b) ⊤ using (eta; alias; variable₀)
     p = P.eta (P.alias (P.variable₀ tt))
-    module AtUse = Reachable.Actual heads a (rows b) (ok b) p var (λ _ → var tt)
-    open AtUse.Check.Inspect IsInt stays unit? (λ _ t → equal unit? t int) public
+    open Reachable.Actual.Check.Inspect heads a (rows b) (ok b) p var (λ _ → var tt)
+      IsInt stays unit? (λ _ t → equal unit? t int) public using (Valid; Failure; decide)
     Accepted : Valid ⊎ Failure → Set
     Accepted (inl _) = ⊤
     Accepted (inr _) = ⊥

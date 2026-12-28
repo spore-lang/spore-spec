@@ -27,8 +27,9 @@ open import PathRules using (Rules)
 module For (S : Signature) {K T level g} {Γ : Language.Ctx S g}
     (D : Source.Scope S K level Γ) (H : Heads K T) {i} (family : B.SyntaxOf.Family S D H i)
     (I Δ : Set) (di : Decide I) where
-  open B.SyntaxOf.In S D H family using (Raw; app; local; reduce; module E; module Block; module Model)
-  open Block I Δ using (Walls; empty; on; add; compile-walls; module CheckAt; module R; module Expand)
+  open B.SyntaxOf.In S D H family using (Raw; app; local; reduce; module E)
+  open B.SyntaxOf.In.Block S D H family I Δ
+    using (Walls; empty; on; add; compile-walls; module CheckAt; module R; module Expand)
   open R using (Xs; side; Refines; combine)
   open Expand di using (module F; module C)
   open Source.In S K level D using (Expr; normal; beta)
@@ -99,17 +100,25 @@ module For (S : Signature) {K T level g} {Γ : Language.Ctx S g}
   recover (add v w) = combine (recover v) (recover w)
 
   module Check (a : Expr Xs T) {φ} (w : Walls φ) where
-    open CheckAt a using (Well; module Checked)
+    open CheckAt a using (Well; module Checked; module Test; module Checker)
     original = compile-walls w
     refined = split w
 
     module Translation = Refinement.From H (normal a) original refined (expand w) (recover w)
     open Translation public using (preserve; reflect; introduce; invert)
 
+    -- Run the finite check on the specialization only. A conflict
+    -- points back to both original rows at the failing substitution.
+    open Test.Outcome (R.system original) public
+    decide : Decide Xs → Result
+    decide dx with Checker.check dx refined
+    ... | inl ok = inl (reflect ok)
+    ... | inr bad = inr (Translation.report bad)
+
     module Given (ok : Well refined) (M : Rules) (s : IsSet (Command S)) (J : Set) {V} (dv : Decide V)
         (u : ∀ {k} → Univalence k) (γ : P.El (left (Sem.For.Env M S s J V u Γ))) (α : J) where
-      module Eval = Model M s J dv u γ α using (Result; read; module AtType; module Interpret)
-      module Before = Eval.AtType a using (module Given; preserves)
+      module Eval = B.SyntaxOf.In.Model S D H family M s J dv u γ α using (Result; read; module Interpret)
+      module Before = B.SyntaxOf.In.Model.AtType S D H family M s J dv u γ α a using (module Given; preserves)
       module SourceTerm = Before.Given w (reflect ok) using (term; module Check; module Apply)
       module Change = Translation.CheckedBoth (reflect ok) ok using (module Interpret; module TermsAt)
       module Full = Change.Interpret M dv Eval.Result Eval.read using (adapt; module Apply)

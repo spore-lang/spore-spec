@@ -78,10 +78,7 @@ module Source (S : Signature) (K : Symbols) (level : Symbols.Sort K → Level) w
     compile (append a b) = union (compile a) (compile b)
 
     module Check {X T φ} (r : Dim X) (a : Expr X T) (w : Sides X T φ) where
-      module B = Box r (normal a) using (check; Compatible; Conflict; reject; module Outcome)
-      open B.Outcome (compile w) public
+      module B = Box r (normal a) using (check; module Outcome)
+      open B.Outcome (compile w) public renaming (rejects to bad)
       decide : Decide X → Result
       decide dx = B.check dx (compile w)
-      Valid = B.Compatible (compile w)
-      bad : ∀ result → ¬ Pass result → ¬ Valid
-      bad result n = B.reject (compile w) (failure result n)

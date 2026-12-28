@@ -6,7 +6,7 @@
 module Cartesian.Projection where
 
 open import Foundation
-open import Cartesian.Faces using (Dim; var; Face; Holds; surface; const; merge; _·_; bound; free; act-assoc)
+open import Cartesian.Faces using (Dim; var; Face; Holds; surface; merge; _·_; bound; free; act-assoc)
 open import Cartesian.Decision using (Decide; choice?; holds?; block)
 import Cartesian.Cover as DNF
 import Cartesian.Clauses as Clauses
@@ -19,7 +19,7 @@ open import Cartesian.BoundaryRules using (module Source)
 module Over {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ)
     {φ} (w : Source.Rows H I Δ φ) (ok : Source.AtType.Well H I Δ a w) (L : Set) where
   open Source H I Δ
-  open AtType a using (Introduces; module Checked)
+  open AtType a using (Introduces; checked-body; module Checked)
   open Checked w ok using (typed; common)
   open Terms H
   open Syntax K using (sub)
@@ -48,14 +48,19 @@ module Over {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ)
 
   branch : (ρ : Δ → Dim V) (σ : I → Dim V) → Holds φ σ → Expr V
   branch ρ σ h = replace (merge σ ρ) (side w σ h)
+  -- Decide the boundary before using the fallback. Only the latter
+  -- depends on the head, so alias and eta preserve even a stuck test.
+  private
+    choose : (ρ : Δ → Dim V) (σ : I → Dim V) → Dec (Holds φ σ) → Form V → Form V
+    choose ρ σ (yes h) _ = inr (branch ρ σ h)
+    choose ρ σ (no _) t = t
+
   whnf : Cube → (Δ → Dim V) → (I → Dim V) → Form V
-  whnf p ρ σ with holds? φ σ
-  ... | yes h = inr (branch ρ σ h)
-  ... | no _ = head p ρ σ
+  whnf p ρ σ = choose ρ σ (holds? φ σ) (head p ρ σ)
 
   typed-head : ∀ p (ρ : Δ → Dim V) σ → Typed ρ σ (head p ρ σ)
   typed-head (variable₀ x) _ _ = tt
-  typed-head (lam b good) ρ σ = Checked.typed (more (entry {φ = const true} b) w) good ρ σ (inl tt)
+  typed-head (lam b good) = fst (checked-body w b good)
   typed-head (alias p) = typed-head p
   typed-head (eta p) = typed-head p
 
@@ -71,17 +76,13 @@ module Over {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ)
 
   β : ∀ b (good : Introduces w b) (ρ : Δ → Dim V) σ → whnf (lam b good) ρ σ ≡ inr (replace (merge σ ρ) b)
   β b good ρ σ with holds? φ σ
-  ... | yes h = cong inr (Checked.common (more (entry {φ = const true} b) w) good ρ σ (inr h) (inl tt))
+  ... | yes h = cong inr (sym (snd (checked-body w b good) ρ σ h))
   ... | no _ = refl
 
   δ : ∀ p (ρ : Δ → Dim V) σ → whnf (alias p) ρ σ ≡ whnf p ρ σ
-  δ p ρ σ with holds? φ σ
-  ... | yes _ = refl
-  ... | no _ = refl
+  δ p ρ σ = refl
   η : ∀ p (ρ : Δ → Dim V) σ → whnf (eta p) ρ σ ≡ whnf p ρ σ
-  η p ρ σ with holds? φ σ
-  ... | yes _ = refl
-  ... | no _ = refl
+  η p ρ σ = refl
 
   -- The second pass can make a different, earlier clause fire.
   -- The resumed neutral projection uses the *original* view.
@@ -106,8 +107,8 @@ module Over {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ)
       after-head : ∀ p → resume (head p ρ σ) ≡ whnf p ρ′ σ′
       after-head (variable₀ _) = refl
       after-head (lam b good) = trans (cong inr (moves step b)) (sym (β b good ρ′ σ′))
-      after-head (alias p) = trans (after-head p) (sym (δ p ρ′ σ′))
-      after-head (eta p) = trans (after-head p) (sym (η p ρ′ σ′))
+      after-head (alias p) = after-head p
+      after-head (eta p) = after-head p
 
     stable : ∀ p → resume (whnf p ρ σ) ≡ whnf p ρ′ σ′
     stable p with holds? φ σ
@@ -182,7 +183,7 @@ module Over {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ)
       ... | inl _ = no λ ()
       ... | inr t with equal (block di dΔ) t (replace (merge (names c) ambient) b)
       ...   | yes h = yes (cong inr h)
-      ...   | no n = no λ e → n (cong (λ { (inl _) → t ; (inr y) → y }) e)
+      ...   | no n = no (n ∘ inr-injective)
 
       Every : Term → C.Cover → Set
       Every b cs = ∀ {c} → At c cs → Test b c

@@ -37,7 +37,7 @@ module Syntax (S : Signature) (X : Set) where
       carrier : Symbols.Sort K
       start target : Dim X
       {guard} : Cof X
-    open Source.In S K level declarations
+    open Source.In S K level declarations using (Expr; Sides; module Check; type; reference)
     field
       cap : Expr X carrier
       sides : Sides X carrier guard
@@ -63,10 +63,9 @@ module Syntax (S : Signature) (X : Set) where
       start target : Dim X
       {guard} : Cof X
       argument : Expr X T
-    module LocalAt = Local.SyntaxOf S {K} {T} {C} {W} declarations index root family cap
-    field
-      tables : ∀ k → LocalAt.Chart k
-    module With = LocalAt.In tables
+      tables : ∀ k → Local.SyntaxOf.Chart S {K} {T} {C} {W} declarations index root family cap k
+    module With = Local.SyntaxOf.In S {K} {T} {C} {W} declarations index root family cap tables
+      using (Sides; module AtIndex)
     field
       sides : With.Sides X guard
       checked : With.AtIndex.Valid argument start sides
@@ -90,7 +89,6 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) {X V : Set} (dv :
   open Syntax S X
   J = X → Dim V
   open Sem.For M S s J V u using (Env; ty; term)
-  module Old = H.For M S s {X} dv u using (module Observe)
 
   module Fixed {g} {Γ : Ctx g} (b : Box Γ) (γ : El (left (Env Γ))) where
     open Box b
@@ -104,7 +102,8 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) {X V : Set} (dv :
 
   module Varying {g} {Γ : Ctx g} (b : FibreBox Γ) (γ : El (left (Env Γ))) where
     open FibreBox b
-    module Fill = With.Model.Fill M s J dv u γ id argument start sides checked using (filled; shared)
+    module Fill = Local.SyntaxOf.In.Model.Fill S {K} {T} {C} {W} declarations index root family cap
+      tables M s J dv u γ id argument start sides checked using (filled; shared)
     filled = Fill.filled target
     shared = Fill.shared target
 
@@ -136,7 +135,7 @@ module For (M : Rules) (S : Signature) (s : IsSet (Command S)) {X V : Set} (dv :
         (sym (Execute.shared (lhs γ) b)) (holds v)
 
   module Observe {g i j} {Γ : Ctx g} (A : Ty Γ i) (B : Ty (Γ ▻ A) j) (γ : Value (Env Γ)) where
-    open Old.Observe A B γ using (Context; ctx; module F)
+    open H.For.Observe M S s {X} dv u A B γ using (Context; ctx; module F)
     independent : ∀ {Y} (k : Program Y Context) (a b : El (left F.C)) →
       run k (lhs (ctx a)) ≡ run k (lhs (ctx b))
     independent k a b = trans (sound k (ctx a)) (sym (sound k (ctx b)))

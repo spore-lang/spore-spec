@@ -60,18 +60,19 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
   open In D using (leaf; at-path; Expr; path)
   axis : Expr (⊤ +ᵈ ⊥) tt
   axis = at-path false (path false) identical (var (bound tt))
+  ends = join (at tt false) (at tt true)
 
   module Map (f : Tm Γ pure (Arr pure A B)) where
-    open Syntax.SyntaxOf S D functions
+    open Syntax.SyntaxOf S D functions using (Family; module Family)
     F : Family j
     Family.returns F = B
     Family.vary F _ = f
     Family.fixed F ()
-    open Syntax.SyntaxOf.In S D functions F using (Raw; app; reduce; module Block; module Model)
-    open Block ⊤ ⊥
-    open CheckAt axis
-    open Checker dx
-    ends = join (at tt false) (at tt true)
+    open Syntax.SyntaxOf.In S D functions F using (Raw; app; reduce)
+    open Syntax.SyntaxOf.In.Block S D functions F ⊤ ⊥
+      using (Walls; on; compile-walls; module R; module CheckAt; module Expand)
+    open CheckAt axis using (Well; Introduces; module Checker)
+    open Checker dx using (module Result)
     open Expand single using (first; next; done; module Branch)
     open Branch ends using (Rhs; lower)
     -- f(p@i) after specializing the same argument at i=0 and i=1.
@@ -91,18 +92,19 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
     unexpanded : Walls ends
     unexpanded = on body
     module Split = Clauses.For.Check S D functions F ⊤ ⊥ single axis unexpanded
-      using (refined; reflect; invert; module Given)
+      using (refined; decide; accept; invert; module Given)
     generated : Split.refined ≡ compile-walls walls
     generated = refl
     before : Well (compile-walls unexpanded)
-    before = Split.reflect well
+    before = Split.accept (Split.decide dx) tt
     before-intro : Introduces (compile-walls unexpanded) (reduce body)
     before-intro = Split.invert (reduce body) admits
 
     module Run (M : Rules) (s : IsSet (Command S)) (J : Set) {V} (dv : Decide V)
         (u : ∀ {k} → Univalence k) (γ : P.El (left (Sem.For.Env M S s J V u Γ))) (α : J) where
-      module Bdy = Model.AtType.OnGuard.CheckedBranch M s J dv u γ α axis single ends rhs well
-      module Eval = Bdy.Apply {⊥} (λ ()) using (module Lambda; whnf; active; clause-at; lam; alias)
+      module Eval = Syntax.SyntaxOf.In.Model.AtType.OnGuard.CheckedBranch.Apply
+        S D functions F M s J dv u γ α axis single ends rhs well {⊥} (λ ())
+        using (module Lambda; whnf; active; clause-at; lam; alias)
       module Intro = Eval.Lambda body admits using (β)
       cube = Eval.alias (Eval.lam (reduce body) admits)
       ρ : ⊥ → Dim V
@@ -126,16 +128,16 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
   -- Given x : B(a) alone we may specify i = 0 => x. Neither
   -- f : (y : A) -> B(y) nor a term of B(b) is assumed.
   module AtStart (x : Tm Γ pure (B [ Language.single a ])) where
-    open Syntax.SyntaxOf S D locals
+    open Syntax.SyntaxOf S D locals using (Family; module Family)
     X₀ = cast (inst B (reverse (β-false b a))) x
     F : Family j
     Family.returns F = B
     Family.vary F ()
     Family.fixed F _ = lam (use X₀ drop)
-    open Syntax.SyntaxOf.In S D locals F using (Raw; local; module Block; module Model)
-    open Block ⊤ ⊥
-    open CheckAt axis
-    open Checker dx
+    open Syntax.SyntaxOf.In S D locals F using (Raw; local)
+    open Syntax.SyntaxOf.In.Block S D locals F ⊤ ⊥ using (Walls; on; compile-walls; module CheckAt)
+    open CheckAt axis using (Well)
+    open Clauses.For.Check S D locals F ⊤ ⊥ single axis using (accept; rejects; failure; decide)
     rhs : Raw (⊤ +ᵈ ⊥)
     rhs = local tt (Family.fixed F tt) identical (leaf false a (reverse (β-false b a)))
     start : Walls (at tt false)
@@ -143,9 +145,17 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
     all : Walls (const true)
     all = on rhs
     well : Well (compile-walls start)
-    well = Result.sound (compile-walls start) tt
+    well = accept start (decide start dx) tt
     fails : ¬ Well (compile-walls all)
-    fails = Result.rejects (compile-walls all) (λ ())
+    fails = rejects all (decide all dx) (λ ())
+
+    -- The second specialization fails. Report it on the single
+    -- unsplit source declaration, at the same endpoint.
+    both : Walls ends
+    both = on rhs
+    conflict = failure both (decide both dx) (λ ())
+    at-end : fst conflict (bound tt) ≡ end true
+    at-end = refl
 
   -- Fill at B(p@i), with only i = 0 => z.q@z. The input q has
   -- endpoints f(a) and y, with no q at b or any interior point.
@@ -154,6 +164,7 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
     idx : ⊤ → Bool
     idx _ = false
     module L = Local.SyntaxOf S {letters} {tt} {letters} {tt} D idx false B f
+      using (Chart; module Chart; module Local)
     -- The table stores a and y under a transparent Boolean choice.
     -- Even the endpoint type must be converted in the derivation.
     e = reverse (β-false b a)
@@ -166,7 +177,8 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
       (reverse (β-true u₁ u₀))) (cast (eq-cast h) q)
     L.Chart.op (chart k) ()
     L.Chart.start (chart k) = reverse (β-false u₁ u₀)
-    module T = L.In chart
+    module T = Local.SyntaxOf.In S {letters} {tt} {letters} {tt} D idx false B f chart
+      using (Sides; on; module AtIndex)
     module Side = L.Local.In (L.Chart.scope (chart tt)) using (Expr; at-path; path)
 
     x : Expr ⊤ tt
@@ -178,9 +190,9 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
     w = T.on tt z
     all : T.Sides ⊤ (surface (const true))
     all = T.on tt z
-    module Good = T.AtIndex x (end false) w
-    module Bad = T.AtIndex x (end false) all
-    module Backwards = T.AtIndex x (end true) w
+    module Good = T.AtIndex x (end false) w using (Valid; accept; decide)
+    module Bad = T.AtIndex x (end false) all using (Valid; rejects; decide)
+    module Backwards = T.AtIndex x (end true) w using (Valid; rejects; decide)
     ok : Good.Valid
     ok = Good.accept (Good.decide single single) tt
     wrong-fibre : ¬ Bad.Valid
@@ -215,9 +227,10 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
 
     module AtLeft (M : Rules) (s : IsSet (Command S)) (J : Set) {V} (dv : Decide V)
         (u : ∀ {k} → Univalence k) (γ : P.El (left (Sem.For.Env M S s J V u Γ))) (α : J) where
-      module Read = T.Model M s J dv u γ
+      module Read = Local.SyntaxOf.In.Model S {letters} {tt} {letters} {tt} D idx false B f chart M s J dv u γ
+        using (module Eval; module F; module Fill; module Restricted)
       open Read.Eval using (eval; TmType)
-      module Wall = Read.Fill.Probe (λ _ _ → end false) x (end false) w ok α
+      module Wall = Read.Fill.Probe (λ _ _ → end false) x (end false) w ok α using (observed; applied)
       fibre₀ = TmType (B [ Language.single a ])
       module Path = Equality.Based.Lines fibre₀ (eval (Language.app f a)) V using (value)
       projects : ∀ t → Wall.observed t ≡ slice fibre₀ α (Path.value (eval y) (eval q) t)
@@ -227,8 +240,8 @@ module Example (S : Signature) {g i j} {Γ : Language.Ctx S g} (A : Language.Ty 
 
       left-end : ⊤ → Dim V
       left-end _ = end false
-      module Result = Read.Fill (λ _ → left-end) x (end false) w ok
-      module Active = Read.Restricted (λ _ → var) left-end x (end false) w ok tt
+      module Result = Read.Fill (λ _ → left-end) x (end false) w ok using (filled)
+      module Active = Read.Restricted (λ _ → var) left-end x (end false) w ok tt using (whole; vertex)
       at-pair : Result.filled (end true) ≡ eval (pack {B = B} a y)
       at-pair = trans (Active.whole (end true)) (cong (Read.F.pack Active.vertex)
         (Paths.Edge.target M V fibre₀ (eval (Language.app f a)) (eval y) (eval q)))

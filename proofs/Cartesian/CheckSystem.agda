@@ -170,16 +170,19 @@ module Audit {X L : Set} (P : L → L → World X → Set) where
   reject c (α , p , q , n) ok = n (ok α p q)
 
   module Outcome {φ : Cof X} (c : Cover X L φ) where
-    Result = Compatible c ⊎ Conflict c c
+    Valid = Compatible c
+    Result = Valid ⊎ Conflict c c
     Pass : Result → Set
     Pass (inl _) = ⊤
     Pass (inr _) = ⊥
-    accept : ∀ r → Pass r → Compatible c
+    accept : ∀ r → Pass r → Valid
     accept (inl ok) _ = ok
     accept (inr _) n = abort n
     failure : ∀ r → ¬ Pass r → Conflict c c
     failure (inl _) n = abort (n tt)
     failure (inr conflict) _ = conflict
+    rejects : ∀ r → ¬ Pass r → ¬ Valid
+    rejects r n = reject c (failure r n)
 
 module Labels {X L : Set} = Audit {X} {L} (λ l k _ → l ≡ k)
 open Labels public using (Agreement; Compatible; Conflict; reject; module Outcome)

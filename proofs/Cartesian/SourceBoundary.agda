@@ -162,15 +162,12 @@ module SyntaxOf (S : Signature) {K T level g} {Γ : Language.Ctx S g}
       on-face : ∀ {X n} (t : Raw X) σ (p : E.tag (E.replace σ (reduce t)) ≡ n) →
         subst Fibre (trans (specializes t σ) (cong (C.R.render α) p)) (direct t σ)
         ≡ Interpret.into (E.replace σ (reduce t)) p
-      on-face t σ refl = trans (cong (λ h → subst Fibre h (direct t σ)) (unit (specializes t σ)))
+      on-face t σ refl = trans (cong (λ h → subst Fibre h (direct t σ)) (trans-refl (specializes t σ)))
         (sound t σ)
-        where
-          unit : ∀ {x y : C.R.Local T α} (p : x ≡ y) → trans p refl ≡ p
-          unit refl = refl
 
       module AtType {I Δ} (a : Expr (I +ᵈ Δ) T) where
         open Block I Δ
-        open CheckAt a using (Well; Introduces; module Checked)
+        open CheckAt a using (Well; Introduces; checked-body; module Checked)
         private
           Xs = I +ᵈ Δ
           family : Extension.Family Δ I V i
@@ -210,29 +207,28 @@ module SyntaxOf (S : Signature) {K T level g} {Γ : Language.Ctx S g}
           module Apply {L} (lookup : L → Extension.Ext Ext.walls) where
             open Ext.Evaluate L lookup public using (Cube; variable₀; lam; eta; alias; module Project)
               renaming (sound to preserves-form; reduce to whnf; β to β-normal; boundary to face)
-            module Full = Canonical.For M H dv Result read (normal a) (compile-walls w) ok lookup
-            open Full public using (canonical; converts; η; δ; open-shape)
+            open Canonical.For M H dv Result read (normal a) (compile-walls w) ok lookup public
+              using (canonical; converts; η; δ; open-shape) renaming (computes to canonical-form)
             reduction : ∀ p ρ σ → whnf p ρ σ ≡ Extension.apply (canonical p) ρ σ
-            reduction p ρ σ = trans (preserves-form p ρ σ) (sym (Full.computes p ρ σ))
+            reduction p ρ σ = trans (preserves-form p ρ σ) (sym (canonical-form p ρ σ))
 
             computes : ∀ p ρ σ h → whnf p ρ σ ≡ term ρ σ h
             computes p ρ σ h = trans (face p ρ σ h) (sym (preserves w ρ σ h (Check.typed ρ σ h)))
 
             module Lambda (b : Raw Xs) (good : Introduces (compile-walls w) (reduce b)) where
               private
-                module All = Checked (R.more (R.entry {φ = const true} (reduce b)) (compile-walls w))
-                  good using (typed)
-              body = λ ρ σ → evaluate b ρ σ (All.typed ρ σ (inl tt))
+                typed = fst (checked-body {V = V} (compile-walls w) (reduce b) good)
+              body = λ ρ σ → evaluate b ρ σ (typed ρ σ)
               β : ∀ ρ σ → whnf (lam (reduce b) good) ρ σ ≡ body ρ σ
               β ρ σ = trans (β-normal (reduce b) good ρ σ)
-                (sym (on-face b (merge σ ρ) (All.typed ρ σ (inl tt))))
+                (sym (on-face b (merge σ ρ) (typed ρ σ)))
 
         module OnGuard (di : Decide I) (φ : Face I) where
           open Expand di using (module F; module Branch)
           open Branch φ using (Rhs; lower)
 
           module CheckedBranch (b : Rhs) (ok : Well (compile-walls (lower b))) where
-            module BlockOf = Given (lower b) ok
+            module BlockOf = Given (lower b) ok using (term; module Ext; module Apply)
             module Apply {L} (lookup : L → Extension.Ext BlockOf.Ext.walls) where
               open BlockOf.Apply lookup public
               -- Start with the declared guard, before splitting
@@ -256,9 +252,8 @@ module SyntaxOf (S : Signature) {K T level g} {Γ : Language.Ctx S g}
         open CheckAt a using (Well)
         open Expand di using (module F; module Branch)
         open Branch φ using (Rhs; lower)
-        module Guard = AtType.OnGuard a di φ
         module Input (b : Rhs) (ok : Well (compile-walls (lower b))) where
-          module Original = Guard.CheckedBranch b ok
+          module Original = AtType.OnGuard.CheckedBranch a di φ b ok
           module Partial = Extension.Prefix θ Original.BlockOf.Ext.walls
           shape = Extension.face Partial.projected tt
 

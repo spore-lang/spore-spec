@@ -6,7 +6,7 @@
 module Cartesian.RefineExtension where
 
 open import Foundation
-open import Cartesian.Faces using (Dim; const; merge)
+open import Cartesian.Faces using (Dim; merge)
 open import Cartesian.Decision using (Decide; holds?)
 open import Cartesian.BoundaryTerms using (Heads; module Terms)
 open import Cartesian.BoundaryRules using (module Source)
@@ -22,23 +22,17 @@ module From {K T} (H : Heads K T) {I Δ} (a : Source.TypeIndex H I Δ) {φ ψ}
     (forward : Source.Refines H I Δ old new)
     (backward : Source.Refines H I Δ new old) where
   open Source H I Δ
-  open AtType a using (Well; Introduces; module Checked)
+  open AtType a using (Well; Introduces; inherit-body; module Along; module Checked)
   open Terms H using (Expr; tag; replace)
 
-  preserve : Well old → Well new
-  preserve ok = Checked.inherit old ok {d = new} backward
-  reflect : Well new → Well old
-  reflect ok = Checked.inherit new ok {d = old} forward
+  open Along new old backward public using (report) renaming (inherit to preserve)
+  open Along old new forward public using () renaming (inherit to reflect)
 
   introduce : ∀ t → Introduces old t → Introduces new t
-  introduce t ok = Checked.inherit (more body old) ok {d = more body new}
-    (combine (identity body) backward)
-    where body = entry {φ = const true} t
+  introduce = inherit-body {c = old} {new} backward
 
   invert : ∀ t → Introduces new t → Introduces old t
-  invert t ok = Checked.inherit (more body new) ok {d = more body old}
-    (combine (identity body) forward)
-    where body = entry {φ = const true} t
+  invert = inherit-body {c = new} {old} forward
 
   module CheckedBoth (src : Well old) (dst : Well new) where
     module Old = Checked old src using (typed; common)
