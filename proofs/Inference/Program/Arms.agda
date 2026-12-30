@@ -33,19 +33,23 @@ private
     d : ℕ
     ρ ξ η : Env
 
--- Retain exclusions from earlier unguarded literal tests when
--- checking a residual wildcard. In particular a guarded literal
--- contributes no such fact. The pattern component is the exposed head.
+-- A catch-all can use failed unguarded literal tests. Binding the
+-- residual value changes its telescope, but not those exclusions.
 private
-  Candidate = Pattern × Rows
+  catch-all : Pattern → Bool
+  catch-all wild = true
+  catch-all bind = true
+  catch-all _ = false
+
+  Candidate = Bool × Rows
 
   protect : Pattern → Tests → Term → Candidate → Candidate
-  protect (number i) done t (wild , bs) = wild , arm (number i) done t bs
-  protect (test c) done t (wild , bs) = wild , arm (test c) done t bs
+  protect (number i) done t (true , bs) = true , arm (number i) done t bs
+  protect (test c) done t (true , bs) = true , arm (test c) done t bs
   protect _ _ _ a = a
 
   select-body : Rows → Pattern → Tests → Term → Candidate
-  select-body bs p gs u = p , arm p gs u bs
+  select-body bs p gs u = catch-all p , arm p gs u bs
 
   expose : Term → Candidate → Term
   expose x a = match x (snd a)

@@ -10,6 +10,6 @@ fn proof(x: Int) -> (choose(x) ~= choose(x)) {
     match x {
         0 when false => refl(42),
         2 => refl(15),
-        _ => refl(x),
+        let rest => refl(rest),
     }
 }

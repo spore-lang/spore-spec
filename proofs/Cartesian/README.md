@@ -626,7 +626,7 @@ open CopyKernel public using (proof; commutes)
 
 #### 分支动机与后续代入
 
-[Arms](../Inference/Program/Arms.agda) 保留两个端点，只剥去证明树叶子上的 `refl`。除按序检查整棵树外，还逐层选出每个臂，保留其守卫、原作用域和失败后的回退路径。这样[被遮住的错误见证](../../spec/conformance/cases/static/reject/match-shadowed-wrong-witness.sp)也会被检查。检查残余通配符时保留先前无守卫字面量的排除事实。[带守卫的模式](../../spec/conformance/cases/static/reject/match-guarded-literal-residual.sp)失败时不能推出该事实。
+[Arms](../Inference/Program/Arms.agda) 保留两个端点，只剥去证明树叶子上的 `refl`。除按序检查整棵树外，还逐层选出每个臂，保留其守卫、原作用域和失败后的回退路径。这样[被遮住的错误见证](../../spec/conformance/cases/static/reject/match-shadowed-wrong-witness.sp)也会被检查。检查兜底臂时保留先前无守卫字面量的排除事实。`_` 和 [`let rest`](../../spec/conformance/cases/static/accept/match-residual-literal-motive.sp) 获得相同的排除事实，后者还将剩余的值绑定到 `rest`。[带守卫的模式](../../spec/conformance/cases/static/reject/match-guarded-literal-residual.sp)失败时不能推出该事实。
 
 [Partition](../Inference/Program/Partition.agda) 只展开指定深度。独立字段使用不同变量，未展开的尾部可以代入任意长度的列表，整数按出现的测试及其余值划分。[Family](../Inference/Program/Family.agda) 证明每个相关输入都是某个符号输入的实例，成功的归约沿[同时代入](../Inference/Program/Substitution.agda)保持。因此 `all-inputs` 不限制输入长度或执行步数。`branch-body` 将结果传给模式和守卫成功后实际进入的臂体。反向搜索必须给出有类型的具体输入、三次执行和不相容的转换结果。[把第二项写死成 1](../../spec/conformance/cases/static/reject/match-nested-motive-constant-second.sp)恰好通过四个使用递增列表的探针。独立搜索得到列表 `[1, 0]` 与默认值 `1`，两端都返回 `0`，见证却给出 `1`。
 
