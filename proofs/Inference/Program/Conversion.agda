@@ -150,6 +150,12 @@ preserve : ∀ σ → Converts (U.call s) (U.call t) →
   Converts (U.call (Sub.act D σ s)) (U.call (Sub.act D σ t))
 preserve σ = within σ []
 
+reaches : ∀ {u} → Converts (U.call s) (U.call t) → t ↝ u → step u ≡ miss → s ↝ u
+reaches e z h with meeting e
+... | meet p q = follow p (remaining q z h)
+
 continue : Converts (U.call s) (U.call t) → t ↝ (return v ▷ []) → s ↝ (return v ▷ [])
-continue e z with meeting e
-... | meet p q = follow p (suffix q z)
+continue e z = reaches e z refl
+
+diverges : Converts (U.call s) (U.call t) → Diverges s → Diverges t
+diverges e d u h p = d u h (reaches e p h)

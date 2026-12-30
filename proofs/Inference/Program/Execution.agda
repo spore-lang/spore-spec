@@ -105,7 +105,7 @@ module Stopped (a : End s) (b : End t) where
 
   exact : Equal → Same
   exact e = ends-equal (halted a) (halted b)
-    (connect (meet stop (prefix a)) (connect (meeting e) (meet (prefix b) stop)))
+    (forks (prefix a) (reaches e (prefix b) (halted b)))
 
   decide : C.Eq Name → Dec Equal
   decide eq with StateEquality.state? eq (target a) (target b)
@@ -142,8 +142,13 @@ module Goal (l r z : State) where
   commutes : Claim → ∀ σ k → Instantiated σ k
   commutes (p , q) σ k = within σ k p , within σ k q
 
+  settle : Claim → ∀ σ k {t} → S.plug σ k z ↝ t → step t ≡ miss →
+    (S.plug σ k l ↝ t) × (S.plug σ k r ↝ t)
+  settle e σ k p h = reaches (fst (commutes e σ k)) p h , reaches (snd (commutes e σ k)) p h
+
   finish : Claim → ∀ σ {v} → S.act σ z ↝ (return v ▷ []) → After σ v
-  finish e σ h = continue (fst (commutes e σ [])) h , continue (snd (commutes e σ [])) h , h
+  finish e σ h with settle e σ [] h refl
+  ... | p , q = p , q , h
 
   later : Run z → Claim → ∀ σ → Σ Value (After σ)
   later c e σ = S.val σ (value c) , finish e σ (S.steps σ (path c))

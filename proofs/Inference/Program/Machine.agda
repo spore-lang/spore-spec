@@ -132,9 +132,15 @@ unique : ∀ {s v w} → s ↝ (return v ▷ []) → s ↝ (return w ▷ []) →
 unique p q with ends-equal refl refl (forks p q)
 ... | refl = refl
 
--- A successful prefix of a terminating deterministic run can be
--- removed, even if it enters a nested branch with a larger telescope.
-suffix : ∀ {s t v} → s ↝ t → s ↝ (return v ▷ []) → t ↝ (return v ▷ [])
-suffix p q with forks p q
-... | meet l r with fixed refl r
+-- A blocked guard is a stop, even if a later substitution enables it.
+Diverges : State → Set
+Diverges s = ∀ t → step t ≡ miss → ¬ (s ↝ t)
+
+-- Remove a prefix even if it enters a larger telescope.
+remaining : ∀ {s t u} → s ↝ t → s ↝ u → step u ≡ miss → t ↝ u
+remaining p q h with forks p q
+... | meet l r with fixed h r
 ...   | refl = l
+
+suffix : ∀ {s t v} → s ↝ t → s ↝ (return v ▷ []) → t ↝ (return v ▷ [])
+suffix p q = remaining p q refl

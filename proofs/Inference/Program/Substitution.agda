@@ -106,3 +106,37 @@ steps = under []
 -- The new continuation need not be an image of any source stack.
 replay : ∀ {j v} → (j ▷ []) ↝ (return v ▷ []) → Runs (task j) (val v)
 replay p k q = follow (under k p) q
+
+-- A substitution may enable another match. Split a completed run at the
+-- last state of the original machine, before any newly enabled step or
+-- use of the extra caller. This construction only follows the given run.
+record Split (tail : Stack) (s t : State) : Set where
+  constructor split-at
+  field
+    original : State
+    before : s ↝ original
+    stopped : step original ≡ miss
+    after : plug tail original ↝ t
+
+  rebuild : plug tail s ↝ t
+  rebuild = follow (under tail before) after
+
+  unique-stop : ∀ {u} → s ↝ u → step u ≡ miss → original ≡ u
+  unique-stop p q = ends-equal stopped q (forks before p)
+
+private
+  no-step : ∀ {s : State} → ¬ (miss ≡ hit s)
+  no-step ()
+
+split : ∀ tail {s t} → plug tail s ↝ t → step t ≡ miss → Split tail s t
+split tail {s} p q with step s in e
+... | miss = split-at s stop e p
+... | hit u with p
+...   | stop = abort (no-step (trans (sym q) (tick {tail} s e)))
+...   | move r ps with trans (sym (tick {tail} s e)) r
+...     | refl with split tail {u} ps q
+...       | split-at t h b a = split-at t (move e h) b a
+
+diverges : ∀ tail {s} → Diverges s → Diverges (plug tail s)
+diverges tail {s} d t h p with split tail {s} p h
+... | split-at u r e _ = d u e r

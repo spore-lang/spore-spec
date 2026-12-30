@@ -732,6 +732,8 @@ open CopyKernel public using (proof; commutes)
 
 `local-context` 对两条归约前缀做同一次代入，再接上任意相同的求值栈。即使代入解除了停滞，两端仍可转换。[Substitution.plug](../Inference/Program/Substitution.agda) 只替换旧栈帧中的值。新栈帧可以含有原代入无法产生的变量。例如输入为 `[11, 22]`、`true`、`99` 时，把上面的 `select`、`nested` 和局部见证 `y` 的结果分别与新变量 `z` 配对，三者都得到 `(22, z)`。对新栈帧再做一次旧代入，可能错误地替换掉 `z`。
 
+反过来，代入后的结果未必是原程序的结果。[Substitution.split](../Inference/Program/Substitution.agda) 沿一条已停下的执行轨迹，恢复原程序唯一的停点。前半段是原执行加上代入和新栈，后半段从停点继续，可以进入刚被解开的守卫，也可以把值交给新栈。[Execution.Goal.settle](../Inference/Program/Execution.agda) 只需见证一侧的轨迹，即可把同一个最终状态传给两端，即使它仍停在守卫上。若原程序到不了任何停点，代入、加栈和转换都保持这一性质。搜索用完步数不能证明这件事。
+
 新栈为空时得到 `local-commutes`。对确实进入分支体的执行，[Arms.Sound.branch-body](../Inference/Program/Arms.agda) 在选取后续代入之前就给出共同结果，代入后的三个计算都能把相应的结果交给调用者。若两次代入产生的局部环境在该叶子的类型上下文中相关，`local-related` 用 [Fundamental.Total.evaluate](../Inference/Program/Fundamental.agda) 构造两次见证求值。沿共同后继继续执行，得到每次代入后三个表达式的相同结果，还得到两次结果之间的高阶关系。
 
 #### 守卫相同，后续调用不同
