@@ -14,11 +14,11 @@ module Inference.Program.Opening {m : ℕ} (D : Language.Program (Fin m))
 
 module Q = R.Query q
 open Language (Fin m)
-open import Inference.Program.Patterns using (Context)
+open import Inference.Program.Patterns using (Context; free; truth; Fits)
 open import Inference.Program.Typing D direct using
   (Has; bind′; match′; Branches; finish; plain; guarded; Conditions; body′; test′)
 open R.Review m D direct q using (Typed; module Typed; typecheck)
-open import Inference.Program.Rank D using (Envs; base; Related; yield)
+open import Inference.Program.Rank D using (Envs; extend; base; Related; yield)
 import Inference.Program.Substitution D as Sub
 open import Evidence.Decision using (nat?)
 open import Inference.Program.Match (Fin m) using (probe; found; module Change; module Columns)
@@ -49,16 +49,62 @@ private
     open Binding b
     module S = Change σ
 
-record Scope : Set where
+-- A scope grows only at its head. In particular, two equally typed
+-- variables cannot be exchanged, and a later refinement must act on
+-- the entire caller suffix, even below a let or guard binding.
+data Retains : Context → Env → Env → Set where
+  caller : ∀ {ρ} → length ρ ≡ length Q.Γ → Retains Q.Γ ρ ρ
+  extra : ∀ {Γ ξ ρ a x} → Retains Γ ξ ρ → Retains (a ∷ Γ) (x ∷ ξ) ρ
+
+private
+  variable
+    Γ : Context
+    ξ ρ : Env
+
+  initial-length : ∀ ts i →
+    length (R.locals m i ts) ≡ length (map (λ a → a , free) ts)
+  initial-length [] i = refl
+  initial-length (_ ∷ ts) i = cong suc (initial-length ts (suc i))
+
+  unchanged : ∀ σ xs → length (Sub.env σ xs) ≡ length xs
+  unchanged σ [] = refl
+  unchanged σ (_ ∷ xs) = cong suc (unchanged σ xs)
+
+  refine-all : ∀ σ → Retains Γ ξ ρ → Retains Γ (Sub.env σ ξ) (Sub.env σ ρ)
+  refine-all σ (caller {ρ} e) = caller (trans (unchanged σ ρ) e)
+  refine-all σ (extra h) = extra (refine-all σ h)
+
+  -- Check each capture against one new slot of the typing derivation.
+  -- The old telescope cannot be consumed to make up a short row.
+  capture : ∀ Δ xs → Retains Γ ξ ρ → Choice (Retains (Δ ++ Γ) (xs ++ ξ) ρ)
+  capture [] [] h = hit h
+  capture (_ ∷ Δ) (_ ∷ xs) h = do
+    tail ← capture Δ xs h
+    hit (extra tail)
+  capture _ _ _ = miss
+
+  size : Retains Γ ξ ρ → length ξ ≡ length Γ
+  size (caller e) = e
+  size (extra h) = cong suc (size h)
+
+-- Project any two related local assignments, with no equality of
+-- programs, runs or results assumed.
+project : Retains Γ ξ ρ → ∀ σ τ → Envs base Γ (Sub.env σ ξ) (Sub.env τ ξ) →
+  Envs base Q.Γ (Sub.env σ ρ) (Sub.env τ ρ)
+project (caller _) _ _ h = h
+project (extra p) σ τ (extend _ _ h) = project p σ τ h
+
+record Scope (Γ : Context) : Set where
   constructor scope
   field
     inputs locals : Env
+    retained : Retains Γ locals inputs
     next : ℕ
     history : List Binding
 open Scope
 
-start : Env → Scope
-start ρ = scope ρ ρ (length ρ) []
+start : Scope Q.Γ
+start = scope Q.ρ Q.ρ (caller (initial-length Q.types 0)) (length Q.ρ) []
 
 private
   -- Count the two separate telescopes consumed by restore.
@@ -120,16 +166,18 @@ private
     hit (Change.val τ ∘ σ , l)
   assignment _ _ _ n = hit (neutral , n)
 
-  enter : Pattern → Value → Scope → Choice Scope
-  enter p x (scope ρ ξ n hs) with probe p x in e
-  ... | found xs = hit (scope ρ (xs ++ ξ) n (entered p x xs ξ e ∷ hs))
+  enter : ∀ Δ → Pattern → Value → Scope Γ → Choice (Scope (Δ ++ Γ))
+  enter Δ p x (scope ρ ξ h n hs) with probe p x in e
+  ... | found xs = do
+    r ← capture Δ xs h
+    hit (scope ρ (xs ++ ξ) r n (entered p x xs ξ e ∷ hs))
   ... | _ = miss
 
-  refine : Scope → Prior → Value → Pattern → Choice Scope
-  refine (scope ρ ξ n hs) ks v p = do
+  refine : ∀ {d a g p Δ l} → Scope Γ → Prior → Value → Fits d a g p Δ l → Choice (Scope (Δ ++ Γ))
+  refine {p = p} {Δ} (scope ρ ξ h n hs) ks v _ = do
     σ , k ← assignment ks p v n
     let module S = Change σ
-    enter p (S.val v) (scope (S.env ρ) (S.env ξ) k (map (change σ) hs))
+    enter Δ p (S.val v) (scope (S.env ρ) (S.env ξ) (refine-all σ h) k (map (change σ) hs))
 
   failed : Prior → Pattern → Prior
   failed (except ks) (number i) = except (i ∷ ks)
@@ -141,60 +189,59 @@ record Leaf : Set where
   constructor leaf
   field
     path : List ℕ
-    frame : Scope
-    argument : Term
     context : Context
+    frame : Scope context
+    argument : Term
     typing : Has miss context argument Q.carrier
-    aligned : length (locals frame) ≡ length context
+
+  aligned : length (locals frame) ≡ length context
+  aligned = size (retained frame)
+
+  caller-related = project (retained frame)
 
 -- Enumerate leaves by written arm index, even when an earlier row
 -- covers a later one. An unresolved guard or failed assumption cannot
 -- remove an obligation: the entire construction then fails.
 module Collect (fuel : ℕ) where
   private
-    value : Scope → Term → Choice Value
+    value : Scope Γ → Term → Choice Value
     value s t = then-match (evaluate fuel (run t (locals s) ▷ [])) λ v → hit (fst v)
-
-    terminal : ∀ {Γ t} → List ℕ → Scope → Has miss Γ t Q.carrier → Choice (List Leaf)
-    terminal {Γ} {t} path s h with nat? (length (locals s)) (length Γ)
-    ... | yes e = hit (leaf path s t Γ h e ∷ [])
-    ... | no _ = miss
 
   -- Follow the witness derivation itself. A guarded continuation gets
   -- the context extended by its tests; its sibling gets the original
   -- context. No type or binder list is supplied by the recorder.
   mutual
-    sites : ∀ {Γ t} → List ℕ → Scope → Has miss Γ t Q.carrier → Choice (List Leaf)
+    sites : ∀ {Γ t} → List ℕ → Scope Γ → Has miss Γ t Q.carrier → Choice (List Leaf)
     sites path s (bind′ {x = x} _ h) = do
       v ← value s x
-      sites path (scope (inputs s) (v ∷ locals s) (next s) (history s)) h
+      sites path (scope (inputs s) (v ∷ locals s) (extra (retained s)) (next s) (history s)) h
     sites path s (match′ {x = x} _ bs _) = do
       v ← value s x
       rows path s v initial 0 bs
-    sites path s h = terminal path s h
+    sites {Γ} {t} path s h = hit (leaf path Γ s t h ∷ [])
 
-    rows : ∀ {Γ a g d bs ms} → List ℕ → Scope → Value → Prior → ℕ →
+    rows : ∀ {Γ a g d bs ms} → List ℕ → Scope Γ → Value → Prior → ℕ →
       Branches miss Γ a g Q.carrier d bs ms → Choice (List Leaf)
     rows path s v ks i finish = hit []
-    rows path s v ks i (plain {p = p} _ h rest) = do
-      t ← refine s ks v p
+    rows path s v ks i (plain {p = p} f h rest) = do
+      t ← refine s ks v f
       hs ← sites (path ++ (i ∷ [])) t h
       ts ← rows path s v (failed ks p) (suc i) rest
       hit (hs ++ ts)
-    rows path s v ks i (guarded {p = p} _ h rest) = do
-      t ← refine s ks v p
+    rows path s v ks i (guarded f h rest) = do
+      t ← refine s ks v f
       hs ← guards (path ++ (i ∷ [])) t h
       ts ← rows path s v ks (suc i) rest
       hit (hs ++ ts)
 
-    guards : ∀ {Γ gs t} → List ℕ → Scope → Conditions miss Γ gs t Q.carrier → Choice (List Leaf)
+    guards : ∀ {Γ gs t} → List ℕ → Scope Γ → Conditions miss Γ gs t Q.carrier → Choice (List Leaf)
     guards path s (body′ h) = sites path s h
     -- A literal Boolean guard binds nothing. Even a false guard
     -- leaves its body subject to static checking.
-    guards path s (test′ {x = bit _} {p = test _} _ _ gs) = guards path s gs
-    guards path s (test′ {x = x} {p = p} _ _ gs) = do
+    guards path s (test′ {x = bit _} {p = test _} _ truth gs) = guards path s gs
+    guards path s (test′ {x = x} _ f gs) = do
       v ← value s x
-      t ← refine s initial v p
+      t ← refine s initial v f
       guards path t gs
 
 open import Evidence.Decision using (Witness; extract)
@@ -278,7 +325,7 @@ module Review where
   source : ℕ → Choice (Typed × List Leaf)
   source n = do
     typed ← typecheck
-    cs ← Collect.sites n [] (start Q.ρ) (Typed.witness-ok typed)
+    cs ← Collect.sites n [] start (Typed.witness-ok typed)
     hit (typed , cs)
 
   module Sites (n : ℕ) (p : Witness (source n)) where

@@ -41,6 +41,14 @@ then-match : Choice A → (A → Choice B) → Choice B
 then-match miss f = miss
 then-match (hit x) f = f x
 
+-- Recover an indexed witness for every occurrence, including duplicates.
+-- A failed search makes no claim about nonexistence.
+gather : {P : A → Set j} → ((x : A) → Choice (P x)) → (xs : List A) →
+  Choice (∀ {x} → At x xs → P x)
+gather f [] = hit λ ()
+gather f (x ∷ xs) = then-match (f x) λ p → then-match (gather f xs) λ ps →
+  hit λ { here → p ; (there i) → ps i }
+
 compose : (p : Choice A) (f : A → Choice B) (g : B → Choice C) →
           then-match (then-match p f) g ≡ then-match p (λ a → then-match (f a) g)
 compose miss f g = refl

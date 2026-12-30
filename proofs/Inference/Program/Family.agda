@@ -7,7 +7,7 @@
 open import Foundation
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
-open import Inference.Program.Patterns using (free)
+open import Inference.Program.Patterns using (free; from-fields)
 open import Inference.Program.Flow using (Table)
 import Inference.Program.Replay as R
 
@@ -24,7 +24,7 @@ open import Inference.Program.Rank D hiding (lhs; rhs; related)
 open import Inference.Program.Literals D using (support)
 open import Inference.Program.Partition D (support left-end right-end witness)
 open import Inference.Program.Conversion D using (module Endpoints)
-open import Evidence.Decision using (Witness; extract)
+open import Evidence.Decision using (Witness; extract; gather)
 import Inference.Program.Substitution D as S
 import Inference.Program.Decision D direct as A
 import Inference.Program.Simulation D as Sim
@@ -47,13 +47,6 @@ private
   All : List Env → Set
   All = C.All (λ ρ → AtInputs.Evidence ρ × AtInputs.Claim ρ)
 
-  verify-all : Typed → ℕ → ∀ xs → Choice (All xs)
-  verify-all t fuel [] = hit λ ()
-  verify-all t fuel (x ∷ xs) = do
-    h ← verify-cell t fuel x
-    k ← verify-all t fuel xs
-    hit λ { here → h ; (there p) → k p }
-
 record Proof (d : ℕ) : Set where
   constructor certified
   field
@@ -63,7 +56,7 @@ record Proof (d : ℕ) : Set where
 search : ∀ d → ℕ → Choice (Proof d)
 search d fuel = do
   t ← typecheck
-  c ← verify-all t fuel (inputs d types)
+  c ← gather (verify-cell t fuel) (inputs d types)
   hit (certified t c)
 
 verify : ∀ d fuel → Witness (search d fuel) → Proof d
@@ -143,19 +136,43 @@ private
     hit (second′ r)
   data-value _ _ = miss
 
-  context : ∀ ts ρ → Choice (Envs base (map (λ a → a , free) ts) ρ ρ)
-  context [] [] = hit nil′
-  context (a ∷ as) (x ∷ xs) = do
-    h ← data-value a x
-    t ← context as xs
-    hit (extend h tt t)
-  context _ _ = miss
+  -- The outer caller has only free origins. Let bindings can also
+  -- remember where each component came from. Reconstruct only facts
+  -- about the data supplied, never a recursive descent.
+  provenance : ∀ g a x → Choice (Holds g base (mark a x x))
+  provenance free _ _ = hit tt
+  provenance (from-fields g h) (product a b) (pack tuple x y) = do
+    l ← provenance g a x
+    r ← provenance h b y
+    hit (l , r)
+  provenance (from-fields g h) (list a) (pack item x y) = do
+    l ← provenance g a x
+    r ← provenance h (list a) y
+    hit (l , r)
+  provenance (from-fields g _) (sum a _) (wrap left x) = provenance g a x
+  provenance (from-fields g _) (sum _ b) (wrap right x) = provenance g b x
+  provenance _ _ _ = miss
+
+-- A sufficient check for closed data, shared by the sample runner,
+-- counterexample search and local kernel instantiation. Higher-order
+-- assignments still use Envs directly.
+data-env : ∀ Ξ ρ → Choice (Envs base Ξ ρ ρ)
+data-env [] [] = hit nil′
+data-env ((a , g) ∷ Ξ) (x ∷ xs) = do
+  h ← data-value a x
+  p ← provenance g a x
+  t ← data-env Ξ xs
+  hit (extend h p t)
+data-env _ _ = miss
+
+suggest : ℕ → Env → Assignment
+suggest d = propose d types
 
 module Sample (ρ : Env) where
   open AtInputs ρ public
 
-  assigned : Witness (context types ρ) → Envs base Γ ρ ρ
-  assigned = extract (context types ρ)
+  assigned : Witness (data-env Γ ρ) → Envs base Γ ρ ρ
+  assigned = extract (data-env Γ ρ)
 
   counterexample : Envs base Γ ρ ρ → Evidence → ¬ Claim → ¬ Valid
   counterexample h e refute all with all ρ h
@@ -183,7 +200,7 @@ record Counterexample : Set where
 private
   attempt : Typed → ℕ → Env → Choice Counterexample
   attempt t fuel ρ = do
-    h ← context types ρ
+    h ← data-env Γ ρ
     e ← AtInputs.run-checked ρ t fuel
     failed h e (AtInputs.decide ρ e)
     where

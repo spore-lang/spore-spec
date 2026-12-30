@@ -161,3 +161,15 @@ module Caller {m : ℕ} (D : Language.Program (Fin m)) where
     let ρ , h = arguments rest γ
     in (encode A γ x ∷ ρ) , extend (Checked.assigned D A γ x) tt h
     where open Values {m} (context rest)
+
+  -- Recover the kernel caller from the actual suffix of a related
+  -- machine environment, respecting the order of equal-typed inputs.
+  reconstruct : ∀ {ts ρ ξ} (I : Inputs ts) →
+    Envs base (map (λ a → a , free) ts) ρ ξ →
+    Σ (M.Env (context I)) λ γ → fst (arguments I γ) ≡ ρ
+  reconstruct nil nil′ = tt , refl
+  reconstruct (push ⦃ A ⦄ ⦃ rest ⦄) (extend h _ hs) =
+    let γ , e = reconstruct rest hs
+        x , p = Checked.reflect D A γ h
+    in (γ , x) , cong₂ _∷_ p e
+    where open Values {m} (context rest)

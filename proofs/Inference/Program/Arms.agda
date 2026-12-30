@@ -18,9 +18,8 @@ open Language (Fin m)
 open R.Query q hiding (ρ)
 open import Inference.Program.Machine D
 open import Inference.Program.Rank D using (Envs; base)
-open import Evidence.Decision using (Witness; extract)
+open import Evidence.Decision using (Witness; extract; gather)
 import Evidence.Matrix as M
-import Data.Decision as C
 import Inference.Program.Substitution D as S
 import Inference.Program.Family D direct as F
 open import Inference.Program.Literals D using (layers)
@@ -110,16 +109,9 @@ Proof d = ∀ {u} → Focus witness u → F.Proof (goal u) d
 private
   _>>=_ = then-match
 
-  all : ∀ d fuel ts → Choice (C.All (λ u → F.Proof (goal u) d) ts)
-  all d fuel [] = hit λ ()
-  all d fuel (t ∷ ts) = do
-    h ← F.search (goal t) d fuel
-    k ← all d fuel ts
-    hit λ { here → h ; (there p) → k p }
-
 search : ∀ d → ℕ → Choice (Proof d)
 search d fuel = do
-  h ← all d fuel (variants witness)
+  h ← gather (λ t → F.search (goal t) d fuel) (variants witness)
   hit λ p → h (member p)
 
 verify : ∀ d fuel → Witness (search d fuel) → Proof d

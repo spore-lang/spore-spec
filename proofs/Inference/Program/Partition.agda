@@ -14,6 +14,7 @@ open import Inference.Program.Patterns using (free)
 open import Inference.Program.Rank D hiding (join; push)
 open import Inference.Program.Match Name using (module Change; restrict)
 import Evidence.Matrix as M
+open import Evidence.Decision using (nat?)
 
 Assignment = ℕ → Value
 
@@ -107,6 +108,31 @@ private
 
 open Generate (λ _ → hole) (other ks 0 ∷ map lit ks) public
 open Generate leaves digits public using () renaming (inputs to candidates)
+
+-- Propose a concrete valuation of the slots appearing in one refined
+-- caller. Use the same representatives as counterexample search. In
+-- particular the first integer is outside the program's literal tests.
+-- This is just a proposal: recheck the entire instantiated telescope.
+private
+  fill : ℕ → Ty → ℕ → Assignment → Assignment
+  fill d a i σ j with nat? i j
+  ... | no _ = σ j
+  ... | yes _ with Generate.cells leaves digits d a
+  ...   | x ∷ _ = x
+  ...   | [] = σ j
+
+  assign : ℕ → Ty → Value → Assignment → Assignment
+  assign d a (neutral i) = fill d a i
+  assign d int (other _ i) = fill d int i
+  assign d (product a b) (pack tuple x y) = assign d a x ∘ assign d b y
+  assign d (list a) (pack item x y) = assign d a x ∘ assign d (list a) y
+  assign d (sum a _) (wrap left x) = assign d a x
+  assign d (sum _ b) (wrap right x) = assign d b x
+  assign _ _ _ = id
+
+propose : ℕ → List Ty → Env → Assignment
+propose d (a ∷ as) (v ∷ vs) = assign d a v (propose d as vs)
+propose _ _ _ = neutral
 
 private
   variable

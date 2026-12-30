@@ -692,6 +692,8 @@ open CopyKernel public using (proof; commutes)
 
 [Replay.Typed](../Inference/Program/Replay.agda) 保存同一组定义的赋型、终止证据、等式两端和见证的推导。[Opening](../Inference/Program/Opening.agda) 沿见证的赋型推导，按源码顺序进入局部定义、分支和守卫。每个叶子都保留自己的 `Has` 推导。对未知的被匹配变量，`restore` 给绑定和省略的字段分配不同的槽位。它把同一次细化作用到调用者、局部变量和之前的匹配等式上。两个端点使用细化后的调用者，`refl` 的参数还能使用该臂新绑定的名字。
 
+同一个 [`Retains`](../Inference/Program/Opening.agda) 证明伴随整个分支环境。每个绑定只在头部增加一个槽位，细化同时作用于已有槽位和原参数。`Leaf.caller-related` 从两个相关的局部环境中逐层去掉额外绑定，得到原调用者的相关环境。即使参数类型相同，去掉绑定也不能交换参数。
+
 [受守卫约束的递归回调](../../spec/conformance/cases/static/accept/recursive-guard-motive.sp)把 `enabled` 和 `tail` 组成元组。检查元组时依次细化已有分量，第二个测试沿用第一个测试得到的代入。守卫成功时，回调取出尾部首项 `y`。回退臂可以重新绑定名字。普通布尔模式失败时可知剩下的布尔值，带守卫的模式失败时不能这样推断。[证明漏掉开关条件](../../spec/conformance/cases/static/reject/recursive-guard-missing-condition.sp)时，列表 `[1, 0]` 和关闭的开关给出具体反例。两端取第一项 `1`，见证取第二项 `0`。
 
 [把列表保存到局部变量再装入元组](../../spec/conformance/cases/static/accept/match-shared-list-alias.sp)沿用原列表的槽位。把两个同类型的列表[交换位置](../../spec/conformance/cases/static/reject/match-shared-list-alias-swapped.sp)时，若只给两边相同的列表，四个探针都看不出错误。分别取空列表和 `[1]` 就能区分它们。
@@ -724,7 +726,17 @@ open CopyKernel public using (proof; commutes)
 
 #### 从程序字段到内核项
 
-[ProgramData](ProgramData.agda) 给出整数、布尔、单位、列表、和与积的内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive](ProgramMotive.agda) 对每条分支路径分别从有类型的求值得到左端点、右端点和见证字段，再用相同调用者环境上的两次转换搬运自反证明。它使用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。`Ordered.proof` 的类型是两个独立字段之间的内核 `Id`，`Natural.commutes` 把任意内核代入后的三个字段值对应回源码运行。
+[ProgramData](ProgramData.agda) 为整数、布尔、单位、列表、和与积给出内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive.Identify](ProgramMotive.agda) 沿用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。它分别求值左端点、右端点与见证，用两次转换把见证上的自反证明搬到两个独立字段之间的内核 `Id`。整棵树、单独暴露的分支和每个 `refl` 位置都用这个构造。
+
+- `Ordered.proof` 接收原调用者，按源码顺序求值。单独暴露一个分支时，`AtArm.proof` 仍用同一个调用者。
+- `AtSite.proof` 在该位置的局部赋值上构造 `Id`。`Caller.reconstruct` 从保留的参数读回内核调用者。端点使用这个调用者，见证可以使用局部绑定。`local-related` 提供三次求值的一致性。
+- 任意内核代入后，`Natural.commutes` 把三个字段值分别对应回源码运行。`AtSite.agrees-with` 证明局部见证的值与同一调用者上的整棵树及每个暴露分支都一致。这不要求被遮住的分支在运行时可达。
+
+局部赋值由槽位映射和赋值后的环境赋型组成。对于闭合数据，`AtSite.sample`、调用者样本和反例搜索共用 [Family.data-env](../Inference/Program/Family.agda)。它逐项检查类型和已组装分量的来源，不能凭空给某个分量增加递降事实。环境含高阶值时，`AtSite.instantiate` 直接接收 `Envs` 证据。
+
+为排除某个位置根本没有局部赋值的情况，回放还独立要求 `examples`。[Partition.propose](../Inference/Program/Partition.agda) 读取细化后的原参数，给其中的未知槽位填入反例搜索使用的代表值，再检查整个局部环境。比如先排除 `0` 和 `2` 的兜底臂可以取 `5`，填 `2` 会失败。构造样本失败不能反驳分支证明。通用的 `AtSite.proof` 对所有有类型的赋值成立，构造时不读取这个样本。
+
+例如在[带守卫的回调](../../spec/conformance/cases/static/accept/recursive-guard-motive.sp)中，给列表 `[11, 22]`、开关 `true` 和默认值 `99`。守卫绑定 `y = 22`，外层模式绑定 `x = 11` 和 `tail = [22]`。恢复调用者时依次去掉 `y`、`x` 和 `tail`，见证仍能取到 `y`。两端独立计算也得到 `22`。
 
 **适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。开放检查能细化自由槽位和已组装数据里的分量，细化后要求对整个主语重新测试成功。它不求解任意守卫。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、自定义度量、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
 
