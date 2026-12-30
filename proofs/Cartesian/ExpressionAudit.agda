@@ -20,7 +20,8 @@ import Syntax as K
 import Inference.Decoration as D
 import Inference.Conversion as C
 import Inference.Comparison as B
-open import Arithmetic.Natural using (_≤_; ≤-trans; ≤-refl)
+import Inference.Resolved as U
+open import Arithmetic.Natural using (_≤_; ≤-trans; ≤-refl; rise)
 
 -- The observer has one distinguished universe entry and no way to
 -- report an undefined normal form or an unclassified ordinary term.
@@ -48,18 +49,22 @@ private
   Node : Types → Set
   Node ν = Σ Tree λ x → All ν x × B.Plan x
 
-  cost : Node ν → ℕ
-  cost n = B.depth (snd (snd n))
+  module Bounds {ν} (cost : Node ν → ℕ) where
+    depth : List (Node ν) → ℕ
+    depth [] = 0
+    depth (n ∷ ns) = B.maximum (cost n) (depth ns)
 
-  depth : List (Node ν) → ℕ
-  depth [] = 0
-  depth (n ∷ ns) = B.maximum (cost n) (depth ns)
+    below : (ns : List (Node ν)) → ∀ i {n} → lookup i ns ≡ hit n → cost n ≤ depth ns
+    below [] _ ()
+    below (x ∷ xs) zero e = subst (λ n → cost n ≤ depth (x ∷ xs)) (inj e)
+      (fst (B.lower (cost x) (depth xs)))
+    below (x ∷ xs) (suc i) e = ≤-trans (below xs i e) (snd (B.lower (cost x) (depth xs)))
 
-  below : (ns : List (Node ν)) → ∀ i {n} → lookup i ns ≡ hit n → cost n ≤ depth ns
-  below [] _ ()
-  below (x ∷ xs) zero e = subst (λ n → cost n ≤ depth (x ∷ xs)) (inj e)
-    (fst (B.lower (cost x) (depth xs)))
-  below (x ∷ xs) (suc i) e = ≤-trans (below xs i e) (snd (B.lower (cost x) (depth xs)))
+  total : (n : Node ν) → Σ Code λ v → C.normal (fst n) ≡ hit v
+  total (t , h , _) = T.total t h
+
+  work : Node ν → ℕ
+  work n = U.work (fst n) (snd (total n))
 
   classify : Types → Choice Code → Choice Code
   classify _ miss = miss
@@ -157,7 +162,19 @@ record Audit {env A O read terms claim obs} (h : Conclusion env {A} {O} read ter
 
   -- Bound all comparisons by one pass over the positions. Comparing
   -- unlike types is still a separate failing check, even with fuel.
-  required = depth entries
+  private
+    module Fixed = Bounds {ν₀} (λ n → B.depth (snd (snd n)))
+    module Structural = Bounds {ν₀} work
+    longest = Structural.depth entries
+
+  required = Fixed.depth entries
+
+  -- Each operand may require unfolding on the same path. An arbitrary
+  -- number of already present fields adds nothing to either allowance.
+  allowance = suc longest
+
+  within : ∀ n → B.maximum allowance n ≡ n → allowance ≤ n
+  within n e = subst (allowance ≤_) e (fst (B.lower allowance n))
 
   fits : ∀ n → B.maximum required n ≡ n → required ≤ n
   fits n e = subst (required ≤_) e (fst (B.lower required n))
@@ -172,7 +189,9 @@ record Audit {env A O read terms claim obs} (h : Conclusion env {A} {O} read ter
     position = fst (snd found)
     plan = snd (snd n)
     limit : B.depth plan ≤ required
-    limit = below entries i position
+    limit = Fixed.below entries i position
+    expansions : work n ≤ longest
+    expansions = Structural.below entries i position
 
     computes : C.normal (fst n) ≡ hit (code s)
     computes = cong fst eq
@@ -206,6 +225,19 @@ record Audit {env A O read terms claim obs} (h : Conclusion env {A} {O} read ter
   module Any (i j : ℕ) {s t} (p : lookup i reported ≡ hit s)
       (q : lookup j reported ≡ hit t) =
     C.Compare {fst (Position.n i p)} {fst (Position.n j q)} (Position.computes i p) (Position.computes j q)
+
+  module Guarded (i j : ℕ) {s t} (p : lookup i reported ≡ hit s)
+      (q : lookup j reported ≡ hit t) where
+    private
+      module X = Position i p
+      module Y = Position j q
+    open U.Compare {fst X.n} {fst Y.n} (snd (total X.n)) (snd (total Y.n)) public renaming (bound to budget)
+
+    covers : ∀ n → allowance ≤ n → enough n n
+    covers n h = inl (≤-trans (rise X.expansions) h)
+
+    sufficient : ∀ n → allowance ≤ n → Dec (C._≈_ (fst X.n) (fst Y.n))
+    sufficient n h = U.decided (covers n h) (check n)
 
   module Limited (i j : ℕ) {s t} (p : lookup i reported ≡ hit s)
       (q : lookup j reported ≡ hit t) where
@@ -249,6 +281,24 @@ record Audit {env A O read terms claim obs} (h : Conclusion env {A} {O} read ter
     rejects neq = neq ∘ complete
 
     module Depth = Limited i j p q
+    module Steps = Guarded i j p q
+
+    -- The returned evidence is the input of Kernel below, for those
+    -- very positions and including both classifier conversions.
+    private
+      Test = U.Answer (C._≈_ (raw left) (raw right))
+
+    from-positive : ∀ {P} (a : Test P) → t ≡ u → U.outcome a ≡ U.equal → Converts
+    from-positive a eq h = Class.complete eq , U.accept a h
+
+    different : ∀ {P} (a : Test P) → U.outcome a ≡ U.distinct → ¬ Converts
+    different a h = U.reject a h ∘ snd
+
+    verified : ∀ n → t ≡ u → U.outcome (Steps.check n) ≡ U.equal → Converts
+    verified n = from-positive (Steps.check n)
+
+    direct : ∀ k n → t ≡ u → U.outcome (Steps.direct k n) ≡ U.equal → Converts
+    direct k n = from-positive (Steps.direct k n)
 
     -- A successful retry recovers the typed conversion, hence the
     -- same kernel theorem as an ordinary positive comparison.

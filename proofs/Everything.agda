@@ -38,6 +38,7 @@ import Cartesian.Guarded
 import Cartesian.GuardedExamples
 import Cartesian.GuardedLimit
 import Cartesian.Products
+import Cartesian.RecursiveKernel
 import Cartesian.RuntimeArrow
 import Cartesian.Store
 import Cartesian.StoreExamples

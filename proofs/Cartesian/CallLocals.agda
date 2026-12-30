@@ -96,7 +96,11 @@ module Caller (Γ : List Code) where
     positions name valid same = K.positions (length Γ) (ordinal ∘ name) (λ x → snd (valid x))
       λ {p} {r} e → same p r (trans (sym (fst (valid p))) (trans (cong local e) (fst (valid r))))
 
-    points = positions Point.x point-code point-equal
+  -- The concrete List[Int] interpretation uses these same source
+  -- positions with the kernel's integer type at every value slot.
+  points = positions Point.x point-code point-equal
+
+  private
     edges = positions Edge.q edge-code edge-equal
 
     Values = block Base points (λ p → initial (Point.u p))

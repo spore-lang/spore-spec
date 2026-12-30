@@ -327,7 +327,7 @@ hcom B(p@i) (0 → t) f(p@i) [i = 0 ⇒ z.q@z]
 | [检查维度抽象](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L223-L288) | [BoundaryRules.Introduces](BoundaryRules.agda) 把函数体作为全体上的分支加入检查。`SourceBoundary.Model` 同时解释普通依赖调用和只在某个顶点有类型的调用。`on-face` 分别处理化简实参和对齐预期类型这两步产生的运输。 |
 | [完整投影](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/normalize.rs#L379-L395) | [Projection](Projection.agda) 先查原始边界，再展开透明头并做 β，仍未决定时保留中性投影。`Move.stable` 允许后续代入使更早的分支生效。`SourceBoundary.AtType.Given.Apply.reduction` 比较归约结果与规范化后整个维度函数的应用。 |
 | [部分应用](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L300-L354) | [SourceBoundary.Prefix](SourceBoundary.agda) 用新鲜前缀证明，先分解成子句再投影，与投影原条件得到同一形状。`Save.original` 保留完整应用的原始边界计算，哪怕在剩余类型中已经看不到这个面。 |
-| [检查更强目标与边界形状](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L389-L470) | `Projection.Against.verify` 在每条目标子句的通用代入下计算源投影。成功时推出任意代入的结果，失败时给出具体反例。[BoundaryView.Candidate](BoundaryView.agda) 证明该比较与此表达式片段内的目标要求互相推出。类型相等还要求双向覆盖。 |
+| [检查更强目标](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L386-L435)、[比较边界形状](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L437-L465) | `Projection.Against.verify` 在每条目标子句的通用代入下计算源投影。成功时推出任意代入的结果，失败时给出具体反例。[BoundaryView.Candidate](BoundaryView.agda) 证明该比较与此表达式片段内的目标要求互相推出。类型相等还要求双向覆盖。 |
 | [类型导向的比较](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/views.rs#L171-L222)和[省略已存视图的投影比较](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/normalize.rs#L854) | `UnitAt` 允许 `Unit` 的值满足额外边界。`Retype.After.sound-at` 在同一个环境按已检查的边界转换后，证明先前相等的投影在进一步代入后仍有相同的解释，比较时包含返回值转换。[ViewsAt.Get](ProjectionExamples.agda) 中两边在代入端点后甚至有不同的弱头形式。 |
 | [检查实际经过的纤维](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/kan.rs#L425-L453) | [Reachable](Reachable.agda) 沿实际坐标拉回条件，并对已暴露的表达式检查后续应用。`Diagonal` 验证 `p@(i,i)` 不经过 `x = 1 & y = 0`，却会在 `i = 1` 经过 `x = 1 & y = 1`。后续检查须在已暴露的项上对代入稳定。 |
 | [严格取得带效果的维度函数](https://github.com/spore-lang/spore/blob/af20300adce87cd9382884675708fd81ed5d6f10/crates/sporec-typeck/src/dimensions.rs#L343-L354) | [StrictProjection](StrictProjection.agda) 在受保护计算模型内证明，后续不使用结果、多次使用结果、直接命中边界时都保留取得函数的计算。一次请求仍然只有一次，永远静默的计算仍然静默。 |
@@ -467,7 +467,29 @@ finish(hold(keep(x), keep(y), q))
 
 `Substitute.stable` 允许以仍可归约的表达式作代入，要求固定空列表使用的标记。`Total.commutes` 证明规范化与这种代入相容。不同的开放项在代入后可能相同，保留否定结论需要额外的区分条件。[ExpressionExamples.Identify](ExpressionExamples.agda) 将两个证明位置合并，展示这个限制。
 
-[Comparison](../Inference/Comparison.agda) 另行刻画有限深度的比较。零层仍能识别相同语法，正深度可以展开透明的头，向刚性子项递归才扣除深度。`ExpressionCore.Comparison` 按检查器的名义类型、列表记录和 `refl` 实例分组。`sound` 证明任意深度接受都可靠，`eventually` 给出从树算出的充分深度，`classify` 把否定答案分为不可转换和深度不足且可以重试。这个深度上界不要求最小。
+[Comparison](../Inference/Comparison.agda) 保留了按深度扣减的旧判定，供回归对照。零层仍能识别相同语法，正深度可以展开透明的头，向刚性子项递归才扣除深度。`ExpressionCore.Comparison` 按检查器的名义类型、列表记录和 `refl` 实例分组。`sound` 证明任意深度接受都可靠，`eventually` 给出从树算出的充分深度，`classify` 把否定答案分为不可转换和深度不足且可以重试。这个深度上界不要求最小。
+
+### 定义展开与结构递降
+
+[Unfolding](../Inference/Unfolding.agda) 把一次调用的名字和实参放进同一个请求。定义体可以返回原子、构造新项，也可以在多个位置发起下一次调用。`Calls` 遍历整个定义体，终止证据必须覆盖其中的每一次调用。`Converts` 由定义展开、合同、自反、对称和传递生成。
+
+- `reachable` 从求值推导得到所有可达调用的终止证据，`local` 给出反向构造。求值结果唯一。
+- `transports` 沿转换双向搬运求值推导。只要两个待比较的项各自可求值，`Compared` 就能决定它们是否可转换。若整个调用关系良基，可以直接用 `Total.Compare`。`agrees` 保证不同终止证据和比较策略得到同一个值。
+- `Substitute.Compatible.stable` 允许把原子替换为仍含调用的项。对应的定义体只需逐条可转换，保持转换不要求代入项能求值。
+- 固定原项的求值结果和各位置预期的像。`Evaluation.preserve` 与 `required` 证明，代入后得到预期结果的充要条件是原结果中出现的每个位置都能求到指定的像。例子中第 0 位经过辅助函数得到 7，第 1 位会无限递归。只用第 0 位时得到 7 并排除 8，加入第 1 位后则无法得到预期的数对。
+- `Compose.sequential` 将连续两次代入合成为一次，`compatible` 证明合成后定义体仍逐条可转换。第二次代入也作用于第一次放进去的项。同一张表将 0 换成 1、1 换成 2，作用于 0 一次和两次的结果不可转换。
+
+[Resolved](../Inference/Resolved.agda) 将原有的名义应用、形参投影和空列表编译为上述请求。请求的索引保留完整的已赋型树，投影还带实际实参位置的查找证据。`forward`、`backward` 证明原有转换与新关系双向相容。判断时无需信任检查器报告的归约结果。
+
+[Structural](../Inference/Structural.agda) 只在继续比较子项时计入展开开销。两侧单独计数，同级子项共用父项给出的初始额度。每次比较可以给出转换、反证，或说明额度不足。只有前两种结果能回答是否可转换。`ExpressionAudit.Audit.within` 所用的充分上界由整张表计算得到，不要求最小。
+
+[Progress](../Inference/Progress.agda) 证明结构比较中的递归边良基。对每一侧，直接访问原有子项会减小高度。展开后若只剩一格，且新头的高度不超过原项，仍可沿更矮的子项继续。其他展开、重命名或 η 比较产生的新项消耗额度。已耗尽一侧的高度不参与度量，因此即使这一侧增长，另一侧仍必须严格下降。
+
+[HeadComparison](../Inference/HeadComparison.agda) 直接比较两个未归约的项。它只展开当前需要的头，遇到构造不一致就可以返回。即使另一个字段含有无法求值的循环，`Unfolding.cancel` 仍能将整个构造的转换分解为各字段的转换，因而单个字段的反证足以排除整个转换。
+
+- `compare k n m s t` 允许每次求弱头时展开至多 `k` 条定义方程。两侧继续比较子项的起始额度分别是 `n` 和 `m`。停在求头和停在子项有不同的原因，均不能推出不可转换。
+- `Bound.sufficient` 从两边的求值推导构造充分上界。每条定义展开和每层刚性构造计一层，取最长路径再加一。三个额度都达到此界时，直接判定一定给出答案。
+- `Safe` 可以分别证明各侧的实际递归步骤始终有足够额度，`covered` 再将其合成一次完整判定。列表的证明用这种方式得到与长度无关的界。
 
 ### 对照 Rust 检查器
 
@@ -479,7 +501,20 @@ finish(hold(keep(x), keep(y), q))
 | [补传与占位符](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/solve.rs#L150-L207)、[收集名义约束](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/solve.rs#L260-L304) | `Call.In`、`Matching.Problem`、`Decoration` |
 | [实参与期望结果](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/calls.rs#L94-L211)、[列表字面量](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/infer.rs#L741-L796) | `prepare`、`sequence`、`Invoke`、`Over.assemble` 和实际的 `Call`、`Instantiate`、`List.Item` |
 | [逐子句限制](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/dimensions.rs#L178-L201) | `Side` 和实际的 `Cube`。按维度位置排列每个子句中的测试，[Guard](Guard.agda) 证明满足关系保持。 |
-| [透明展开](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L238-L286)、[归约与比较](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L705-L814) | `Link.Expansion`、`Conversion` 和 `Comparison` 对照 `Checker::reduce` 与两个方向的 `Checker::equal`。 |
+| [透明展开](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L238-L286)、[归约与比较](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L705-L814) | `Link.Expansion` 和 `Conversion` 对照 `Checker::reduce`。`Comparison` 保留此提交的深度判定，结构比较见下文。 |
+
+后续的结构比较和递归回放对应 [Spore 提交 `721c393`](https://github.com/spore-lang/spore/commit/721c39364ecf83665cf84423ec329f35c528bd05)。
+
+| 检查器步骤 | 对应的证明或核对项 |
+| --- | --- |
+| [每侧的额度与高度](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L727-L820)、[直接比较](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L967-L1076) | `Progress.terminates` 给出结构递降的良基关系。`HeadComparison` 按需展开定义，`Bound.sufficient` 和 `covered` 给出两种充分条件。 |
+| [局部事实代入](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L916-L937)、[代入表](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/core.rs#L34-L59)和[子项复用](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/core.rs#L548-L602) | `Substitute` 和 `Compose` 说明同时代入与连续代入的区别。Rust 在同一次比较、同一张表下只记住代入前后未改变的输入。进入遮蔽变量的作用域时会另做代入。 |
+| [读取调用者](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/replay_calls/source.rs#L426-L475)、[核对递归方程与实际比较](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/replay_calls/readback/recursive.rs) | `RecursiveList.Observed` 将原始位置与每次比较的高度、额度、归约结果和见证联系起来。 |
+| [提取自调用边](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/termination.rs#L290-L303)、[生成回放](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/replay_calls/mod.rs#L479-L566) | `Flow.accepted` 检查递归调用并导出良基性。`RecursiveKernel.Observed` 用同一份输入重建见证的内核解释。 |
+
+[局部代入测试](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/core.rs#L1268-L1303)把 0、1、2 的例子换成 `x`、`y`、`Int`，还检查了变量遮蔽和弱引用的释放。[双侧递归测试](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L1219-L1244)将含 2,048 项的列表绑定到 `xs`，检查 `refl(copy(xs))`。只改变右侧末项就应得到 `type_mismatch`。
+
+[高度表](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L1290-L1309)只借用仍存活的原项和弱头，后续步骤的临时节点不写回这张表。终止分析中[释放字段来源](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/termination/flow.rs#L803-L819)时仍须保留其他变量引用的尾部。上述内存操作、分段栈和 `let` 的实现由 Rust 测试覆盖，Agda 没有建模这些实现细节。
 
 [ExpressionAudit](ExpressionAudit.agda) 以子项在前的顺序记录每个完整表达式的位置、分类和规范形。包含插入项、结果类型和未使用的参数类型，排除未饱和的构造头。Rust 在同一上下文内逐对比较类型，只在类型相符时比较值。Agda 核对位置表一次，`Between` 可从任意两个普通位置取出转换判定和肯定结论的内核解释。`Type@<0>` 本身另有 `universe` 位置，可用 `Any` 查询。
 
@@ -496,21 +531,17 @@ import Cartesian.ExpressionModel as Model
 import Cartesian.ExpressionKernel as Kernel
 import Inference.Conversion as C
 
-module Same = A.Audit.Between audit36 8 31 refl refl
-module Different = A.Audit.Between audit36 4 31 refl refl
-
-computed : Same.Converts
-computed = Same.accepts (refl , refl)
-
-different : ¬ Different.Converts
-different = Different.rejects (λ { (_ , ()) })
+computed = A.Audit.Between.accepts audit36 8 31 refl refl (refl , refl)
+different = A.Audit.Between.rejects audit36 4 31 refl refl (λ { (_ , ()) })
 
 module Open (X : Code → Set) where
   module O = Model.Open _ context36 X
   open Kernel.InFrame O.frame using (is-type)
-  open Same.Kernel.AtType O.frame computed (is-type refl) public using (commutes)
+  open A.Audit.Between.Kernel.AtType audit36 8 31 refl refl
+    O.frame computed (is-type refl) public using (commutes)
 
 module Endpoint = D.Link.Expansion (Links117.unfold-at 19 refl)
+  using (implementation; invocation; unfolded; computes)
 
 actual-body : raw Endpoint.implementation ≡ raw Body22.term
 actual-body = Decl13At6.at-declaration (Links117.unfold-at 19 refl) refl
@@ -546,9 +577,37 @@ module AtWall (X : Code → Set) where
     public using (commutes)
 ```
 
-另有一项深度探测。在长度 48 的两个列表中，只有末项 `keep(x)` 和 `x` 的写法不同。Rust 比较这两个列表，以及比较第二个列表和返回第一个列表的调用，都在深度 48 返回 `false`。`audit124` 的 `Between.retry` 在两处分别核验深度 48 的否定和 49 的肯定，并恢复带类型的转换。这个探测独立于规范用例，深度常数不属于语言规则。
+在[长列表](../../spec/conformance/cases/static/accept/structural-conversion.sp)中，两个列表都有 64 项，只有末项 `keep(y)` 和 `y` 的写法不同。旧判定在深度 48 返回否定，到 65 才能看完整个例子。结构判定可以沿原有列表直接下降，一格就够。把右端最后的 `y` [换成 `x`](../../spec/conformance/cases/static/reject/structural-conversion-distinct.sp) 仍会失败。这里的数字仅描述算法。
 
-这里要求唯一解析的纯一阶调用、已确定的层级、受支持的依赖声明和无环定义。侧面限于一个源码条件和路径投影给出的期望类型。解析、名字解析、投影程序、一般递归、其他引入与消去规则、函数外延以及 Rust 头归约的独立步数限制都在证明之外。回放验证给定程序的观察对应关系，尚无对任意 Rust 执行的模拟定理。
+继续使用上面的导入。长列表直接调用需要的定理，可以避免实例化 `Between` 的所有子模块。`verified` 从已求值的树判定，`direct` 从请求按需展开，每次取头允许两步，继续比较时每侧一格。两者给出同一对位置的赋型与转换证据，都能用于 `Kernel.AtType`。
+
+```agda
+old = A.Audit.Between.retry audit124 196 390 refl refl 48 65 refl refl refl
+still-short : A.Audit.Between.Depth.equal audit124 196 390 refl refl 64 ≡ false
+still-short = refl
+evaluated = A.Audit.Between.verified audit124 196 390 refl refl 1 refl refl
+now = A.Audit.Between.direct audit124 196 390 refl refl 2 1 refl refl
+
+module LongList (X : Code → Set) where
+  module O = Model.Open _ context124 X
+  open Kernel.InFrame O.frame using (is-type)
+  open A.Audit.Between.Kernel.AtType audit124 196 390 refl refl
+    O.frame now (is-type refl) public using (commutes)
+
+open CopyKernel public using (proof; commutes)
+```
+
+### 从递归调用到内核
+
+[`copy`](../../spec/conformance/cases/static/accept/recursive-list-conversion.sp) 接受一个 `List[Int]`。空列表返回空列表，非空列表返回由原首项和 `copy(tail)` 构成的新列表。元素可以是不同位置的开放变量。已知的是列表结构，变量的值仍可由后续代入确定。
+
+[RecursiveList](RecursiveList.agda) 验证每次递归都只接收原尾部。检查器从实际声明提取单输入自调用边。Agda 用大小变化判据复核该边，并证明所有调用都满足递减约束。同时，展开后的记录与原调用等高，递归调用严格更矮。这个事实从另一条路径给出良基性，`Flow.agrees` 证明两条路径的计算结果一致。`Compare.covers` 和 `Both.covers` 证明对任意两个已知的有限列表，无论一边还是两边递归重建，每次取头只需一条方程，每侧只需从一格开始。
+
+回放从解析树和已检查的调用者分别读取位置。测试构建在 `Checker::conv` 内记录每次比较的输入、弱头归约结果和两侧额度。下一次的输入必须正好是这次得到的递归调用与右侧尾部。Agda 从同一份位置序列核对高度、额度、结果、左右端点和 `refl` 的实参。64 项的例子包含对空列表的最后一次比较，共 65 步。左侧额度从 48 降至 1 后保持为 1，右侧始终为 48。[反例](../../spec/conformance/cases/static/reject/recursive-list-conversion-distinct.sp) 要求错误落在见证上。失败时没有可读取的完整调用者，Rust 单独重检原声明，Agda 从源码端点反驳这次自反性检查。
+
+[RecursiveKernel](RecursiveKernel.agda) 复用调用者的参数位置和现有列表消去规则。上面的 `CopyKernel.proof` 给出任意后续内核代入下该见证的解释，`commutes` 证明代入与列表归纳的次序不影响结果。这里得到的是模型中的相等，没有从模型相等反推内核的判断相等。
+
+**边界。** 一般证明要求给出定义方程和可达调用的终止证据。源码回放要求唯一解析的纯一阶调用、已确定的层级及受支持的依赖声明。无环定义导出投影或空列表，递归的检查器对应目前覆盖上述两条列表方程。侧面限于一个源码条件和路径投影给出的期望类型。解析、名字解析、两个投影程序、任意模式匹配、其他引入与消去规则、函数外延和 Rust 独立的头归约步数限制仍在对应定理之外。Rust 可先认出相同语法。Agda 的普通树还会把读取名字或刚性应用记录为请求，头展开的计数单位与 Rust 的内部步数不同。两者无需在耗尽位置一致。回放检查给定程序的观察，尚无对任意 Rust 执行的模拟定理。
 
 ## 其他限制图
 
