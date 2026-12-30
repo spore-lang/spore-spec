@@ -128,9 +128,17 @@ module Review (D : Program) (direct : Table m) (question : Query) where
   open E D
   open V D using (module Def; module Endpoints)
 
-  Typed : Set
-  Typed = Definitions × WF Call × Has miss Γ left-end carrier ×
-    Has miss Γ right-end carrier × Has miss Γ witness carrier
+  -- One checked query feeds flat replay, branch search and the kernel
+  -- interpretation. None of these may substitute a different witness.
+  record Typed : Set where
+    constructor checked-query
+    field
+      definitions-ok : Definitions
+      decreasing : WF Call
+      lhs-ok : Has miss Γ left-end carrier
+      rhs-ok : Has miss Γ right-end carrier
+      witness-ok : Has miss Γ witness carrier
+    module Total = A.Checked D direct definitions-ok decreasing
 
   private
     _>>=_ = then-match
@@ -142,7 +150,7 @@ module Review (D : Program) (direct : Table m) (question : Query) where
     l ← check-at miss Γ left-end carrier
     r ← check-at miss Γ right-end carrier
     z ← check-at miss Γ witness carrier
-    hit (defs , wf , l , r , z)
+    hit (checked-query defs wf l r z)
 
   module AtInputs (ρ : Env) where
     start : Term → Machine.State D
@@ -160,7 +168,7 @@ module Review (D : Program) (direct : Table m) (question : Query) where
         rhs : Run (start right-end)
         refl-argument : Run (start witness)
 
-      module Total = A.Checked D direct (fst typed) (fst (snd typed))
+      module Total = Typed.Total typed
 
       -- The same observed definitions can also certify a whole family
       -- of calls, independently of the chosen example or its run.
@@ -176,8 +184,8 @@ module Review (D : Program) (direct : Table m) (question : Query) where
           -- redirection, just as they were checked before it.
           retyped : Has miss Γ (mapped left-end) carrier ×
             Has miss Γ (mapped right-end) carrier × Has miss Γ (mapped witness) carrier
-          retyped = let l , r , z = snd (snd typed) in
-            preserves-typing l , preserves-typing r , preserves-typing z
+          retyped = preserves-typing (Typed.lhs-ok typed) , preserves-typing (Typed.rhs-ok typed) ,
+            preserves-typing (Typed.witness-ok typed)
 
       -- The three comparisons are intentionally separate. Agreement of
       -- the endpoints alone cannot type an arbitrary refl argument.

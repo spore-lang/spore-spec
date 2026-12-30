@@ -19,7 +19,7 @@ module Cartesian.ProgramMotive {m : ℕ} (D : Language.Program (Fin m))
     ⦃ I : Inputs (R.Query.types q) ⦄ ⦃ A : Layout (R.Query.carrier q) ⦄
     (checked : Arms.Checked D direct q d) where
 
-open Arms.Checked checked public using (local-conversions; local-commutes)
+open Arms.Checked checked public using (local-conversions; local-commutes; local-related)
 open Arms.Checked checked using (symbolic)
 
 open Language (Fin m)
@@ -45,10 +45,8 @@ module AtArm {u : Term} (focus : Focus witness u) where
   open Family D direct (goal u) using (module Proof; module Sound)
   open Sound (symbolic focus) using (module Total; all-inputs)
   private
-    typed = Proof.typed (symbolic focus)
-    hl = fst (snd (snd typed))
-    hr = fst (snd (snd (snd typed)))
-    hz = snd (snd (snd (snd typed)))
+    open R.Review.Typed (Proof.typed (symbolic focus)) using ()
+      renaming (lhs-ok to hl; rhs-ok to hr; witness-ok to hz)
 
     Begins : Term → Input → State
     Begins t γ = run t (fst (arguments I γ)) ▷ []

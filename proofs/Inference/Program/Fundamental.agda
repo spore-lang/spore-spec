@@ -231,5 +231,13 @@ module Total (bodies : Definitions) (wf : WF Call) where
   evaluate {t = t} {a = a} {ρ = ρ} {ξ = ξ} h e =
     subst (λ u → Computes a (run t ρ) (run u ξ)) (identical t) (Same.evaluate h e)
 
+  -- Reuse typed evaluation for independently obtained open reductions.
+  -- Both the complete witness and a guard's local argument use this.
+  results : Has miss Γ t a → Envs base Γ ρ ξ →
+    (run t ρ ▷ []) ↝ (return v ▷ []) → (run t ξ ▷ []) ↝ (return w ▷ []) → Related a v w
+  results h e p q with evaluate h e
+  ... | yield a b l r rel with unique (complete l) p | unique (complete r) q
+  ...   | refl | refl = rel
+
   closed : Has miss [] t a → Computes a (run t []) (run t [])
   closed h = evaluate h nil′

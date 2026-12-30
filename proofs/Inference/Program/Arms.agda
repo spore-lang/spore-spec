@@ -28,8 +28,8 @@ open import Inference.Program.Literals D using (layers)
 bound : ℕ
 bound = layers left-end right-end witness
 
-import Inference.Program.Opening D as O
-module Local = O.Review (R.Query.ρ q) left-end right-end witness
+import Inference.Program.Opening D direct q as O
+module Local = O.Review
 
 private
   variable
@@ -137,6 +137,7 @@ record Checked (d : ℕ) : Set where
   field
     local-proof : Sites.Proof
 
+  local-related = Sites.related
   local-conversions = Sites.converted local-proof
   local-commutes = Sites.later local-proof
 

@@ -141,8 +141,10 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
   open Language (Fin m)
   open Replay.Query q using (carrier; left-end; right-end; witness; Γ; ρ)
   open Replay.Review m D direct q using (lhs; rhs; refl-argument; start; typed)
-  open Machine D using (_↝_; _▷_; return; run; unique; complete)
-  open Rel D using (Related; Envs; scalar; extend; nil′; yield; base)
+  open Replay.Review.Typed (typed e) using ()
+    renaming (lhs-ok to hl; rhs-ok to hr; witness-ok to hz)
+  open Machine D using (_↝_; _▷_; return; run)
+  open Rel D using (Related; Envs; scalar; extend; nil′; base)
   open T D direct using (Has)
   module Total = Replay.Review.AtInputs.Evidence.Total e
   open Execution D using (value; path; output; Run)
@@ -231,16 +233,13 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
       private
         typed-run : ∀ {t} → Has miss Γ t carrier → ∀ {v} →
           S.act (start t) ↝ (return v ▷ []) → Related carrier v v
-        typed-run h p with Total.evaluate h (inputs γ)
-        ... | yield a b f g r = subst (Related carrier _) (unique (complete g) p)
-          (subst (λ x → Related carrier x b) (unique (complete f) p) r)
+        typed-run h p = Total.results h (inputs γ) p p
 
       Checked : K.Tm Δ (ty A) → Set
       Checked t = let v = encode A γ (M.sound (K._⟨_⟩ t σ) ρ) in Related carrier v v
 
       preserves : Checked (term x xv) × Checked (term y yv) × Checked (term w wv)
-      preserves = let _ , _ , hl , hr , hz = typed e
-                      cl , cr , cz = commutes
+      preserves = let cl , cr , cz = commutes
                   in typed-run hl cl , typed-run hr cr , typed-run hz cz
 
     -- Reuse the three original kernel terms at every substitution.
@@ -250,8 +249,7 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
 
       commutes : ∀ {g} {Ω : K.Ctx g} (σ : K.Sub Ω Δ) (δ : M.Env Ω) →
         Natural.Fields σ δ (F.Image.term D π)
-      commutes σ δ = let _ , _ , hl , hr , hz = typed e
-                         cl , cr , cz = Natural.commutes σ δ
+      commutes σ δ = let cl , cr , cz = Natural.commutes σ δ
                          env = inputs (M.substitute σ δ)
                      in Transfer.same-result hl (ground A) env cl ,
                         Transfer.same-result hr (ground A) env cr ,

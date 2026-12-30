@@ -16,7 +16,7 @@ module Inference.Program.Family {m : ℕ} (D : Language.Program (Fin m))
 
 open Language (Fin m)
 open R.Query q hiding (ρ)
-open R.Review m D direct q using (module AtInputs; Typed; typecheck)
+open R.Review m D direct q using (module AtInputs; Typed; module Typed; typecheck)
 open import Inference.Program.Machine D
 open import Inference.Program.Execution D
 open import Inference.Program.Readback (Fin m) using (Data)
@@ -26,7 +26,6 @@ open import Inference.Program.Partition D (support left-end right-end witness)
 open import Inference.Program.Conversion D using (module Endpoints)
 open import Evidence.Decision using (Witness; extract)
 import Inference.Program.Substitution D as S
-import Inference.Program.Fundamental D direct as F
 import Inference.Program.Decision D direct as A
 import Inference.Program.Simulation D as Sim
 import Inference.Program.Demand D as W
@@ -77,7 +76,7 @@ RunsAt ρ v = let steps = λ t → (run t ρ ▷ []) ↝ (return v ▷ [])
 
 module Sound {d} (proof : Proof d) where
   open Proof proof
-  module Total = F.Total (fst typed) (fst (snd typed))
+  module Total = Typed.Total typed
 
   private
     specialize : ∀ σ ρ → AtInputs.Evidence ρ × AtInputs.Claim ρ →
@@ -92,9 +91,7 @@ module Sound {d} (proof : Proof d) where
   -- Reconcile the branch derivations with the higher-order theorem.
   -- No assumptions of equality or proof irrelevance on callbacks.
   related : ∀ {ρ ξ} → (e : Envs base Γ ρ ξ) → ∀ {v w} → RunsAt ρ v → RunsAt ξ w → Related carrier v w
-  related e (_ , _ , p) (_ , _ , q) with Total.evaluate (snd (snd (snd (snd typed)))) e
-  ... | yield a b l r h with unique (complete l) p | unique (complete r) q
-  ...   | refl | refl = h
+  related e (_ , _ , p) (_ , _ , q) = Total.results (Typed.witness-ok typed) e p q
 
   private
     common : A.Ground carrier → ∀ {ρ} → Envs base Γ ρ ρ → Σ Value λ v → RunsAt ρ v × Data v
