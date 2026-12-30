@@ -4,6 +4,7 @@ module Syntax where
 
 open import PathRules using (Rules)
 import Foundation as F
+import Arithmetic.Natural as N
 import Arithmetic.Integer as I
 import Arithmetic.Euclidean as D
 import Arithmetic.Primitive as P
@@ -21,6 +22,18 @@ infix 4 _≈_ _≃_
 -- universe Set i, including Id, Path and all of their endpoints.
 -- Intrinsically typed syntax. The context index bounds the levels of its
 -- entries. Sub Δ Γ supplies one term in Δ for each variable of Γ.
+-- A finite group of independent assumptions over one prefix. A key
+-- identifies a source position, including when several assumptions have
+-- exactly the same type. There is no elimination of a fibrant index
+-- into the strict syntax of a chain of de Bruijn projections.
+record Positions (X : Set) : Set where
+  constructor positions
+  field
+    limit : F.ℕ
+    offset : X → F.ℕ
+    bounded : ∀ x → offset x N.< limit
+    distinct : ∀ {x y} → offset x F.≡ offset y → x F.≡ y
+
 data Ctx : Level → SSetω
 data Ty : ∀ {g} → Ctx g → Level → SSetω
 data Tm : ∀ {g i} (Γ : Ctx g) → Ty Γ i → SSetω
@@ -31,7 +44,7 @@ data _≃_ : ∀ {g i} {Γ : Ctx g} {A : Ty Γ i} → Tm Γ A → Tm Γ A → SS
 variable
   g d e i j k : Level
   R : Rules
-  X : Set
+  X Y : Set
   Γ : Ctx g
   Δ : Ctx d
   Θ : Ctx e
@@ -40,9 +53,12 @@ variable
 data Ctx where
   ε : Ctx lzero
   _▻_ : (Γ : Ctx g) → Ty Γ i → Ctx (g ⊔ i)
+  block : (Γ : Ctx g) → Positions X → (X → Ty Γ i) → Ctx (g ⊔ i)
 
 variable
   B : Ty (Γ ▻ A) j
+  slots : Positions X
+  fields : X → Ty Γ i
 
 data Ty where
   Empty Unit Nat Bool Int Str : Ty Γ lzero
@@ -50,6 +66,9 @@ data Ty where
   -- Pure logical payload witness (e.g. nonzero divisor evidence).
   -- Runtime ~> functions live strictly outside the pure proof kernel.
   payload : Set → Ty Γ lzero
+  -- A logical field may depend on the earlier fields of the
+  -- assignment, e.g. the endpoints of a proof used as an element.
+  field-type : (X → Set) → Tm Γ (payload X) → Ty Γ lzero
   U : (i : Level) → Ty Γ (lsuc i)
   El : Tm Γ (U i) → Ty Γ i
   List : Ty Γ i → Ty Γ i
@@ -70,6 +89,8 @@ data Ty where
 data Sub where
   ident : Sub Γ Γ
   wk : Sub (Γ ▻ A) Γ
+  drop-block : Sub (block Γ slots fields) Γ
+  supply : (σ : Sub Δ Γ) → ((x : X) → Tm Δ (fields x [ σ ])) → Sub Δ (block Γ slots fields)
   _∘_ : Sub Δ Γ → Sub Θ Δ → Sub Θ Γ
   extend : (σ : Sub Δ Γ) → Tm Δ (A [ σ ]) → Sub Δ (Γ ▻ A)
   lift : (σ : Sub Δ Γ) → Sub (Δ ▻ A [ σ ]) (Γ ▻ A)
@@ -94,9 +115,12 @@ data Sub where
 
 data Tm where
   top : Tm (Γ ▻ A) (A [ wk ])
+  slot : (x : X) → Tm (block Γ slots fields) (fields x [ drop-block ])
   _⟨_⟩ : Tm Γ A → (σ : Sub Δ Γ) → Tm Δ (A [ σ ])
   cast : {A D : Ty Γ i} → A ≈ D → Tm Γ A → Tm Γ D
   literal : X → Tm Γ (payload X)
+  field-value : {P : X → Set} → ((a : X) → P a) →
+    (v : Tm Γ (payload X)) → Tm Γ (field-type P v)
   code : Ty Γ i → Tm Γ (U i)
   abort : Tm Γ Empty → Tm Γ A
   unit : Tm Γ Unit
@@ -179,13 +203,26 @@ data _≈_ where
   subst₂ : (σ : Sub Δ Γ) (τ : Sub Θ Δ) → A [ σ ] [ τ ] ≈ A [ σ ∘ τ ]
   cancel : (a : Tm Γ A) (D : Ty Γ j) → D [ wk ] [ single a ] ≈ D
   under : {A D : Ty Γ i} → A ≈ D → (σ : Sub Δ Γ) → A [ σ ] ≈ D [ σ ]
+  -- Supplying the next argument under a simultaneous substitution.
+  extend-at : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) →
+    B [ lift σ ] [ single a ] ≈ B [ extend σ a ]
+  extend-wk : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) (D : Ty Γ j) →
+    D [ wk ] [ extend σ a ] ≈ D [ σ ]
+  supply-drop : (σ : Sub Δ Γ) (xs : (x : X) → Tm Δ (fields x [ σ ])) (D : Ty Γ j) →
+    D [ drop-block {slots = slots} ] [ supply σ xs ] ≈ D [ σ ]
   sub-U : (σ : Sub Δ Γ) → U i [ σ ] ≈ U i
   sub-El : (σ : Sub Δ Γ) (t : Tm Γ (U i)) →
     El t [ σ ] ≈ El (cast (sub-U σ) (t ⟨ σ ⟩))
+  lookup-extend : (σ : Sub Δ Γ) (t : Tm Δ (U i)) →
+    El (cast (sub-U wk) top) [ extend σ (cast (rev (sub-U σ)) t) ] ≈ El t
   lookup : (t : Tm Γ (U i)) → El (cast (sub-U wk) top) [ single t ] ≈ El t
   sub-Empty : (σ : Sub Δ Γ) → Empty [ σ ] ≈ Empty
   sub-Unit : (σ : Sub Δ Γ) → Unit [ σ ] ≈ Unit
   sub-payload : (σ : Sub Δ Γ) → payload X [ σ ] ≈ payload X
+  field-list : (P : X → Set) (v : Tm Γ (payload X)) →
+    List (field-type P v) ≈ field-type (λ a → F.List (P a)) v
+  field-id : {P : X → Set} (f g : (a : X) → P a) (v : Tm Γ (payload X)) →
+    Id (field-value f v) (field-value g v) ≈ field-type (λ a → f a F.≡ g a) v
   sub-Either : {D : Ty Γ j} (σ : Sub Δ Γ) → Either A D [ σ ] ≈ Either (A [ σ ]) (D [ σ ])
   sub-left : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) (a : Tm Γ A) →
     (C [ at-left D ]) [ single a ] ≈ C [ single (left a) ]
@@ -233,8 +270,14 @@ data _≈_ where
   Π-cong : {B D : Ty (Γ ▻ A) j} → B ≈ D → Π A B ≈ Π A D
   Σ-cong : {B D : Ty (Γ ▻ A) j} → B ≈ D → Σ A B ≈ Σ A D
   Path-cong : {a b c d : Tm Γ A} → a ≃ c → b ≃ d → Path R a b ≈ Path R c d
+  Id-cast : {D : Ty Γ i} (p : A ≈ D) {a b : Tm Γ A} → Id a b ≈ Id (cast p a) (cast p b)
   Id-cong : {a b c d : Tm Γ A} → a ≃ c → b ≃ d → Id a b ≈ Id c d
   El-cong : {a b : Tm Γ (U i)} → a ≃ b → El a ≈ El b
+  -- Congruence for a family of syntax addressed by discrete keys
+  -- (for example a variable position with its lookup evidence).
+  -- This is meta-level equality, never a Spore proof of Id.
+  at-key : (d : (x y : X) → F.Dec (x F.≡ y)) (C : X → Ty Γ i) →
+    {x y : X} → x F.≡ y → C x ≈ C y
   inst : (B : Ty (Γ ▻ A) j) {x y : Tm Γ A} → x ≃ y → B [ single x ] ≈ B [ single y ]
 
 data _≃_ where
@@ -243,10 +286,51 @@ data _≃_ where
   then-eq : {s t u : Tm Γ A} → s ≃ t → t ≃ u → s ≃ u
   reindex : {s t : Tm Γ A} → s ≃ t → (σ : Sub Δ Γ) → s ⟨ σ ⟩ ≃ t ⟨ σ ⟩
   cast-cong : {D : Ty Γ i} (p : A ≈ D) {s t : Tm Γ A} → s ≃ t → cast p s ≃ cast p t
+  field-nil : (P : X → Set) (v : Tm Γ (payload X)) →
+    cast (field-list P v) nil ≃ field-value (λ _ → F.[]) v
+  field-item : (P : X → Set) (f : (a : X) → P a) (fs : (a : X) → F.List (P a))
+    (v : Tm Γ (payload X)) →
+    cast (field-list P v) (item (field-value f v) (cast (rev (field-list P v)) (field-value fs v))) ≃
+      field-value (λ a → f a F.∷ fs a) v
+  field-refl : {P : X → Set} (f : (a : X) → P a) (v : Tm Γ (payload X)) →
+    cast (field-id f f v) (refl (field-value f v)) ≃ field-value (λ _ → F.refl) v
+  code-cong : {D : Ty Γ i} → A ≈ D → code A ≃ code D
+  refl-cast : {D : Ty Γ i} (p : A ≈ D) (x : Tm Γ A) →
+    cast (rev (Id-cast p)) (refl (cast p x)) ≃ refl x
+  refl-cong : {x y : Tm Γ A} (p : x ≃ y) → cast (Id-cong p p) (refl x) ≃ refl y
+  at-entry : (d : (x y : X) → F.Dec (x F.≡ y)) {C : X → Ty Γ i}
+    (t : (x : X) → Tm Γ (C x)) {x y : X} (e : x F.≡ y) →
+    cast (at-key d C e) (t x) ≃ t y
+  -- The two derivations may use different proofs of the same
+  -- discrete lookup. Their indices have decidable equality. No
+  -- corresponding principle is assumed for terms of an Id type.
+  same-index : (d : (x y : X) → F.Dec (x F.≡ y)) {x y : X} →
+    (t : x F.≡ y → Tm Γ A) (p q : x F.≡ y) → t p ≃ t q
+  cast-chain : {D E : Ty Γ i} (p : A ≈ D) (q : D ≈ E) (x : Tm Γ A) →
+    cast (chain p q) x ≃ cast q (cast p x)
+  cast-back : {D : Ty Γ i} (p : A ≈ D) (x : Tm Γ D) → cast p (cast (rev p) x) ≃ x
   sub-nil : {A : Ty Γ i} (σ : Sub Δ Γ) → cast (sub-List σ) (nil {A = A} ⟨ σ ⟩) ≃ nil
   cast-nil : {D : Ty Γ i} (p : A ≈ D) → cast (List-cong p) nil ≃ nil
+  cast-item : {D : Ty Γ i} (p : A ≈ D) (x : Tm Γ A) (xs : Tm Γ (List A)) →
+    cast (List-cong p) (item x xs) ≃ item (cast p x) (cast (List-cong p) xs)
+  item-cong : {x y : Tm Γ A} {xs ys : Tm Γ (List A)} →
+    x ≃ y → xs ≃ ys → item x xs ≃ item y ys
   lam-cong : {s t : Tm (Γ ▻ A) B} → s ≃ t → lam s ≃ lam t
   app-cong : {f h : Tm Γ (Π A B)} → f ≃ h → (a : Tm Γ A) → app f a ≃ app h a
+  -- Changing the argument changes the fibre. Keep the conversion
+  -- induced by this very reduction rather than comparing result types.
+  argument-cong : (f : Tm Γ (Π A B)) {x y : Tm Γ A} (p : x ≃ y) →
+    cast (inst B p) (app f x) ≃ app f y
+  sub-lam : (σ : Sub Δ Γ) (b : Tm (Γ ▻ A) B) →
+    cast (sub-Π σ) (lam b ⟨ σ ⟩) ≃ lam (b ⟨ lift σ ⟩)
+  sub-body : (σ : Sub Δ Γ) (b : Tm (Γ ▻ A) B) (a : Tm Δ (A [ σ ])) →
+    cast (extend-at σ a) (b ⟨ lift σ ⟩ ⟨ single a ⟩) ≃ b ⟨ extend σ a ⟩
+  sub-top : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) →
+    cast (extend-wk σ a A) (top ⟨ extend σ a ⟩) ≃ a
+  sub-slot : (σ : Sub Δ Γ) (xs : (x : X) → Tm Δ (fields x [ σ ])) (x : X) →
+    cast (supply-drop {slots = slots} σ xs (fields x)) (slot x ⟨ supply σ xs ⟩) ≃ xs x
+  sub-wk : (σ : Sub Δ Γ) (a : Tm Δ (A [ σ ])) {D : Ty Γ j} (b : Tm Γ D) →
+    cast (extend-wk σ a D) (b ⟨ wk ⟩ ⟨ extend σ a ⟩) ≃ b ⟨ σ ⟩
   β-var : (a : Tm Γ A) → cast (cancel a A) (top ⟨ single a ⟩) ≃ a
   β-app : (b : Tm (Γ ▻ A) B) (a : Tm Γ A) → app (lam b) a ≃ b ⟨ single a ⟩
   β-fst : (a : Tm Γ A) (b : Tm Γ (B [ single a ])) → fst (pair a b) ≃ a

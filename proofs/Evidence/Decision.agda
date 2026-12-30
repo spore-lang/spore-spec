@@ -3,6 +3,7 @@
 module Evidence.Decision where
 
 open import Foundation
+open import Arithmetic.Natural using (predecessor)
 open import Arithmetic.Primitive using (When; truth; intro)
 open import Arithmetic.Integer using (ℤ; pos; neg; pos-inj; neg-inj)
 
@@ -77,7 +78,7 @@ nat? zero (suc n) = no λ ()
 nat? (suc m) zero = no λ ()
 nat? (suc m) (suc n) with nat? m n
 ... | yes e = yes (cong suc e)
-... | no ne = no λ { refl → ne refl }
+... | no ne = no (ne ∘ cong predecessor)
 
 integer? : (x y : ℤ) → Dec (x ≡ y)
 integer? (pos m) (neg n) = no λ ()
