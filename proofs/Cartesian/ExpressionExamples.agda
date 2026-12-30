@@ -14,6 +14,7 @@ import Cartesian.ExpressionModel as Model
 import Cartesian.ExpressionTrace as Trace
 import Cartesian.ExpressionSubstitution as Sub
 import Inference.Conversion as C
+import Inference.Structural as S
 import Syntax as K
 import Model as M
 
@@ -128,6 +129,23 @@ module ParametersOf where
   -- genuinely distinct even after both heads have been exposed.
   module Reducible = Audit.Audit.Between table 4 2 refl refl
   recovered = Reducible.retry 0 1 refl refl refl
+
+  -- Both schedules recover the same typed proposition. An early
+  -- stop of the structural schedule rules out only its coverage.
+  stopped : ¬ Reducible.Steps.enough 0 0
+  stopped = S.short (Reducible.Steps.check 0) refl
+  accepted : Reducible.Converts
+  accepted = Reducible.verified 1 refl refl
+  rejected : ¬ Apart.Converts
+  rejected = Apart.different (Apart.Steps.check 1) refl
+  live : Reducible.Converts
+  live = Reducible.direct 2 1 refl refl
+  live-negative : ¬ Apart.Converts
+  live-negative = Apart.different (Apart.Steps.direct 3 1) refl
+  partial-head = S.short (Apart.Steps.direct 2 1) refl
+  live-stop = S.short (Reducible.Steps.direct 1 1) refl
+  total-comparison = Reducible.Steps.decide
+  covered = Reducible.Steps.sufficient 48 (Audit.Audit.within table 48 refl)
 
   identical : Same.Depth.equal 0 ≡ true
   identical = refl

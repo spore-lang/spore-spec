@@ -53,6 +53,7 @@ write (s, e) x h = set(s, backward(e, x), h)
 - [Data.Array](Data/Array.agda) 验证 `Array.from_list` 的列表遍历模型：下标等于前缀长度时取出紧随其后的元素；负下标和从列表长度起的所有下标都返回备用值。不涉及实参求值次序或原生存储布局。
 - [PathRules.Derived](PathRules.agda) 在给定路径规则的前提下，从可缩性推出任意两点间存在路径，并用两次桥接的往返路径在 `is_set(A)` 和 `Id.is_set(A)` 之间显式转换。这里没有断言任意 A 都满足唯一性，也不把两种证据视为定义相等。
 - 证明覆盖模型层推导，不等同于对任意编译器前端、解释器或原生目标代码的整体翻译验证。
+- [Inference.Unfolding](Inference/Unfolding.agda) 用定义方程生成转换关系。[按需判定](Inference/HeadComparison.agda) 从两侧的求值推导计算充分上界，遇到不一致的子项还可以提前给出反证。[源程序回放](Cartesian/README.md#定义展开与结构递降) 将形参投影、空列表和按尾部递归重建列表接入同一求值器，并分别检查它们与内核的对应。任意 Rust 执行的保义仍在证明范围之外。
 - [Inference.Opacity](Inference/Opacity.agda) 在 `Inference.Principal` 片段中固定已解析的槽位、所属模块、`open` 标记和类型上下文。`within` 允许本模块展开，`one-hop` 证明展开别名不会解锁外部未开放的目标，`local-preservation` 证明受限归约保型。`replace-imports` 在保留本模块和开放方程的条件下重放客户端的有限归约序列（含绑定器下的步骤）。它不证明外部实现满足导出性质，也不要求替换前后的运行结果相同。
 - 清理零泄漏、进程回收与实例隔离依赖宿主履约前提；不覆盖操作系统强制终止或跨共享设备干扰。
 - [Task.Pending](Task/Pending.agda) 将清理期间的应答队列与同一次运行的凭证表关联。给定有效初始队列、完成的清理轨迹和逐项核验的应答，`after-cleanup` 证明所有暂存项仍持有原应答、凭证互异。`extract` 证明取消时可单独取走任一项而不改变其余项的次序；`clear` 给出清空有限队列的合法步骤，已取走的凭证不能重新使用。它不证明宿主最终应答或任意嵌套任务与执行器的对应。

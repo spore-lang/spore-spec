@@ -3,7 +3,7 @@
 module Data.WellFounded where
 
 open import Foundation
-open import Arithmetic.Natural using (_<_; _≤_; ≤-refl; ≤-trans; rise)
+open import Arithmetic.Natural using (_<_; _≤_; ≤-refl; ≤-trans; unrise)
 open import Task.Tree using (Signature; Tree)
 open import Purity.Partial using (Machine; Step; halt; tick; send; module Termination)
 
@@ -47,10 +47,7 @@ natural n = bounded n n (≤-refl n)
     where
     impossible : ∀ {y} → suc y ≤ 0 → Acc _<_ y
     impossible ()
-  bounded (suc k) n p = below λ y lt → bounded k y (lower (≤-trans lt p))
-    where
-    lower : ∀ {y} → suc y ≤ suc k → y ≤ k
-    lower (rise q) = q
+  bounded (suc k) n p = below λ y lt → bounded k y (unrise (≤-trans lt p))
 
 -- Lexicographic descent permits increasing every component after the
 -- first strict decrease. This construction iterates to arbitrary tuples.
@@ -60,6 +57,14 @@ data Lex {i j r s} {A : Set i} {B : Set j}
   first : ∀ {a a′ b b′} → R a a′ → Lex R S (a , b) (a′ , b′)
   later : ∀ {a b b′} → S b b′ → Lex R S (a , b) (a , b′)
 
+-- Inspect the relation before specializing either endpoint. This
+-- avoids assuming that the pair constructor is injective on paths.
+private
+  cases : ∀ {p q} → Lex R S p q →
+    R (fst p) (fst q) ⊎ ((fst p ≡ fst q) × S (snd p) (snd q))
+  cases (first h) = inl h
+  cases (later h) = inr (refl , h)
+
 lex : WF R → WF S → WF (Lex R S)
 lex {R = R} {S = S} left right (a , b) = outer a (left a) b
   where
@@ -67,9 +72,12 @@ lex {R = R} {S = S} left right (a , b) = outer a (left a) b
   outer a (below f) b = inner b (right b)
     where
     inner : ∀ b → Acc S b → Acc (Lex R S) (a , b)
-    inner b (below g) = below λ where
-      (a′ , b′) (first p) → outer a′ (f a′ p) b′
-      (.a , b′) (later p) → inner b′ (g b′ p)
+    inner b (below g) = below go
+      where
+      go : ∀ z → Lex R S z (a , b) → Acc (Lex R S) z
+      go (a′ , b′) h with cases h
+      ... | inl p = outer a′ (f a′ p) b′
+      ... | inr (refl , p) = inner b′ (g b′ p)
 
 -- This covers every transition, including higher-order return paths and
 -- every resumption, irrespective of whether the host actually replies.
