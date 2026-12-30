@@ -29,6 +29,7 @@ import Inference.Program.Simulation as S
 import Inference.Program.Demand as W
 import Inference.Program.Typing as T
 import Inference.Program.Check as C
+import Inference.Program.Capture as Capture
 import Inference.Program.Decision as A
 import Inference.Program.Conversion as V
 import Inference.Unfolding as U
@@ -42,6 +43,11 @@ private
 
 table-for : (D : Program) → (Fin m → Fin m → List (Matrix (widest D))) → Table m
 table-for D = graph (widest D)
+
+-- Keep the parameter positions of stored calls separate from the
+-- direct matrix: a strict closure descent never changes an input cell.
+module Inspect (D : Program) (direct : Table m) (ok : Witness (C.definitions D direct)) =
+  Capture.Analysis D direct (extract (C.definitions D direct) ok)
 
 -- A caller's free slots are in binder order. The pattern telescope
 -- and lexical locals are pushed in front of these slots.

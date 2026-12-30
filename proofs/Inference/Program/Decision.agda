@@ -74,7 +74,7 @@ private
 module Checked (defs : Definitions) (wf : WF Call) where
   open Total defs wf public
 
-  related-inputs : ∀ {Γ t a ρ ξ} → Has miss Γ t a → Ground a → Envs base Γ ρ ξ →
+  related-inputs : ∀ {s n Γ t a ρ ξ} → Has s Γ t a → Ground a → Envs n Γ ρ ξ →
     Def.Converts (U.call (run t ρ ▷ [])) (U.call (run t ξ ▷ []))
   related-inputs {a = a} h g e = equal-data {a} g (evaluate h e)
 

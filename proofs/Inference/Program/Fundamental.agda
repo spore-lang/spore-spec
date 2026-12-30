@@ -49,9 +49,6 @@ private
   lookup {i = zero} refl (extend h q _) = _ , _ , refl , refl , h , q
   lookup {i = suc i} p (extend _ _ e) = lookup {i} p e
 
-  load : at i ρ ≡ hit x → Runs (run (var i) ρ) x
-  load {i} {ρ} p k u = move (cong (λ z → then-match z (λ x → hit (return x ▷ k))) p) u
-
   local-origin : at i Γ ≡ hit (a , g) → origin Γ (var i) ≡ g
   local-origin {i} {Γ} p rewrite p = refl
 
@@ -71,7 +68,7 @@ private
   relay : ∀ {u} → at i ρ ≡ hit x →
     Prefix (apply (closure (app (var (suc i)) (var 0)) ρ) u) (apply x u)
   relay {i} {ρ} {x} {u} p k r =
-    move refl (move refl (load {suc i} {u ∷ ρ} p _ (move refl (move refl (move refl r)))))
+    move refl (supply (load {suc i} {u ∷ ρ} p) (load {0} refl) k r)
 
 module Paired (π : Action) (ok : Image.Implements π) where
   open Image π renaming (rows to map-rows; tests to map-tests)
@@ -143,8 +140,7 @@ module Paired (π : Action) (ok : Image.Implements π) where
     ... | yield _ _ p q (l , b) | yield _ _ u v (r , _) with l r
     ...   | yield x y j k z = before
       (yield x y j k (z , subterm {origin Γ fn} {n} b (result-of r j k)))
-      (λ _ z → move refl (p _ (move refl (u _ (move refl z)))))
-      (λ _ z → move refl (q _ (move refl (v _ (move refl z)))))
+      (supply p u) (supply q v)
     fundamental (bind′ h k) f e with fundamental h f e
     ... | yield _ _ p q (l , b) = before (fresh (forget (fundamental k f (extend l b e))))
       (λ _ z → move refl (p _ (move refl z))) (λ _ z → move refl (q _ (move refl z)))
@@ -213,21 +209,23 @@ module Paired (π : Action) (ok : Image.Implements π) where
             (smaller _ (use {gs = os} edge (prepared arg) bound)) arg)
           (enter relation))
 
-      external : Available miss base
-      external f {xs} {ys} _ _ = call f {xs} {ys} (wf _)
+      -- Once the entire group is total, a subderivation can be
+      -- replayed in its original owner and local environment.
+      available : Available s n
+      available f {xs} {ys} _ _ = call f {xs} {ys} (wf _)
 
     definition : ∀ f → Related (input (D f) ⇒ result (D f)) (global f) (global (to f))
-    definition f = named external f tt
+    definition f = named {s = miss} {n = base} available f tt
 
-    evaluate : Has miss Γ t a → Envs base Γ ρ ξ → Computes a (run t ρ) (run (term t) ξ)
-    evaluate h e = forget (fundamental h external e)
+    evaluate : Has s Γ t a → Envs n Γ ρ ξ → Computes a (run t ρ) (run (term t) ξ)
+    evaluate h e = forget (fundamental h available e)
 
 -- The reflexive instance uses precisely the same fundamental theorem.
 module Total (bodies : Definitions) (wf : WF Call) where
   module Same = Paired.Total identity unchanged bodies wf
   open Same public using (definition)
 
-  evaluate : Has miss Γ t a → Envs base Γ ρ ξ → Computes a (run t ρ) (run t ξ)
+  evaluate : Has s Γ t a → Envs n Γ ρ ξ → Computes a (run t ρ) (run t ξ)
   evaluate {t = t} {a = a} {ρ = ρ} {ξ = ξ} h e =
     subst (λ u → Computes a (run t ρ) (run u ξ)) (identical t) (Same.evaluate h e)
 
@@ -240,4 +238,4 @@ module Total (bodies : Definitions) (wf : WF Call) where
   ...   | refl | refl = rel
 
   closed : Has miss [] t a → Computes a (run t []) (run t [])
-  closed h = evaluate h nil′
+  closed h = evaluate {n = base} h nil′

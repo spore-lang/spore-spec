@@ -655,6 +655,20 @@ open CopyKernel public using (proof; commutes)
 
 [Decision](../Inference/Program/Decision.agda) 从同一个基本定理得到数据结果的双向转换保义。对使用整数槽位的调用者，[ProgramKernel](ProgramKernel.agda) 的 `Realize.Redirect.commutes` 进一步证明，每次内核代入后，改写的三个表达式仍分别求出原来三个内核项所表示的值。对应关系要求参数类型、次序和改写后的定义体一致。这里没有添加函数判等规则。
 
+#### 为什么可以对同一个回调调用两次
+
+把递归分支改成 [`down(k, x => use(use(x)))`](../../spec/conformance/cases/static/accept/recursive-callback-composition.sp)。令 `use` 为布尔取反，`n` 为一。到了零分支，程序对 `true` 取反两次，得到 `true`。如果直接把包装函数换成 `use`，就会得到 [`false`](../../spec/conformance/cases/static/reject/recursive-callback-contracted.sp)。终止性允许这两个调用，转换判定仍须保留它们。
+
+| 调用 | 显式第一实参 | 被调用的函数 |
+| --- | --- | --- |
+| `down(k, …)` | `k` 是 `n` 的严格子结构 | 递归定义本身 |
+| 内层 `use(x)` | 原值 | 闭包创建时保存的函数 |
+| 外层 `use(use(x))` | 未知 | 同一个保存的函数 |
+
+[Rank](../Inference/Program/Rank.agda) 用同一个严格子结构关系解释两类下降。`saved` 只连接闭包及其环境内的值，不能接到显式参数的投影上。`callee-accessible` 对任意有限的闭包环境构造可达性证明。[原地递归](../../spec/conformance/cases/static/reject/recursive-callback-forwarding-no-descent.sp)仍缺少 `n` 的下降证据。
+
+[Capture](../Inference/Program/Capture.agda) 从函数体的赋型推导找回每次局部调用，按顺序核对检查器给出的捕获位置。进入闭包后增加的形参、`let` 和模式绑定只影响当前读取的位置。[两个同类型的回调](../../spec/conformance/cases/static/accept/recursive-callback-exchange.sp)分别在不同的绑定深度使用，交换位置会使核对失败。`strictCalls` 给出实际形参、对应的调用推导和任意后续代入下的下降证据。验证定义组终止后，`Verified.Total.meaning` 将同一基本定理用于这次调用，`later` 证明相关局部环境中的可观察结果在同时代入后仍可转换。这里核对调用点及具名定义的矩阵，完整的 Rust 流求解仍在证明范围外。
+
 #### 连续两次调用才能看出的下降
 
 [交织两个列表](../../spec/conformance/cases/static/accept/recursive-alternating-lists.sp)的递归分支调用 `weave(ys, tail, t => use(t))`。第一步将原来的 `ys` 放到第一格，把 `xs` 的尾部放到第二格。下一步只要还能递归，两个列表都比两步前在原位置的列表短。

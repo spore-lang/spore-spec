@@ -22,6 +22,9 @@ import Data.Structural as S
 
 data Mark : Set where
   mark : Ty → Value → Value → Mark
+  -- The function being applied is a separate axis. A saved callback
+  -- may be smaller even when none of the explicit arguments are.
+  callee : Value → Mark
 
 private
   variable
@@ -33,6 +36,7 @@ private
     ρ ξ ρ′ ξ′ : Env
 
 data Child : Mark → Mark → Set where
+  saved : ∀ {t ρ i} → at i ρ ≡ hit f → Child (callee f) (callee (closure t ρ))
   hd : Child (mark a x y) (mark (list a) (pack item x u) (pack item y v))
   tl : Child (mark (list a) u v) (mark (list a) (pack item x u) (pack item y v))
   proj₁ : Child (mark a x y) (mark (product a b) (pack tuple x u) (pack tuple y v))
@@ -74,7 +78,8 @@ Holds (from-fields g _) n (mark (tree a i) (wrap right x) (wrap right y)) =
 Holds (from-fields _ _) _ _ = ⊤
 
 private
-  position-of : Child j n → Projection
+  -- Only ordinary inputs can justify data projections.
+  position-of : Child j (mark a x y) → Projection
   position-of hd = first-slot
   position-of tl = second-slot
   position-of proj₁ = first-slot
@@ -85,9 +90,10 @@ private
   position-of branches = first-slot
   position-of (result-of _ _ _) = applied
 
-subterm : ∀ {g x y z} → Holds g x y → (p : Child z y) → Holds (project g (position-of p)) x z
+subterm : ∀ {g n a x y z} → Holds g n (mark a x y) →
+  (p : Child z (mark a x y)) → Holds (project g (position-of p)) n z
 subterm {free} _ _ = tt
-subterm {input-at _} refl p = step′ p
+subterm {input-at _} {z = z} h p = subst (Below z) (sym h) (step′ p)
 subterm {under-input _} h p = join h (step′ p)
 subterm {from-fields _ _} h hd = fst h
 subterm {from-fields _ _} h tl = snd h
@@ -158,6 +164,25 @@ private
   ready (tree a i) = heights (ready a)
   ready (a ⇒ b) f = below λ where
     _ (result-of h p q) → same (f h) p q (ready b (related (f h)))
+
+  -- Captures descend structurally through the actual environment.
+  -- No hypothesis about the callback's output is needed here.
+  mutual
+    smaller : ∀ v z → Child z (callee v) → Acc Child z
+    smaller (closure _ ρ) _ (saved {i = i} p) = in-env ρ i p
+
+    in-env : ∀ ρ i → at i ρ ≡ hit f → Acc Child (callee f)
+    in-env [] _ ()
+    in-env (v ∷ _) zero refl = below (smaller v)
+    in-env (_ ∷ ρ) (suc i) p = in-env ρ i p
+
+-- A composed descent from a closure cannot end at an input mark.
+saved-only : Below j (callee f) → Σ Value λ v → j ≡ callee v
+saved-only (step′ (saved _)) = _ , refl
+saved-only (via (saved _) p) = saved-only p
+
+callee-accessible : ∀ v → Acc Below (callee v)
+callee-accessible v = close (below (smaller v))
 
 accessible : ∀ a {x y} → Related a x y → Acc Below (mark a x y)
 accessible a r = close (ready a r)

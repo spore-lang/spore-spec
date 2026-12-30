@@ -32,19 +32,24 @@ data Evaluated (ρ : Env) : List Ty → List Term → Env → Set where
   done′ : Evaluated ρ [] [] []
   given : Runs (run x ρ) v → Evaluated ρ as ts xs → Evaluated ρ (a ∷ as) (x ∷ ts) (v ∷ xs)
 
-private
-  supply : Runs (run e ρ) f → Runs (run x ρ) v → Prefix (apply f v) j → Prefix (run (app e x) ρ) j
-  supply p q h k z = move refl (p _ (move refl (q _ (move refl (h k z)))))
+-- Local reads and applications are shared by ordinary calls, the
+-- logical relation, and the descent proof for a captured callback.
+load : ∀ {i ρ v} → at i ρ ≡ hit v → Runs (run (var i) ρ) v
+load {i} {ρ} p k = move (cong (λ z → then-match z (λ x → hit (return x ▷ k))) p)
 
+supply : Runs (run e ρ) f → Runs (run x ρ) v → Prefix (run (app e x) ρ) (apply f v)
+supply p q k z = move refl (p _ (move refl (q _ (move refl z))))
+
+private
   -- Each step accounts for one application, including evaluation of
   -- its argument. No permutation of the strict evaluations is used.
   feed : Evaluated ρ (a ∷ as) ts xs → ∀ e f t ξ → Runs (run e ρ) f →
     (∀ v → Prefix (apply f v) (run (bind-all as t) (v ∷ ξ))) →
     Prefix (run (apply-all e ts) ρ) (run t (push xs ξ))
-  feed (given p done′) e f t ξ run-f call = supply run-f p (call _)
+  feed (given p done′) e f t ξ run-f call k z = supply run-f p k (call _ k z)
   feed {as = a ∷ as} (given {x = x} {v = v} p ps) e f t ξ run-f call =
     feed ps (app e x) (closure (bind-all as t) (v ∷ ξ)) t (v ∷ ξ)
-      (λ k z → supply run-f p (call v) k (move refl z)) (λ _ _ → move refl)
+      (λ k z → supply run-f p k (call v k (move refl z))) (λ _ _ → move refl)
 
 invoke-body : ∀ f a as b t → D f ≡ define a as b t → Evaluated ρ (a ∷ as) ts xs →
   Prefix (run (invoke f ts) ρ) (run t (push xs []))
