@@ -1,0 +1,5 @@
+id = "syntax-extern-source"
+left = "extern-source-a.sp"
+right = "extern-source-b.sp"
+same = false
+rules = ["G-extern"]

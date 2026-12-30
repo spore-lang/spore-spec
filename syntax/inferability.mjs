@@ -385,7 +385,9 @@ export function collectSignature(node, heads, signatures, initializers) {
     result = node.children[2];
   } else if (node.kind === "DeclaredParam") {
     result = domain(node);
-  } else if (["FnDecl", "MethodDecl", "AxiomDecl", "PrimitiveDecl"].includes(node.kind)) {
+  } else if (
+    ["FnDecl", "MethodDecl", "AxiomDecl", "ExternDecl", "PrimitiveDecl"].includes(node.kind)
+  ) {
     const signature =
       child(node, "AxiomSignature_function") ?? child(node, "PrimitiveSignature_function") ?? node;
     const tail = signature === node ? node.children.at(-1) : signature;

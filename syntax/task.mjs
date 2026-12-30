@@ -14,6 +14,7 @@ const RESET_BOUNDARIES = new Set([
   "OverloadDecl",
   "OperatorDecl",
   "AxiomDecl",
+  "ExternDecl",
   "PrimitiveDecl",
   "MembershipDecl",
   "ParamConstraint_membership",

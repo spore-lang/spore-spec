@@ -26,6 +26,7 @@
 | --- | --- |
 | `pub` | 可指定[可见性](#g-scope-declarations)的声明前，可带作用域路径 |
 | `open` | 容器侧普通 `fn` 和 `static` [声明](#g-scope-declarations)前，位于可见性之后 |
+| `extern` | 模块内[外部函数签名](#g-extern)的 `fn` 前 |
 | `axiom`、`primitive` | [签名](#g-axiom)的 `fn`、`static` 前；`primitive` 还可用于 [`type` 前](#g-primitive) |
 | `where` | 类型或分支头的[判断列表](#g-relations)前 |
 | `as` | 类型或分支正文中引出[`as type`、`as fn`](#g-interpretation) 或 [`as super`](#g-record-rules) |
@@ -122,7 +123,7 @@ static example = """"
 
 每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。导入只接受 `import`、单个模块名和分号。例如 `import task;` 后可用 `task.Task` 访问成员。`import task.Task;`、`pub import task;`、改名和通配形式均为语法错误。[模块作用域](semantics.md#s-container-scope)
 
-声明按直接所在的作用域识别。只有文件模块与嵌套 `module` 使用全量的 `ModuleItem`（允许 `import`、嵌套 `module`、`type`、`static`、`fn`、`axiom`、`primitive`、`overload`、运算符登记与独立归属判断）。类型和分支使用 `TypeItem`（在实例成员、`cases`、`as`、`refines`、`match P;` 之外允许嵌套 `type`、`static`、`fn`、`axiom`、`primitive fn|static`、`overload`、运算符登记与归属判断，但不允许 `import` 或嵌套 `module`）。结果块使用 `BlockItem`（仅允许局部 `let`、局部 `fn`、局部 `overload`／运算符登记、局部纯逻辑 `axiom` 及表达式语句 `Expr;`，语法禁止在结果块中直接声明 `type`、`module`、`import`、`static`、`primitive`、`cases`、归属判断、可见性或文档属性）。`let` 只出现在可执行结果块中；`field`、`property`、`method`、`cases` 分组只出现在类型或分支中。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
+声明按直接所在的作用域识别。只有文件模块与嵌套 `module` 使用全量的 `ModuleItem`（允许 `import`、嵌套 `module`、`type`、`static`、`fn`、`axiom`、`primitive`、`extern`、`overload`、运算符登记与独立归属判断）。类型和分支使用 `TypeItem`（在实例成员、`cases`、`as`、`refines`、`match P;` 之外允许嵌套 `type`、`static`、`fn`、`axiom`、`primitive fn|static`、`overload`、运算符登记与归属判断，但不允许 `import` 或嵌套 `module`）。结果块使用 `BlockItem`（仅允许局部 `let`、局部 `fn`、局部 `overload`／运算符登记、局部纯逻辑 `axiom` 及表达式语句 `Expr;`，语法禁止在结果块中直接声明 `type`、`module`、`import`、`static`、`primitive`、`cases`、归属判断、可见性或文档属性）。`let` 只出现在可执行结果块中；`field`、`property`、`method`、`cases` 分组只出现在类型或分支中。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
 函数声明头使用单个名字。类型的容器侧函数在类型或分支正文中写作 `fn f`，调用时使用 `T.f(args)`。[关联函数](semantics.md#s-associated-function)
 
@@ -206,6 +207,10 @@ fn absurd(x: Never) -> Int { match x {} }
 `axiom static p: P;` 提供 P 的项，`axiom fn p() -> P;` 提供零参函数。语法树保留签名种类和来源修饰符。带证明体的独立定理写成 `fn p(x: A) -> P { proof }` 或 `static p: P = proof;`。
 
 原语或公设的函数签名也在所属容器中使用单个声明名。
+
+## G-extern
+
+模块项 `pub extern fn write(text: Str) ~> Bool;` 的 `extern` 是上下文关键字，在其他表达式和绑定名中仍可用作标识符。可见性后仅允许一个来源修饰符。外部函数须带有类型的参数列表、运行时箭头 `~>`、结果类型和分号，不能带函数体、`open`、`decreases`，也不能修饰 `static`、类型成员或局部定义。模块是否有权声明该操作由 [S-platform](semantics.md#s-platform) 判定。
 
 ## G-primitive
 

@@ -485,7 +485,7 @@ doc = "spec/semantics.md#s-definition-completeness"
 id = "S-platform"
 layer = "static"
 status = "documented"
-summary = "最终程序选择一个平台，平台私有宿主模块只向选定目标提供运行时操作。"
+summary = "只有选定平台私有宿主模块的顶层可声明 extern fn，兼容旧无体运行时签名，按身份和完整类型装配。"
 doc = "spec/semantics.md#s-platform"
 
 [[rule]]
@@ -550,6 +550,13 @@ layer = "static"
 status = "documented"
 summary = "公设引入无定义归约的项，不能有非纯可调用签名，可执行代码不得读取公设值。"
 doc = "spec/semantics.md#s-axiom"
+
+[[rule]]
+id = "G-extern"
+layer = "syntax"
+status = "checked"
+summary = "模块项 extern fn 只有签名，须使用运行时箭头，extern 在其他位置可作标识符。"
+doc = "spec/syntax.md#g-extern"
 
 [[rule]]
 id = "G-primitive"

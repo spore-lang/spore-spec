@@ -81,9 +81,11 @@ function identity(decl, signature) {
   const origin =
     decl.kind === "AxiomDecl"
       ? "axiom"
-      : decl.kind === "PrimitiveDecl" || child(decl, "primitiveKw")
-        ? "primitive"
-        : null;
+      : decl.kind === "ExternDecl"
+        ? "extern"
+        : decl.kind === "PrimitiveDecl" || child(decl, "primitiveKw")
+          ? "primitive"
+          : null;
   return { kind, name, ...(origin && { origin }) };
 }
 
