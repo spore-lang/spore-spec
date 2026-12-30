@@ -684,13 +684,21 @@ open CopyKernel public using (proof; commutes)
 
 在 `match p { (let x, _) => … }` 中，分支环境只有 `x` 这一个新名字。要重建 `p`，还需保留原来的第二个分量。[Refinement.restore](../Inference/Program/Refinement.agda) 按字段顺序分别读取绑定值和未绑定的投影。字面量与构造子直接取自模式。结果同时给出两个序列各自剩余的部分，因此嵌套模式不能拿走相邻字段或外层调用者的变量。
 
-[Agreement.agree](../Inference/Program/Agreement.agda) 从同一次模式赋型推导得到两个相关环境中的分支选择、带下降证据的绑定和各自的重建等式。普通分支和守卫使用同一规则。`Equation.enter` 证明，后续同时代入后重新测试仍得到代入后的绑定，重建得到代入后的原值，外层环境保持完整。重建使用纯求值给出的值，未增加对省略字段的求值要求。它没有证明 Rust 检查器中局部等式的存储方式或运行时读操作可以重复执行。
+[Agreement.agree](../Inference/Program/Agreement.agda) 从同一次模式赋型推导得到两个相关环境中的分支选择和带下降证据的绑定。`Refinement.recover` 只要求模式测试成功，所以普通分支、守卫和仍含未知量的开放比较都能用它重建被匹配的值。`Equation.enter` 证明，后续同时代入后重新测试仍得到代入后的绑定，重建得到代入后的原值，外层环境保持完整。重建使用纯求值给出的值，未增加对省略字段的求值要求。它没有证明 Rust 检查器中局部等式的存储方式或运行时读操作可以重复执行。
 
 普通解构 `let` 按 [S-match](../../spec/semantics.md#s-match) 进入单臂匹配。[交换绑定名字的例子](../../spec/conformance/cases/static/accept/match-let-bound-pair.sp)先保存 `(left, right)`，再按 `(let right, let left)` 解构。新名字 `right` 取得原来的左分量，所以 `refl(right)` 成立。[换成 `refl(left)`](../../spec/conformance/cases/static/reject/match-let-shadowed-component.sp) 时，检查必须在两个局部定义和一次解构之后找出错误分量。
 
+#### 在每个 `refl` 处检查开放转换
+
+[Opening](../Inference/Program/Opening.agda) 从调用者的自由变量开始，按源码顺序进入局部定义、分支和守卫。对未知的被匹配变量，`restore` 给绑定和省略的字段分配不同的槽位。它把同一次细化作用到调用者、局部变量和之前的匹配等式上。两个端点使用细化后的调用者，`refl` 的参数还能使用该臂新绑定的名字。
+
+[先检查开关](../../spec/conformance/cases/static/accept/match-open-record-enabled-first.sp)和[先检查列表](../../spec/conformance/cases/static/reject/match-open-record-items-first.sp)只调整了 `result` 的字段测试顺序。证明的第二臂只知道 `enabled = false`。先检查开关就能跳过这一行，归约到 `2`。先检查 `items` 会卡住，因为还不知道列表是否非空。给出任意具体列表，计算都返回 `2`。因此即使所有分支在所有具体输入上都成立，也推不出原作用域中的转换。
+
+`Arms.Checked` 同时要求所有分支的符号证明和每个开放位置的两次转换。`local-commutes` 证明后续同时代入后三个表达式仍返回同一个值。拒绝时，`Prefix` 保存先前各臂的成功证明和第一处失败的反证。回放核对源码路径、实际访问的比较结果和报错位置。[Execution](../Inference/Program/Execution.agda) 只有在读回不同数据或证明模式测试确实卡住且见证返回数据时才给出转换反证。构造不出作用域或耗尽步数都不给出反证。
+
 [ProgramData](ProgramData.agda) 给出整数、布尔、单位、列表、和与积的内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive](ProgramMotive.agda) 对每条分支路径分别从有类型的求值得到左端点、右端点和见证字段，再用相同调用者环境上的两次转换搬运自反证明。它使用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。`Ordered.proof` 的类型是两个独立字段之间的内核 `Id`，`Natural.commutes` 把任意内核代入后的三个字段值对应回源码运行。
 
-**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、自定义度量、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
+**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。开放检查可细化自由槽位，已组装的值须能直接通过测试。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、自定义度量、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
 
 ## 其他限制图
 

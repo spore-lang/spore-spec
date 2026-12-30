@@ -42,14 +42,21 @@ private
   halt (suc n) s | hit t = then-match (halt n t) λ { (at-end u q r) →
     hit (at-end u (move p q) r) }
 
-  finish : Halt s → Choice (Run s)
-  finish (at-end (return v ▷ []) h _) with read v in p
-  ... | hit c = hit (ran v h (c , p))
-  ... | miss = miss
-  finish _ = miss
+  returned : Halt s → Choice (Σ Value λ v → s ↝ (return v ▷ []))
+  returned (at-end (return v ▷ []) h _) = hit (v , h)
+  returned _ = miss
+
+-- A scrutinee or a local definition can carry a function. Only the
+-- conversion of the three final results requires data readback.
+evaluate : ℕ → ∀ s → Choice (Σ Value λ v → s ↝ (return v ▷ []))
+evaluate n s = then-match (halt n s) returned
 
 execute : ℕ → ∀ s → Choice (Run s)
-execute n s = then-match (halt n s) finish
+execute n s with evaluate n s
+... | miss = miss
+... | hit (v , h) with read v in p
+...   | hit c = hit (ran v h (c , p))
+...   | miss = miss
 
 -- Only a genuine blocked probe qualifies, not a missing arm, a bad
 -- application or a function returned where data were expected.
@@ -91,3 +98,56 @@ compare : Run s → Run t → Dec (Def.Converts (U.call s) (U.call t))
 compare l r with codes (fst (output l)) (fst (output r))
 ... | yes p = yes (Def.common (normal l) (normal r) p)
 ... | no ne = no (ne ∘ Def.reflects (normal l) (normal r))
+
+-- Decide against a *returned* argument. A blocked probe can refute
+-- conversion to data even when the endpoint has no readback. Neither
+-- exhaustion nor a partial projection is a comparison result.
+data Against (s t : State) : Set where
+  same-data : Run s → Def.Converts (U.call s) (U.call t) → Against s t
+  apart-data : ¬ Def.Converts (U.call s) (U.call t) → Against s t
+
+comparison-result : Against s t → Bool
+comparison-result (same-data _ _) = true
+comparison-result (apart-data _) = false
+
+against : ℕ → ∀ s → Run t → Choice (Against s t)
+against n s z with execute n s
+... | miss = then-match (suspend n s) λ p → hit (apart-data (apart p z))
+... | hit a with compare a z
+...   | yes e = hit (same-data a e)
+...   | no h = hit (apart-data h)
+
+-- A refl leaf may have additional lexical binders. Keep its machine
+-- state independent of the two endpoints. Family replay is the special
+-- case in which all three states start in the same environment.
+import Inference.Program.Substitution D as S
+import Data.Decision as C
+
+module Goal (l r z : State) where
+  Claim : Set
+  Claim = Def.Converts (U.call l) (U.call z) × Def.Converts (U.call r) (U.call z)
+
+  decide : Run l → Run r → Run z → Dec Claim
+  decide a b c = C.both (compare a c) (compare b c)
+
+  After : (ℕ → Value) → Value → Set
+  After σ v = let ends = λ s → S.act σ s ↝ (return v ▷ [])
+              in ends l × ends r × ends z
+
+  later : Run l → Run r → Run z → Claim → ∀ σ → Σ Value (After σ)
+  later a b c (p , q) σ = S.val σ (value c) , change a p , change b q , S.steps σ (path c)
+    where
+    change : ∀ {s} (h : Run s) → Def.Converts (U.call s) (U.call z) →
+      S.act σ s ↝ (return (S.val σ (value c)) ▷ [])
+    change h e =
+      let same = Endpoints.reflects (path h) (path c) (snd (output h)) (snd (output c)) e
+      in S.steps σ (subst (λ v → _ ↝ (return v ▷ [])) same (path h))
+
+  private
+    _>>=_ = then-match
+
+  obstructed : ℕ → Choice (¬ Claim)
+  obstructed n = do
+    s ← suspend n l
+    w ← execute n z
+    hit λ e → apart s w (fst e)

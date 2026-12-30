@@ -199,9 +199,8 @@ module Review (D : Program) (direct : Table m) (question : Query) where
     verify : ∀ fuel → Witness (replay fuel) → Evidence
     verify fuel = extract (replay fuel)
 
-    Claim : Set
-    Claim = Def.Converts (U.call (start left-end)) (U.call (start witness)) ×
-            Def.Converts (U.call (start right-end)) (U.call (start witness))
+    module Leaf = Goal (start left-end) (start right-end) (start witness)
+    open Leaf public using (Claim)
 
     -- A blocked literal cannot silently choose a later row. If the
     -- witness is data, conversion would force the blocked left endpoint
@@ -209,15 +208,14 @@ module Review (D : Program) (direct : Table m) (question : Query) where
     blocked : ℕ → Choice (Typed × (¬ Claim))
     blocked fuel = do
       t ← typecheck
-      s ← suspend fuel (start left-end)
-      z ← execute fuel (start witness)
-      hit (t , λ e → apart s z (fst e))
+      bad ← Leaf.obstructed fuel
+      hit (t , bad)
 
     blocked-left : ∀ fuel → Witness (blocked fuel) → ¬ Claim
     blocked-left fuel p = snd (extract (blocked fuel) p)
 
     decide : Evidence → Dec Claim
-    decide e = Data.Decision.both (compare (lhs e) (refl-argument e)) (compare (rhs e) (refl-argument e))
+    decide e = Leaf.decide (lhs e) (rhs e) (refl-argument e)
 
     accept : ∀ e → accepts (decide e) ≡ true → Claim
     accept e with decide e

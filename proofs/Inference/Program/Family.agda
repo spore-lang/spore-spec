@@ -82,15 +82,7 @@ module Sound {d} (proof : Proof d) where
   private
     specialize : ∀ σ ρ → AtInputs.Evidence ρ × AtInputs.Claim ρ →
       Σ Value (RunsAt (S.env σ ρ))
-    specialize σ ρ (e , px , py) =
-      let x = lhs e
-          y = rhs e
-          z = refl-argument e
-          same = λ {t} (a : Run (start t)) → Endpoints.reflects
-            (path a) (path z) (snd (output a)) (snd (output z))
-          change = λ {t} (a : Run (start t)) (p : value a ≡ value z) →
-            S.steps σ (subst (λ u → start t ↝ (return u ▷ [])) p (path a))
-      in S.val σ (value z) , change x (same x px) , change y (same y py) , S.steps σ (path z)
+    specialize σ ρ (e , claim) = Leaf.later (lhs e) (rhs e) (refl-argument e) claim σ
       where open AtInputs ρ
 
   all-inputs : ∀ {ρ ξ} → Envs base Γ ρ ξ → Σ Value (RunsAt ρ)

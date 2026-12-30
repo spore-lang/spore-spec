@@ -28,6 +28,9 @@ open import Inference.Program.Literals D using (layers)
 bound : ℕ
 bound = layers left-end right-end witness
 
+import Inference.Program.Opening D as O
+module Local = O.Review (R.Query.ρ q) left-end right-end witness
+
 private
   variable
     x t u b : Term
@@ -121,6 +124,21 @@ search d fuel = do
 
 verify : ∀ d fuel → Witness (search d fuel) → Proof d
 verify d fuel = extract (search d fuel)
+
+-- Pointwise validity of every exposed arm and conversion in each
+-- original lexical scope are distinct obligations of a source proof.
+record Checked (d : ℕ) : Set where
+  constructor checked
+  field
+    symbolic : Proof d
+    allowance : ℕ
+    opened : Witness (Local.source allowance)
+  module Sites = Local.Sites allowance opened
+  field
+    local-proof : Sites.Proof
+
+  local-conversions = Sites.converted local-proof
+  local-commutes = Sites.later local-proof
 
 module Sound (proof : Proof d) where
   module Ordered = F.Sound (goal witness) (proof original)

@@ -178,14 +178,14 @@ module Paired (π : Action) (ok : Image.Implements π) where
       with M.matches l (view d a r) | probe p x in u | probe p y in v | agree t r bound
     ... | false | _ | _ | skip = before (select-row rows f e (suc i) r bound cover)
       (λ k → move (cong (branch _ _ _ _ k) u)) (λ k → move (cong (branch _ _ _ _ k) v))
-    ... | true | _ | _ | take env _ _ = before (forget (fundamental h f (append env e)))
+    ... | true | _ | _ | take env = before (forget (fundamental h f (append env e)))
       (λ k c → move (cong (branch _ _ _ _ k) u) (move refl c))
       (λ k c → move (cong (branch _ _ _ _ k) v) (move refl c))
     select-row {a = a} {d = d} (guarded {p = p} {l = l} t h rows) f e i {x} {y} r bound cover
       with M.matches l (view d a r) | probe p x in u | probe p y in v | agree t r bound
     ... | _ | _ | _ | skip = before (select-row rows f e (suc i) r bound cover)
       (λ k → move (cong (branch _ _ _ _ k) u)) (λ k → move (cong (branch _ _ _ _ k) v))
-    ... | _ | _ | _ | take env _ _ = before
+    ... | _ | _ | _ | take env = before
       (guards-ok h f (append env e) (select-row rows f e (suc i) r bound cover))
       (λ k → move (cong (branch _ _ _ _ k) u)) (λ k → move (cong (branch _ _ _ _ k) v))
 
@@ -197,7 +197,7 @@ module Paired (π : Action) (ok : Image.Implements π) where
     ...   | _ | _ | _ | skip = before back
       (λ k c → move refl (l _ (move (cong (branch _ _ _ _ k) u) c)))
       (λ k c → move refl (r _ (move (cong (branch _ _ _ _ k) v) c)))
-    ...   | _ | _ | _ | take env _ _ = before (guards-ok more′ f (append env e) back)
+    ...   | _ | _ | _ | take env = before (guards-ok more′ f (append env e) back)
       (λ k c → move refl (l _ (move (cong (branch _ _ _ _ k) u) c)))
       (λ k c → move refl (r _ (move (cong (branch _ _ _ _ k) v) c)))
 

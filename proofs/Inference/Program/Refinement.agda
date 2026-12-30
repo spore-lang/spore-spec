@@ -97,3 +97,50 @@ later (pack′ {xs = xs} {ys = ys} route h k) σ ρ δ
         | ++-assoc (Change.env σ (projections h)) (Change.env σ (projections k)) δ
         | later h σ (Change.env σ ys ++ ρ) (Change.env σ (projections k) ++ δ)
         | later k σ ρ δ | Columns.restored (Change.remap σ route) = refl
+
+-- In a local conversion check the unknown fields are still neutral.
+-- Reconstruction needs only a successful test, not a closed inhabitant
+-- or a logical relation for each of these fresh slots.
+import Evidence.Decision as E
+import Evidence.Matrix as M
+open import Inference.Program.Match Name using (inspect; Inspection; Result; combine)
+
+private
+  joined : ∀ {a b xs} → combine a b ≡ found xs →
+    Σ Env λ l → Σ Env λ r → (a ≡ found l) × (b ≡ found r) × (xs ≡ l ++ r)
+  joined {a = found l} {found r} refl = l , r , refl , refl , refl
+
+recover : ∀ p x {xs} → probe p x ≡ found xs → Equation p x xs
+recover (annotated _ p) x h = annotate (recover p x h)
+recover (discard _) _ refl = ignored
+recover bind _ refl = bound
+recover (number i) x h with inspect (number i) x | h
+... | Inspection.unseen | ()
+... | Inspection.residual {xs = ks} | e with M.present i ks | e
+...   | yes _ | ()
+...   | no _ | ()
+recover (number i) x h | Inspection.digit {j = j} | e with E.integer? j i | e
+... | yes refl | refl = integer-test
+... | no _ | ()
+recover (test b) x h with inspect (test b) x | h
+... | Inspection.unseen | ()
+... | Inspection.truth {false} {false} | refl = boolean-test
+... | Inspection.truth {false} {true} | ()
+... | Inspection.truth {true} {false} | ()
+... | Inspection.truth {true} {true} | refl = boolean-test
+recover empty x h with inspect empty x | h
+... | Inspection.unseen | ()
+... | Inspection.is-item | ()
+... | Inspection.is-empty | refl = nil-test
+recover (tag c p) x h with inspect (tag c p) x | h
+... | Inspection.unseen | ()
+... | Inspection.wrong-left | ()
+... | Inspection.wrong-right | ()
+... | Inspection.unwrap {x = y} | f = wrap′ (recover p y f)
+recover (ordered o k p q) x h with inspect (ordered o k p q) x | h
+... | Inspection.unseen | ()
+... | Inspection.is-absent | ()
+... | Inspection.members {x = a} {y = b} | e with Columns.pick o a b | e
+...   | miss | ()
+...   | hit (u , v , s) | ok with joined {a = probe p u} {probe q v} ok
+...     | l , r , f , g , refl = pack′ s (recover p u f) (recover q v g)

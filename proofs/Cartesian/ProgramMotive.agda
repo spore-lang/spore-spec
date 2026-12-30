@@ -17,7 +17,10 @@ import Syntax as K
 module Cartesian.ProgramMotive {m : ℕ} (D : Language.Program (Fin m))
     (direct : Table m) (q : R.Query m) {d : ℕ}
     ⦃ I : Inputs (R.Query.types q) ⦄ ⦃ A : Layout (R.Query.carrier q) ⦄
-    (checked : Arms.Proof D direct q d) where
+    (checked : Arms.Checked D direct q d) where
+
+open Arms.Checked checked public using (local-conversions; local-commutes)
+open Arms.Checked checked using (symbolic)
 
 open Language (Fin m)
 open R.Query q hiding (ρ)
@@ -40,9 +43,9 @@ assignment = K.cast (K.sub-payload K.wk) K.top
 
 module AtArm {u : Term} (focus : Focus witness u) where
   open Family D direct (goal u) using (module Proof; module Sound)
-  open Sound (checked focus) using (module Total; all-inputs)
+  open Sound (symbolic focus) using (module Total; all-inputs)
   private
-    typed = Proof.typed (checked focus)
+    typed = Proof.typed (symbolic focus)
     hl = fst (snd (snd typed))
     hr = fst (snd (snd (snd typed)))
     hz = snd (snd (snd (snd typed)))
