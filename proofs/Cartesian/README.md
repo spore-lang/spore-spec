@@ -618,13 +618,36 @@ open CopyKernel public using (proof; commutes)
 | 规则 | 证明如何对照实现 |
 | --- | --- |
 | [S-match](../../spec/semantics.md#s-match) | [Patterns](../Inference/Program/Patterns.agda) 的同一份模式推导给出依序绑定的变量、下降关系和覆盖矩阵。[Check](../Inference/Program/Check.agda) 检查所有臂，只用无守卫的臂证明穷尽。[Agreement](../Inference/Program/Agreement.agda) 把矩阵判定与实际取出的字段对应起来。 |
-| [S-termination](../../spec/semantics.md#s-termination) | [Flow](../Inference/Program/Flow.agda) 逐处检查调用许可，独立生成并核验大小变化闭包。[Rank](../Inference/Program/Rank.agda) 从有类型的子结构构造良基关系。[树的函数字段](../../spec/conformance/cases/static/accept/recursive-tree-branch-result.sp)只在提供相关实参并得到两次调用的结果后产生子树，允许各子树没有共同的有限高度上界。 |
+| [S-termination](../../spec/semantics.md#s-termination) | [Flow](../Inference/Program/Flow.agda) 逐个实参核对来源，验证每次调用的矩阵。[Rank](../Inference/Program/Rank.agda) 从有类型的子结构构造良基关系。[树的函数字段](../../spec/conformance/cases/static/accept/recursive-tree-branch-result.sp)只在提供相关实参并得到两次调用的结果后产生子树，允许各子树没有共同的有限高度上界。 |
 | [S-app](../../spec/semantics.md#s-app) | [Fundamental](../Inference/Program/Fundamental.agda) 在两个相关环境中同时求值。函数必须对任意相关实参给出相关结果，递归调用须使用已经验证的下降证据。恒等映射给出单个程序的全性。另一个实例逐定义核对[精确转发与直接传递](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp)的对应关系。 |
 | [S-eq-refl](../../spec/semantics.md#s-eq-refl) | [Conversion](../Inference/Program/Conversion.agda) 复用已有的定义展开与头比较。[Simulation](../Inference/Program/Simulation.agda) 从严格求值推导构造按需取头的推导。回放核对后者在守卫全部成功后选择的臂、读出的值以及两个端点与见证实参的三组比较。 |
 
-在函数体内，直接调用的实参可以提供下降证据。若把同组中的具名函数作为值传出，还不知道回调将收到什么实参。[Typing.acquire](../Inference/Program/Typing.agda) 要求调用图中有一条不依赖任何参数下降的边，随后按同一个基本定理证明它适用于任意相关实参。
+在函数体内，直接调用的实参可以提供下降证据。若把同组中的[具名函数](../../spec/conformance/cases/static/accept/recursive-named-callback.sp)作为值传出，还不知道回调将收到什么实参。[Typing.acquire](../Inference/Program/Typing.agda) 要求调用图中有一条不依赖任何参数下降的边，随后按同一个基本定理证明它适用于任意相关实参。
 
 例如，[函数列表](../../spec/conformance/cases/static/accept/recursive-list-of-functions.sp)中的函数可以忽略实参。严格求值可能多访问一次递归分支，所以记录按需推导中的臂序列。[带多个字段的构造子](../../spec/conformance/cases/static/accept/match-multi-case-fields.sp)中，第一个子模式失败会跳过后面的字段。`...` 省略的字段也不会被取头，写出 `_` 则会。若在开放整数上[无法判定首个字面量测试](../../spec/conformance/cases/static/reject/match-blocked-before-default.sp)，不能跳到兜底臂。搜索额度不足也不能证明不可转换。
+
+#### 两个转发版本如何共用一个证明
+
+在 [`down`](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp) 中，`y => use(y)` 和 `use` 的来源信息可以不同。[Preservation](../Inference/Program/Preservation.agda) 沿同一份赋型推导重新计算来源，保留局部变量的类型、顺序和覆盖矩阵。对重定向后的函数体，`typed-body` 使用目标定义自己的调用边。对调用者，`retyped` 分别给出左端点、右端点和 `refl` 实参的推导。
+
+[Decision](../Inference/Program/Decision.agda) 从同一个基本定理得到数据结果的双向转换保义。对使用整数槽位的调用者，[ProgramKernel](ProgramKernel.agda) 的 `Realize.Redirect.commutes` 进一步证明，每次内核代入后，改写的三个表达式仍分别求出原来三个内核项所表示的值。对应关系要求参数类型、次序和改写后的定义体一致。这里没有添加函数判等规则。
+
+#### 连续两次调用才能看出的下降
+
+[交织两个列表](../../spec/conformance/cases/static/accept/recursive-alternating-lists.sp)的递归分支调用 `weave(ys, tail, t => use(t))`。第一步将原来的 `ys` 放到第一格，把 `xs` 的尾部放到第二格。下一步只要还能递归，两个列表都比两步前在原位置的列表短。
+
+| 调用者的参数 | 下一次的第一格 | 下一次的第二格 | 两次后的原位置 |
+| --- | --- | --- | --- |
+| `xs` | 未知 | 严格变小 | 严格变小 |
+| `ys` | 原值 | 未知 | 严格变小 |
+
+矩阵的行是调用者，列是被调用者。表中省略了回调。它和列表一样参与赋型、求值和矩阵核对。每次复合必须经过同一个中间位置。若把下一步改为 [`reset([x], tail)`](../../spec/conformance/cases/static/reject/recursive-reset-loses-descent.sp)，第二格虽然收到了较短的尾部，却不参与下一次下降。矩阵的平方失去所有已知关系。[单纯交换两个列表](../../spec/conformance/cases/static/reject/recursive-alternating-no-descent.sp)的平方则只保留原值。
+
+- [Telescope](../Inference/Program/Telescope.agda) 证明，按源码顺序求值全部实参，再按绑定顺序进入函数体，与逐次应用得到的机器执行一致。投影按组内最大参数个数补未知格。[相互递归的树遍历](../../spec/conformance/cases/static/accept/recursive-mutual-tree-slots.sp)将第一格的树传到另一个函数的第三格，再通过给定方向的分支函数取得子树。
+- [Patterns.project](../Inference/Program/Patterns.agda) 区分原输入的子结构和程序自行装入的字段。[解构刚保存的元组](../../spec/conformance/cases/static/accept/recursive-destructured-list.sp)只能取回字段原有的来源。[原样传回列表](../../spec/conformance/cases/static/reject/recursive-destructuring-no-descent.sp)不算下降。继续匹配并取尾部才算。
+- [Saturation](../Data/Saturation.agda) 从直接调用出发，每步补入一条尚未记录的复合路径。函数名和矩阵的组合有限。[Enumeration.distinct](../Data/Enumeration.agda) 排除了无穷多次不同的发现。`complete` 给出包含全部直接边且对复合封闭的最小表。`decide` 复用 [CheckClosure](../Data/CheckClosure.agda) 的幂等自环判定，决定这张调用图是否存在大小变化证书。
+- [Structural](../Data/Structural.agda) 对任意传递的严格子结构关系证明良基性。先将重复同一张矩阵的调用分块，直到得到幂等幂，再用 [Descending](../Data/Descending.agda) 合并有限种矩阵和函数名。每个实参只需给出可达性证明，无需指定数值高度。
+- 对失败的终止检查，回放必须找回实际报告的矩阵，确认它幂等且没有严格对角线。`Least.least` 证明每个包含直接调用且对复合封闭的表都含有这条路径。`Loop.refute` 因此排除了任何满足上述条件的证书。只有直接自环没有严格关系时，回放还用常值赋值反驳投影关系的良基性。搜索超限不能给出这些证据。
 
 #### 分支动机与后续代入
 
@@ -644,7 +667,7 @@ open CopyKernel public using (proof; commutes)
 
 [ProgramData](ProgramData.agda) 给出整数、布尔、单位、列表、和与积的内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive](ProgramMotive.agda) 对每条分支路径分别从有类型的求值得到左端点、右端点和见证字段，再用相同调用者环境上的两次转换搬运自反证明。它使用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。`Ordered.proof` 的类型是两个独立字段之间的内核 `Id`，`Natural.commutes` 把任意内核代入后的三个字段值对应回源码运行。
 
-**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义追踪第一个结构参数，其余参数按顺序抽象。弱自环反驳这份终止证据，不能据此断言源程序发散。分支动机限于数据上的 `Id` 和末端 `refl`。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、多输入大小变化图、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
+**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、自定义度量、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
 
 ## 其他限制图
 
@@ -678,7 +701,7 @@ open CopyKernel public using (proof; commutes)
 
 | 环节 | 已有的起点 | 还需证明 |
 | --- | --- | --- |
-| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[嵌套调用](#嵌套调用和转换判定)按前缀检查参数，递归构造实参和各子句的赋型推导，关联原声明和代入后的函数体。 | 验证解析、声明环境、纯度与语法树投影，将[模式匹配与高阶递归](#模式匹配与高阶递归)推广到一般消去动机、依赖字段和多参数下降。 |
+| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[嵌套调用](#嵌套调用和转换判定)按前缀检查参数，递归构造实参和各子句的赋型推导，关联原声明和代入后的函数体。 | 验证解析、声明环境、纯度与语法树投影，将[模式匹配与高阶递归](#模式匹配与高阶递归)推广到一般消去动机、依赖字段和自定义度量。 |
 | 2. 普通转换与投影 | [BoundaryView](BoundaryView.agda) 验证视图和重定型。[转换判定](../Inference/Conversion.agda)覆盖选定一阶表达式。[逐位置比较](ExpressionAudit.agda)连接开放内核解释，区分不可转换与深度不足。 | 把一般记录、归纳消去、类型导向的转换、递归展开和头归约步数与实现逐步对应。全语言的规范化和判等完备性仍是独立问题。 |
 | 3. 一般依赖侧面 | [SourceFibre](SourceFibre.agda) 允许只在指定顶点有类型的侧面。初值来自纯函数应用，相交分支共享局部声明。 | 对任意有类型的初值和不同局部声明，构造交集上的比较及其代入律。必须保留实际索引路径上的运输，单凭依赖对相等不够。 |
 | 4. 运行时与资源 | [StrictProjection](StrictProjection.agda) 保留取得维度函数的求值次序。[Observers](Observers.agda) 排除在所给语言中纯粹地取出任意计算的返回值。 | 将这些定理与完整求值、擦除、纯度多态以及可变引用、缓冲区和主机句柄的语义接合。分别证明拟开放的操作仍保持隔离。 |

@@ -10,7 +10,8 @@ open import Foundation
 module Inference.Program.Partition {Name : Set} (D : Language.Program Name) (ks : List ℤ) where
 
 open Language Name
-open import Inference.Program.Rank D hiding (join)
+open import Inference.Program.Patterns using (free)
+open import Inference.Program.Rank D hiding (join; push)
 open import Inference.Program.Match Name using (module Change; restrict)
 import Evidence.Matrix as M
 
@@ -147,7 +148,7 @@ covers (suc d) (tree a i) (split′ {x = x} _) =
   _ , M.suffix (map (wrap left) (cells d a)) here , (λ _ → x) , refl
 covers (suc d) (_ ⇒ _) _ = any _
 
-cover : ∀ d as {ρ ξ} → Envs base (map (λ a → a , unknown) as) ρ ξ →
+cover : ∀ d as {ρ ξ} → Envs base (map (λ a → a , free) as) ρ ξ →
   Σ Env λ sample → At sample (inputs d as) × (Σ Assignment λ σ → Change.env σ sample ≡ ρ)
 cover d [] nil′ = [] , here , neutral , refl
 cover d (a ∷ as) (extend r _ e) with covers d a r | cover d as e

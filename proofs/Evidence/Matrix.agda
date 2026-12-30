@@ -3,6 +3,7 @@
 module Evidence.Matrix where
 
 open import Foundation
+open import Data.Enumeration public using (prefix; suffix; mapped; cross; paired)
 open import Arithmetic.Integer using (ℤ; pos; neg)
 open import Arithmetic.Natural using (_<_; _≤_; rise; ≤-step; ≤-trans; ≤-refl; strict; below-sum)
 open import Evidence.Decision using (accepted; literal; integer?)
@@ -25,7 +26,6 @@ El (either s t) = El s ⊎ El t
 private
   variable
     s t : Shape
-    A B : Set
     k x : ℤ
     xs ys : List ℤ
 
@@ -117,26 +117,6 @@ Agree (pair s t) ks (a , b) (c , d) = Agree s ks a c × Agree t ks b d
 Agree (either s t) ks (inl a) (inl b) = Agree s ks a b
 Agree (either s t) ks (inr a) (inr b) = Agree t ks a b
 Agree (either s t) ks _ _ = ⊥
-
-prefix : ∀ {a : A} {us vs} → At a us → At a (us ++ vs)
-prefix here = here
-prefix (there p) = there (prefix p)
-
-suffix : ∀ {a : A} {vs} → (us : List A) → At a vs → At a (us ++ vs)
-suffix [] p = p
-suffix (u ∷ us) p = there (suffix us p)
-
-mapped : ∀ {a : A} {us} (f : A → B) → At a us → At (f a) (map f us)
-mapped f here = here
-mapped f (there p) = there (mapped f p)
-
-cross : List A → List B → List (A × B)
-cross [] ys = []
-cross (x ∷ xs) ys = map (x ,_) ys ++ cross xs ys
-
-paired : ∀ {a : A} {b : B} {us vs} → At a us → At b vs → At (a , b) (cross us vs)
-paired here p = prefix (mapped (_ ,_) p)
-paired {vs = vs} (there {y = x} q) p = suffix (map (x ,_) vs) (paired q p)
 
 samples : (s : Shape) → List ℤ → List (El s)
 samples leaf ks = tt ∷ []

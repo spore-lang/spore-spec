@@ -31,9 +31,13 @@ private
     term (lam _ b) = term b
     term (app x y) = term x ∘ term y
     term (let-in x y) = term x ∘ term y
-    term (invoke _ x) = term x
+    term (invoke _ xs) = terms xs
     term (match x bs) = term x ∘ rows bs
     term _ = id
+
+    terms : List Term → Collect
+    terms [] = id
+    terms (x ∷ xs) = term x ∘ terms xs
 
     rows : Rows → Collect
     rows end = id
@@ -45,7 +49,7 @@ private
 
   group : ∀ {n} → (Fin n → Fin m) → Collect
   group {zero} f = id
-  group {suc _} f = term (body (D (f first))) ∘ group (f ∘ more)
+  group {suc _} f = term (code (D (f first))) ∘ group (f ∘ more)
 
 support : Term → Term → Term → List ℤ
 support l r z = term l (term r (term z (group id [])))

@@ -20,7 +20,7 @@ Owner = Choice (Fin m)
 
 -- An external caller may freely acquire a checked function. Inside a
 -- recursive component it must pay for the call with an actual edge.
-License : Owner → Fin m → Grade → Set
+License : Owner → Fin m → List Origin → Set
 License miss _ _ = ⊤
 License (hit f) h g = Edge f h g
 
@@ -28,7 +28,7 @@ private
   variable
     s : Owner
     a b c : Ty
-    g : Grade
+    g : Origin
     Γ Δ : Context
     x y t : Term
     f : Fin m
@@ -50,18 +50,22 @@ mutual
     right′ : Has s Γ x b → Has s Γ (inject right a x) (sum a b)
     leaf′ : ∀ {i} → Has s Γ x a → Has s Γ (grow a i left x) (tree a i)
     fork′ : ∀ {i} → Has s Γ x (i ⇒ tree a i) → Has s Γ (grow a i right x) (tree a i)
-    abstract′ : Has s ((a , unknown) ∷ Γ) t b → Has s Γ (lam a t) (a ⇒ b)
+    abstract′ : Has s ((a , free) ∷ Γ) t b → Has s Γ (lam a t) (a ⇒ b)
     apply′ : Has s Γ x (a ⇒ b) → Has s Γ y a → Has s Γ (app x y) b
     bind′ : Has s Γ x a → Has s ((a , origin Γ x) ∷ Γ) t b → Has s Γ (let-in x t) b
-    acquire : License s f unknown → Has s Γ (entry f) (input (D f) ⇒ result (D f))
-    invoke′ : Has s Γ x (input (D f)) → License s f (origin Γ x) →
-      Has s Γ (invoke f x) (result (D f))
+    acquire : License s f [] → Has s Γ (entry f) (input (D f) ⇒ result (D f))
+    invoke′ : ∀ {xs} → Arguments s Γ xs (domains (D f)) → License s f (map (origin Γ) xs) →
+      Has s Γ (invoke f xs) (output-type (D f))
     match′ : ∀ {ms} → Has s Γ x a → Branches s Γ a (origin Γ x) b d bs ms →
       Covers M.any ms → Has s Γ (match x bs) b
 
+  data Arguments (s : Owner) (Γ : Context) : List Term → List Ty → Set where
+    none′ : Arguments s Γ [] []
+    arg′ : ∀ {xs as} → Has s Γ x a → Arguments s Γ xs as → Arguments s Γ (x ∷ xs) (a ∷ as)
+
   -- A guarded row can be selected but cannot close a coverage gap.
   -- Its failure continuation is typed in the original context Γ.
-  data Branches (s : Owner) (Γ : Context) (a : Ty) (g : Grade) (b : Ty) (d : ℕ) :
+  data Branches (s : Owner) (Γ : Context) (a : Ty) (g : Origin) (b : Ty) (d : ℕ) :
       Rows → List (Mask d a) → Set where
     finish : Branches s Γ a g b d end []
     plain : ∀ {l ms} → Fits d a g p Δ l → Has s (Δ ++ Γ) t b →
@@ -74,7 +78,13 @@ mutual
     test′ : ∀ {l} → Has s Γ x a → Fits d a (origin Γ x) p Δ l →
       Conditions s (Δ ++ Γ) gs t b → Conditions s Γ (check p x gs) t b
 
+-- Inverting the application recovers the type of the captured local.
+-- Use the same inversion for syntactic and semantic preservation.
+captured : ∀ {i} → Has s ((a , free) ∷ Γ) (app (var (suc i)) (var 0)) b →
+  Σ Origin λ g → at i Γ ≡ hit ((a ⇒ b) , g)
+captured (apply′ (local p) (local refl)) = _ , p
+
 DefinitionOK : Fin m → Set
-DefinitionOK f = Has (hit f) ((input (D f) , weak) ∷ []) (body (D f)) (result (D f))
+DefinitionOK f = Has (hit f) (parameters id (domains (D f)) []) (code (D f)) (output-type (D f))
 
 Definitions = ∀ f → DefinitionOK f

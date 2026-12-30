@@ -19,6 +19,7 @@ open import Inference.Program.Readback (Fin m)
 open import Inference.Program.Conversion D
 open import Inference.Program.Fundamental D direct using (module Total; module Paired)
 open import Inference.Program.Forwarding D using (Action; module Image)
+import Inference.Program.Preservation D direct as Preservation
 import Inference.Program.Demand D as W
 import Inference.Program.Simulation D as S
 import Inference.Unfolding as U
@@ -82,7 +83,18 @@ module Checked (defs : Definitions) (wf : WF Call) where
   -- to conversion, even when a function occurs in a positive field.
   module Companion (π : Action) (ok : Image.Implements π) where
     open Image π using (term)
+    module ImageTypes = Preservation π ok
+    open ImageTypes public using () renaming (typed to preserves-typing)
+    typed-body = ImageTypes.typed-body defs
     open Paired.Total π ok defs wf public renaming (evaluate to paired; definition to functions)
+
+    -- Transport a complete run as well as its conversion class. This
+    -- identifies the actual encoded value under a later substitution.
+    same-result : ∀ {Γ t a ρ ξ v} → Has miss Γ t a → Ground a → Envs base Γ ρ ξ →
+      (run t ρ ▷ []) ↝ (return v ▷ []) → (run (term t) ξ ▷ []) ↝ (return v ▷ [])
+    same-result {t = t} {a} {ξ = ξ} h g e p with paired h e
+    ... | yield x y l r rel = subst (λ v → (run (term t) ξ ▷ []) ↝ (return v ▷ []))
+      (trans (sym (snd (observe a g rel))) (unique (complete l) p)) (complete r)
 
     compatible : ∀ {Γ t a ρ ξ} → Has miss Γ t a → Ground a → Envs base Γ ρ ξ →
       Def.Converts (at-job (run t ρ)) (at-job (run (term t) ξ))

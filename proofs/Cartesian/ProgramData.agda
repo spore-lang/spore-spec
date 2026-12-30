@@ -9,6 +9,7 @@ open import Foundation
 open import Agda.Primitive using (SSet)
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
+open import Inference.Program.Patterns using (free)
 import Inference.Program.Rank as Rel
 import Model as M
 import Syntax as K
@@ -154,7 +155,7 @@ module Caller {m : ℕ} (D : Language.Program (Fin m)) where
   open Rel D using (Envs; nil′; extend; base)
 
   arguments : ∀ {ts} (I : Inputs ts) → M.Env (context I) →
-    Σ Env λ ρ → Envs base (map (λ a → a , unknown) ts) ρ ρ
+    Σ Env λ ρ → Envs base (map (λ a → a , free) ts) ρ ρ
   arguments nil _ = [] , nil′
   arguments (push ⦃ A ⦄ ⦃ rest ⦄) (γ , x) =
     let ρ , h = arguments rest γ

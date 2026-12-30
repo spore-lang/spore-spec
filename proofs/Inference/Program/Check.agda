@@ -20,9 +20,7 @@ private
 
   licensed : ∀ s f g → Choice (License s f g)
   licensed miss _ _ = hit tt
-  licensed (hit h) f g with edge? h f g
-  ... | yes p = hit p
-  ... | no _ = miss
+  licensed (hit h) f gs = license h f gs
 
   exhaustive : ∀ {s} (ms : List (M.Pattern s)) → Choice (C.Covers M.any ms)
   exhaustive ms with C.Check.decide M.any ms
@@ -68,7 +66,7 @@ mutual
     h ← expect (infer s Γ x) (i ⇒ tree a i)
     hit (_ , fork′ h)
   infer s Γ (lam a t) = do
-    _ , h ← infer s ((a , unknown) ∷ Γ) t
+    _ , h ← infer s ((a , free) ∷ Γ) t
     hit (_ , abstract′ h)
   infer s Γ (app x y) = do
     (a ⇒ b) , h ← infer s Γ x
@@ -80,11 +78,11 @@ mutual
     _ , k ← infer s ((a , origin Γ x) ∷ Γ) t
     hit (_ , bind′ h k)
   infer s Γ (entry f) = do
-    l ← licensed s f unknown
+    l ← licensed s f []
     hit (_ , acquire l)
-  infer s Γ (invoke f x) = do
-    h ← expect (infer s Γ x) (input (D f))
-    l ← licensed s f (origin Γ x)
+  infer s Γ (invoke f xs) = do
+    h ← arguments s Γ xs (domains (D f))
+    l ← licensed s f (map (origin Γ) xs)
     hit (_ , invoke′ h l)
   infer s Γ (match x bs) = do
     scrutinee ← infer s Γ x
@@ -92,6 +90,14 @@ mutual
     let b , ms , k = branches
     cover ← exhaustive ms
     hit (b , match′ (snd scrutinee) k cover)
+
+  arguments : ∀ s Γ xs as → Choice (Arguments s Γ xs as)
+  arguments s Γ [] [] = hit none′
+  arguments s Γ (x ∷ xs) (a ∷ as) = do
+    h ← expect (infer s Γ x) a
+    k ← arguments s Γ xs as
+    hit (arg′ h k)
+  arguments _ _ _ _ = miss
 
   -- Synthesize from the arm bodies themselves. The fallback type
   -- closes only an empty suffix. No inhabited type has an empty match.
@@ -135,4 +141,4 @@ private
     hit λ { first → p ; (more i) → ps i }
 
 definitions : Choice Definitions
-definitions = all λ f → check-at (hit f) ((input (D f) , weak) ∷ []) (body (D f)) (result (D f))
+definitions = all λ f → check-at (hit f) (parameters id (domains (D f)) []) (code (D f)) (output-type (D f))

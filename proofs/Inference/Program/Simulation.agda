@@ -206,8 +206,8 @@ private
     _ , (λ _ → _ , W.acquire , name) , c
   earlier (run (app t x) ρ ▷ k) refl (_ , f , _ , g , w , h , c) =
     w , (λ e → let _ , p , r = f e in transform (W.call p) (h r (suspend (g e)))) , c
-  earlier (run (invoke f x) ρ ▷ k) refl (_ , g , w , h , c) =
-    w , (λ e → transform W.invoke′ (h name (suspend (g e)))) , c
+  earlier (run (invoke f xs) ρ ▷ k) refl (w , g , c) =
+    w , (λ e → transform W.invoke′ (g e)) , c
   earlier (run (let-in x t) ρ ▷ k) refl (_ , f , w , g , c) =
     w , (λ e → let _ , p , r = f e in transform (W.let′ p) (g (push (later W.ready r) e))) , c
   earlier (run (match x bs) ρ ▷ k) refl (_ , f , w , g , c) =

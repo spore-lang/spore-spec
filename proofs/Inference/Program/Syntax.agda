@@ -1,8 +1,8 @@
 {-# OPTIONS --safe --without-K #-}
 
 -- Resolved pure source. A name denotes a member of one recursive
--- group. Its first application supplies the structural argument.
--- Subsequent arguments, including callbacks, are ordinary applications.
+-- group. A direct call retains every actual in its original position.
+-- Applications to the returned value are ordinary applications.
 module Inference.Program.Syntax where
 
 open import Foundation
@@ -88,7 +88,7 @@ module Language (Name : Set) where
       -- Taking a function as a value gives no evidence about its
       -- eventual argument. Only a direct invocation records one.
       entry : Name → Term
-      invoke : Name → Term → Term
+      invoke : Name → List Term → Term
       match : Term → Rows → Term
 
     data Tests : Set where
@@ -99,11 +99,31 @@ module Language (Name : Set) where
       end : Rows
       arm : Pattern → Tests → Term → Rows → Rows
 
+  -- The explicit telescope is checked as a whole. At execution the
+  -- ordinary lambda and application rules retain left-to-right order.
+  apply-all : Term → List Term → Term
+  apply-all t [] = t
+  apply-all t (x ∷ xs) = apply-all (app t x) xs
+
+  bind-all : List Ty → Term → Term
+  bind-all [] t = t
+  bind-all (a ∷ as) t = lam a (bind-all as t)
+
+  arrows : List Ty → Ty → Ty
+  arrows [] b = b
+  arrows (a ∷ as) b = a ⇒ arrows as b
+
   record Definition : Set where
     constructor define
     field
-      input result : Ty
-      body : Term
+      input : Ty
+      rest-types : List Ty
+      output-type : Ty
+      code : Term
+
+    domains = input ∷ rest-types
+    result = arrows rest-types output-type
+    body = bind-all rest-types code
   open Definition public
 
   Program = Name → Definition

@@ -46,8 +46,12 @@ module Image (π : Action) where
     term (app l r) = app (term l) (term r)
     term (let-in x b) = let-in (term x) (term b)
     term (entry f) = entry (to f)
-    term (invoke f t) = invoke (to f) (term t)
+    term (invoke f xs) = invoke (to f) (terms xs)
     term (match x bs) = match (term x) (rows bs)
+
+    terms : List Term → List Term
+    terms [] = []
+    terms (x ∷ xs) = term x ∷ terms xs
 
     rows : Rows → Rows
     rows end = end
@@ -60,7 +64,8 @@ module Image (π : Action) where
   -- This is a condition on *definitions*, not their outcomes. A claim
   -- about a pair of programs cannot be made by merely supplying a map.
   Implements : Set
-  Implements = ∀ f → D (to f) ≡ define (input (D f)) (result (D f)) (term (body (D f)))
+  Implements = ∀ f → let d = D f in
+    D (to f) ≡ define (input d) (rest-types d) (output-type d) (term (code d))
 
 identity : Action
 identity = redirect id false
@@ -81,8 +86,12 @@ mutual
   identical (app x y) = cong₂ app (identical x) (identical y)
   identical (let-in x b) = cong₂ let-in (identical x) (identical b)
   identical (entry _) = refl
-  identical (invoke f t) = cong (invoke f) (identical t)
+  identical (invoke f ts) = cong (invoke f) (same-terms ts)
   identical (match x bs) = cong₂ match (identical x) (same-rows bs)
+
+  same-terms : ∀ ts → terms ts ≡ ts
+  same-terms [] = refl
+  same-terms (x ∷ xs) = cong₂ _∷_ (identical x) (same-terms xs)
 
   same-rows : ∀ bs → rows bs ≡ bs
   same-rows end = refl
@@ -93,4 +102,5 @@ mutual
   same-tests (check p x gs) = cong₂ (check p) (identical x) (same-tests gs)
 
 unchanged : Implements
-unchanged f = cong (define (input (D f)) (result (D f))) (sym (identical (body (D f))))
+unchanged f = let d = D f in
+  cong (define (input d) (rest-types d) (output-type d)) (sym (identical (code d)))

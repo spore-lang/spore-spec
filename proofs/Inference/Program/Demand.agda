@@ -92,7 +92,7 @@ mutual
     beta : run t (l ∷ ρ) ⇓ w → apply (function t ρ) l ⇓ w
     delta : run (body (D f)) (l ∷ []) ⇓ w → apply (scalar (global f)) l ⇓ w
     call : run t ρ ⇓ v → apply v (delay x ρ) ⇓ w → run (app t x) ρ ⇓ w
-    invoke′ : apply (scalar (global f)) (delay x ρ) ⇓ w → run (invoke f x) ρ ⇓ w
+    invoke′ : ∀ {xs} → run (apply-all (entry f) xs) ρ ⇓ w → run (invoke f xs) ρ ⇓ w
     let′ : run x ρ ⇓ u → run t (now u ∷ ρ) ⇓ w → run (let-in x t) ρ ⇓ w
     match′ : run x ρ ⇓ u → select (retry u ρ bs) ⇓ w → run (match x bs) ρ ⇓ w
     row : TestsHead p v o → choose (retry v ρ bs) gs t ρ o ⇓ w →

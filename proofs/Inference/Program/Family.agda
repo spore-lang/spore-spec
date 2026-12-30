@@ -7,6 +7,7 @@
 open import Foundation
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
+open import Inference.Program.Patterns using (free)
 open import Inference.Program.Flow using (Table)
 import Inference.Program.Replay as R
 
@@ -141,7 +142,7 @@ private
     hit (second′ r)
   data-value _ _ = miss
 
-  context : ∀ ts ρ → Choice (Envs base (map (λ a → a , unknown) ts) ρ ρ)
+  context : ∀ ts ρ → Choice (Envs base (map (λ a → a , free) ts) ρ ρ)
   context [] [] = hit nil′
   context (a ∷ as) (x ∷ xs) = do
     h ← data-value a x

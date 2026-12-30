@@ -11,23 +11,24 @@ module Inference.Program.Rank {Name : Set} (D : Language.Program Name) where
 open import Foundation
 open Language Name
 open import Data.WellFounded using (Acc; below; descend)
-open import Inference.Program.Patterns using (Context)
+open import Inference.Program.Patterns using (Context; Origin; parameters; free; input-at;
+  under-input; from-fields; Projection; first-slot; second-slot; applied; project)
 open import Inference.Program.Machine D
 open import Inference.Program.Relation D public
 import Inference.Program.Flow as Flow
+open Flow using (source; position)
+import Data.Matrix as M
+import Data.Structural as S
 
 data Mark : Set where
   mark : Ty → Value → Value → Mark
-
-base : Mark
-base = mark unit one one
 
 private
   variable
     a b i : Ty
     x y u v f h : Value
     n j k : Mark
-    g : Grade
+    g : Origin
     Γ Δ : Context
     ρ ξ ρ′ ξ′ : Env
 
@@ -51,8 +52,70 @@ join : Flow.Transitive Below
 join (step′ h) q = via h q
 join (via h p) q = via h (join p q)
 
-open Flow.Measure Below join public
-module Calls = Flow.Order Below join
+Axes = ℕ → Mark
+module Size = S.Measure Below join
+
+-- When the scrutinee was assembled by the caller, its provenance is
+-- stored per field. In particular a fresh tuple contributes no strict
+-- relation between its components and the original input.
+Holds : Origin → Axes → Mark → Set
+Holds free _ _ = ⊤
+Holds (input-at i) n v = n i ≡ v
+Holds (under-input i) n v = Below v (n i)
+Holds (from-fields g k) n (mark (product a b) (pack tuple x u) (pack tuple y v)) =
+  Holds g n (mark a x y) × Holds k n (mark b u v)
+Holds (from-fields g k) n (mark (list a) (pack item x u) (pack item y v)) =
+  Holds g n (mark a x y) × Holds k n (mark (list a) u v)
+Holds (from-fields g _) n (mark (sum a b) (wrap left x) (wrap left y)) = Holds g n (mark a x y)
+Holds (from-fields g _) n (mark (sum a b) (wrap right x) (wrap right y)) = Holds g n (mark b x y)
+Holds (from-fields g _) n (mark (tree a i) (wrap left x) (wrap left y)) = Holds g n (mark a x y)
+Holds (from-fields g _) n (mark (tree a i) (wrap right x) (wrap right y)) =
+  Holds g n (mark (i ⇒ tree a i) x y)
+Holds (from-fields _ _) _ _ = ⊤
+
+private
+  position-of : Child j n → Projection
+  position-of hd = first-slot
+  position-of tl = second-slot
+  position-of proj₁ = first-slot
+  position-of proj₂ = second-slot
+  position-of from-l = first-slot
+  position-of from-r = first-slot
+  position-of payload = first-slot
+  position-of branches = first-slot
+  position-of (result-of _ _ _) = applied
+
+subterm : ∀ {g x y z} → Holds g x y → (p : Child z y) → Holds (project g (position-of p)) x z
+subterm {free} _ _ = tt
+subterm {input-at _} refl p = step′ p
+subterm {under-input _} h p = join h (step′ p)
+subterm {from-fields _ _} h hd = fst h
+subterm {from-fields _ _} h tl = snd h
+subterm {from-fields _ _} h proj₁ = fst h
+subterm {from-fields _ _} h proj₂ = snd h
+subterm {from-fields _ _} h from-l = h
+subterm {from-fields _ _} h from-r = h
+subterm {from-fields _ _} h payload = h
+subterm {from-fields _ _} h branches = h
+subterm {from-fields _ _} _ (result-of _ _ _) = tt
+
+module Calls {m} (t : Flow.Table m) where
+  open Flow.Order Below join t public
+
+  private
+    justify : ∀ g i o {x y} → Flow.Claim g i o → Holds o x y → Size.Holds g (x i) y
+    justify unknown _ _ _ _ = tt
+    justify weak _ _ refl p = p
+    justify strong _ _ refl p = p
+
+  use : ∀ {h f x y gs} → Flow.Edges.Edge t f h gs →
+    (∀ j → Acc Below (y j)) → (∀ j → Holds (source gs j) x (y j)) → Call (h , y) (f , x)
+  use {x = x} {y} {gs} (A , p , known) ready holds = A , p , (λ i → ready (position i)) ,
+    λ i j → justify (M.entry A i j) (position i) (source gs (position j)) {x} {y (position j)}
+      (known i j) (holds (position j))
+
+base : Axes
+base _ = mark unit one one
 
 private
   close : Acc Child n → Acc Below n
@@ -99,11 +162,42 @@ private
 accessible : ∀ a {x y} → Related a x y → Acc Below (mark a x y)
 accessible a r = close (ready a r)
 
-data Envs (n : Mark) : Context → Env → Env → Set where
+data Envs (n : Axes) : Context → Env → Env → Set where
   nil′ : Envs n [] [] []
   extend : Related a x y → Holds g n (mark a x y) → Envs n Γ ρ ξ →
     Envs n ((a , g) ∷ Γ) (x ∷ ρ) (y ∷ ξ)
 
-append : Envs n Γ ρ ξ → Envs n Δ ρ′ ξ′ → Envs n (Γ ++ Δ) (ρ ++ ρ′) (ξ ++ ξ′)
+append : ∀ {n} → Envs n Γ ρ ξ → Envs n Δ ρ′ ξ′ → Envs n (Γ ++ Δ) (ρ ++ ρ′) (ξ ++ ξ′)
 append nil′ e = e
 append (extend h l es) e = extend h l (append es e)
+
+-- Actuals are kept in source order while the scope of the curried
+-- body starts at the most recent binder.
+push : Env → Env → Env
+push [] ρ = ρ
+push (x ∷ xs) ρ = push xs (x ∷ ρ)
+
+data Values : List Ty → Env → Env → Set where
+  no-values : Values [] [] []
+  actual : ∀ {as} → Related a x y → Values as ρ ξ → Values (a ∷ as) (x ∷ ρ) (y ∷ ξ)
+
+sizes : List Ty → Env → Env → Axes
+sizes (a ∷ as) (x ∷ xs) (y ∷ ys) zero = mark a x y
+sizes (_ ∷ as) (_ ∷ xs) (_ ∷ ys) (suc i) = sizes as xs ys i
+sizes _ _ _ _ = mark unit one one
+
+prepared : ∀ {as} → Values as ρ ξ → ∀ i → Acc Below (sizes as ρ ξ i)
+prepared no-values _ = accessible unit trivial
+prepared (actual {a = a} h _) zero = accessible a h
+prepared (actual _ k) (suc i) = prepared k i
+
+enter : ∀ {as} → Values as ρ ξ →
+  Envs (sizes as ρ ξ) (parameters id as []) (push ρ []) (push ξ [])
+enter h = put-all id h (λ _ → refl) nil′
+  where
+  put-all : ∀ {as us vs n Γ ρ ξ} next → Values as us vs →
+    (∀ i → n (next i) ≡ sizes as us vs i) → Envs n Γ ρ ξ →
+    Envs n (parameters next as Γ) (push us ρ) (push vs ξ)
+  put-all next no-values _ e = e
+  put-all next (actual x k) ok e =
+    put-all (next ∘ suc) k (λ i → ok (suc i)) (extend x (ok zero) e)

@@ -18,11 +18,11 @@ import Inference.Program.Refinement Name as R
 
 private
   variable
-    n : Mark
+    n : Axes
     d : ℕ
     Γ Δ : Context
     a : Ty
-    g : Grade
+    g : Origin
     p q : Pattern
     x y z w : Value
     b c : Bool
@@ -30,7 +30,7 @@ private
 
 -- The bindings used to enter the arm must also reconstruct its two
 -- subjects. This includes bindings introduced by a guard.
-data Outcome (n : Mark) (Γ : Context) (p : Pattern) (x y : Value) : Bool → Result → Result → Set where
+data Outcome (n : Axes) (Γ : Context) (p : Pattern) (x y : Value) : Bool → Result → Result → Set where
   skip : Outcome n Γ p x y false failed failed
   take : ∀ {ρ ξ} → Envs n Γ ρ ξ → R.Equation p x ρ → R.Equation p y ξ →
     Outcome n Γ p x y true (found ρ) (found ξ)
@@ -64,20 +64,20 @@ agree (truth {c = false}) (scalar false) e = take nil′ R.boolean-test R.boolea
 agree (truth {c = true}) (scalar true) e = take nil′ R.boolean-test R.boolean-test
 agree (truth {c = false}) (scalar true) e = skip
 agree (truth {c = true}) (scalar false) e = skip
-agree {g = g} (pair l r) (pair′ h k) e = both
-  (agree l h (subterm {g} e (step′ proj₁)))
-  (agree r k (subterm {g} e (step′ proj₂)))
-agree {g = g} (in-left l) (first′ h) e = tagged (agree l h (subterm {g} e (step′ from-l)))
+agree {g = g} {n = n} (pair l r) (pair′ h k) e = both
+  (agree l h (subterm {g} {n} e proj₁))
+  (agree r k (subterm {g} {n} e proj₂))
+agree {g = g} {n = n} (in-left l) (first′ h) e = tagged (agree l h (subterm {g} {n} e from-l))
 agree (in-left _) (second′ _) _ = skip
 agree (in-right _) (first′ _) _ = skip
-agree {g = g} (in-right r) (second′ h) e = tagged (agree r h (subterm {g} e (step′ from-r)))
-agree {g = g} (leaf l) (tip h) e = tagged (agree l h (subterm {g} e (step′ payload)))
+agree {g = g} {n = n} (in-right r) (second′ h) e = tagged (agree r h (subterm {g} {n} e from-r))
+agree {g = g} {n = n} (leaf l) (tip h) e = tagged (agree l h (subterm {g} {n} e payload))
 agree (leaf _) (split′ _) _ = skip
 agree (fork _) (tip _) _ = skip
-agree {g = g} (fork r) (split′ h) e = tagged (agree r h (subterm {g} e (step′ branches)))
+agree {g = g} {n = n} (fork r) (split′ h) e = tagged (agree r h (subterm {g} {n} e branches))
 agree stop empty′ _ = take nil′ R.nil-test R.nil-test
 agree stop (cell′ _ _) _ = skip
 agree (cons _ _) empty′ _ = skip
-agree {g = g} (cons l r) (cell′ h k) e = both
-  (agree l h (subterm {g} e (step′ hd)))
-  (agree r k (subterm {g} e (step′ tl)))
+agree {g = g} {n = n} (cons l r) (cell′ h k) e = both
+  (agree l h (subterm {g} {n} e hd))
+  (agree r k (subterm {g} {n} e tl))

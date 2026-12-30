@@ -10,16 +10,19 @@ module Inference.Program.Replay (m : ℕ) where
 open Foundation public
 open import Data.Dickson public using (Fin; first; more)
 open import Inference.Program.Syntax public
-open import Inference.Program.Flow public using (Table; cell; saturate)
+open import Inference.Program.Flow public using (Table; Matrix; cell; end-row)
 
 open Language (Fin m) public
 open import Evidence.Decision using (Witness; extract)
 open import Data.Decision using (accepts)
 open import Data.WellFounded using (WF; Acc; no-chain)
-open import Inference.Program.Flow using (module Edges)
+open import Inference.Program.Flow using (module Edges; position; graph)
+open import Inference.Comparison using (maximum)
+import Data.Matrix as M
+import Data.Saturation as Sat
 import Inference.Program.Rank as Rank
 import Inference.Program.Forwarding as F
-open import Inference.Program.Patterns using (Context)
+open import Inference.Program.Patterns using (free; Context)
 import Inference.Program.Machine as Machine
 import Inference.Program.Execution as E
 import Inference.Program.Simulation as S
@@ -29,6 +32,16 @@ import Inference.Program.Check as C
 import Inference.Program.Decision as A
 import Inference.Program.Conversion as V
 import Inference.Unfolding as U
+
+-- Recompute the common matrix width from the formal telescopes.
+-- Supplying a smaller table to hide a column is a type error here.
+private
+  widest : ∀ {k} → (Fin k → Definition) → ℕ
+  widest {zero} _ = 0
+  widest {suc k} group = maximum (length (domains (group first))) (widest (group ∘ more))
+
+table-for : (D : Program) → (Fin m → Fin m → List (Matrix (widest D))) → Table m
+table-for D = graph (widest D)
 
 -- A caller's free slots are in binder order. The pattern telescope
 -- and lexical locals are pushed in front of these slots.
@@ -44,14 +57,14 @@ record Query : Set where
     left-end right-end witness : Term
 
   Γ : Context
-  Γ = map (λ a → a , unknown) types
+  Γ = map (λ a → a , free) types
 
   ρ : Env
   ρ = locals 0 types
 
--- A projected weak self-edge refutes this termination argument even
--- when every body passed typing. It need not witness divergence of
--- the source program. The control graph can be an overapproximation.
+-- A rejected summary has to arise from the direct edges and violate
+-- the same criterion used for acceptance. An overapproximation can
+-- preclude such a certificate even when the program terminates.
 module Loop (D : Program) (direct : Table m) (f : Fin m) where
   open Edges direct
   open Rank D
@@ -62,14 +75,49 @@ module Loop (D : Program) (direct : Table m) (f : Fin m) where
   bodies : Witness definitions → Definitions
   bodies = extract definitions
 
-  stalled : Edge f f weak → ∀ x y → Related (input (D f)) x y →
-    ¬ Acc Call (f , mark (input (D f)) x y)
-  stalled e x y r h = no-chain (λ _ → f , mark (input (D f)) x y) h
-    (λ _ → accessible (input (D f)) r , weak , e , refl)
+  private
+    raw = Table.direct direct
+    module Bad = Sat.Refutation raw f
 
-  fails : Edge f f weak → ¬ WF Call
-  fails e wf = no-chain (λ _ → f , base) (wf _)
-    (λ _ → accessible unit trivial , weak , e , refl)
+    no-closure : Matrix (Table.width direct) → Choice (¬ (Σ _ (Sat.Certifies raw)))
+    no-closure A with Bad.bad? A
+    ... | yes h = hit (Bad.impossible A h)
+    ... | no _ = miss
+
+  refute : ∀ A → Witness (no-closure A) → ¬ (Σ _ (Sat.Certifies raw))
+  refute A = extract (no-closure A)
+
+  private
+    flat = stationary f
+
+    obey : ∀ g x y → ¬ (g ≡ strong) → (g ≡ weak → x ≡ y) → Size.Holds g x y
+    obey unknown _ _ _ _ = tt
+    obey weak _ _ _ same = same refl
+    obey strong _ _ impossible _ = abort (impossible refl)
+
+  -- Any weak permutation is repeatable at equal components.
+  -- The constant assignment below suffices to refute WF. To refute
+  -- accessibility at an actual call, check the equalities there.
+  Coincides : Witness flat → Axes → Set
+  Coincides e n = ∀ i j → M.entry (fst (extract flat e)) i j ≡ weak →
+    n (position i) ≡ n (position j)
+
+  private
+    repeats : (e : Witness flat) → ∀ n → (∀ j → Acc Below (n j)) →
+      Coincides e n → ¬ Acc Call (f , n)
+    repeats e n ready same h = no-chain (λ _ → f , n) h
+      (λ _ → A , p , (λ i → ready (position i)) , λ i j → obey (M.entry A i j) _ _ (q i j) (same i j))
+      where
+      A = fst (extract flat e)
+      p = fst (snd (extract flat e))
+      q = snd (snd (extract flat e))
+
+  stalled : (e : Witness flat) → ∀ xs ys → Values (domains (D f)) xs ys →
+    Coincides e (sizes (domains (D f)) xs ys) → ¬ Acc Call (f , sizes (domains (D f)) xs ys)
+  stalled e xs ys h = repeats e (sizes (domains (D f)) xs ys) (prepared h)
+
+  fails : Witness flat → ¬ WF Call
+  fails e wf = repeats e base (λ _ → accessible unit trivial) (λ _ _ _ → refl) (wf _)
 
 module Review (D : Program) (direct : Table m) (question : Query) where
   open Query question hiding (ρ)
@@ -90,7 +138,7 @@ module Review (D : Program) (direct : Table m) (question : Query) where
   typecheck : Choice Typed
   typecheck = do
     defs ← definitions
-    wf ← Close.terminate (saturate direct)
+    wf ← terminate
     l ← check-at miss Γ left-end carrier
     r ← check-at miss Γ right-end carrier
     z ← check-at miss Γ witness carrier
@@ -119,7 +167,17 @@ module Review (D : Program) (direct : Table m) (question : Query) where
       module Redirect (target : Fin m → Fin m) where
         π = F.redirect target true
         Required = F.Image.Implements D π
-        module Verified (ok : Required) = Total.Companion π ok
+        module Verified (ok : Required) where
+          open Total.Companion π ok public
+          private
+            mapped = F.Image.term D π
+
+          -- Keep the two endpoints and the witness separate after
+          -- redirection, just as they were checked before it.
+          retyped : Has miss Γ (mapped left-end) carrier ×
+            Has miss Γ (mapped right-end) carrier × Has miss Γ (mapped witness) carrier
+          retyped = let l , r , z = snd (snd typed) in
+            preserves-typing l , preserves-typing r , preserves-typing z
 
       -- The three comparisons are intentionally separate. Agreement of
       -- the endpoints alone cannot type an arbitrary refl argument.

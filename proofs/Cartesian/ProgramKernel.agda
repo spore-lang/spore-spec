@@ -11,6 +11,7 @@ open import Data.Dickson using (Fin)
 open import Arithmetic.Natural using (_<_; _≤_; rise; ≤-refl; ≤-trans; unrise; below-sum; +-suc)
 open import Evidence.Decision using (Witness; extract)
 open import Inference.Program.Syntax
+open import Inference.Program.Patterns using (free)
 open import Inference.Program.Flow using (Table)
 import Inference.Program.Replay as Replay
 import Inference.Program.Machine as Machine
@@ -19,6 +20,8 @@ import Inference.Program.Execution as Execution
 import Inference.Program.Rank as Rel
 import Inference.Program.Typing as T
 import Inference.Program.Conversion as Conversion
+import Inference.Program.Forwarding as F
+import Inference.Program.Decision as Decision
 import Inference.Program.Substitution as Sub
 open import Cartesian.ProgramData
 import Cartesian.RecursiveKernel as R
@@ -144,10 +147,19 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
   module Total = Replay.Review.AtInputs.Evidence.Total e
   open Execution D using (value; path; output; Run)
   open Conversion D using (module Endpoints)
+  open Decision D direct using (Ground)
   open Data {m} n
   open R.Caller n using (Δ)
 
   private
+    ground : ∀ {a} → Layout a → Ground a
+    ground ints = tt
+    ground bits = tt
+    ground units = tt
+    ground (lists ⦃ a ⦄) = ground a
+    ground (pairs ⦃ a ⦄ ⦃ b ⦄) = ground a , ground b
+    ground (sums ⦃ a ⦄ ⦃ b ⦄) = ground a , ground b
+
     l = lhs e
     r = rhs e
     z = refl-argument e
@@ -161,7 +173,7 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
     arguments : ∀ γ i k → i + k ≤ n →
       let us = integers k
           env = Sub.env D (assign γ) (Replay.locals m i us)
-      in Envs base (map (λ a → a , unknown) us) env env
+      in Envs base (map (λ a → a , free) us) env env
     arguments γ i zero _ = nil′
     arguments γ i (suc k) p with X.choice X.codes (hit X.int) (X.types (R.context n) (X.local i))
     ... | no bad = abort (bad (located n i (≤-trans (rise (below-sum i k)) bound)))
@@ -170,7 +182,7 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
 
     inputs : ∀ γ → Envs base Γ (Sub.env D (assign γ) ρ) (Sub.env D (assign γ) ρ)
     inputs γ = subst (λ us → let env = Sub.env D (assign γ) (Replay.locals m 0 us)
-                             in Envs base (map (λ a → a , unknown) us) env env)
+                             in Envs base (map (λ a → a , free) us) env env)
                      (sym slots) (arguments γ 0 n (≤-refl n))
 
   module Realize ⦃ A : Layout carrier ⦄
@@ -207,8 +219,11 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
         commute {t} a p h = subst (λ v → S.act (start t) ↝ (return v ▷ []))
           (sym (sound p h γ)) (S.steps (path a))
 
-      commutes : Computes left-end (term x xv) × Computes right-end (term y yv) ×
-        Computes witness (term w wv)
+      Fields : (Term → Term) → Set
+      Fields f = Computes (f left-end) (term x xv) × Computes (f right-end) (term y yv) ×
+        Computes (f witness) (term w wv)
+
+      commutes : Fields id
       commutes = commute l x xv , commute r y yv , commute z w wv
 
       -- Reconcile the typed normalization theorem on the substituted
@@ -227,3 +242,17 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
       preserves = let _ , _ , hl , hr , hz = typed e
                       cl , cr , cz = commutes
                   in typed-run hl cl , typed-run hr cr , typed-run hz cz
+
+    -- Reuse the three original kernel terms at every substitution.
+    -- Only the source computations have been redirected.
+    module Redirect (π : F.Action D) (ok : F.Image.Implements D π) where
+      module Transfer = Total.Companion π ok
+
+      commutes : ∀ {g} {Ω : K.Ctx g} (σ : K.Sub Ω Δ) (δ : M.Env Ω) →
+        Natural.Fields σ δ (F.Image.term D π)
+      commutes σ δ = let _ , _ , hl , hr , hz = typed e
+                         cl , cr , cz = Natural.commutes σ δ
+                         env = inputs (M.substitute σ δ)
+                     in Transfer.same-result hl (ground A) env cl ,
+                        Transfer.same-result hr (ground A) env cr ,
+                        Transfer.same-result hz (ground A) env cz
