@@ -8,6 +8,8 @@ module Inference.Program.Match (Name : Set) where
 
 open import Foundation
 open Language Name
+import Inference.Program.Fields as F
+module Columns = F.Values Name
 import Evidence.Matrix as M
 
 data Result : Set where
@@ -62,6 +64,11 @@ except xs i with M.present i xs
 ... | yes _ = failed
 ... | no _ = blocked
 
+apply-fields : ∀ o x y → (Value → Value → Result) → Result
+apply-fields o x y f with Columns.pick o x y
+... | miss = blocked
+... | hit (l , r , _) = f l r
+
 outcome : ∀ {p v} → Inspection p v → (Value → Value → Result) → Result
 outcome (digit {i} {j}) _ = literal-result (M.matches (M.int i) j)
 outcome (residual {i} {xs}) _ = except xs i
@@ -69,7 +76,7 @@ outcome (truth {b} {c}) _ = literal-result (M.matches (M.bool b) c)
 outcome is-empty _ = found []
 outcome is-item _ = failed
 outcome is-absent _ = failed
-outcome (members {o} {x = x} {y = y}) f = arrange o f x y
+outcome (members {o} {x = x} {y = y}) f = apply-fields o x y f
 outcome (unwrap {x = x}) f = f x none
 outcome wrong-left _ = failed
 outcome wrong-right _ = failed
@@ -117,6 +124,12 @@ module Change (σ : ℕ → Value) where
     env [] = []
     env (x ∷ xs) = val x ∷ env xs
 
+  remap : ∀ {o x y l r} → Columns.Picks o x y l r →
+    Columns.Picks o (val x) (val y) (val l) (val r)
+  remap Columns.head = Columns.head
+  remap Columns.tail = Columns.tail
+  remap (Columns.deep p) = Columns.deep (remap p)
+
   append : ∀ xs ys → env (xs ++ ys) ≡ env xs ++ env ys
   append [] ys = refl
   append (x ∷ xs) ys = cong (val x ∷_) (append xs ys)
@@ -161,6 +174,12 @@ module Change (σ : ℕ → Value) where
     identical true = refl
     identical false = refl
 
+    reselect : ∀ o x y {f g} → (∀ l r → Stable (f l r) (g (val l) (val r))) →
+      Stable (apply-fields o x y f) (apply-fields o (val x) (val y) g)
+    reselect o x y h with Columns.pick o x y
+    ... | miss = tt
+    ... | hit (l , r , p) rewrite Columns.picked (remap p) = h l r
+
     observed : ∀ {p v} (i : Inspection p v) {f g} →
       (∀ x y → Stable (f x y) (g (val x) (val y))) →
       Stable (outcome i f) (outcome (inspect p (val v)) g)
@@ -172,10 +191,8 @@ module Change (σ : ℕ → Value) where
     observed is-empty _ = refl
     observed is-item _ = refl
     observed is-absent _ = refl
-    observed (members {direct-order} {k = item}) h = h _ _
-    observed (members {reverse-order} {k = item}) h = h _ _
-    observed (members {direct-order} {k = tuple}) h = h _ _
-    observed (members {reverse-order} {k = tuple}) h = h _ _
+    observed (members {o} {k = item} {x} {y}) h = reselect o x y h
+    observed (members {o} {k = tuple} {x} {y}) h = reselect o x y h
     observed (unwrap {s = left}) h = h _ none
     observed (unwrap {s = right}) h = h _ none
     observed wrong-left _ = refl

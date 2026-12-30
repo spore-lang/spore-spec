@@ -53,14 +53,19 @@ data Pair : Set where
   tuple item : Pair
 
 -- The children of a pattern are in test order. Values and coverage
--- columns stay in declaration order. The same permutation is its
--- own inverse when rebuilding the subject.
+-- columns stay in declaration order. A nested selection skips the
+-- current field to choose one in the remaining product.
 data FieldOrder : Set where
   direct-order reverse-order : FieldOrder
+  further : FieldOrder → FieldOrder
 
-arrange : ∀ {A B : Set} → FieldOrder → (A → A → B) → A → A → B
-arrange direct-order f x y = f x y
-arrange reverse-order f x y = f y x
+-- Counts of unconsumed fields to the left and right of a selection.
+-- The last field is the right component of the final product.
+column : ℕ → ℕ → FieldOrder
+column zero _ = direct-order
+column (suc n) (suc m) = further (column n (suc m))
+column (suc zero) zero = reverse-order
+column (suc (suc n)) zero = further (column (suc n) zero)
 
 -- A written wildcard demands the field head. An omitted field has
 -- identical coverage and bindings but is skipped by the head reducer.

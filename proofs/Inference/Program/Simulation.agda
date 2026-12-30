@@ -73,14 +73,22 @@ private
   variant failed f d = W.unwrap (W.examine f d)
   variant (found _) f (xs , d , e) = xs , W.unwrap (W.examine f d) , e
 
-  product′ : ∀ {k p q} dir i j → W.force (W.initial dir l h) W.⇓ a →
-    W.force (W.remaining dir l h) W.⇓ b → Decides p a i → Decides q b j →
+  reroute : ∀ {dir u v} → Columns.Picks dir x y u v → Available x l → Available y h →
+    Σ W.Arg λ a → Σ W.Arg λ b → W.Routes dir l h a b × Available u a × Available v b
+  reroute Columns.head f g = _ , _ , W.front , f , g
+  reroute Columns.tail f g = _ , _ , W.back , g , f
+  reroute (Columns.deep p) f (later d (pair′ g h)) with reroute p g h
+  ... | _ , _ , r , l , k = _ , _ , W.descend d r , l , later W.ready (pair′ f k)
+
+  product′ : ∀ {k p q dir u v} → W.Routes dir l h u v → ∀ i j →
+    W.force u W.⇓ a → W.force v W.⇓ b → Decides p a i → Decides q b j →
     Decides (ordered dir k p q) (W.record′ k l h) (combine i j)
   product′ _ blocked _ _ _ _ _ = tt
-  product′ _ failed _ f _ d _ = W.short refl (W.examine f d)
+  product′ r failed _ f _ d _ = W.short refl r (W.examine f d)
   product′ _ (found _) blocked _ _ _ _ = tt
-  product′ _ (found _) failed f g (_ , d , _) e = W.both refl (W.examine f d) (W.examine g e)
-  product′ _ (found _) (found _) f g (xs , d , a) (ys , e , b) = xs ++ ys , W.both refl (W.examine f d) (W.examine g e) , append a b
+  product′ r (found _) failed f g (_ , d , _) e = W.both refl r (W.examine f d) (W.examine g e)
+  product′ r (found _) (found _) f g (xs , d , a) (ys , e , b) =
+    xs ++ ys , W.both refl r (W.examine f d) (W.examine g e) , append a b
 
 tests : ∀ p → Represents v a → Decides p a (probe p v)
 tests {v} (annotated ty p) h = annotated′ {ty = ty} {p = p} (probe p v) (tests p h)
@@ -107,10 +115,11 @@ tests {v} (tag s p) h with inspect (tag s p) v | h
 tests {v} (ordered dir k p q) h with inspect (ordered dir k p q) v | h
 ... | unseen | _ = tt
 ... | is-absent | empty′ = W.absent
-... | members {direct-order} {x = x} {y = y} | pair′ (later f r) (later g s) =
-  product′ direct-order (probe p x) (probe q y) f g (tests p r) (tests q s)
-... | members {reverse-order} {x = x} {y = y} | pair′ (later f r) (later g s) =
-  product′ reverse-order (probe p y) (probe q x) g f (tests p s) (tests q r)
+... | members {x = x} {y = y} | pair′ f g with Columns.pick dir x y
+...   | miss = tt
+...   | hit (i , j , h) with reroute h f g
+...     | _ , _ , r , later l a , later u b =
+  product′ r (probe p i) (probe q j) l u (tests p a) (tests q b)
 
 -- Interpret a strict job under arbitrary related delayed substitutions.
 Observed : W.Request → Value → Set

@@ -23,6 +23,10 @@ import Evidence.Matrix as M
 import Data.Decision as C
 import Inference.Program.Substitution D as S
 import Inference.Program.Family D direct as F
+open import Inference.Program.Literals D using (layers)
+
+bound : ℕ
+bound = layers left-end right-end witness
 
 private
   variable

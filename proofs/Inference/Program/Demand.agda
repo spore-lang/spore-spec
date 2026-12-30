@@ -33,12 +33,6 @@ extend : Bindings → Outcome → Outcome
 extend _ reject = reject
 extend xs (accept ys) = accept (xs ++ ys)
 
-initial : FieldOrder → Arg → Arg → Arg
-initial o = arrange o (λ a _ → a)
-
-remaining : FieldOrder → Arg → Arg → Arg
-remaining o = arrange o (λ _ b → b)
-
 literal : Bool → Outcome
 literal true = accept []
 literal false = reject
@@ -122,11 +116,19 @@ mutual
     different : TestsHead (tag left p) (case′ right l) reject
     different′ : TestsHead (tag right p) (case′ left l) reject
     unwrap : TestsField p l o → TestsHead (tag s p) (case′ s l) o
-    short : ∀ {dir j} → k ≡ j → TestsField p (initial dir l h) reject →
+    short : ∀ {dir j a b} → k ≡ j → Routes dir l h a b → TestsField p a reject →
       TestsHead (ordered dir k p q) (record′ j l h) reject
-    both : ∀ {dir j} → k ≡ j → TestsField p (initial dir l h) (accept ρ) →
-      TestsField q (remaining dir l h) o →
+    both : ∀ {dir j a b} → k ≡ j → Routes dir l h a b →
+      TestsField p a (accept ρ) → TestsField q b o →
       TestsHead (ordered dir k p q) (record′ j l h) (extend ρ o)
+
+  -- Unpack just the product spine needed to reach the next column.
+  -- All skipped fields remain suspended in the residual product.
+  data Routes : FieldOrder → Arg → Arg → Arg → Arg → Set where
+    front : Routes direct-order l h l h
+    back : Routes reverse-order l h h l
+    descend : ∀ {dir f g a b} → force h ⇓ record′ tuple f g → Routes dir f g a b →
+      Routes (further dir) l h a (now (record′ tuple l b))
 
   data TestsField : Pattern → Arg → Outcome → Set where
     skipped : TestsField omitted l (accept [])
@@ -198,13 +200,23 @@ mutual
   deterministic different′ different′ = refl
   deterministic (unwrap {s = left} f) (unwrap g) = field-result f g
   deterministic (unwrap {s = right} f) (unwrap g) = field-result f g
-  deterministic (short _ _) (short _ _) = refl
-  deterministic (short _ f) (both _ g _) with field-result f g
-  ... | ()
-  deterministic (both _ f _) (short _ g) with field-result f g
-  ... | ()
-  deterministic (both _ f h) (both _ g k) with field-result f g | field-result h k
-  ... | refl | refl = refl
+  deterministic (short _ _ _) (short _ _ _) = refl
+  deterministic (short _ a f) (both _ b g _) with same-route a b
+  ... | refl , refl with field-result f g
+  ...   | ()
+  deterministic (both _ a f _) (short _ b g) with same-route a b
+  ... | refl , refl with field-result f g
+  ...   | ()
+  deterministic (both _ a f h) (both _ b g k) with same-route a b
+  ... | refl , refl with field-result f g | field-result h k
+  ...   | refl | refl = refl
+
+  same-route : ∀ {dir a b c d} → Routes dir l h a b → Routes dir l h c d → (a ≡ c) × (b ≡ d)
+  same-route front front = refl , refl
+  same-route back back = refl , refl
+  same-route (descend f a) (descend g b) with unique f g
+  ... | refl with same-route a b
+  ...   | refl , refl = refl , refl
 
   field-result : ∀ {o′} → TestsField p l o → TestsField p l o′ → o ≡ o′
   field-result skipped skipped = refl
@@ -275,9 +287,14 @@ mutual
   inspected : ∀ {p v o} → TestsHead p v o → List ℕ
   inspected (ascribed h) = inspected h
   inspected (unwrap p) = accessed p
-  inspected (short _ p) = accessed p
-  inspected (both _ p q) = accessed p ++ accessed q
+  inspected (short _ r p) = visited r ++ accessed p
+  inspected (both _ r p q) = visited r ++ accessed p ++ accessed q
   inspected _ = []
+
+  visited : ∀ {dir a b} → Routes dir l h a b → List ℕ
+  visited front = []
+  visited back = []
+  visited (descend d r) = trace 0 d ++ visited r
 
   accessed : ∀ {p l o} → TestsField p l o → List ℕ
   accessed skipped = []

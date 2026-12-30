@@ -639,6 +639,16 @@ open CopyKernel public using (proof; commutes)
 
 绑定和测试都按源码顺序进行。覆盖矩阵和重建的值仍按声明顺序排列。[倒序绑定](../../spec/conformance/cases/static/accept/match-reversed-field-bindings.sp)依次引入 `z`、`y`、`x`，函数体按 `[x, y, z]` 读回。匹配[转发回调的递归函数](../../spec/conformance/cases/static/accept/recursive-reversed-field-forwarding.sp)时，先绑定的尾部仍对应原输入的严格子结构。[拆分首项与尾部](../../spec/conformance/cases/static/accept/match-reversed-list-motive.sp)在两个分支中分别构造列表和整数的有序对，用这两个分量重建 `Id` 见证。
 
+[交错取字段](../../spec/conformance/cases/static/accept/match-interleaved-callback.sp)先取第三个字段里的函数，再取第一个字段里的整数，最后依次测试列表和布尔值。[Fields](../Inference/Program/Fields.agda)每次取一个字段，保留其余字段的相对次序。[Routing](../Inference/Program/Routing.agda)证明两边的测试结果与声明顺序下的覆盖矩阵一致。重新打包剩余字段保留各自的下降来源，不能凭空取得递归许可。跳过的字段仍可延迟求值。第三个输入的列表为空，归约不会再执行 `test(false)`。
+
+#### 记录作为开放输入
+
+[递归转发与记录匹配](../../spec/conformance/cases/static/accept/recursive-record-motive.sp)的输入是任意 `Packet`。两端的函数分别转发零次和一次。若 `items` 至少有两项且 `enabled` 为真，两端都取 `left`。其他批次取 `backup`，缺失的记录返回零。定义体和证明按不同次序绑定字段。
+
+[Literals](../Inference/Program/Literals.agda)从定义组和查询的模式收集整数测试与构造深度。[Partition](../Inference/Program/Partition.agda)按这些测试划分输入，独立字段不消耗额外深度。这个例子需要识别外层构造子和两层列表。分解到第二项后，尾部仍是任意列表。深度只用于搜索，找到的证明适用于所有满足类型的实参。
+
+把最后一个非空分支的[见证改成 `backup`](../../spec/conformance/cases/static/reject/recursive-record-motive-wrong-field.sp)，虽然字段同为整数，结果却可能不同。例如 `left = 2`、`backup = 3`、`items = [0, 1]`、`enabled = true` 时，两端都是 `2`，见证是 `3`。回放分别核对编译器的取头结果与 Agda 重建的反例。
+
 #### 两个转发版本如何共用一个证明
 
 在 [`down`](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp) 中，`y => use(y)` 和 `use` 的来源信息可以不同。[Preservation](../Inference/Program/Preservation.agda) 沿同一份赋型推导重新计算来源，保留局部变量的类型、顺序和覆盖矩阵。对重定向后的函数体，`typed-body` 使用目标定义自己的调用边。对调用者，`retyped` 分别给出左端点、右端点和 `refl` 实参的推导。

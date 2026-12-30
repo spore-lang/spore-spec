@@ -80,7 +80,9 @@ private
     cells : ℕ → Ty → Env
     cells zero a = fallback a
     cells (suc d) (list a) = none ∷ map (split item) (M.cross (cells d a) (cells d (list a)))
-    cells (suc d) (product a b) = map (split tuple) (M.cross (cells d a) (cells d b))
+    -- A product also represents a telescope of independent fields.
+    -- Its right association must not hide later columns from search.
+    cells (suc d) (product a b) = map (split tuple) (M.cross (cells (suc d) a) (cells (suc d) b))
     cells (suc d) (sum a b) = map (wrap left) (cells d a) ++ map (wrap right) (cells d b)
     cells (suc d) (tree a i) = map (wrap left) (cells d a) ++ map (wrap right) (fallback (i ⇒ tree a i))
     cells (suc d) int = numbers
@@ -128,7 +130,7 @@ covers zero _ _ = any _
 covers (suc d) (list a) empty′ = none , here , neutral , refl
 covers (suc d) (list a) (cell′ h t) with join item (covers d a h) (covers d (list a) t)
 ... | x , p , q = x , there p , q
-covers (suc d) (product a b) (pair′ l r) = join tuple (covers d a l) (covers d b r)
+covers (suc d) (product a b) (pair′ l r) = join tuple (covers (suc d) a l) (covers (suc d) b r)
 covers (suc d) (sum a b) (first′ l) with covers d a l
 ... | x , h , σ , refl = _ , M.prefix (M.mapped (wrap left) h) , σ , refl
 covers (suc d) (sum a b) (second′ r) with covers d b r
