@@ -43,6 +43,10 @@ private
   extend initial q = q
   extend (slot p) q = slot (extend p q)
 
+  fields-same : ∀ o → Same Γ Δ → Same Θ Ξ → Same (arrange o _++_ Γ Θ) (arrange o _++_ Δ Ξ)
+  fields-same direct-order p q = extend p q
+  fields-same reverse-order p q = extend q p
+
   refer : Same Γ Δ → at i Γ ≡ hit (a , g) → Has miss Δ (var i) a
   refer {i = zero} initial ()
   refer {i = suc i} initial ()
@@ -57,8 +61,8 @@ private
   refit capture _ = _ , capture , slot initial
   refit numeral _ = _ , numeral , initial
   refit truth _ = _ , truth , initial
-  refit (pair l r) h with refit l (project h first-slot) | refit r (project h second-slot)
-  ... | _ , u , p | _ , v , q = _ , pair u v , extend p q
+  refit (pair o l r) h with refit l (project h first-slot) | refit r (project h second-slot)
+  ... | _ , u , p | _ , v , q = _ , pair o u v , fields-same o p q
   refit (in-left p) h with refit p (project h first-slot)
   ... | _ , q , r = _ , in-left q , r
   refit (in-right p) h with refit p (project h first-slot)
@@ -68,8 +72,8 @@ private
   refit (fork p) h with refit p (project h first-slot)
   ... | _ , q , r = _ , fork q , r
   refit stop _ = _ , stop , initial
-  refit (cons l r) h with refit l (project h first-slot) | refit r (project h second-slot)
-  ... | _ , u , p | _ , v , q = _ , cons u v , extend p q
+  refit (cons o l r) h with refit l (project h first-slot) | refit r (project h second-slot)
+  ... | _ , u , p | _ , v , q = _ , cons o u v , fields-same o p q
 
   -- The calling expression may use any verified declaration. Actual
   -- recursive bodies are checked under their own owner, below.

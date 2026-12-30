@@ -52,6 +52,16 @@ data Side : Set where
 data Pair : Set where
   tuple item : Pair
 
+-- The children of a pattern are in test order. Values and coverage
+-- columns stay in declaration order. The same permutation is its
+-- own inverse when rebuilding the subject.
+data FieldOrder : Set where
+  direct-order reverse-order : FieldOrder
+
+arrange : ∀ {A B : Set} → FieldOrder → (A → A → B) → A → A → B
+arrange direct-order f x y = f x y
+arrange reverse-order f x y = f y x
+
 -- A written wildcard demands the field head. An omitted field has
 -- identical coverage and bindings but is skipped by the head reducer.
 data Pattern : Set where
@@ -61,7 +71,10 @@ data Pattern : Set where
   number : ℤ → Pattern
   test : Bool → Pattern
   tag : Side → Pattern → Pattern
-  fields : Pair → Pattern → Pattern → Pattern
+  ordered : FieldOrder → Pair → Pattern → Pattern → Pattern
+
+pattern fields k p q = ordered direct-order k p q
+pattern swapped k p q = ordered reverse-order k p q
 
 pattern wild = discard true
 pattern omitted = discard false

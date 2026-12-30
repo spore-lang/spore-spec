@@ -18,7 +18,7 @@ private
   head (number i) xs with M.present i xs
   ... | yes _ = xs
   ... | no _ = i ∷ xs
-  head (fields _ p q) xs = head p (head q xs)
+  head (ordered _ _ p q) xs = head p (head q xs)
   head (tag _ p) xs = head p xs
   head (annotated _ p) xs = head p xs
   head _ xs = xs

@@ -36,12 +36,22 @@ data Outcome (n : Axes) (Γ : Context) (p : Pattern) (x y : Value) : Bool → Re
     Outcome n Γ p x y true (found ρ) (found ξ)
 
 private
-  both : ∀ {k} → Outcome n Γ p x y b r s → Outcome n Δ q z w c t u →
-    Outcome n (Γ ++ Δ) (fields k p q) (pack k x z) (pack k y w)
-      (b M.and c) (combine r t) (combine s u)
-  both skip _ = skip
-  both (take _ _ _) skip = skip
-  both (take h l r) (take k v w) = take (append h k) (R.pack′ l v) (R.pack′ r w)
+  -- Coverage combines columns in declaration order. Short-circuiting
+  -- and binding use test order, including when the second slot is first.
+  mask : ∀ o b c → (b M.and c) ≡ arrange o M._and_ b c
+  mask direct-order _ _ = refl
+  mask reverse-order false false = refl
+  mask reverse-order false true = refl
+  mask reverse-order true false = refl
+  mask reverse-order true true = refl
+
+  both : ∀ {k} o → Outcome n Γ p x y b r s → Outcome n Δ q z w c t u →
+    Outcome n (Γ ++ Δ) (ordered o k p q) (arrange o (pack k) x z) (arrange o (pack k) y w)
+      (arrange o M._and_ b c) (combine r t) (combine s u)
+  both {c = c} o skip _ rewrite sym (mask o false c) = skip
+  both o (take _ _ _) skip rewrite sym (mask o true false) = skip
+  both o (take h l r) (take k v w) rewrite sym (mask o true true) =
+    take (append h k) (R.pack′ o l v) (R.pack′ o r w)
 
   tagged : ∀ {k} → Outcome n Γ p x y b r s →
     Outcome n Γ (tag k p) (wrap k x) (wrap k y) b r s
@@ -64,9 +74,12 @@ agree (truth {c = false}) (scalar false) e = take nil′ R.boolean-test R.boolea
 agree (truth {c = true}) (scalar true) e = take nil′ R.boolean-test R.boolean-test
 agree (truth {c = false}) (scalar true) e = skip
 agree (truth {c = true}) (scalar false) e = skip
-agree {g = g} {n = n} (pair l r) (pair′ h k) e = both
+agree {g = g} {n = n} (pair direct-order l r) (pair′ h k) e = both direct-order
   (agree l h (subterm {g} {n} e proj₁))
   (agree r k (subterm {g} {n} e proj₂))
+agree {g = g} {n = n} (pair reverse-order l r) (pair′ h k) e = both reverse-order
+  (agree r k (subterm {g} {n} e proj₂))
+  (agree l h (subterm {g} {n} e proj₁))
 agree {g = g} {n = n} (in-left l) (first′ h) e = tagged (agree l h (subterm {g} {n} e from-l))
 agree (in-left _) (second′ _) _ = skip
 agree (in-right _) (first′ _) _ = skip
@@ -77,7 +90,11 @@ agree (fork _) (tip _) _ = skip
 agree {g = g} {n = n} (fork r) (split′ h) e = tagged (agree r h (subterm {g} {n} e branches))
 agree stop empty′ _ = take nil′ R.nil-test R.nil-test
 agree stop (cell′ _ _) _ = skip
-agree (cons _ _) empty′ _ = skip
-agree {g = g} {n = n} (cons l r) (cell′ h k) e = both
+agree (cons direct-order _ _) empty′ _ = skip
+agree (cons reverse-order _ _) empty′ _ = skip
+agree {g = g} {n = n} (cons direct-order l r) (cell′ h k) e = both direct-order
   (agree l h (subterm {g} {n} e hd))
   (agree r k (subterm {g} {n} e tl))
+agree {g = g} {n = n} (cons reverse-order l r) (cell′ h k) e = both reverse-order
+  (agree r k (subterm {g} {n} e tl))
+  (agree l h (subterm {g} {n} e hd))

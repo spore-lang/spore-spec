@@ -626,6 +626,19 @@ open CopyKernel public using (proof; commutes)
 
 例如，[函数列表](../../spec/conformance/cases/static/accept/recursive-list-of-functions.sp)中的函数可以忽略实参。严格求值可能多访问一次递归分支，所以记录按需推导中的臂序列。[带多个字段的构造子](../../spec/conformance/cases/static/accept/match-multi-case-fields.sp)中，第一个子模式失败会跳过后面的字段。`...` 省略的字段也不会被取头，写出 `_` 则会。若在开放整数上[无法判定首个字面量测试](../../spec/conformance/cases/static/reject/match-blocked-before-default.sp)，不能跳到兜底臂。搜索额度不足也不能证明不可转换。
 
+#### 代入后都相等，为什么开放项仍可能卡住
+
+下面两个函数都用一条记录模式匹配列表，命中时返回 `1`，否则返回 `2`。只交换两个字段的书写顺序，考察输入 `[x, 1]`。
+
+| 先测试的字段 | 保留中性变量 `x` | 给 `x` 代入任意整数 |
+| --- | --- | --- |
+| [先看尾部](../../spec/conformance/cases/static/accept/match-tail-before-open-head.sp) | 尾部 `[1]` 不是空列表，直接回退到 `2` | 返回 `2` |
+| [先看首项](../../spec/conformance/cases/static/reject/match-open-head-before-tail.sp) | 无法判定 `x` 是否等于 `0`，停在第一条模式 | 非零时首项测试失败，零时尾部测试失败，都返回 `2` |
+
+回放在第二个例子上同时证明 `Test.Pointwise` 和 `¬ Test.Claim`。[Family.Sound.pointwise](../Inference/Program/Family.agda) 从符号输入的穷尽划分得到任意有类型实参下的两次转换。[Replay.blocked-left](../Inference/Program/Replay.agda) 用开放项的停滞推导反驳它与可读数据的转换。即使全部实例都能通过，也不能据此让原来的开放 `refl(2)` 通过。
+
+绑定和测试都按源码顺序进行。覆盖矩阵和重建的值仍按声明顺序排列。[倒序绑定](../../spec/conformance/cases/static/accept/match-reversed-field-bindings.sp)依次引入 `z`、`y`、`x`，函数体按 `[x, y, z]` 读回。匹配[转发回调的递归函数](../../spec/conformance/cases/static/accept/recursive-reversed-field-forwarding.sp)时，先绑定的尾部仍对应原输入的严格子结构。[拆分首项与尾部](../../spec/conformance/cases/static/accept/match-reversed-list-motive.sp)在两个分支中分别构造列表和整数的有序对，用这两个分量重建 `Id` 见证。
+
 #### 两个转发版本如何共用一个证明
 
 在 [`down`](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp) 中，`y => use(y)` 和 `use` 的来源信息可以不同。[Preservation](../Inference/Program/Preservation.agda) 沿同一份赋型推导重新计算来源，保留局部变量的类型、顺序和覆盖矩阵。对重定向后的函数体，`typed-body` 使用目标定义自己的调用边。对调用者，`retyped` 分别给出左端点、右端点和 `refl` 实参的推导。

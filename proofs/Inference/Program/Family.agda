@@ -19,6 +19,7 @@ open R.Query q hiding (ρ)
 open R.Review m D direct q using (module AtInputs; Typed; typecheck)
 open import Inference.Program.Machine D
 open import Inference.Program.Execution D
+open import Inference.Program.Readback (Fin m) using (Data)
 open import Inference.Program.Rank D hiding (lhs; rhs; related)
 open import Inference.Program.Literals D using (support)
 open import Inference.Program.Partition D (support left-end right-end witness)
@@ -103,14 +104,25 @@ module Sound {d} (proof : Proof d) where
   ... | yield a b l r h with unique (complete l) p | unique (complete r) q
   ...   | refl | refl = h
 
+  private
+    common : A.Ground carrier → ∀ {ρ} → Envs base Γ ρ ρ → Σ Value λ v → RunsAt ρ v × Data v
+    common g e with all-inputs e
+    ... | v , paths = v , paths , fst (A.observe carrier g (related e paths paths))
+
+  -- Conversion of all three instantiated terms is weaker than
+  -- conversion in the presence of neutral parameters.
+  pointwise : A.Ground carrier → R.Review.Pointwise m D direct q
+  pointwise g ρ e with common g e
+  ... | v , (l , r , z) , _ , h =
+    Endpoints.agrees l z h h refl , Endpoints.agrees r z h h refl
+
   -- The same result for the head evaluator on any aligned delayed
   -- substitution, e.g. a tail that will only be forced by a later test.
   head-result : A.Ground carrier → ∀ {ρ θ} → Envs base Γ ρ ρ → Sim.Aligned ρ θ →
     Σ Value λ v → W.Reads (W.run left-end θ) v × W.Reads (W.run right-end θ) v × W.Reads (W.run witness θ) v
-  head-result g e h with all-inputs e
-  ... | v , paths@(p , q , z) =
-    let data′ = fst (A.observe carrier g (related e paths paths))
-    in v , Sim.demand p data′ h , Sim.demand q data′ h , Sim.demand z data′ h
+  head-result g e h with common g e
+  ... | v , (p , q , z) , data′ =
+    v , Sim.demand p data′ h , Sim.demand q data′ h , Sim.demand z data′ h
 
 -- A negative checker diagnostic alone does not refute a motive.
 -- Require a typed counterexample and distinct replayed endpoints.

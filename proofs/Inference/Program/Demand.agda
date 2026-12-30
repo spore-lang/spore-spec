@@ -33,6 +33,12 @@ extend : Bindings → Outcome → Outcome
 extend _ reject = reject
 extend xs (accept ys) = accept (xs ++ ys)
 
+initial : FieldOrder → Arg → Arg → Arg
+initial o = arrange o (λ a _ → a)
+
+remaining : FieldOrder → Arg → Arg → Arg
+remaining o = arrange o (λ _ b → b)
+
 literal : Bool → Outcome
 literal true = accept []
 literal false = reject
@@ -112,14 +118,15 @@ mutual
     truth : ∀ {c} → TestsHead (test b) (scalar (flag c)) (literal (M.matches (M.bool b) c))
     empty-list : TestsHead empty (scalar none) (accept [])
     nonempty : TestsHead empty (record′ item l h) reject
-    absent : TestsHead (fields item p q) (scalar none) reject
+    absent : ∀ {dir} → TestsHead (ordered dir item p q) (scalar none) reject
     different : TestsHead (tag left p) (case′ right l) reject
     different′ : TestsHead (tag right p) (case′ left l) reject
     unwrap : TestsField p l o → TestsHead (tag s p) (case′ s l) o
-    short : ∀ {j} → k ≡ j → TestsField p l reject →
-      TestsHead (fields k p q) (record′ j l h) reject
-    both : ∀ {j} → k ≡ j → TestsField p l (accept ρ) → TestsField q h o →
-      TestsHead (fields k p q) (record′ j l h) (extend ρ o)
+    short : ∀ {dir j} → k ≡ j → TestsField p (initial dir l h) reject →
+      TestsHead (ordered dir k p q) (record′ j l h) reject
+    both : ∀ {dir j} → k ≡ j → TestsField p (initial dir l h) (accept ρ) →
+      TestsField q (remaining dir l h) o →
+      TestsHead (ordered dir k p q) (record′ j l h) (extend ρ o)
 
   data TestsField : Pattern → Arg → Outcome → Set where
     skipped : TestsField omitted l (accept [])
@@ -137,7 +144,7 @@ private
   omitted? (number _) = no λ ()
   omitted? (test _) = no λ ()
   omitted? (tag _ _) = no λ ()
-  omitted? (fields _ _ _) = no λ ()
+  omitted? (ordered _ _ _ _) = no λ ()
 
 examine : force l ⇓ v → TestsHead p v o → TestsField p l o
 examine {p = p} d t with omitted? p

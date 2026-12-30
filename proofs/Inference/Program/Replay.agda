@@ -231,6 +231,11 @@ module Review (D : Program) (direct : Table m) (question : Query) where
 
   open AtInputs (Query.ρ question) public
 
+  -- This quantifies over related data, excluding the neutral slots
+  -- used by the open judgment above. The converse need not hold.
+  Pointwise : Set
+  Pointwise = ∀ ρ → Rank.Envs D (Rank.base D) Γ ρ ρ → AtInputs.Claim ρ
+
   -- Operational Id test by weak-head reduction of the actual arguments.
   -- It knows neither the materialized outputs nor their asserted codes.
   module Head where

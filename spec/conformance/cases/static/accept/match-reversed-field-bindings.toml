@@ -1,0 +1,1 @@
+rules = ["S-app", "S-case-ctor", "S-eq-refl", "S-list-literals", "S-match"]

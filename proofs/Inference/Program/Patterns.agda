@@ -65,8 +65,9 @@ data Fits : ∀ d a → Origin → Pattern → Context → Mask d a → Set wher
   capture : Fits d a g bind ((a , g) ∷ []) M.any
   numeral : ∀ {i} → Fits (suc d) int g (number i) [] (M.int i)
   truth : ∀ {c} → Fits (suc d) bool g (test c) [] (M.bool c)
-  pair : ∀ {l r} → Fits d a (project g first-slot) p Γ l → Fits d b (project g second-slot) q Δ r →
-    Fits (suc d) (product a b) g (fields tuple p q) (Γ ++ Δ) (M.both l r)
+  pair : ∀ o {l r} → Fits d a (project g first-slot) p Γ l → Fits d b (project g second-slot) q Δ r →
+    Fits (suc d) (product a b) g (arrange o (ordered o tuple) p q)
+      (arrange o _++_ Γ Δ) (M.both l r)
   in-left : ∀ {l} → Fits d a (project g first-slot) p Γ l →
     Fits (suc d) (sum a b) g (tag left p) Γ (M.left l)
   in-right : ∀ {r} → Fits d b (project g first-slot) p Γ r →
@@ -76,8 +77,9 @@ data Fits : ∀ d a → Origin → Pattern → Context → Mask d a → Set wher
   fork : ∀ {i l} → Fits d (i ⇒ tree a i) (project g first-slot) p Γ l →
     Fits (suc d) (tree a i) g (tag right p) Γ (M.right l)
   stop : Fits (suc d) (list a) g empty [] (M.left M.any)
-  cons : ∀ {l r} → Fits d a (project g first-slot) p Γ l → Fits d (list a) (project g second-slot) q Δ r →
-    Fits (suc d) (list a) g (fields item p q) (Γ ++ Δ) (M.right (M.both l r))
+  cons : ∀ o {l r} → Fits d a (project g first-slot) p Γ l → Fits d (list a) (project g second-slot) q Δ r →
+    Fits (suc d) (list a) g (arrange o (ordered o item) p q)
+      (arrange o _++_ Γ Δ) (M.right (M.both l r))
 
 fit : ∀ d a g p → Choice (Σ Context λ Γ → Σ (Mask d a) (Fits d a g p Γ))
 fit d a g (annotated b p) =
@@ -90,7 +92,11 @@ fit (suc d) bool _ (test c) = hit (_ , _ , truth)
 fit (suc d) (product a b) g (fields tuple p q) =
   then-match (fit d a (project g first-slot) p) λ { (_ , _ , l) →
   then-match (fit d b (project g second-slot) q) λ { (_ , _ , r) →
-  hit (_ , _ , pair l r) } }
+  hit (_ , _ , pair direct-order l r) } }
+fit (suc d) (product a b) g (swapped tuple q p) =
+  then-match (fit d b (project g second-slot) q) λ { (_ , _ , r) →
+  then-match (fit d a (project g first-slot) p) λ { (_ , _ , l) →
+  hit (_ , _ , pair reverse-order l r) } }
 fit (suc d) (sum a b) g (tag left p) =
   then-match (fit d a (project g first-slot) p) λ { (_ , _ , l) → hit (_ , _ , in-left l) }
 fit (suc d) (sum a b) g (tag right p) =
@@ -103,7 +109,11 @@ fit (suc d) (list a) _ empty = hit (_ , _ , stop)
 fit (suc d) (list a) g (fields item p q) =
   then-match (fit d a (project g first-slot) p) λ { (_ , _ , l) →
   then-match (fit d (list a) (project g second-slot) q) λ { (_ , _ , r) →
-  hit (_ , _ , cons l r) } }
+  hit (_ , _ , cons direct-order l r) } }
+fit (suc d) (list a) g (swapped item q p) =
+  then-match (fit d (list a) (project g second-slot) q) λ { (_ , _ , r) →
+  then-match (fit d a (project g first-slot) p) λ { (_ , _ , l) →
+  hit (_ , _ , cons reverse-order l r) } }
 fit _ _ _ _ = miss
 
 open import Inference.Comparison using (maximum)
@@ -112,7 +122,7 @@ depth : Pattern → ℕ
 depth (annotated _ p) = depth p
 depth (discard _) = 0
 depth bind = 0
-depth (fields _ p q) = suc (maximum (depth p) (depth q))
+depth (ordered _ _ p q) = suc (maximum (depth p) (depth q))
 depth (tag _ p) = suc (depth p)
 depth _ = 1
 

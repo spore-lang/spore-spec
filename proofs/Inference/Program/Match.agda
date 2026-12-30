@@ -31,8 +31,8 @@ data Inspection : Pattern → Value → Set where
   truth : ∀ {b c} → Inspection (test b) (flag c)
   is-empty : Inspection empty none
   is-item : ∀ {x y} → Inspection empty (pack item x y)
-  is-absent : ∀ {p q} → Inspection (fields item p q) none
-  members : ∀ {p q k x y} → Inspection (fields k p q) (pack k x y)
+  is-absent : ∀ {o p q} → Inspection (ordered o item p q) none
+  members : ∀ {o p q k x y} → Inspection (ordered o k p q) (pack k x y)
   unwrap : ∀ {s p x} → Inspection (tag s p) (wrap s x)
   wrong-left : ∀ {p x} → Inspection (tag left p) (wrap right x)
   wrong-right : ∀ {p x} → Inspection (tag right p) (wrap left x)
@@ -44,9 +44,9 @@ inspect (number _) (other _ _) = residual
 inspect (test _) (flag _) = truth
 inspect empty none = is-empty
 inspect empty (pack item _ _) = is-item
-inspect (fields item _ _) none = is-absent
-inspect (fields item _ _) (pack item _ _) = members
-inspect (fields tuple _ _) (pack tuple _ _) = members
+inspect (ordered _ item _ _) none = is-absent
+inspect (ordered _ item _ _) (pack item _ _) = members
+inspect (ordered _ tuple _ _) (pack tuple _ _) = members
 inspect (tag left _) (wrap left _) = unwrap
 inspect (tag right _) (wrap right _) = unwrap
 inspect (tag left _) (wrap right _) = wrong-left
@@ -69,7 +69,7 @@ outcome (truth {b} {c}) _ = literal-result (M.matches (M.bool b) c)
 outcome is-empty _ = found []
 outcome is-item _ = failed
 outcome is-absent _ = failed
-outcome (members {x = x} {y = y}) f = f x y
+outcome (members {o} {x = x} {y = y}) f = arrange o f x y
 outcome (unwrap {x = x}) f = f x none
 outcome wrong-left _ = failed
 outcome wrong-right _ = failed
@@ -91,7 +91,7 @@ probe : Pattern → Value → Result
 probe (annotated _ p) v = probe p v
 probe (discard _) _ = found []
 probe bind x = found (x ∷ [])
-probe (fields k p q) v = outcome (inspect (fields k p q) v) λ x y → combine (probe p x) (probe q y)
+probe (ordered o k p q) v = outcome (inspect (ordered o k p q) v) λ x y → combine (probe p x) (probe q y)
 probe (tag k p) v = outcome (inspect (tag k p) v) λ x _ → probe p x
 probe empty v = atomic empty v
 probe (number i) v = atomic (number i) v
@@ -172,8 +172,10 @@ module Change (σ : ℕ → Value) where
     observed is-empty _ = refl
     observed is-item _ = refl
     observed is-absent _ = refl
-    observed (members {k = item}) h = h _ _
-    observed (members {k = tuple}) h = h _ _
+    observed (members {direct-order} {k = item}) h = h _ _
+    observed (members {reverse-order} {k = item}) h = h _ _
+    observed (members {direct-order} {k = tuple}) h = h _ _
+    observed (members {reverse-order} {k = tuple}) h = h _ _
     observed (unwrap {s = left}) h = h _ none
     observed (unwrap {s = right}) h = h _ none
     observed wrong-left _ = refl
@@ -187,8 +189,8 @@ module Change (σ : ℕ → Value) where
   stable (annotated _ p) v = stable p v
   stable (discard _) _ = refl
   stable bind _ = refl
-  stable (fields k p q) v =
-    observed (inspect (fields k p q) v) {λ x y → combine (probe p x) (probe q y)}
+  stable (ordered o k p q) v =
+    observed (inspect (ordered o k p q) v) {λ x y → combine (probe p x) (probe q y)}
       {λ x y → combine (probe p x) (probe q y)}
       (λ x y → together (probe p x) (probe q y) (probe p (val x)) (probe q (val y)) (stable p x) (stable q y))
   stable (tag k p) v = observed (inspect (tag k p) v) {λ x _ → probe p x} {λ x _ → probe p x} (λ x _ → stable p x)

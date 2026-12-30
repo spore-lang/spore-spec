@@ -73,13 +73,14 @@ private
   variant failed f d = W.unwrap (W.examine f d)
   variant (found _) f (xs , d , e) = xs , W.unwrap (W.examine f d) , e
 
-  product′ : ∀ {k p q} i j → W.force l W.⇓ a → W.force h W.⇓ b → Decides p a i → Decides q b j →
-    Decides (fields k p q) (W.record′ k l h) (combine i j)
-  product′ blocked _ _ _ _ _ = tt
-  product′ failed _ f _ d _ = W.short refl (W.examine f d)
-  product′ (found _) blocked _ _ _ _ = tt
-  product′ (found _) failed f g (_ , d , _) e = W.both refl (W.examine f d) (W.examine g e)
-  product′ (found _) (found _) f g (xs , d , a) (ys , e , b) = xs ++ ys , W.both refl (W.examine f d) (W.examine g e) , append a b
+  product′ : ∀ {k p q} dir i j → W.force (W.initial dir l h) W.⇓ a →
+    W.force (W.remaining dir l h) W.⇓ b → Decides p a i → Decides q b j →
+    Decides (ordered dir k p q) (W.record′ k l h) (combine i j)
+  product′ _ blocked _ _ _ _ _ = tt
+  product′ _ failed _ f _ d _ = W.short refl (W.examine f d)
+  product′ _ (found _) blocked _ _ _ _ = tt
+  product′ _ (found _) failed f g (_ , d , _) e = W.both refl (W.examine f d) (W.examine g e)
+  product′ _ (found _) (found _) f g (xs , d , a) (ys , e , b) = xs ++ ys , W.both refl (W.examine f d) (W.examine g e) , append a b
 
 tests : ∀ p → Represents v a → Decides p a (probe p v)
 tests {v} (annotated ty p) h = annotated′ {ty = ty} {p = p} (probe p v) (tests p h)
@@ -103,11 +104,13 @@ tests {v} (tag s p) h with inspect (tag s p) v | h
 ... | wrong-left | tag′ _ = W.different
 ... | wrong-right | tag′ _ = W.different′
 ... | unwrap {x = x} | tag′ (later f d) = variant (probe p x) f (tests p d)
-tests {v} (fields k p q) h with inspect (fields k p q) v | h
+tests {v} (ordered dir k p q) h with inspect (ordered dir k p q) v | h
 ... | unseen | _ = tt
 ... | is-absent | empty′ = W.absent
-... | members {x = x} {y = y} | pair′ (later f r) (later g s) =
-  product′ (probe p x) (probe q y) f g (tests p r) (tests q s)
+... | members {direct-order} {x = x} {y = y} | pair′ (later f r) (later g s) =
+  product′ direct-order (probe p x) (probe q y) f g (tests p r) (tests q s)
+... | members {reverse-order} {x = x} {y = y} | pair′ (later f r) (later g s) =
+  product′ reverse-order (probe p y) (probe q x) g f (tests p s) (tests q r)
 
 -- Interpret a strict job under arbitrary related delayed substitutions.
 Observed : W.Request → Value → Set

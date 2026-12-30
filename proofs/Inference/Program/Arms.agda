@@ -120,7 +120,7 @@ verify d fuel = extract (search d fuel)
 
 module Sound (proof : Proof d) where
   module Ordered = F.Sound (goal witness) (proof original)
-  open Ordered public using (all-inputs; related; head-result)
+  open Ordered public using (all-inputs; related; head-result; pointwise)
 
   -- A successful pattern/guard prefix enters b with bindings η. All
   -- three runs return the same value, including after an arbitrary

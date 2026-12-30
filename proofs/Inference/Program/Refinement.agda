@@ -32,10 +32,10 @@ restore empty xs us = hit (none , xs , us)
 restore (tag c p) xs us = do
   x , ys , vs ← restore p xs us
   hit (wrap c x , ys , vs)
-restore (fields c p q) xs us = do
+restore (ordered o c p q) xs us = do
   x , ys , vs ← restore p xs us
   y , zs , ws ← restore q ys vs
-  hit (pack c x y , zs , ws)
+  hit (arrange o (pack c) x y , zs , ws)
 
 Restores : Pattern → Value → Env → Env → Set
 Restores p x xs us = ∀ ρ δ → restore p (xs ++ ρ) (us ++ δ) ≡ hit (x , ρ , δ)
@@ -83,15 +83,21 @@ projections (wrap′ h) = projections h
 original (wrap′ h) ρ δ rewrite original h ρ δ = refl
 later (wrap′ h) σ ρ δ rewrite later h σ ρ δ = refl
 
-pack′ : ∀ {c} → Equation p x xs → Equation q y ys →
-  Equation (fields c p q) (pack c x y) (xs ++ ys)
-projections (pack′ h k) = projections h ++ projections k
-original (pack′ {xs = xs} {ys = ys} h k) ρ δ
+private
+  distribute : ∀ o c σ x y →
+    arrange o (pack c) (Change.val σ x) (Change.val σ y) ≡ Change.val σ (arrange o (pack c) x y)
+  distribute direct-order _ _ _ _ = refl
+  distribute reverse-order _ _ _ _ = refl
+
+pack′ : ∀ {c x xs y ys} o → Equation p x xs → Equation q y ys →
+  Equation (ordered o c p q) (arrange o (pack c) x y) (xs ++ ys)
+projections (pack′ o h k) = projections h ++ projections k
+original (pack′ {xs = xs} {ys = ys} o h k) ρ δ
   rewrite ++-assoc xs ys ρ | ++-assoc (projections h) (projections k) δ
         | original h (ys ++ ρ) (projections k ++ δ) | original k ρ δ = refl
-later (pack′ {xs = xs} {ys = ys} h k) σ ρ δ
+later (pack′ {c = c} {x = x} {xs = xs} {y = y} {ys = ys} o h k) σ ρ δ
   rewrite Change.append σ xs ys | Change.append σ (projections h) (projections k)
         | ++-assoc (Change.env σ xs) (Change.env σ ys) ρ
         | ++-assoc (Change.env σ (projections h)) (Change.env σ (projections k)) δ
         | later h σ (Change.env σ ys ++ ρ) (Change.env σ (projections k) ++ δ)
-        | later k σ ρ δ = refl
+        | later k σ ρ δ | distribute o c σ x y = refl
