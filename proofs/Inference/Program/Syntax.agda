@@ -85,8 +85,8 @@ module Language (Name : Set) where
       lam : Ty → Term → Term
       app : Term → Term → Term
       let-in : Term → Term → Term
-      -- Entry points may acquire a function as a value. Inside the
-      -- group, 'invoke' records the argument at the recursive call.
+      -- Taking a function as a value gives no evidence about its
+      -- eventual argument. Only a direct invocation records one.
       entry : Name → Term
       invoke : Name → Term → Term
       match : Term → Rows → Term

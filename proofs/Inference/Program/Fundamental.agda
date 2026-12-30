@@ -92,10 +92,6 @@ module Paired (π : Action) (ok : Image.Implements π) where
   Available : Owner → Mark → Set
   Available s n = ∀ f {x y g} → License s f g → Holds g n (mark (input (D f)) x y) → Callable f x y
 
-  private
-    functions : Available miss n → ∀ f → Related (input (D f) ⇒ result (D f)) (global f) (global (to f))
-    functions available f = available f {g = unknown} tt tt
-
   mutual
     fundamental : Has s Γ t a → Available s n → Envs n Γ ρ ξ →
       Produces (Tracked (origin Γ t) n a) (run t ρ) (run (term t) ξ)
@@ -141,8 +137,10 @@ module Paired (π : Action) (ok : Image.Implements π) where
     fundamental (bind′ h k) f e with fundamental h f e
     ... | yield _ _ p q (l , b) = before (fresh (forget (fundamental k f (extend l b e))))
       (λ _ z → move refl (p _ (move refl z))) (λ _ z → move refl (q _ (move refl z)))
-    fundamental (acquire {f = name} refl) f _ =
-      yield _ _ (λ _ → move refl) (λ _ → move refl) (functions f name , tt)
+    -- A named callback can escape and receive any related argument.
+    -- A licence that requires descent at this point cannot justify it.
+    fundamental (acquire {f = name} license) f _ =
+      yield _ _ (λ _ → move refl) (λ _ → move refl) (f name {g = unknown} license tt , tt)
     fundamental (invoke′ {f = name} h license) f e with fundamental h f e
     ... | yield _ _ p q (l , b) = before (fresh (f name license b l))
       (λ _ z → move refl (p _ (move refl z))) (λ _ z → move refl (q _ (move refl z)))
@@ -159,14 +157,14 @@ module Paired (π : Action) (ok : Image.Implements π) where
       with M.matches l (view d a r) | probe p x in u | probe p y in v | agree t r bound
     ... | false | _ | _ | skip = before (select-row rows f e (suc i) r bound cover)
       (λ k → move (cong (branch _ _ _ _ k) u)) (λ k → move (cong (branch _ _ _ _ k) v))
-    ... | true | _ | _ | take env = before (forget (fundamental h f (append env e)))
+    ... | true | _ | _ | take env _ _ = before (forget (fundamental h f (append env e)))
       (λ k c → move (cong (branch _ _ _ _ k) u) (move refl c))
       (λ k c → move (cong (branch _ _ _ _ k) v) (move refl c))
     select-row {a = a} {d = d} (guarded {p = p} {l = l} t h rows) f e i {x} {y} r bound cover
       with M.matches l (view d a r) | probe p x in u | probe p y in v | agree t r bound
     ... | _ | _ | _ | skip = before (select-row rows f e (suc i) r bound cover)
       (λ k → move (cong (branch _ _ _ _ k) u)) (λ k → move (cong (branch _ _ _ _ k) v))
-    ... | _ | _ | _ | take env = before
+    ... | _ | _ | _ | take env _ _ = before
       (guards-ok h f (append env e) (select-row rows f e (suc i) r bound cover))
       (λ k → move (cong (branch _ _ _ _ k) u)) (λ k → move (cong (branch _ _ _ _ k) v))
 
@@ -178,7 +176,7 @@ module Paired (π : Action) (ok : Image.Implements π) where
     ...   | _ | _ | _ | skip = before back
       (λ k c → move refl (l _ (move (cong (branch _ _ _ _ k) u) c)))
       (λ k c → move refl (r _ (move (cong (branch _ _ _ _ k) v) c)))
-    ...   | _ | _ | _ | take env = before (guards-ok more′ f (append env e) back)
+    ...   | _ | _ | _ | take env _ _ = before (guards-ok more′ f (append env e) back)
       (λ k c → move refl (l _ (move (cong (branch _ _ _ _ k) u) c)))
       (λ k c → move refl (r _ (move (cong (branch _ _ _ _ k) v) c)))
 
@@ -199,7 +197,7 @@ module Paired (π : Action) (ok : Image.Implements π) where
       external f _ _ = call f (wf _)
 
     definition : ∀ f → Related (input (D f) ⇒ result (D f)) (global f) (global (to f))
-    definition = functions external
+    definition f = call f (wf _)
 
     evaluate : Has miss Γ t a → Envs base Γ ρ ξ → Computes a (run t ρ) (run (term t) ξ)
     evaluate h e = forget (fundamental h external e)

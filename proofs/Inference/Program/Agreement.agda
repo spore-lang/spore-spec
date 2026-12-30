@@ -13,6 +13,8 @@ open import Inference.Program.Patterns
 open import Inference.Program.Match Name
 open import Inference.Program.Rank D
 import Evidence.Matrix as M
+import Evidence.Decision as E
+import Inference.Program.Refinement Name as R
 
 private
   variable
@@ -21,44 +23,59 @@ private
     Γ Δ : Context
     a : Ty
     g : Grade
-    p : Pattern
+    p q : Pattern
+    x y z w : Value
     b c : Bool
     r s t u : Result
 
-data Outcome (n : Mark) (Γ : Context) : Bool → Result → Result → Set where
-  skip : Outcome n Γ false failed failed
-  take : ∀ {ρ ξ} → Envs n Γ ρ ξ → Outcome n Γ true (found ρ) (found ξ)
+-- The bindings used to enter the arm must also reconstruct its two
+-- subjects. This includes bindings introduced by a guard.
+data Outcome (n : Mark) (Γ : Context) (p : Pattern) (x y : Value) : Bool → Result → Result → Set where
+  skip : Outcome n Γ p x y false failed failed
+  take : ∀ {ρ ξ} → Envs n Γ ρ ξ → R.Equation p x ρ → R.Equation p y ξ →
+    Outcome n Γ p x y true (found ρ) (found ξ)
 
 private
-  both : Outcome n Γ b r s → Outcome n Δ c t u →
-    Outcome n (Γ ++ Δ) (b M.and c) (combine r t) (combine s u)
+  both : ∀ {k} → Outcome n Γ p x y b r s → Outcome n Δ q z w c t u →
+    Outcome n (Γ ++ Δ) (fields k p q) (pack k x z) (pack k y w)
+      (b M.and c) (combine r t) (combine s u)
   both skip _ = skip
-  both (take _) skip = skip
-  both (take h) (take k) = take (append h k)
+  both (take _ _ _) skip = skip
+  both (take h l r) (take k v w) = take (append h k) (R.pack′ l v) (R.pack′ r w)
 
-  literal : ∀ b → Outcome n [] b (literal-result b) (literal-result b)
-  literal false = skip
-  literal true = take nil′
+  tagged : ∀ {k} → Outcome n Γ p x y b r s →
+    Outcome n Γ (tag k p) (wrap k x) (wrap k y) b r s
+  tagged skip = skip
+  tagged (take h l r) = take h (R.wrap′ l) (R.wrap′ r)
+
+  annotated′ : Outcome n Γ p x y b r s → Outcome n Γ (annotated a p) x y b r s
+  annotated′ skip = skip
+  annotated′ (take h l r) = take h (R.annotate l) (R.annotate r)
 
 agree : ∀ {l x y} → Fits d a g p Γ l → (h : Related a x y) → Holds g n (mark a x y) →
-  Outcome n Γ (M.matches l (view d a h)) (probe p x) (probe p y)
-agree (annotation t) h e = agree t h e
-agree ignore h e = take nil′
-agree capture h e = take (extend h e nil′)
-agree (numeral {i = i}) (scalar j) e = literal (M.matches (M.int i) j)
-agree (truth {c = c}) (scalar b) e = literal (M.matches (M.bool c) b)
+  Outcome n Γ p x y (M.matches l (view d a h)) (probe p x) (probe p y)
+agree (annotation t) h e = annotated′ (agree t h e)
+agree ignore h e = take nil′ R.ignored R.ignored
+agree capture h e = take (extend h e nil′) R.bound R.bound
+agree (numeral {i = i}) (scalar j) e with E.integer? j i
+... | yes refl = take nil′ R.integer-test R.integer-test
+... | no _ = skip
+agree (truth {c = false}) (scalar false) e = take nil′ R.boolean-test R.boolean-test
+agree (truth {c = true}) (scalar true) e = take nil′ R.boolean-test R.boolean-test
+agree (truth {c = false}) (scalar true) e = skip
+agree (truth {c = true}) (scalar false) e = skip
 agree {g = g} (pair l r) (pair′ h k) e = both
   (agree l h (subterm {g} e (step′ proj₁)))
   (agree r k (subterm {g} e (step′ proj₂)))
-agree {g = g} (in-left l) (first′ h) e = agree l h (subterm {g} e (step′ from-l))
+agree {g = g} (in-left l) (first′ h) e = tagged (agree l h (subterm {g} e (step′ from-l)))
 agree (in-left _) (second′ _) _ = skip
 agree (in-right _) (first′ _) _ = skip
-agree {g = g} (in-right r) (second′ h) e = agree r h (subterm {g} e (step′ from-r))
-agree {g = g} (leaf l) (tip h) e = agree l h (subterm {g} e (step′ payload))
+agree {g = g} (in-right r) (second′ h) e = tagged (agree r h (subterm {g} e (step′ from-r)))
+agree {g = g} (leaf l) (tip h) e = tagged (agree l h (subterm {g} e (step′ payload)))
 agree (leaf _) (split′ _) _ = skip
 agree (fork _) (tip _) _ = skip
-agree {g = g} (fork r) (split′ h) e = agree r h (subterm {g} e (step′ branches))
-agree stop empty′ _ = take nil′
+agree {g = g} (fork r) (split′ h) e = tagged (agree r h (subterm {g} e (step′ branches)))
+agree stop empty′ _ = take nil′ R.nil-test R.nil-test
 agree stop (cell′ _ _) _ = skip
 agree (cons _ _) empty′ _ = skip
 agree {g = g} (cons l r) (cell′ h k) e = both

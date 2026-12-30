@@ -622,6 +622,8 @@ open CopyKernel public using (proof; commutes)
 | [S-app](../../spec/semantics.md#s-app) | [Fundamental](../Inference/Program/Fundamental.agda) 在两个相关环境中同时求值。函数必须对任意相关实参给出相关结果，递归调用须使用已经验证的下降证据。恒等映射给出单个程序的全性。另一个实例逐定义核对[精确转发与直接传递](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp)的对应关系。 |
 | [S-eq-refl](../../spec/semantics.md#s-eq-refl) | [Conversion](../Inference/Program/Conversion.agda) 复用已有的定义展开与头比较。[Simulation](../Inference/Program/Simulation.agda) 从严格求值推导构造按需取头的推导。回放核对后者在守卫全部成功后选择的臂、读出的值以及两个端点与见证实参的三组比较。 |
 
+在函数体内，直接调用的实参可以提供下降证据。若把同组中的具名函数作为值传出，还不知道回调将收到什么实参。[Typing.acquire](../Inference/Program/Typing.agda) 要求调用图中有一条不依赖任何参数下降的边，随后按同一个基本定理证明它适用于任意相关实参。
+
 例如，[函数列表](../../spec/conformance/cases/static/accept/recursive-list-of-functions.sp)中的函数可以忽略实参。严格求值可能多访问一次递归分支，所以记录按需推导中的臂序列。[带多个字段的构造子](../../spec/conformance/cases/static/accept/match-multi-case-fields.sp)中，第一个子模式失败会跳过后面的字段。`...` 省略的字段也不会被取头，写出 `_` 则会。若在开放整数上[无法判定首个字面量测试](../../spec/conformance/cases/static/reject/match-blocked-before-default.sp)，不能跳到兜底臂。搜索额度不足也不能证明不可转换。
 
 #### 分支动机与后续代入
@@ -631,6 +633,14 @@ open CopyKernel public using (proof; commutes)
 [Partition](../Inference/Program/Partition.agda) 只展开指定深度。独立字段使用不同变量，未展开的尾部可以代入任意长度的列表，整数按出现的测试及其余值划分。[Family](../Inference/Program/Family.agda) 证明每个相关输入都是某个符号输入的实例，成功的归约沿[同时代入](../Inference/Program/Substitution.agda)保持。因此 `all-inputs` 不限制输入长度或执行步数。`branch-body` 将结果传给模式和守卫成功后实际进入的臂体。反向搜索必须给出有类型的具体输入、三次执行和不相容的转换结果。[把第二项写死成 1](../../spec/conformance/cases/static/reject/match-nested-motive-constant-second.sp)恰好通过四个使用递增列表的探针。独立搜索得到列表 `[1, 0]` 与默认值 `1`，两端都返回 `0`，见证却给出 `1`。
 
 同一个[元组参数](../../spec/conformance/cases/static/accept/match-pair-motive.sp)可以同时包含布尔分量和列表。模式逐层确定各个分量，再把整个元组代回动机。即使[两个分量都是列表](../../spec/conformance/cases/static/reject/match-pair-fields-distinct.sp)，它们的首项也是独立变量。两个位置都填入同一个样本列表时，用第二个首项代替第一个会漏过检查。分别填入 `[1]` 和 `[0]` 就能区分它们。
+
+#### 从分支环境重建被匹配的值
+
+在 `match p { (let x, _) => … }` 中，分支环境只有 `x` 这一个新名字。要重建 `p`，还需保留原来的第二个分量。[Refinement.restore](../Inference/Program/Refinement.agda) 按字段顺序分别读取绑定值和未绑定的投影。字面量与构造子直接取自模式。结果同时给出两个序列各自剩余的部分，因此嵌套模式不能拿走相邻字段或外层调用者的变量。
+
+[Agreement.agree](../Inference/Program/Agreement.agda) 从同一次模式赋型推导得到两个相关环境中的分支选择、带下降证据的绑定和各自的重建等式。普通分支和守卫使用同一规则。`Equation.enter` 证明，后续同时代入后重新测试仍得到代入后的绑定，重建得到代入后的原值，外层环境保持完整。重建使用纯求值给出的值，未增加对省略字段的求值要求。它没有证明 Rust 检查器中局部等式的存储方式或运行时读操作可以重复执行。
+
+普通解构 `let` 按 [S-match](../../spec/semantics.md#s-match) 进入单臂匹配。[交换绑定名字的例子](../../spec/conformance/cases/static/accept/match-let-bound-pair.sp)先保存 `(left, right)`，再按 `(let right, let left)` 解构。新名字 `right` 取得原来的左分量，所以 `refl(right)` 成立。[换成 `refl(left)`](../../spec/conformance/cases/static/reject/match-let-shadowed-component.sp) 时，检查必须在两个局部定义和一次解构之后找出错误分量。
 
 [ProgramData](ProgramData.agda) 给出整数、布尔、单位、列表、和与积的内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive](ProgramMotive.agda) 对每条分支路径分别从有类型的求值得到左端点、右端点和见证字段，再用相同调用者环境上的两次转换搬运自反证明。它使用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。`Ordered.proof` 的类型是两个独立字段之间的内核 `Id`，`Natural.commutes` 把任意内核代入后的三个字段值对应回源码运行。
 

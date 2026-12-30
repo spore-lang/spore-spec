@@ -59,6 +59,7 @@ private
 mutual
   data Focus : Term → Term → Set where
     original : Focus t t
+    local : Focus t u → Focus (let-in x t) (let-in x u)
     nested : ∀ {c} → Pick bs bs c → Focus (match x bs) (expose x c)
 
   data Pick (all : Rows) : Rows → Candidate → Set where
@@ -71,6 +72,7 @@ private
     variants t = t ∷ children t
 
     children : Term → List Term
+    children (let-in x t) = map (let-in x) (children t)
     children (match x bs) = map (expose x) (arms bs bs)
     children _ = []
 
@@ -82,6 +84,9 @@ private
   mutual
     member : Focus t u → At u (variants t)
     member original = here
+    member (local {x = x} h) with member h
+    ... | here = here
+    ... | there k = there (M.mapped (let-in x) k)
     member (nested {x = x} h) = there (M.mapped (expose x) (picked h))
 
     picked : ∀ {all c} → Pick all bs c → At c (arms all bs)

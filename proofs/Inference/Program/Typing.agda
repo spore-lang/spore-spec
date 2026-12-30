@@ -53,7 +53,7 @@ mutual
     abstract′ : Has s ((a , unknown) ∷ Γ) t b → Has s Γ (lam a t) (a ⇒ b)
     apply′ : Has s Γ x (a ⇒ b) → Has s Γ y a → Has s Γ (app x y) b
     bind′ : Has s Γ x a → Has s ((a , origin Γ x) ∷ Γ) t b → Has s Γ (let-in x t) b
-    acquire : s ≡ miss → Has s Γ (entry f) (input (D f) ⇒ result (D f))
+    acquire : License s f unknown → Has s Γ (entry f) (input (D f) ⇒ result (D f))
     invoke′ : Has s Γ x (input (D f)) → License s f (origin Γ x) →
       Has s Γ (invoke f x) (result (D f))
     match′ : ∀ {ms} → Has s Γ x a → Branches s Γ a (origin Γ x) b d bs ms →

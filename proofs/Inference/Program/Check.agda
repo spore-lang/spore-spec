@@ -79,8 +79,9 @@ mutual
     a , h ← infer s Γ x
     _ , k ← infer s ((a , origin Γ x) ∷ Γ) t
     hit (_ , bind′ h k)
-  infer miss Γ (entry f) = hit (_ , acquire refl)
-  infer (hit _) Γ (entry _) = miss
+  infer s Γ (entry f) = do
+    l ← licensed s f unknown
+    hit (_ , acquire l)
   infer s Γ (invoke f x) = do
     h ← expect (infer s Γ x) (input (D f))
     l ← licensed s f (origin Γ x)
