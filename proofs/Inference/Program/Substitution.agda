@@ -33,24 +33,29 @@ task (apply f a) = apply (val f) (val a)
 task (select r) = select (resume r)
 task (guards r gs b ρ) = guards (resume r) gs b (env ρ)
 
+-- The existing frames contain source values. A caller attached after
+-- substitution lives in the target environment and stays untouched.
+plug : Stack → State → State
+plug tail (j ▷ k) = task j ▷ (map frame k ++ tail)
+
 act : State → State
-act (j ▷ k) = task j ▷ map frame k
+act = plug []
 
 private
-  slot : ∀ i ρ k {t} → step (run (var i) ρ ▷ k) ≡ hit t →
-    step (run (var i) (env ρ) ▷ map frame k) ≡ hit (act t)
+  slot : ∀ {tail} i ρ k {t} → step (run (var i) ρ ▷ k) ≡ hit t →
+    step (run (var i) (env ρ) ▷ (map frame k ++ tail)) ≡ hit (plug tail t)
   slot _ [] k ()
   slot zero (_ ∷ _) k refl = refl
   slot (suc i) (_ ∷ ρ) k p = slot i ρ k p
 
-  decide : ∀ r gs b ρ k a c {t} → Stable a c →
+  decide : ∀ {tail} r gs b ρ k a c {t} → Stable a c →
     branch r gs b ρ k a ≡ hit t →
-    branch (resume r) gs b (env ρ) (map frame k) c ≡ hit (act t)
+    branch (resume r) gs b (env ρ) (map frame k ++ tail) c ≡ hit (plug tail t)
   decide r gs b ρ k blocked _ _ ()
   decide r gs b ρ k failed _ refl refl = refl
   decide r gs b ρ k (found xs) _ refl refl rewrite append xs ρ = refl
 
-tick : ∀ s {t} → step s ≡ hit t → step (act s) ≡ hit (act t)
+tick : ∀ {tail} s {t} → step s ≡ hit t → step (plug tail s) ≡ hit (plug tail t)
 tick (run (var i) ρ ▷ k) p = slot i ρ k p
 tick (run (integer _) _ ▷ _) refl = refl
 tick (run (bit _) _ ▷ _) refl = refl
@@ -91,6 +96,13 @@ tick (select (retry v ρ i (arm p gs b bs)) ▷ k) =
 tick (guards _ done _ _ ▷ _) refl = refl
 tick (guards _ (check _ _ _) _ _ ▷ _) refl = refl
 
+under : ∀ tail {s t} → s ↝ t → plug tail s ↝ plug tail t
+under _ stop = stop
+under k (move {s} p r) = move (tick {k} s p) (under k r)
+
 steps : ∀ {s t} → s ↝ t → act s ↝ act t
-steps stop = stop
-steps (move {s} p r) = move (tick s p) (steps r)
+steps = under []
+
+-- The new continuation need not be an image of any source stack.
+replay : ∀ {j v} → (j ▷ []) ↝ (return v ▷ []) → Runs (task j) (val v)
+replay p k q = follow (under k p) q

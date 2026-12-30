@@ -356,7 +356,7 @@ module Review where
     report : Converted → List Observation
     report = observe leaves
 
-    later : Converted → ∀ {c} → At c leaves → ∀ σ → AtLeaf.Instantiated c σ
+    later : Converted → ∀ {c} → At c leaves → ∀ σ k → AtLeaf.Instantiated c σ k
     later proof {c} e = AtLeaf.commutes c (proof e)
 
     -- A substitution may unblock a shared test. Related environments

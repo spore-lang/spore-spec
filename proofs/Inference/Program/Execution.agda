@@ -135,15 +135,15 @@ module Goal (l r z : State) where
   After σ v = let ends = λ s → S.act σ s ↝ (return v ▷ [])
               in ends l × ends r × ends z
 
-  Instantiated : (ℕ → Value) → Set
-  Instantiated σ = let eq = λ s → Def.Converts (U.call (S.act σ s)) (U.call (S.act σ z))
-                   in eq l × eq r
+  Instantiated : (ℕ → Value) → Stack → Set
+  Instantiated σ k = let eq = λ s → Def.Converts (U.call (S.plug σ k s)) (U.call (S.plug σ k z))
+                     in eq l × eq r
 
-  commutes : Claim → ∀ σ → Instantiated σ
-  commutes (p , q) σ = preserve σ p , preserve σ q
+  commutes : Claim → ∀ σ k → Instantiated σ k
+  commutes (p , q) σ k = within σ k p , within σ k q
 
   finish : Claim → ∀ σ {v} → S.act σ z ↝ (return v ▷ []) → After σ v
-  finish e σ h = continue (fst (commutes e σ)) h , continue (snd (commutes e σ)) h , h
+  finish e σ h = continue (fst (commutes e σ [])) h , continue (snd (commutes e σ [])) h , h
 
   later : Run z → Claim → ∀ σ → Σ Value (After σ)
   later c e σ = S.val σ (value c) , finish e σ (S.steps σ (path c))

@@ -21,7 +21,7 @@ module Cartesian.ProgramMotive {m : ℕ} (D : Language.Program (Fin m))
     ⦃ I : Inputs (R.Query.types q) ⦄ ⦃ A : Layout (R.Query.carrier q) ⦄
     (checked : Arms.Checked D direct q d) where
 
-open Arms.Checked checked public using (local-conversions; local-commutes; local-related)
+open Arms.Checked checked public using (local-conversions; local-context; local-commutes; local-related)
 open Arms.Checked checked using (symbolic; module Sites)
 
 open Language (Fin m)

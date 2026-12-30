@@ -130,22 +130,23 @@ record Checked (d : ℕ) : Set where
     local-conversions : Sites.Converted
 
   local-related = Sites.related local-conversions
-  local-commutes = Sites.later local-conversions
+  local-context = Sites.later local-conversions
+  local-commutes = λ {c} i σ → local-context {c} i σ []
 
 module Sound (proof : Proof d) where
   module Ordered = F.Sound (goal witness) (proof original)
   open Ordered public using (all-inputs; related; head-result; pointwise)
 
   -- A successful pattern/guard prefix enters b with bindings η. All
-  -- three runs return the same value, including after an arbitrary
-  -- further simultaneous substitution of data for free slots.
+  -- runs return the same value. Each can feed an arbitrary caller,
+  -- even one chosen only after the free slots have been instantiated.
   branch-body : Focus witness u → Envs base Γ ρ ξ → (run u ρ ▷ []) ↝ (run b η ▷ []) →
-    ∀ σ → Σ Value λ v →
-      (S.act σ (run left-end ρ ▷ []) ↝ (return v ▷ [])) ×
-      (S.act σ (run right-end ρ ▷ []) ↝ (return v ▷ [])) ×
-      (S.act σ (run b η ▷ []) ↝ (return v ▷ []))
-  branch-body {u = u} h e prefix σ with F.Sound.all-inputs (goal u) (proof h) e
-  ... | v , l , r , z = S.val σ v , S.steps σ l , S.steps σ r , S.steps σ (suffix prefix z)
+    Σ Value λ v → ∀ σ →
+      Runs (run left-end (S.env σ ρ)) (S.val σ v) ×
+      Runs (run right-end (S.env σ ρ)) (S.val σ v) ×
+      Runs (run b (S.env σ η)) (S.val σ v)
+  branch-body {u = u} h e prefix with F.Sound.all-inputs (goal u) (proof h) e
+  ... | v , l , r , z = v , λ σ → S.replay σ l , S.replay σ r , S.replay σ (suffix prefix z)
 
 -- Refuting the exposed arm refutes the static obligation, even if
 -- the bad arm could never be selected by the ordered evaluator.

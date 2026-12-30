@@ -667,7 +667,13 @@ open CopyKernel public using (proof; commutes)
 
 [Rank](../Inference/Program/Rank.agda) 用同一个严格子结构关系解释两类下降。`saved` 只连接闭包及其环境内的值，不能接到显式参数的投影上。`callee-accessible` 对任意有限的闭包环境构造可达性证明。[原地递归](../../spec/conformance/cases/static/reject/recursive-callback-forwarding-no-descent.sp)仍缺少 `n` 的下降证据。
 
-[Capture](../Inference/Program/Capture.agda) 从函数体的赋型推导找回每次局部调用，按顺序核对检查器给出的捕获位置。进入闭包后增加的形参、`let` 和模式绑定只影响当前读取的位置。[两个同类型的回调](../../spec/conformance/cases/static/accept/recursive-callback-exchange.sp)分别在不同的绑定深度使用，交换位置会使核对失败。`strictCalls` 给出实际形参、对应的调用推导和任意后续代入下的下降证据。验证定义组终止后，`Verified.Total.meaning` 将同一基本定理用于这次调用，`later` 证明相关局部环境中的可观察结果在同时代入后仍可转换。这里核对调用点及具名定义的矩阵，完整的 Rust 流求解仍在证明范围外。
+[Capture](../Inference/Program/Capture.agda) 从函数体的赋型推导找回每次局部调用，按顺序核对检查器给出的捕获位置。进入闭包后增加的形参、`let` 和模式绑定只影响当前读取的位置。[两个同类型的回调](../../spec/conformance/cases/static/accept/recursive-callback-exchange.sp)分别在不同的绑定深度使用，交换位置会使核对失败。`strictCalls` 给出实际形参、对应的调用推导和任意后续代入下的下降证据。
+
+验证定义组终止后，`Verified.Total.meaning` 将同一基本定理用于这次调用。对外层的 `use`，`operands` 先给出内层在两个相关环境中求得的一对相关值，再给出任意后续代入下的两次求值。这样就能把内层结果作为外层调用的实参，而无须假设这个结果比 `x` 小。`contextual` 证明返回数据的调用在同时代入、接上相同的后续调用后仍可转换。
+
+回放还读取流求解后的递归分量。对于由一元闭包调用保存的形参而形成的环，检查器可能把几处调用合成一条边。`Capture.Analysis.Edge` 保留一个矩阵和一组非空的候选来源。每个来源都需要自己的 `strictCalls` 证明，并从赋型推导重建矩阵的四个格子。若直接传入当前闭包的形参，第一格为原值。在 `let y = right(x); left(y)` 中，两个实参都可能写成第零个局部变量。调用 `left` 时，原来的 `x` 已移到第一号槽位，`y` 与它的大小关系未知。
+
+`Cycle.applies` 从环境取出原参数和保存的回调。给定该次实参求值，它在任意后续代入下同时给出进入回调的归约前缀和这条矩阵边要求的下降。`Cycle.well-founded` 与具名函数共用同一套大小变化判定。候选来源按调用者和矩阵配对。闭包的目标集合、分量划分和源码投影仍由 Rust 提供。
 
 #### 连续两次调用才能看出的下降
 
@@ -724,7 +730,9 @@ open CopyKernel public using (proof; commutes)
 
 [Execution.Stopped](../Inference/Program/Execution.agda) 对已经返回数据或确实停在模式、守卫上的状态给出判定。[StateEquality](../Inference/Program/StateEquality.agda) 比较整个状态，包括未试的分支、环境和后续调用。若两边都不能再走一步，共同后继只能是这两个状态自身。检查器报告的布尔值只用于核对结果。
 
-`local-commutes` 把两条归约前缀一起代入，所以即使新的赋值解除了停滞，转换仍成立。若两次代入产生的局部环境在该叶子的类型上下文中相关，`local-related` 用 [Fundamental.Total.evaluate](../Inference/Program/Fundamental.agda) 构造两次见证求值。沿共同后继继续执行，得到每次代入后三个表达式的相同结果，还得到两次结果之间的高阶关系。
+`local-context` 对两条归约前缀做同一次代入，再接上任意相同的求值栈。即使代入解除了停滞，两端仍可转换。[Substitution.plug](../Inference/Program/Substitution.agda) 只替换旧栈帧中的值。新栈帧可以含有原代入无法产生的变量。例如输入为 `[11, 22]`、`true`、`99` 时，把上面的 `select`、`nested` 和局部见证 `y` 的结果分别与新变量 `z` 配对，三者都得到 `(22, z)`。对新栈帧再做一次旧代入，可能错误地替换掉 `z`。
+
+新栈为空时得到 `local-commutes`。对确实进入分支体的执行，[Arms.Sound.branch-body](../Inference/Program/Arms.agda) 在选取后续代入之前就给出共同结果，代入后的三个计算都能把相应的结果交给调用者。若两次代入产生的局部环境在该叶子的类型上下文中相关，`local-related` 用 [Fundamental.Total.evaluate](../Inference/Program/Fundamental.agda) 构造两次见证求值。沿共同后继继续执行，得到每次代入后三个表达式的相同结果，还得到两次结果之间的高阶关系。
 
 #### 守卫相同，后续调用不同
 

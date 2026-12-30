@@ -139,12 +139,16 @@ meeting e with route e
 via : Meet s t → Converts (U.call s) (U.call t)
 via (meet p q) = Def.chain (along p) (Def.reverse (along q))
 
--- Substitution may unblock a probe. It preserves the two prefixes
--- and their shared continuation, without any readback requirement.
+-- Both reductions can continue under any common target stack,
+-- even if substitution unblocks a probe before reaching data.
+within : ∀ σ k → Converts (U.call s) (U.call t) →
+  Converts (U.call (Sub.plug D σ k s)) (U.call (Sub.plug D σ k t))
+within σ k e with meeting e
+... | meet p q = via (meet (Sub.under D σ k p) (Sub.under D σ k q))
+
 preserve : ∀ σ → Converts (U.call s) (U.call t) →
   Converts (U.call (Sub.act D σ s)) (U.call (Sub.act D σ t))
-preserve σ e with meeting e
-... | meet p q = via (meet (Sub.steps D σ p) (Sub.steps D σ q))
+preserve σ = within σ []
 
 continue : Converts (U.call s) (U.call t) → t ↝ (return v ▷ []) → s ↝ (return v ▷ [])
 continue e z with meeting e
