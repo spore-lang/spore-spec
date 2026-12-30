@@ -1,0 +1,4 @@
+rules = ["S-primitive"]
+
+[context]
+user_module = "numeric"

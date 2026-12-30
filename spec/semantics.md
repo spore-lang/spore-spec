@@ -15,10 +15,10 @@
 ## 公共语义对象
 
 - **项**：字面量、名字、lambda、应用、记录构造、成员选择、`match`、块。
-- **类型**包含预设的 `Int`、`F32`、`F64`、`Str`，函数类型 `A -> B`，以及普通记录类型和归纳分支类型。标准环境的 `Bool` 是 `builtin` 定义的归纳类型。
-- **值**：整数、浮点数、布尔、字符串、闭包、记录，以及分支构造项。
+- **类型**包含预加载的 `Int`、`Rat`、`Scalar`、`Str`、`Option`、`Byte`（`= numeric.U8`），`numeric` 模块中的机器数字 `U8`、`U16`、`U32`、`U64`、`I8`、`I16`、`I32`、`I64`、`F32`、`F64`，函数类型 `A -> B`，以及普通记录类型和归纳分支类型。标准环境的 `Bool` 是 `builtin` 定义的归纳类型。
+- **值**：整数、有理数、Unicode 标量、定宽机器整数、浮点数、布尔、字符串、闭包、记录，以及分支构造项。
 - **上下文**：名字到类型（静态）或名字到值（动态）的有限环境。
-- **Nat**：用户给出的 `type Nat { cases { ... } }`，在 `cases` 中声明 `Zero;` 与 `Succ { field previous: Nat; }`。无后缀的十进制整数字面量属于 `Int`，不自动变成 `Nat` 构造项。扩展数字写法的识别不决定其类型或后缀含义。
+- **Nat**：用户给出的 `type Nat { cases { ... } }`，在 `cases` 中声明 `Zero;` 与 `Succ { field previous: Nat; }`。无后缀的十进制与进制整数字面量属于 `Int`，不自动变成 `Nat` 构造项；各类数值字面量与后缀的类型规则见 [S-numeric-literals](#s-numeric-literals)。
 
 ## 静态语义
 
@@ -109,7 +109,7 @@ fn no_arguments() -> List[Str] { [] }
 3. 按三个阶段筛选，后一阶段仅在此前各阶段均无可行项时进行，每个阶段的可行项须恰有一项。(a) 各位置都定义相等的输入组。(b) 各位置定义相等或有已核验 `<:` 上行转换的输入组。(c) 精化基底：记 `base(P)` 为沿 [`refines`](#s-record-projection) 逐层剥离精化记录后的基础类型（不剥离 `as super` 或其他字段），各位置的实参主类型与 P 或 `base(P)` 定义相等、或可上行到其一。[没有匹配](conformance/cases/static/reject/overload-unbounded.sp)或某阶段[多个可行项](conformance/cases/static/reject/overload-ambiguous.sp)均为静态错误，包括[同一基底上的两个精化候选](conformance/cases/static/reject/overload-refinement-base-ambiguous.sp)。不比较转换次数或路径长短。
 4. 选择不求值，不搜索同名成员、`as type`、`as fn` 或证明，也不以期望类型、纯度和源码顺序消歧。阶段 (c) 只比较类型，不尝试构造精化证据。选定后按 [S-app](#s-app) 检查一次普通应用，包括隐式参数、结果、[精化引入](#s-refinement-intro)、证据、纯度和擦除。失败即拒绝，[不回退](conformance/cases/static/reject/overload-no-fallback.sp)到其他候选。因此增加或删除引理只影响已选目标的检查结果，不改变选中的目标。
 
-只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 在阶段 (c) 选中 `Int.divide`，再由 S-app 检查 `2` 的非零证据，[`divide(6, 2)`](conformance/cases/static/accept/overload-refinement-base.sp) 与直接调用 `Int.divide(6, 2)` 一致。预设的 `/`、`%` 日后扩展为多类型重载集时，`6 / 2` 的含义保持不变。
+只有一项的集合也遵守以上步骤。例如 `overload divide { Int.divide; }` 在阶段 (c) 选中 `Int.divide`，再由 S-app 检查 `2` 的非零证据，[`divide(6, 2)`](conformance/cases/static/accept/overload-refinement-base.sp) 与直接调用 `Int.divide(6, 2)` 一致。预设的 `/` 为 `{ Int.divide; Rat.divide; }` 重载集，`6 / 2` 同样在阶段 (c) 选中 `Int.divide`。
 
 在[泛型正文](conformance/cases/dynamic/ok/overload-definition-site.sp)中，按定义处的约束完成选择。`T <: Int` 只支持将 `T` 上行到 `Int`。此后即使代入 `Int.NonZero`，也只代入已选定的应用，不重新选择。展开结果参与普通的依赖、[终止性](#s-termination)、[纯度](#s-purity)、[擦除](#s-erasure)、定义相等和[动态求值](#d-app)检查。内核无需候选集合或运行时派发。
 
@@ -119,7 +119,7 @@ fn no_arguments() -> List[Str] { [] }
 
 `prefix` 需要一个显式输入，中缀需要两个。即使没有使用点也须核验元数。目标为具名或匿名重载集时，[所有候选](conformance/cases/static/reject/overload-mixed-operator.sp)均须满足对应元数。对已经分组的操作数按 [S-overload](#s-overload) 选择，再展开为普通调用。例如 [`mul(v, k)` 与 `v * k`](conformance/cases/dynamic/ok/overload-operators.sp) 选中同一个缩放函数。调换输入顺序或给出两个向量可以选中不同的函数。
 
-单个可调用表达式 `f` 把 `-x` 或 `x + y` 直接展开为 `f(x)` 或 `f(x, y)`，此处符号仅作示例。`f` 可以是函数名、结构字段、lambda 或其他可调用的表达式。直接按 [S-app](#s-app) 检查，包括隐式参数推断、上下文检查与精化构造。例如 `6 / 2` 直接调用 `Int.divide`。
+单个可调用表达式 `f` 把 `-x` 或 `x + y` 直接展开为 `f(x)` 或 `f(x, y)`，此处符号仅作示例。`f` 可以是函数名、结构字段、lambda 或其他可调用的表达式。直接按 [S-app](#s-app) 检查，包括隐式参数推断、上下文检查与精化构造。例如 `6 % 2` 直接调用 `Int.remainder`，`6 / 2` 按上条选定后调用 `Int.divide`。
 
 #### S-safety
 
@@ -161,13 +161,41 @@ fn no_arguments() -> List[Str] { [] }
 
 没有非零证据的调用（包括普通的 `1 / 0`、`1 % 0`）在求值和定义归约前都必须静态拒绝，包括[类型位置](conformance/cases/static/reject/divisor-type-level.sp)和[擦除实参](conformance/cases/static/reject/erased-input-division.sp)。在[矛盾的分支环境](conformance/cases/static/accept/divisor-unreachable.sp)中，非零条件归约为 `Empty` 时可使用该环境中的空类型证明，与其他精化相同。不得因除数已知为零而对直接调用另加否决，也不为零除数定义计算结果。可执行性仍须核验[安全前提](#s-safety)。已满足前提但操作数尚未确定的项可保持中性。对非零除数 d，`Int.division_valid(x, d)` 同时判定商余方程和余数的两个界。给定这一次检查为真的证据，`Int.division_equation` 和 `Int.remainder_bounds` 分别提取用整数 `==` 表达的方程证据与范围证据。[显式引理](conformance/cases/dynamic/ok/division-evidence.sp)不引入公设，也不允许对中性实参无条件假定检查成功。闭整数的计算见 [D-lit](#d-lit)。
 
+#### S-numeric-literals
+
+数值字面量按无后缀理论值与带后缀机器字面量分别确定类型，无论当前作用域是否 `import numeric;` 或局部遮蔽了同名类型，带后缀字面量都固定解析到标准核心契约的规范类型身份：
+
+- **理论默认字面量**：无后缀的十进制与进制（`0x`、`0o`、`0b`，忽略数字分隔符 `_`）整数字面量具有类型 `builtin.Int`。无后缀的十进制小数与科学记数法字面量（如 `0.1`、`1.0`、`1e0`、`1e-3`）具有精确有理数类型 `builtin.Rat`。两者都不按期望类型隐式切换为机器整数或浮点。
+- **定宽机器整数字面量**：带整数后缀 `u8`、`u16`、`u32`、`u64`、`i8`、`i16`、`i32`、`i64` 时，主体必须为整数字面量（十进制或 `0x`/`0o`/`0b`；含小数点 `.` 或指数 `e`/`E` 时静态拒绝）。独立无符号字面量的数学值须落在 `[0, 2^w - 1]`，独立有符号字面量须落在 `[0, 2^(w-1) - 1]`，越界静态拒绝。
+- **相邻负号机器字面量**：若未加分组括号的前缀 `-` 直接位于带 `i8`..`i64` 或 `f32`/`f64` 后缀的字面量之前，且当前词法作用域未用局部登记遮蔽预设前缀 `-`，整体按单一负机器字面量检查。带符号整数字面量按其负值校验区间 `[-2^(w-1), -1]`（因此 `-128i8`、`-32768i16`、`-2147483648i32`、`-9223372036854775808i64` 合法，而 `128i8`、`-129i8`、`-(128i8)`、`-1u8` 均静态拒绝）；浮点后缀整体取负（保留 `-0.0f32` 与 `-0.0f64`）。该规则只作用于紧邻带 `i*`/`f*` 后缀字面量的语法前缀 `-`，对变量或任意表达式 `x: numeric.I32` 写 `-x` 仍按普通运算符解析并拒绝。
+- **机器浮点字面量**：带后缀 `f32`、`f64` 接受十进制整数、十进制小数与科学记数法字面量（拒绝 `0x`/`0o`/`0b` 进制字面量），分别具有类型 `numeric.F32` 与 `numeric.F64`。
+- **未知后缀与模式匹配**：未登记的数字后缀（如 `1em`、`1foo`）静态拒绝。模式中只接受非负整数字面量，按字面量类型分别匹配 `Int` 或对应 `numeric` 定宽整数（`u8` 亦匹配透明别名 `builtin.Byte`），并在残余 `_` 分支提供与 [S-match](#s-match) 相同的 `when (k = s) ≡ builtin.Empty` 消去；小数、浮点后缀与越界字面量模式均静态拒绝。
+
+#### S-rational
+
+[核心契约](contracts/builtin.sp)的 `builtin.Rat: Type@<0>` 为表示有理数 `ℚ` 的 Kan 原语类型，与 `Int` 互异且无 `<:` 或隐式转换；显式构造使用 `Rat.of_int` 或 `Rat.of_pair(num, den: Int.NonZero)`。
+
+`Rat.divide(x, y: Rat.NonZero)` 与预设 `/` 在 `Rat` 上要求 `Rat.NonZero`（即 `Rat when Rat.is_nonzero(self)`），按 [S-refinement-intro](#s-refinement-intro) 与 [S-condition-evidence](#s-condition-evidence) 核验分母非零证据（如 `1.0 / 0.0` 静态拒绝）。预设 `+`、`-`、`*`、`/`、`<`、`<=`、`>`、`>=`、`==`、`!=` 在 `Rat` 上依次调用 `Rat.add`、`Rat.subtract`、`Rat.negate`、`Rat.multiply`、`Rat.divide`、`Rat.lt`、`Rat.le`、`Rat.gt`、`Rat.ge`、`Rat.same` 及其布尔反。闭合 `Rat` 字面量与原语应用在定义相等时按 [D-rational](#d-rational) 的规范既约分母为正的对归约，含自由变量的开项保持中性。
+
+#### S-scalar
+
+[核心契约](contracts/builtin.sp)的 `builtin.Scalar: Type@<0>` 为表示 Unicode 标量值（`0x0000..=0xD7FF` 与 `0xE000..=0x10FFFF`）的 Kan 原语类型，与 `Int` 和定宽机器整数互异且无隐式转换。
+
+`Str.scalars(text: Str) -> List[Scalar]` 与 `Str.from_scalars(xs: List[Scalar]) -> Str` 均为纯全原语函数。`Scalar.try_from_int` 与 `Scalar.try_from_u32` 返回 `Option[Scalar]`。闭合的 `Scalar.*`、`Str.scalars` 与 `Str.from_scalars` 应用按 [D-scalar](#d-scalar) 定义归约，含自由变量的开项保持中性。预设 `==`、`!=`、`<`、`<=`、`>`、`>=` 支持 `Scalar`。
+
+#### S-machine-int
+
+[数值核心契约](contracts/numeric.sp)声明八个定宽机器整数原语类型：无符号 `numeric.U8`、`numeric.U16`、`numeric.U32`、`numeric.U64` 与补码有符号 `numeric.I8`、`numeric.I16`、`numeric.I32`、`numeric.I64`。全部为 `Type@<0>` 的 Kan 类型，彼此之间及与 `Int` 之间均无 `<:` 关系，不提供记录构造、隐式拓宽／窄化或全局 `prelude.sp` 运算符登记。`builtin.Byte` 为 `numeric.U8` 的透明别名（`Byte ≡ numeric.U8`），不再携带精化字段。
+
+为保证显式溢出契约与零运行时失败（[S-safety](#s-safety)），机器整数不提供裸 `add`、`subtract`、`multiply`、`negate`，有符号整数亦不提供裸 `divide`：所有可能溢出的运算均须显式选择饱和（`*_sat`）、回绕（`*_wrap`）或受检（`*_checked`，返回 `Option`）。无符号 `divide`/`remainder` 与有符号 `divide_sat`/`divide_wrap`/`remainder` 要求 `NonZero` 除数（`*_checked` 接受任意除数并返回 `Option`）。与 `Int` 的互转使用 `to_int`、`from_int_sat`、`from_int_wrap`、`try_from_int`；同宽有符号/无符号按位重解释使用 `from_signed_bits`/`to_signed_bits` 与 `from_unsigned_bits`/`to_unsigned_bits`；跨宽无损拓宽使用显式 `from_u8`..`from_i32`。闭合字面量与定宽原语应用按 [D-machine-int](#d-machine-int) 定义归约，含自由变量的开项保持中性。
+
 #### S-float
 
-[核心契约](contracts/builtin.sp)的 `builtin.F32` 和 `builtin.F64` 是两个独立的 `Type@<0>` 原语类型，分别表示 IEEE 754 binary32 和 binary64。按 [S-primitive](#s-primitive) 核对声明身份。没有记录构造、专用字面量或新增的预设运算符。整数仍按 [S-integer-model](#s-integer-model) 检查，整数到浮点数、两种浮点数之间都须[显式转换](conformance/cases/static/accept/float-explicit.sp)。
+[数值核心契约](contracts/numeric.sp)的 `numeric.F32` 和 `numeric.F64` 是两个独立的 `Type@<0>` Kan 原语类型，分别表示 IEEE 754 binary32 和 binary64。按 [S-primitive](#s-primitive) 核对声明身份；在模块内访问类型与函数名须显式 `import numeric;`，而 `f32`/`f64` 后缀字面量无需导入即可使用。没有记录构造或全局 `prelude.sp` 运算符。`Int`、`Rat` 与两种浮点数之间须[显式转换](conformance/cases/static/accept/float-explicit.sp)。
 
-两个类型的所有契约函数均为纯全函数。按 [S-app](#s-app) 检查实参，二元算术与比较要求[两个输入同宽](conformance/cases/static/reject/float-mixed-width.sp)。浮点除法接受零除数，平方根接受负数，所有位模式都有定义，见 [D-float](#d-float)。`F32.from_f64_down` 与 `F32.from_f64_up` 是普通源码定义，其余为原语。
+两个类型的所有契约函数均为纯全函数。按 [S-app](#s-app) 检查实参，二元算术与比较要求[两个输入同宽](conformance/cases/static/reject/float-mixed-width.sp)。位模式往返使用 `numeric.U32` 与 `numeric.U64`；除整数与跨宽转换外，另提供有理数桥接（`from_rat`、`from_rat_down`、`from_rat_up`、`to_rat`）、截断转整数 `to_int_trunc`、符号与极值操作（`abs`、`copysign`、`min_num`、`max_num`）及分类谓词 `is_nan`、`is_infinite`。浮点除法接受零除数，平方根接受负数，所有位模式都有定义，见 [D-float](#d-float)。`F32.from_f64_down` 与 `F32.from_f64_up` 是 `pub fn`，`gt`/`ge` 是 `pub open fn`，其余为原语。
 
-检查定义相等时，浮点原语应用保持中性。即使输入已闭合、结果为 `Int` 或 `Bool`，也不能靠求值证明[位模式往返](conformance/cases/static/reject/float-opaque-bits.sp)或[有限性](conformance/cases/static/reject/float-opaque-finite.sp)。仍可按 [S-condition-evidence](#s-condition-evidence) 使用分支证据。数值比较 `same` 与 `Id`、`Path` 相互独立。对 `x: F32`，[`refl(x)`](#s-eq-refl) 总能构造 `x ~= x`，但[不能推出 `F32.same(x, x)` 为真](conformance/cases/static/reject/float-same-reflexive.sp)，因为 x 可能是 NaN。反过来，两个零数值相等，位模式仍可区分。
+检查定义相等时，浮点原语应用保持中性。即使输入已闭合、结果为 `U32`/`U64`/`Int`/`Rat`/`Bool`，也不能靠求值证明[位模式往返](conformance/cases/static/reject/float-opaque-bits.sp)或[有限性](conformance/cases/static/reject/float-opaque-finite.sp)。仍可按 [S-condition-evidence](#s-condition-evidence) 使用分支证据。数值比较 `same` 与 `Id`、`Path` 相互独立。对 `x: numeric.F32`，[`refl(x)`](#s-eq-refl) 总能构造 `x ~= x`，但[不能推出 `numeric.F32.same(x, x)` 为真](conformance/cases/static/reject/float-same-reflexive.sp)，因为 x 可能是 NaN。反过来，两个零数值相等，位模式仍可区分。
 
 #### S-purity
 
@@ -194,9 +222,9 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 [核心契约](contracts/builtin.sp)的 `builtin.ByteBuffer: Type@<0>` 表示固定长度的可变字节缓冲区。按 [S-primitive](#s-primitive) 核对声明身份，不能用[记录构造](conformance/cases/static/reject/byte-buffer-forged.sp)创建。与 `Ref` 一样，缓冲区不满足 [Kan 条件](#s-path)。可以构造同一缓冲区的 `Id` 自反证明，不能将它用作[`Path` 的载体](conformance/cases/static/reject/byte-buffer-path.sp)。
 
-`new`、`length`、`write`、`write_u32_le` 和 `snapshot` 都要求 `~>`。可以[保存函数值](conformance/cases/static/accept/byte-buffer.sp)，即使只查询长度，也不能在纯定义或[证明的类型](conformance/cases/static/reject/byte-buffer-proof.sp)中调用。运行时调用不参与定义归约。求值后保存的局部结果按 [S-purity](#s-purity) 使用。
+`new`、`length`、`write`、`snapshot` 及各字节序的定宽整数／浮点读写方法都要求 `~>`。可以[保存函数值](conformance/cases/static/accept/byte-buffer.sp)，即使只查询长度，也不能在纯定义或[证明的类型](conformance/cases/static/reject/byte-buffer-proof.sp)中调用。运行时调用不参与定义归约。求值后保存的局部结果按 [S-purity](#s-purity) 使用。
 
-`write` 接受 `List[Byte]`，每个元素须满足 [Byte 的精化条件](conformance/cases/static/reject/byte-buffer-invalid-byte.sp)。偏移、长度和 `write_u32_le` 的数值接受任意 `Int`，范围错误由 [D-byte-buffer](#d-byte-buffer) 处理。只有快照中的不可变字节序列可按 [S-platform](#s-platform) 通过字节通道。
+`write` 接受 `List[Byte]`（即 `List[numeric.U8]`），`write_u8`、`write_u16_*`、`write_u32_*`、`write_u64_*`、`write_f32_*`、`write_f64_*` 分别接受对应强类型机器值，不再接受裸 `List[Int]` 或需要运行时校验数值范围。偏移与 `new`/`snapshot` 的长度仍接受任意 `Int`，`new` 与各类读取及 `snapshot` 返回 `Option`，范围或分配失败由 [D-byte-buffer](#d-byte-buffer) 处理。只有不可变字节序列快照可按 [S-platform](#s-platform) 通过字节通道。
 
 #### S-termination
 
@@ -496,11 +524,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin` 和 `task` 两个约定模块。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin`、`numeric` 和 `task` 三个约定模块。
 
-每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。`builtin` 不公开单字母顶层标识符，双字母标识符须单独审核，目前仅有 `Id`。例如良基树名为 `WellFoundedTree`，[不预加载 `W`](conformance/cases/static/reject/builtin-single-letter.sp)。此限制不适用于用户声明、局部绑定或运算符。
+每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。`builtin` 不公开单字母顶层标识符，双字母标识符须单独审核，目前仅有 `Id`。例如良基树名为 `WellFoundedTree`，[不预加载 `W`](conformance/cases/static/reject/builtin-single-letter.sp)；定宽机器数字 `U8`/`I8` 等置于 `numeric` 模块内，通过 `import numeric;` 访问，不占用 `builtin` 顶层命名空间。此限制不适用于用户声明、局部绑定或运算符。
 
-除了 `Int`、`F32`、`F64`、`Str`、`List`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path` 等也能直接使用。两族的运输与转换写作 `Id.transport`、`Path.transport`、`Id.to_path` 和 `Path.to_id`。预加载的 `refl` 和 `funext` 分别是 `Id.refl` 和 `Id.funext` 的透明别名。常值路径写作 `Path.refl(a)`，函数路径写作 `Path.funext(h)`。
+除了 `Int`、`Rat`、`Scalar`、`Str`、`Option`、`Byte`（`= numeric.U8`）、`List`、`Array`、`Ref`、`ByteBuffer` 和 `Refined` 等基础类型，`Id`、`Path` 等也能直接使用。`numeric` 中的 `U8..U64`、`I8..I64`、`F32`、`F64` 须通过 `import numeric;`（或限定名）访问其类型与方法名；带后缀数字字面量按 [S-numeric-literals](#s-numeric-literals) 直接解析到规范类型身份。两族的运输与转换写作 `Id.transport`、`Path.transport`、`Id.to_path` 和 `Path.to_id`。预加载的 `refl` 和 `funext` 分别是 `Id.refl` 和 `Id.funext` 的透明别名。常值路径写作 `Path.refl(a)`，函数路径写作 `Path.funext(h)`。
 
 [运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
@@ -544,9 +572,9 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 #### S-primitive
 
-原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 模块可以声明登记项。模块限定名和透明别名保留所引用的原语身份。用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
+原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 与 `numeric` 两个核心模块可以声明登记项；模块间依赖保持无环的声明顺序（`builtin` 可私有 `import numeric;`）。模块限定名和透明别名保留所引用的原语身份。`task` 等其他标准模块、用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
 
-`primitive type` 按普通类型声明绑定层级、参数与成员名。`Int`、[`F32`、`F64`](#s-float) 与 `Str` 在[核心契约](contracts/builtin.sp)中声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 的签名由内核提供实现，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
+`primitive type` 按普通类型声明绑定层级、参数与成员名。`Int`、`Rat`、`Scalar`、`Str`、`Ref`、`ByteBuffer`、`HostHandle` 在 `builtin` 中，[`U8..U64`、`I8..I64`](#s-machine-int) 与 [`F32`、`F64`](#s-float) 在 `numeric` 中分别声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 与 `primitive static` 的实现由内核提供，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
 给定 `T: Type@<k>` 和 `x, y: T`，`builtin.Id[T, x, y]` 与 `builtin.Path[T, x, y]` 都属于 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查，原语类型的正文不产生空记录构造或记录 η。`Id.refl` 和 `Id.induct` 按 [S-id](#s-id) 登记。`Path.induct`、`Path.induct_refl`、`Path.transport` 和 `Path.transport_refl` 按 [S-path](#s-path) 登记。`Path.refl`、`Id.to_path`、`Path.to_id` 和两族的[函数外延性操作](#s-equality)都按 `builtin` 中对应的纯函数体计算。
 
@@ -562,7 +590,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 若只写 `pub fn next`，模块内仍可以展开 `next(n)`，用 `refl(n + 1)` 证明 `next(n) ~= n + 1`。调用方可以[使用导出的证明](conformance/cases/dynamic/ok/module-law.sp)，但[不能自行展开](conformance/cases/static/reject/module-unfold.sp)，也不能把证明自动当成定义等式。`pub static T = Int;` 对外提供类型值 T，不提供 [`T ≡ Int`](conformance/cases/static/reject/opaque-alias.sp)。不展开实现也须按[特化后的签名](conformance/cases/static/accept/opaque-universe.sp)确定类型的宇宙层级，不得[降到第零层](conformance/cases/static/reject/opaque-universe-lowering.sp)。公开的构造器和字段仍有相应的引入、投影和消去规则。显式给出的字段值可投影，字段默认值、派生属性和实例方法的实现不跨模块展开。
 
-语言已规定的计算规则属于签名契约，包括原语、归纳器、布尔字面量、整数与自然数运算、[同一与路径](#s-id)的标准构造和转换，以及 `Int.NonZero` 与 `builtin.Byte` 的精化条件。`Byte` 公开要求 `0 ≤ x < 256`。普通模块导出自定义精化类型，不会同时[公开私有谓词](conformance/cases/static/reject/byte-private-test.sp)。其他普通标准库函数也按声明逐个检查 `open`。模块边界不改变运行时调用，也不免除完整性、终止、严格正性和擦除检查。
+语言已规定的计算规则属于签名契约，包括原语、归纳器（含 `Option`）、布尔字面量、整数、有理数、标量、定宽机器整数与自然数运算、[同一与路径](#s-id)的标准构造和转换、透明别名 `builtin.Byte`（`= numeric.U8`），以及 `Int.NonZero`、`Rat.NonZero` 与 `numeric` 各类型的 `NonZero` 精化条件。普通模块导出自定义精化类型，不会同时[公开私有谓词](conformance/cases/static/reject/byte-private-test.sp)。其他普通标准库函数也按声明逐个检查 `open`。模块边界不改变运行时调用，也不免除完整性、终止、严格正性和擦除检查。
 
 #### S-definition-completeness
 
@@ -570,7 +598,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。分写的 `fn` 或 `static` 声明与定义须[一致标注 `open`](conformance/cases/static/reject/open-signature.sp)。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
-标准核心模块 `builtin` 与 `task` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。操作系统路径、文件与结果类型等其余标准库模块不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
+标准核心模块 `builtin`、`numeric` 与 `task` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。操作系统路径、文件与结果类型等其余标准库模块不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
 
 未完成的普通定义总是提示补函数体或初值。只有原位置允许给 `fn`／`static` 加修饰符，且能确认该绑定的所有用途都会擦除时，才可建议在原关键字前添加 `axiom`。公开接口的调用方式未知时，只提示补定义。
 
@@ -584,7 +612,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
 3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
 4. **检查宿主操作。** 只有选定平台私有宿主文件的顶层可写 [`pub extern fn`](syntax.md#g-extern)。签名必须单态、使用运行时箭头且符合下述数据通道限制。[未选中的模块](conformance/cases/static/reject/extern-outside-host.sp)即使同名也无权这样声明。为兼容既有平台，在同一位置的普通公开无体运行时函数签名视作隐式外部操作。两种形式按同一声明身份装配，均不得在源码中补体、引入逻辑假设或参与纯归约。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
-5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、越界的[字节值](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、`ByteBuffer`、任务凭证、闭包与宿主环境不得借此跨越接口。
+5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`（即 `numeric.U8`）。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、[越界字节字面量](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、`ByteBuffer`、任务凭证、闭包与宿主环境不得借此跨越接口。
 6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
 
 实现可以将这些操作交由普通 Spore 函数记录提供。记录按操作名及完整函数类型逐一对应，构造记录的函数须纯，真正调用操作才可产生效果。提供者只能看到所需接口和显式传入的能力，不得依赖待实现的操作本身。工具链须保留显式与隐式外部声明的身份及其实际绑定，以便分别列举声明与入口依赖。静态装配不授予运行时权限。
@@ -767,7 +795,7 @@ u \/ (u + 1)                 = u + 1
 
 #### S-builtin-mltt
 
-对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的良基树 `WellFoundedTree[A, B]` 只有一个构造子 `Node`，其 `label: A` 决定直接子树的索引类型 `B(label)`。当它是 `Empty` 时节点是叶子，当它是 `Bool` 时节点有两棵子树。`WellFoundedTree.induct` 的步骤按索引取得对应子树的归纳结果。同一类型 `Id` 的归纳动机可取任意 `Type@<v>` 中的类型。
+对 `A : Type@<u>` 与 `B : A -> Type@<v>`，依赖函数与依赖对都在 `Type@<u \/ v>`。在良构上下文中，应用 `f(a)` 或 `f[a]` 的结果类型为 `B(a)`。依赖对 `(a, b)` 要求 `b : B(a)`；对 `s` 投影得到 `s.0 : A` 和 `s.1 : B(s.0)`。替换须避免变量捕获，转换在已检查类型之间使用定义相等。空类型、单元、可选类型 `Option`、二元和、布尔、自然数、列表与良基树各自的动机可以进入独立层级的 `Type`。严格正的良基树 `WellFoundedTree[A, B]` 只有一个构造子 `Node`，其 `label: A` 决定直接子树的索引类型 `B(label)`。当它是 `Empty` 时节点是叶子，当它是 `Bool` 时节点有两棵子树。`WellFoundedTree.induct` 的步骤按索引取得对应子树的归纳结果。同一类型 `Id` 的归纳动机可取任意 `Type@<v>` 中的类型。
 
 [标准归纳族](contracts/builtin.sp)按族提供 `induct`。它们共用命名约定，不共用一个固定签名。普通归纳声明可直接用 [match](#s-match) 消去，不要求声明者先写 `induct`，也不隐式新增同名成员。为兼容已发布的包，旧名 `List.inductor` 是 `List.induct` 的弃用透明别名，没有独立的计算规则。
 
@@ -783,7 +811,7 @@ u \/ (u + 1)                 = u + 1
 
 对于 `A: Type@<u>` 和 `a, b: A`，`a ~~ b` 固定形成 `builtin.Path@<u>[A, a, b]: Type@<u>`，按该原语族的定义等式展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`Path.refl(a)` 是常值路径 `@_ => a`。对于 `p: a ~~ b`，`p@0 ≡ a`、`p@1 ≡ b`。`@i => t` 的两个端点都须通过定义相等检查。[结构维度](dimensions.md)
 
-立方结构只作用于 Kan 类型。按结构判定：`Int`、`F32`、`F64`、`Str` 等纯原语、宇宙 `Type@<u>`、纯箭头 `->`、元组与依赖对、只含 Kan 独立字段的记录与归纳类型、`Id`，以及载体为 Kan 类型的 `Path` 和维度类型都是 Kan 类型。含运行时箭头 `~>`、未确定为 `Pure` 的纯度箭头、`Ref` 或 `HostHandle` 的类型不是 Kan 类型。`Path[A, a, b]`、维度类型、`Path.induct`、`Path.transport` 及 `Id.to_path`／`Path.to_id` 要求载体与动机的目标为 Kan 类型，例如[运行时函数之间的路径](conformance/cases/static/reject/path-runtime-carrier.sp)静态拒绝。`Id`、`refl` 与 `Id.induct` 不要求 Kan，对[运行时函数](conformance/cases/static/accept/id-runtime-carrier.sp)照常成立。
+立方结构只作用于 Kan 类型。按结构判定：`Int`、`Rat`、`Scalar`、`Str`、`numeric.U8..U64`、`numeric.I8..I64`、`numeric.F32`、`numeric.F64` 等纯原语、宇宙 `Type@<u>`、纯箭头 `->`、元组与依赖对、只含 Kan 独立字段的记录与归纳类型、`Id`，以及载体为 Kan 类型的 `Path` 和维度类型都是 Kan 类型。含运行时箭头 `~>`、未确定为 `Pure` 的纯度箭头、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型不是 Kan 类型。`Path[A, a, b]`、维度类型、`Path.induct`、`Path.transport` 及 `Id.to_path`／`Path.to_id` 要求载体与动机的目标为 Kan 类型，例如[运行时函数之间的路径](conformance/cases/static/reject/path-runtime-carrier.sp)静态拒绝。`Id`、`refl` 与 `Id.induct` 不要求 Kan，对[运行时函数](conformance/cases/static/accept/id-runtime-carrier.sp)照常成立。
 
 `Id` 与 `Path` 是不同的类型族。维度投射要求路径或其他维度函数。`Id.to_path(p)` 沿 `p: a ~= b` 在族 `x => Path[A, a, x]` 中运输 `Path.refl(a)`。`Path.to_id(q)` 沿 `q: a ~~ b` 在族 `x => Id[A, a, x]` 中运输 `Id.refl(a)`。类型检查不隐式插入这两个函数。两个方向的[逐点往返](conformance/cases/static/accept/identity-path-bridges.sp)都由路径见证，不增加定义等式。
 
@@ -904,7 +932,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 2. 其他数字、元组和构造模式 p 按 `R { f: p, ... }` 检查。在 f 的静态类型下递归检查 p。普通父关系不授权这种展开。
 3. 按源码顺序做[覆盖检查](#s-refinement-coverage)。只观察字段 f，不重跑条件，不继承其默认匹配。
 
-因此字节序列匹配中的 `List[Byte].Item { value: 47, rest: _ }` 只在元素位置展开为 `Byte { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Byte`。显式 `if 47 = b` 与 `Byte when (47 = self)` 使用相同的观察。
+因此自定义精化类型 `Octet = Int when (0 <= self, self < 256)` 的列表匹配 `List[Octet].Item { value: 47, rest: _ }` 只在元素位置展开为 `Octet { value: 47, valid: _ }`。换成 `value: let b` 时 b 保持 `Octet`。显式 `if 47 = b` 与 `Octet when (47 = self)` 使用相同的观察。`builtin.Byte` 现为机器类型 `numeric.U8`，不再是精化记录，直接用 `47u8` 模式匹配。
 
 #### S-refinement-coverage
 
@@ -962,19 +990,50 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-builtin-mltt
 
-在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`List.induct` 的 Item 分支接收首项、原尾部和尾部的归纳结果，`WellFoundedTree.induct` 的 `Node` 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.induct(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.induct` 保持中性。
+在项已按其类型检查后，函数应用按 β 代入，依赖对按构造分量投影，归纳消去器在公开构造子上计算到相应分支。Nat 的后继分支附带前驱的归纳结果，`Option.induct` 的 `Some` 分支接收载荷，`List.induct` 的 Item 分支接收首项、原尾部和尾部的归纳结果，`WellFoundedTree.induct` 的 `Node` 分支附带逐个子树的归纳结果。空类型没有构造子计算式。在已知类型上，[纯函数](#s-purity)、元组和 Unit 分别满足相应的 η。`builtin.Id.induct(C, base, Id.refl(a))` 定义归约为 `base`。当证据是未求值的自由变量时，`Id.induct` 保持中性。
 
 ### D-lit
 
-整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。[文法预设](grammar/prelude.sp)选定的 `Int.negate`、`Int.add`、`Int.subtract`、`Int.multiply` 按数学整数计算，不发生定宽溢出。`Nat.plus` 与 `Nat.multiply` 对第二个输入做归纳。两种数值的相等判定均按双向非严格比较计算。
+整数与字符串字面量求值为自身。标准的 `true` 和 `false` 分别求值为 `Bool.True {}` 和 `Bool.False {}`，没有第二套布尔值。[文法预设](grammar/prelude.sp)选定的 `Int.negate`、`Int.add`、`Int.subtract`、`Int.multiply` 按数学整数计算，不发生定宽溢出；`Int.abs(x)` 为 `x < 0` 时取 `-x`、否则取 `x`，`Int.to_nat(x)` 对 `x >= 0` 返回 `Option.Some`、负数返回 `Option.None`。`Nat.plus` 与 `Nat.multiply` 对第二个输入做归纳。两种数值的相等判定均按双向非严格比较计算。其余数字字面量、有理数、标量与定宽机器整数的计算规则见 [D-numeric-literals](#d-numeric-literals)、[D-rational](#d-rational)、[D-scalar](#d-scalar) 与 [D-machine-int](#d-machine-int)。
 
-`builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 的三个目标分别对相应的 `same` 结果取布尔反。
-
-纯全原语 `Str.scalars(text: Str) -> List[Int]` 按原顺序给出每个 Unicode 标量的整数值。范围为 0 至 0x10FFFF，排除 0xD800 至 0xDFFF。空串得到 `[]`，NUL 得到 `0`，不做规范化。闭字符串按相同方程定义归约，中性输入保留原语应用。例如 `"中"` 的结果是 `[20013]`，标准库将它编码为 `[228, 184, 173]`。见[标量与字节案例](conformance/cases/dynamic/ok/scalar-utf8.sp)。
+`builtin.Str.same(x, y)` 是输入为两个 `Str`、返回 `Bool` 的纯全原语。对已解码的闭字符串，长度相同且每个位置的 Unicode 标量值都相同时返回 `true`，否则返回 `false`。不进行规范化和大小写折叠。定义归约采用相同规则，对中性输入保留原语应用。预设 `!=` 分别对各目标类型的 `same` 结果取布尔反。
 
 闭整数按 [S-integer-model](#s-integer-model) 与其唯一的 P 或 N 形式定义相等，预设负号作用于零仍得零。字面量匹配按同一数学值判断，保留 [S-match](#s-match) 的覆盖规则。加法和比较按 [D-app](#d-app) 先左后右各求值一次，[反向比较](conformance/cases/dynamic/ok/integer-evaluation-order.sp)只交换已保存的实参。两次相同的运行时调用产生[不同的稳定主语](conformance/cases/static/reject/byte-successor-repeated-read.sp)。允许用紧凑的大整数表示和闭项快速计算，结果须与结构归约一致，不能据此增加开放项的等式。
 
 对通过 [S-integer-division](#s-integer-division) 的调用，按 [D-app](#d-app) 从左到右各求值一次。令 x 为被除数、y 为除数的基础整数。取唯一满足 `x = y * q + r` 且 `0 ≤ r < abs(y)` 的整数对。`Int.divide` 返回 q，`Int.remainder` 返回 r。定义归约与运行时使用同一规则。例如 [负数与大整数](conformance/cases/dynamic/ok/integer-division.sp) 中，`-7 / 3` 得到 `-3`，`-7 % 3` 得到 `2`，`7 / (-3)` 得到 `-2`。除数为零没有归约规则。
+
+### D-numeric-literals
+
+所有数字字面量忽略下划线 `_`。无后缀整数（十进制与 `0x`/`0o`/`0b`）按对应基数求值为精确数学整数 `Int`。无后缀十进制小数 `a.b` 与科学记数法 `m × 10^k` 求值为精确有理数 `Rat`（按 [D-rational](#d-rational) 约分为唯一规范形式）。
+
+带整数后缀 `u8`..`u64`、`i8`..`i64` 的字面量求值为精确整数落在该类型的表示范围内（含紧邻合法负号组合得到的负值）。带 `f32`/`f64` 后缀的字面量先求得精确十进制有理数（紧邻负号按取反符号处理，保留 `-0.0f32` 与 `-0.0f64`），再对该精确值执行**单次** IEEE 754 最近偶数舍入得到目标宽度浮点值（溢出的正/负值分别舍入到 `+Inf`/`-Inf`，支持次正规数，非零数下溢到零保留符号）。
+
+### D-rational
+
+每个 `Rat` 值由规范既约有理对 `(p, q)` 唯一表示，其中 `p, q ∈ ℤ`、`q > 0`、`gcd(|p|, q) = 1`，零表示为 `(0, 1)`。
+
+- `Rat.of_int(n)` 得到 `(n, 1)`；`Rat.of_pair(num, den)` 取精确商并约分且将分母符号并入分子。`numerator` 与 `denominator` 分别返回规范的 `p` 与 `q`。
+- `add`、`negate`、`subtract`、`multiply` 与 `divide(x, y: Rat.NonZero)` 计算精确数学和、负、差、积与商并恢复规范约分形式。
+- `le`、`lt`、`ge`、`gt`、`same` 按精确有理序与相等比较；`is_nonzero(x)` 当且仅当 `p != 0` 返回 `true`。
+- `floor(x)` 返回满足 `k ≤ x` 的最大整数 `k`（向 `-∞` 取整）；`ceil(x)` 返回满足 `x ≤ k` 的最小整数 `k`（向 `+∞` 取整）；`trunc(x)` 返回向 `0` 截断的整数（`p >= 0` 取 `floor`，`p < 0` 取 `ceil`）。
+
+### D-scalar
+
+`Scalar` 表示范围 `[0, 0xD7FF]` ∪ `[0xE000, 0x10FFFF]` 内的 Unicode 标量值。`to_int` 与 `to_u32` 返回其无符号标量码点值。`try_from_int` 与 `try_from_u32` 在输入落入上述有效区间时返回 `Option.Some`，在代理区 `[0xD800, 0xDFFF]` 或范围外时返回 `Option.None`。`same`、`le`、`lt`、`ge`、`gt` 按码点整数值比较。
+
+`Str.scalars(text: Str) -> List[Scalar]` 按原顺序给出每个 Unicode 标量（保留 NUL、组合字符且不做规范化）。`Str.from_scalars(xs: List[Scalar]) -> Str` 按原顺序拼回 `Str`，不做任何替换、过滤或规范化；两者的复合构成定义双向恒等。例如 `"中"` 的标量列表对应 `[20013]`，见[标量与字节案例](conformance/cases/dynamic/ok/scalar-utf8.sp)。
+
+### D-machine-int
+
+设宽度 `w ∈ {8, 16, 32, 64}`。无符号 `U<W>` 的表示范围为 `[0, 2^w - 1]`（`min = 0`、`max = 2^w - 1`）；有符号 `I<W>` 的表示范围为 `[-2^(w-1), 2^(w-1) - 1]`（`min = -2^(w-1)`、`max = 2^(w-1) - 1`）。每次调用按 [D-app](#d-app) 从左到右求值各实参一次。
+
+- **与 `Int` 互转及拓宽**：`to_int(x)` 返回精确数学整数；`from_int_sat(n)` 将 `n` 钳位至 `[min, max]`；`from_int_wrap(n)` 返回唯一与 `n` 模 `2^w` 同余且落在 `[min, max]` 内的值；`try_from_int(n)` 当 `n` 在 `[min, max]` 内返回 `Option.Some`，否则返回 `Option.None`。无符号拓宽 `from_u8` 等与有符号拓宽 `from_i8`、`from_u8` 等保值不变。同宽 `from_signed_bits`／`to_signed_bits` 及 `from_unsigned_bits`／`to_unsigned_bits` 按 `w` 位二补码无符号模 `2^w` 与有符号模 `2^w` 同余类互转。
+- **饱和、回绕与受检算术**：对二元运算 `op ∈ {add, subtract, multiply}` 令精确整数结果 `r = x op_ℤ y`：`op_sat` 返回 `from_int_sat(r)`；`op_wrap` 返回 `from_int_wrap(r)`；`op_checked` 返回 `try_from_int(r)`。有符号 `negate_sat(x)` 返回 `from_int_sat(-x)`（故 `negate_sat(min) = max`），`negate_wrap(x)` 返回 `from_int_wrap(-x)`（故 `negate_wrap(min) = min`），`negate_checked(x)` 返回 `try_from_int(-x)`（故 `negate_checked(min) = Option.None`）。
+- **除法与余数**：
+  - 无符号 `divide(x, y: NonZero)` 返回 `⌊x / y⌋`，`remainder(x, y: NonZero)` 返回 `x mod y ∈ [0, y - 1]`；`*_checked` 在 `y == 0` 时返回 `Option.None`，否则返回 `Option.Some`。
+  - 有符号除法与余数向 `0` 截断（除 `x = min, y = -1` 外，商 `q = trunc(x / y)` 且余数 `r = x - y * q` 保持被除数符号）。`divide_sat(min, -1) = max`，`divide_wrap(min, -1) = min`，`divide_checked(min, -1) = Option.None` 且 `divide_checked(x, 0) = Option.None`。`remainder(min, -1) = 0`，`remainder_checked(x, 0) = Option.None`。
+- **位运算与字节序**：全部在 `w` 位二补码位模式上总定义。`bit_and`、`bit_or`、`bit_xor`、`bit_not` 逐位计算。`shl(x, k)` 按无符号 `k: U8` 逻辑左移补零（`k >= w` 得 `0`）；无符号 `shr(x, k)` 逻辑右移补零（`k >= w` 得 `0`）；有符号 `shr(x, k)` 算术右移填符号位（`k >= w` 时非负数得 `0`、负数得 `-1`）。`rotate_left(x, k)` 与 `rotate_right(x, k)` 按 `k % w` 循环移位。`count_ones` 统计置位位数；`leading_zeros` 与 `trailing_zeros` 在全零输入上均返回 `w`（`U8`）。`U16`、`U32`、`U64` 的 `to_le_bytes`／`to_be_bytes` 返回长度为 `w / 8` 的 `List[U8]`，`from_le_bytes`／`from_be_bytes` 仅当输入长度恰为 `w / 8` 时返回 `Option.Some`，否则返回 `Option.None`。
+- **比较**：`same`、`le`、`lt`、`ge`、`gt` 按各自数学数值全序比较。
 
 ### D-float
 
@@ -987,9 +1046,9 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 指数全为一时，f 为零表示带符号无穷，其余均为 NaN。e 为零时，数值为 `(-1)^s × (f / 2^t) × 2^(1-b)`，包括带符号零及次正规数。其余数值为 `(-1)^s × (1 + f / 2^t) × 2^(e-b)`。
 
-**位模式与比较。** `from_bits(n)` 取 n 除以 `2^w` 的非负余数作为位模式。`bits(x)` 以非负 `Int` 返回该模式，`negate(x)` 只翻转符号位。这三个操作[保留 NaN 的尾数](conformance/cases/dynamic/ok/float-bits.sp)，包括信号 NaN。`same`、`lt`、`le` 按数值分别判断相等、小于、小于等于，负无穷最小，正无穷最大，两个零相等。任一输入为 NaN 时三者都返回 `false`。`is_finite` 只在输入为无穷或 NaN 时返回 `false`。
+**位模式、分类与比较。** `from_bits` 接受对应宽度的 `U32` 或 `U64` 位模式，无需对 `Int` 取余；`bits` 返回该 `U32` 或 `U64` 模式；`negate(x)` 只翻转符号位，`abs(x)` 清除符号位，`copysign(x, sign)` 用 `sign` 的符号位替换 `x` 的符号位。上述位与符号操作[均保留 NaN 的尾数](conformance/cases/dynamic/ok/float-bits.sp)，包括信号 NaN。`same`、`lt`、`le`、`gt`、`ge` 按数值分别判断相等、小于、小于等于、大于、大于等于，负无穷最小，正无穷最大，两个零相等。任一输入为 NaN 时五者都返回 `false`。`is_finite` 只在输入为无穷或 NaN 时返回 `false`；`is_nan` 仅对 NaN 返回 `true`；`is_infinite` 仅对正负无穷返回 `true`。`min_num` 与 `max_num` 遵守 IEEE 754-2019 `minimumNumber`/`maximumNumber`：任一侧非 NaN 而另一侧为 NaN 时返回非 NaN 操作数；两侧均为 NaN 时返回规范静默 NaN；`min_num(-0.0, +0.0) = -0.0` 且 `max_num(-0.0, +0.0) = +0.0`。
 
-**舍入与转换。** `from_int` 从任意精度整数直接舍入，整数零得到正零。`F64.from_f32` 精确拓宽，`F32.from_f64` 舍入到窄格式。转换保留无穷和零的符号。上述转换及下述算术对精确结果只做[一次目标格式舍入](conformance/cases/dynamic/ok/float-rounding.sp)，取最近值，等距时取有效数最低位为零的一端。绝对值达到最大有限值加上该处间距的一半时溢出为同号无穷。保留次正规数，非零结果舍入到零时保留符号。不得因宿主舍入模式、额外精度、融合或重排改变结果。跨宽度转换、算术和相邻值操作的任一输入为 NaN 或运算无效时，结果均为目标格式的规范静默 NaN，不触发异常。
+**舍入与转换。** `from_int` 与 `from_rat` 从任意精度整数或有理数直接舍入，精确零得到正零。`F64.from_f32` 精确拓宽，`F32.from_f64` 舍入到窄格式。`from_rat_down(r)` 返回不大于精确有理数 `r` 的最大可表示 `F32`/`F64`（`r == 0` 得 `+0.0`，正上溢取有限极大值，负下溢取 `-Inf`）；`from_rat_up(r)` 返回不小于 `r` 的最小可表示值（`r == 0` 得 `+0.0`，正上溢取 `+Inf`，负下溢取负有限极小值）。`to_rat(x)` 对有限值返回 `Option.Some` 包装的精确规范有理数（`+0.0` 与 `-0.0` 均得 `0`），对无穷和 NaN 返回 `Option.None`。`to_int_trunc(x)` 对有限值返回向零截断整数 `Option.Some(Rat.trunc(r))`，对无穷和 NaN 返回 `Option.None`。转换保留无穷和零的符号。上述最近舍入转换及下述算术对精确结果只做[一次目标格式舍入](conformance/cases/dynamic/ok/float-rounding.sp)，取最近值，等距时取有效数最低位为零的一端。绝对值达到最大有限值加上该处间距的一半时溢出为同号无穷。保留次正规数，非零结果舍入到零时保留符号。不得因宿主舍入模式、额外精度、融合或重排改变结果。跨宽度转换、算术和相邻值操作的任一输入为 NaN 或运算无效时，结果均为目标格式的规范静默 NaN，不触发异常。
 
 **算术。** `add`、`subtract`、`multiply`、`divide`、`sqrt` 分别计算和、差、积、商与非负平方根。以下规则确定[特殊输入和结果的符号](conformance/cases/dynamic/ok/float-arithmetic.sp)。
 
@@ -1028,12 +1087,12 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 每次调用按 [D-app](#d-app) 从左到右求值各实参一次。缓冲区的所有别名共享同一状态，包括闭包捕获的别名。以下操作按实际调用顺序生效。
 
-- `ByteBuffer.new(n)` 成功时返回 `Either.Right`，其中是含 n 个零字节的独立缓冲区。负长度、目标无法表示的容量或可报告的存储预留失败返回 `Either.Left`，其值为 `()`。长度可以为零。`ByteBuffer.length(b)` 始终返回 b 创建时的长度。
-- `ByteBuffer.write(b, i, xs)` 从偏移 i 开始，按顺序将 xs 的全部字节写入 b。
-- `ByteBuffer.write_u32_le(b, i, x)` 要求 `0 ≤ x < 2^32`，从偏移 i 开始写入四个字节。第 k 个字节为 `(x / 256^k) % 256`，其中 `0 ≤ k < 4`，偏移无需对齐。负数与过大的整数均失败，不截取低位。
-- `ByteBuffer.snapshot(b, i, m)` 成功时返回 `Either.Right`，其中是从 i 开始的 m 个字节构成的 `List[Byte]`。失败返回 `Either.Left`，其值为 `()`。[快照](conformance/cases/dynamic/ok/byte-buffer-snapshot.sp)保留调用时的内容。可继续通过任一别名写入 b，也可以将旧快照写回 b，包括源区间和目标区间重叠的情况。
+- `ByteBuffer.new(n)` 成功时返回 `Option.Some`，其中是含 n 个零字节的独立缓冲区。负长度、目标无法表示的容量或可报告的存储预留失败返回 `Option.None`。长度可以为零。`ByteBuffer.length(b)` 始终返回 b 创建时的长度。
+- `ByteBuffer.read_u8(b, i)` 读取偏移 `i` 处的单个 `Byte`；`ByteBuffer.write_u8(b, i, x)` 在偏移 `i` 处写入单个 `Byte`；`ByteBuffer.write(b, i, xs)` 从偏移 `i` 开始按顺序写入 `xs` 中的全部字节。
+- 定宽读写 `read_{u16,u32,u64,f32,f64}_{le,be}` 与 `write_{u16,u32,u64,f32,f64}_{le,be}` 分别按小端序（`le`）或大端序（`be`）从偏移 `i` 开始读写对应位宽（2、4 或 8 字节）的原始位模式，偏移无需对齐，浮点操作完整保留 `-0.0` 与 NaN（含信号 NaN）载荷。
+- `ByteBuffer.snapshot(b, i, m)` 成功时返回 `Option.Some`，其中是从 i 开始的 m 个字节构成的 `List[Byte]`。失败返回 `Option.None`。[快照](conformance/cases/dynamic/ok/byte-buffer-snapshot.sp)保留调用时的内容。可继续通过任一别名写入 b，也可以将旧快照写回 b，包括源区间和目标区间重叠的情况。
 
-设缓冲区长度为 n，操作涉及 m 个字节。按数学整数检查[区间](conformance/cases/dynamic/ok/byte-buffer-bounds.sp)，须满足 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i`。空区间在末端也有效。两种写入成功时返回 `true`，区间外保持原样。区间或数值无效、所需存储预留失败时返回 `false`，整个缓冲区保持调用前的内容。失败不撤销[实参求值](conformance/cases/dynamic/ok/byte-buffer-order.sp)已经产生的作用。
+设缓冲区长度为 n，操作涉及 m 个字节。按数学整数检查[区间](conformance/cases/dynamic/ok/byte-buffer-bounds.sp)，须满足 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i`。空区间在末端也有效。写入成功返回 `true`，读取成功返回 `Option.Some`，区间外保持原样。区间无效或所需存储预留失败时写入返回 `false`、读取返回 `Option.None`，整个缓冲区保持调用前的内容。失败不撤销[实参求值](conformance/cases/dynamic/ok/byte-buffer-order.sp)已经产生的作用。
 
 实现可以让非空快照与缓冲区共享存储，在下一次写入前分离。空写不需要分离，空快照不保留原字节存储。宿主因资源耗尽而终止的情形按 [S-safety](#s-safety) 处理，不构成一次返回。
 

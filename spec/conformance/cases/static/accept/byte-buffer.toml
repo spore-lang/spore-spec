@@ -6,4 +6,4 @@ type = "ByteBuffer ~> Int"
 
 [[binding]]
 name = "allocate"
-type = "Int ~> Either[Unit, ByteBuffer]"
+type = "Int ~> Option[ByteBuffer]"

@@ -2,12 +2,12 @@ rules = ["S-float", "S-primitive", "S-app", "S-eq-refl", "S-path", "S-condition-
 
 [[binding]]
 name = "scalar"
-type = "F32"
+type = "numeric.F32"
 
 [[binding]]
 name = "wider"
-type = "F64"
+type = "numeric.F64"
 
 [[binding]]
 name = "quotient"
-type = "F32"
+type = "numeric.F32"

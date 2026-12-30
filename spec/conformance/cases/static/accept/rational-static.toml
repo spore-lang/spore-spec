@@ -1,0 +1,9 @@
+rules = ["S-rational", "S-numeric-literals", "S-refinement-intro", "S-eq-refl", "S-path"]
+
+[[binding]]
+name = "ratio"
+type = "Rat"
+
+[[binding]]
+name = "non_zero"
+type = "Rat.NonZero"

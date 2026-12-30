@@ -1,0 +1,31 @@
+rules = ["S-float", "D-float", "S-numeric-literals", "D-numeric-literals", "S-rational", "D-rational", "D-app"]
+
+[[binding]]
+name = "literals"
+type = "(: Int, : Int, : Int, : Int, : Bool, : Bool)"
+value = "(1036831949, 4591870180066957722, 2147483648, 2139095040, true, true)"
+
+[[binding]]
+name = "directed_rat"
+type = "(: Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int)"
+value = "(1051372202, 1051372203, 4599676419421066581, 4599676419421066582, 2139095039, 2139095040, 4286578688, 4286578687, 0, 0)"
+
+[[binding]]
+name = "to_rat_values"
+type = "(: (: Int, : Int), : (: Int, : Int), : (: Int, : Int), : (: Int, : Int), : (: Int, : Int))"
+value = "((5, 4), (-11, 4), (0, 1), (-99, -99), (-99, -99))"
+
+[[binding]]
+name = "trunc_values"
+type = "(: Int, : Int, : Int, : Int, : Int)"
+value = "(3, -3, 0, -99, -99)"
+
+[[binding]]
+name = "sign_ops"
+type = "(: Int, : Int, : Int, : Int, : Int, : Int, : Int)"
+value = "(2139095041, 4286578689, 2147483648, 0, 1065353216, 1065353216, 2143289344)"
+
+[[binding]]
+name = "classification"
+type = "(: Bool, : Bool, : Bool, : Bool, : Bool, : Bool, : Bool, : Bool)"
+value = "(true, false, true, true, true, true, false, false)"

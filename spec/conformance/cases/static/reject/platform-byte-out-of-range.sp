@@ -1,1 +1,1 @@
-static invalid: List[Byte] = [0, 256];
+static invalid: List[Byte] = [0u8, 256u8];

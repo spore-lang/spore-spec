@@ -1,1 +1,3 @@
-static x = F64.add(F32.from_int(1), F64.from_int(2));
+import numeric;
+
+static x = numeric.F64.add(numeric.F32.from_int(1), numeric.F64.from_int(2));

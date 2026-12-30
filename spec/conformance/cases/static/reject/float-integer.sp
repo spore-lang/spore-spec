@@ -1,1 +1,3 @@
-static x: F32 = 1;
+import numeric;
+
+static x: numeric.F32 = 1;

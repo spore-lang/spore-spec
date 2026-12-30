@@ -1,16 +1,18 @@
+import numeric;
+
 static huge = 340282366920938463463374607431768211456;
 
 fn refused(length: Int) ~> Bool {
     match ByteBuffer.new(length) {
-        Either.Left { ... } => true,
-        Either.Right { ... } => false,
+        Option.None {} => true,
+        Option.Some { ... } => false,
     }
 }
 
-fn size(view: Either[Unit, List[Byte]]) -> Int {
+fn size(view: Option[List[Byte]]) -> Int {
     match view {
-        Either.Left { ... } => -1,
-        Either.Right { value: let xs } => List.induct[Byte](_ => Int, 0, (_, _, n) => n + 1, xs),
+        Option.None {} => -1,
+        Option.Some { value: let xs } => List.induct[Byte](_ => Int, 0, (_, _, n) => n + 1, xs),
     }
 }
 
@@ -20,8 +22,8 @@ fn all(checks: List[Bool]) -> Bool {
 
 fn allocation() ~> Bool {
     match ByteBuffer.new(0) {
-        Either.Left { ... } => false,
-        Either.Right { value: let b } => all([
+        Option.None {} => false,
+        Option.Some { value: let b } => all([
             refused(-1), refused(huge), refused(-huge),
             ByteBuffer.length(b) == 0, ByteBuffer.write(b, 0, []),
             size(ByteBuffer.snapshot(b, 0, 0)) == 0
@@ -31,8 +33,8 @@ fn allocation() ~> Bool {
 
 fn ranges() ~> Bool {
     match ByteBuffer.new(4) {
-        Either.Left { ... } => false,
-        Either.Right { value: let b } => all([
+        Option.None {} => false,
+        Option.Some { value: let b } => all([
             size(ByteBuffer.snapshot(b, 4, 0)) == 0,
             size(ByteBuffer.snapshot(b, 5, 0)) == -1,
             size(ByteBuffer.snapshot(b, 3, 2)) == -1,
@@ -49,27 +51,25 @@ fn failed(ok: Bool) -> Bool { if ok { false } else { true } }
 
 fn writes() ~> Int {
     match ByteBuffer.new(4) {
-        Either.Left { ... } => -1,
-        Either.Right { value: let b } => {
+        Option.None {} => -1,
+        Option.Some { value: let b } => {
             let valid = all([
-                ByteBuffer.write_u32_le(b, 0, 0),
-                ByteBuffer.write_u32_le(b, 0, 4294967295),
+                ByteBuffer.write_u32_le(b, 0, 0u32),
+                ByteBuffer.write_u32_le(b, 0, 4294967295u32),
                 ByteBuffer.write(b, 4, []),
-                failed(ByteBuffer.write(b, 3, [1, 2])),
+                failed(ByteBuffer.write(b, 3, [1u8, 2u8])),
                 failed(ByteBuffer.write(b, 5, [])),
-                failed(ByteBuffer.write(b, -huge, [3])),
-                failed(ByteBuffer.write(b, huge, [4])),
-                failed(ByteBuffer.write_u32_le(b, 1, 0)),
-                failed(ByteBuffer.write_u32_le(b, huge, 0)),
-                failed(ByteBuffer.write_u32_le(b, 0, -2)),
-                failed(ByteBuffer.write_u32_le(b, 0, 4294967296)),
-                failed(ByteBuffer.write_u32_le(b, 0, huge))
+                failed(ByteBuffer.write(b, -huge, [3u8])),
+                failed(ByteBuffer.write(b, huge, [4u8])),
+                failed(ByteBuffer.write_u32_le(b, 1, 0u32)),
+                failed(ByteBuffer.write_u32_le(b, huge, 0u32)),
+                failed(ByteBuffer.write_u32_le(b, -1, 0u32))
             ]);
             if valid {
                 match ByteBuffer.snapshot(b, 0, 4) {
-                    Either.Left { ... } => -1,
-                    Either.Right { value: let xs } =>
-                        List.induct[Byte](_ => Int, 0, (x, _, n) => x.value + 256 * n, xs),
+                    Option.None {} => -1,
+                    Option.Some { value: let xs } =>
+                        List.induct[Byte](_ => Int, 0, (x, _, n) => numeric.U8.to_int(x) + 256 * n, xs),
                 }
             } else { -1 }
         },
