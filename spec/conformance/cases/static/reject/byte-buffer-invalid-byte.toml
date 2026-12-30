@@ -1,1 +1,1 @@
-rules = ["S-byte-buffer", "S-refinement-intro", "S-list-literals"]
+rules = ["S-byte-buffer", "S-machine-int", "S-list-literals"]

@@ -1,6 +1,8 @@
+static Octet = Int when (Int.le(0, self), Int.lt(self, 256));
+
 fn safe_div(x: Int, y: Int, erased ok: when (Int.is_nonzero(y))) -> Int { x / y }
 
-fn inc_erased(x: Byte, erased h: when (x.value < 255)) -> Byte {
+fn inc_erased(x: Octet, erased h: when (x.value < 255)) -> Octet {
     let lo = Int.succ_nonneg(x.value, _);
     let hi = Int.succ_lt_succ(x.value, 255, h);
     x.value + 1

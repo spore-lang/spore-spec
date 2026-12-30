@@ -1,0 +1,5 @@
+rules = ["S-machine-int", "S-numeric-literals", "S-eq-refl", "S-path", "S-match", "S-condition-evidence"]
+
+[[binding]]
+name = "q_u16"
+type = "numeric.U16"

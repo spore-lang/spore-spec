@@ -1,3 +1,4 @@
+import numeric;
 import task;
 type Request {
     cases {
@@ -13,7 +14,7 @@ fn Reply(q: Request) -> Type {
 }
 fn respond(q: Request) -> Reply(q) {
     match q {
-        Request.Bytes {} => [0, 255, 65],
+        Request.Bytes {} => [0u8, 255u8, 65u8],
         Request.Tick {} => 3,
     }
 }
@@ -54,7 +55,7 @@ fn race() ~> Int {
 }
 fn all() ~> Int {
     let count = task.Task.map[Request, Reply, List[Byte], Int](read,
-        bytes => List.induct[Byte](_ => Int, 0, (b, _, n) => b.value + n, bytes));
+        bytes => List.induct[Byte](_ => Int, 0, (b, _, n) => numeric.U8.to_int(b) + n, bytes));
     let values = task.run(drive(), task.Task.all[Request, Reply, Int]([count, tick]));
     List.induct[Int](_ => Int, 0, (x, _, n) => x + 1000 * n, values)
 }

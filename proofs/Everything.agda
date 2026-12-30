@@ -16,8 +16,10 @@ import Arithmetic.DirectedRounding
 import Arithmetic.Euclidean
 import Arithmetic.Integer
 import Arithmetic.Kernel
+import Arithmetic.MachineInt
 import Arithmetic.Natural
 import Arithmetic.Primitive
+import Arithmetic.Rational
 
 import Cartesian.Argument
 import Cartesian.ArrowExamples

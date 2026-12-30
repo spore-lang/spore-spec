@@ -1,0 +1,21 @@
+rules = ["S-scalar", "D-scalar", "S-builtin-mltt", "D-builtin-mltt", "S-machine-int", "D-machine-int", "D-lit"]
+
+[[binding]]
+name = "boundaries"
+type = "(: Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int)"
+value = "(0, 55295, -1, -1, 57344, 1114111, -1, -1, 1114111, -1)"
+
+[[binding]]
+name = "roundtrip_same"
+type = "(: Bool, : Bool)"
+value = "(true, true)"
+
+[[binding]]
+name = "roundtrip_codes"
+type = "(: Int, : Int, : Int, : Int)"
+value = "(65, 0, 20013, 129716)"
+
+[[binding]]
+name = "comparisons"
+type = "(: Bool, : Bool, : Bool, : Bool, : Int)"
+value = "(true, true, true, true, 97)"

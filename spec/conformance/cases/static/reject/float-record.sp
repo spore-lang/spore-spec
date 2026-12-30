@@ -1,1 +1,3 @@
-static x = F64 {};
+import numeric;
+
+static x = numeric.F64 {};

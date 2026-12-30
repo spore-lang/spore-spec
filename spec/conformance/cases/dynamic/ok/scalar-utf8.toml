@@ -1,4 +1,4 @@
-rules = ["S-primitive", "S-refinement-intro", "S-platform", "D-lit", "D-app"]
+rules = ["S-primitive", "S-scalar", "S-machine-int", "S-platform", "D-scalar", "D-machine-int", "D-app"]
 
 [[binding]]
 name = "middle"

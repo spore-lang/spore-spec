@@ -100,7 +100,7 @@ pub type Distance {
 | `1e2e3` | `1` | `2` | `e3` |
 | `1em2e3` | `1` | 无 | `em2e3` |
 
-普通字符串是可选的非硬关键字的字母前缀紧邻双引号，例如 `sql"text"`、`中文"内容"`。前缀不可含数字或下划线，也不能是硬关键字；`if"p" { a } else { b }` 从关键字 `if` 开始。字符串允许原始换行、任意字符转义和转义换行；词法规则不跳过内部空白或注释。CST 保留完整源码拼写，不解释前缀、后缀或转义。
+普通字符串是可选的非硬关键字的字母前缀紧邻双引号，例如 `sql"text"`、`中文"内容"`。前缀不可含数字或下划线，也不能是硬关键字；`if"p" { a } else { b }` 从关键字 `if` 开始。字符串允许原始换行、任意字符转义和转义换行；词法规则不跳过内部空白或注释。CST 保留完整源码拼写，不解释前缀、后缀或转义；数值字面量与后缀的静态及动态类型规则见 [S-numeric-literals](semantics.md#s-numeric-literals) 与 [D-numeric-literals](semantics.md#d-numeric-literals)。
 
 ### 块字符串
 
@@ -122,7 +122,7 @@ static example = """"
 
 每个源文件默认构成一个模块，顶层直接书写声明，无需显式模块包装。显式 `module` 声明用于嵌套容器，模块名使用小写，如 `module collections { ... }`。导入只接受 `import`、单个模块名和分号。例如 `import task;` 后可用 `task.Task` 访问成员。`import task.Task;`、`pub import task;`、改名和通配形式均为语法错误。[模块作用域](semantics.md#s-container-scope)
 
-声明按直接所在的作用域识别。只有文件模块与嵌套 `module` 使用全量的 `ModuleItem`（允许 `import`、嵌套 `module`、`type`、`static`、`fn`、`axiom`、`primitive`、`overload`、运算符登记与独立归属判断）。类型和分支使用 `TypeItem`（在实例成员、`cases`、`as`、`refines`、`match P;` 之外允许嵌套 `type`、`static`、`fn`、`axiom`、`primitive fn|static`、`overload`、运算符登记与归属判断，但不允许 `import` 或嵌套 `module`）。结果块使用 `BlockItem`（仅允许局部 `let`、局部 `fn`、局部 `overload`／运算符登记、局部纯逻辑 `axiom` 及表达式语句 `Expr;`，语法禁止在结果块中直接声明 `type`、`module`、`import`、`static`、`primitive`、`cases`、归属判断、可见性或文档属性）。`let` 只出现在可执行结果块中；`field`、`property`、`method`、`cases` 分组只出现在类型或分支中。`primitive` 声明的标准库模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
+声明按直接所在的作用域识别。只有文件模块与嵌套 `module` 使用全量的 `ModuleItem`（允许 `import`、嵌套 `module`、`type`、`static`、`fn`、`axiom`、`primitive`、`overload`、运算符登记与独立归属判断）。类型和分支使用 `TypeItem`（在实例成员、`cases`、`as`、`refines`、`match P;` 之外允许嵌套 `type`、`static`、`fn`、`axiom`、`primitive fn|static`、`overload`、运算符登记与归属判断，但不允许 `import` 或嵌套 `module`）。结果块使用 `BlockItem`（仅允许局部 `let`、局部 `fn`、局部 `overload`／运算符登记、局部纯逻辑 `axiom` 及表达式语句 `Expr;`，语法禁止在结果块中直接声明 `type`、`module`、`import`、`static`、`primitive`、`cases`、归属判断、可见性或文档属性）。`let` 只出现在可执行结果块中；`field`、`property`、`method`、`cases` 分组只出现在类型或分支中。`primitive` 声明的标准核心模块归属由静态检查判定。[S-primitive](semantics.md#s-primitive)
 
 函数声明头使用单个名字。类型的容器侧函数在类型或分支正文中写作 `fn f`，调用时使用 `T.f(args)`。[关联函数](semantics.md#s-associated-function)
 
@@ -211,7 +211,7 @@ fn absurd(x: Never) -> Int { match x {} }
 
 `primitive fn` 与 `primitive static` 沿用 [G-axiom](#g-axiom) 的模块／类型可见性和签名形式，其中 `primitive fn` 的结果注解可使用 `->`、`~>` 或 `-[p]->`。
 
-`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [S-id](semantics.md#s-id) 与 [S-path](semantics.md#s-path)。
+`pub primitive type@<k> Id[T: Type@<k>, x: T, y: T] { ... }` 使用与 `type` 相同的声明头、正文和可见性。解析树保留 `TypeDecl` 及其 `primitive` 标记。体内的函数签名以分号结束，普通函数定义使用结果块。静态检查按声明归属（仅限标准核心包的 `builtin` 与 `numeric` 模块）及类型核对[原语规则](semantics.md#s-primitive)，登记的操作见 [S-id](semantics.md#s-id) 与 [S-path](semantics.md#s-path)。
 
 ## G-parameter-constraints
 
@@ -462,7 +462,7 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
 
 ### G-patterns
 
-模式支持记录、元组、分组、非负整数字面量、通配符和显式名字绑定 `let x`。负数与字符串字面量模式暂不在当前文法内。构造头引用已有定义，命名的零字段构造器必须写 `Flag.On {}`；`_` 不绑定。记录字段写 `value: let x`，不能用旧 `{ x }` 简写或 `value: x` 隐式绑定。
+模式支持记录、元组、分组、非负整数字面量（含 `u8`..`u64`/`i8`..`i64` 等整数字面量后缀，其合法性与类型由 [S-numeric-literals](semantics.md#s-numeric-literals) 检查）、通配符和显式名字绑定 `let x`。负数与字符串字面量模式暂不在当前文法内。构造头引用已有定义，命名的零字段构造器必须写 `Flag.On {}`；`_` 不绑定。记录字段写 `value: let x`，不能用旧 `{ x }` 简写或 `value: x` 隐式绑定。
 
 ```spore
 fn first(pair: (: Int, : Int)) -> Int {

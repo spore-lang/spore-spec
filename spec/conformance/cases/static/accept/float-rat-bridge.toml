@@ -1,0 +1,17 @@
+rules = ["S-float", "S-numeric-literals", "S-rational"]
+
+[[binding]]
+name = "lit32"
+type = "numeric.F32"
+
+[[binding]]
+name = "lit64"
+type = "numeric.F64"
+
+[[binding]]
+name = "back_rat"
+type = "Option[Rat]"
+
+[[binding]]
+name = "trunc_int"
+type = "Option[Int]"

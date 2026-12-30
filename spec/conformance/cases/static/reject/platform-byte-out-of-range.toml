@@ -1,1 +1,1 @@
-rules = ["S-refinement-intro", "S-platform"]
+rules = ["S-numeric-literals", "S-machine-int", "S-platform"]

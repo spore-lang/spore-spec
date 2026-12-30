@@ -1,3 +1,4 @@
+import numeric;
 import task;
 
 # A sequential mock host. It accepts one exact invocation and echoes raw input.
@@ -64,11 +65,11 @@ fn score(out: Outcome) -> Int {
     match out {
         Outcome.Denied {} => 0,
         Outcome.Exited { code: let n, bytes: let bytes } =>
-            List.induct[Byte](_ => Int, n, (b, _, rest) => b.value + rest, bytes),
+            List.induct[Byte](_ => Int, n, (b, _, rest) => numeric.U8.to_int(b) + rest, bytes),
     }
 }
 
-static cmd = Command { tool: Tool.Filter {}, args: [], input: [0, 255] };
+static cmd = Command { tool: Tool.Filter {}, args: [], input: [0u8, 255u8] };
 static plan = capture(cmd);
 fn instances() ~> (: Int, : Int, : Int, : Int) {
     let count = Ref.new(0);

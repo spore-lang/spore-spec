@@ -1,0 +1,9 @@
+rules = ["S-scalar", "S-builtin-mltt", "S-path", "S-eq-refl", "S-operator"]
+
+[[binding]]
+name = "valid"
+type = "Option[Scalar]"
+
+[[binding]]
+name = "ordered"
+type = "Bool"

@@ -1,4 +1,6 @@
-fn unsafe(cell: Ref[Byte]) ~> Byte {
+static Octet = Int when (Int.le(0, self), Int.lt(self, 256));
+
+fn unsafe(cell: Ref[Octet]) ~> Octet {
     let x = Ref.get(cell);
     if h: x.value < 255 {
         let y = Ref.get(cell);

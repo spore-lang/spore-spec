@@ -202,10 +202,38 @@ summary = "整数 / 与 % 按普通精化规则要求 Int.NonZero 除数，不�
 doc = "spec/semantics.md#s-integer-division"
 
 [[rule]]
+id = "S-numeric-literals"
+layer = "static"
+status = "documented"
+summary = "无后缀整数属 Int、小数与科学记数法属 Rat，后缀机器字面量固定解析到 numeric 并校验格式与区间。"
+doc = "spec/semantics.md#s-numeric-literals"
+
+[[rule]]
+id = "S-rational"
+layer = "static"
+status = "documented"
+summary = "builtin.Rat 为精确有理数 Kan 原语，除法要求 Rat.NonZero，闭合项按既约形式定义归约。"
+doc = "spec/semantics.md#s-rational"
+
+[[rule]]
+id = "S-scalar"
+layer = "static"
+status = "documented"
+summary = "builtin.Scalar 为 Unicode 标量 Kan 原语，Str.scalars 与 from_scalars 在闭合项上定义归约。"
+doc = "spec/semantics.md#s-scalar"
+
+[[rule]]
+id = "S-machine-int"
+layer = "static"
+status = "documented"
+summary = "numeric.U8..U64 与 I8..I64 为独立 Kan 原语，显式区分 sat/wrap/checked，Byte 为 U8 透明别名。"
+doc = "spec/semantics.md#s-machine-int"
+
+[[rule]]
 id = "S-float"
 layer = "static"
 status = "documented"
-summary = "F32 与 F64 为不同原语类型，转换须显式调用，浮点原语应用不按数值定义归约。"
+summary = "numeric.F32 与 F64 为不同原语类型，位模式用 U32/U64 且支持 Rat 互转，浮点原语应用不按数值定义归约。"
 doc = "spec/semantics.md#s-float"
 
 [[rule]]
@@ -373,14 +401,42 @@ doc = "spec/semantics.md#s-universe-cumulativity"
 id = "D-lit"
 layer = "dynamic"
 status = "checked"
-summary = "字面量求值为自身，预设整数运算按数学整数计算，Str.same 逐 Unicode 标量比较。"
+summary = "整数与字符串字面量求值为自身，预设整数运算按数学整数计算，Str.same 逐 Unicode 标量比较。"
 doc = "spec/semantics.md#d-lit"
+
+[[rule]]
+id = "D-numeric-literals"
+layer = "dynamic"
+status = "documented"
+summary = "理论数字字面量按精确整数或有理数求值，f32/f64 字面量对其精确有理数作单次 IEEE 最近偶数舍入。"
+doc = "spec/semantics.md#d-numeric-literals"
+
+[[rule]]
+id = "D-rational"
+layer = "dynamic"
+status = "documented"
+summary = "Rat 以规范既约正分母对表示有理数，精确执行算术、比较与 floor/ceil/trunc 取整。"
+doc = "spec/semantics.md#d-rational"
+
+[[rule]]
+id = "D-scalar"
+layer = "dynamic"
+status = "documented"
+summary = "Scalar 覆盖非代理区 Unicode 码点，try_from_* 在越界时返回 None，Str 标量往返保序。"
+doc = "spec/semantics.md#d-scalar"
+
+[[rule]]
+id = "D-machine-int"
+layer = "dynamic"
+status = "documented"
+summary = "定宽机器整数在各自区间内按 sat/wrap/checked 执行总定义算术、移位、位计数与字节序转换。"
+doc = "spec/semantics.md#d-machine-int"
 
 [[rule]]
 id = "D-float"
 layer = "dynamic"
 status = "documented"
-summary = "F32 与 F64 按各自的二进制格式舍入，明确规定特殊值、位模式、比较、相邻值与定向转换。"
+summary = "F32 与 F64 按各自二进制格式与 Rat 互转规则舍入，明确特殊值、位模式、比较、相邻值与定向转换。"
 doc = "spec/semantics.md#d-float"
 
 [[rule]]
@@ -464,7 +520,7 @@ doc = "spec/syntax.md#g-relations"
 id = "S-container-scope"
 layer = "static"
 status = "documented"
-summary = "每个文件是一个模块，预加载 builtin 公开名字，导入只私有绑定模块名。"
+summary = "每个文件是一个模块，预加载 builtin 公开名字，numeric 与 task 须显式导入，导入只私有绑定模块名。"
 doc = "spec/semantics.md#s-container-scope"
 
 [[rule]]
@@ -485,7 +541,7 @@ doc = "spec/semantics.md#s-definition-completeness"
 id = "S-platform"
 layer = "static"
 status = "documented"
-summary = "最终程序选择一个平台，平台私有宿主模块只向选定目标提供运行时操作。"
+summary = "最终程序选择一个平台，平台私有宿主模块只向选定目标提供运行时操作，字节通道传输 List[Byte]。"
 doc = "spec/semantics.md#s-platform"
 
 [[rule]]
@@ -562,7 +618,7 @@ doc = "spec/syntax.md#g-primitive"
 id = "S-primitive"
 layer = "static"
 status = "documented"
-summary = "只有标准库 builtin 模块可声明原语，原语按完整身份与签名登记。"
+summary = "只有标准核心包的 builtin 与 numeric 模块可声明原语，原语按完整身份与签名登记。"
 doc = "spec/semantics.md#s-primitive"
 
 [[rule]]
@@ -674,14 +730,14 @@ doc = "spec/semantics.md#s-associated-function"
 id = "S-builtin-mltt"
 layer = "static"
 status = "documented"
-summary = "依赖函数、依赖对与标准归纳族遵循 MLTT 的形成、引入与消去规则；标准归纳族以 induct 命名依赖消去器。"
+summary = "依赖函数、依赖对与标准归纳族（含 Option）遵循 MLTT 形成、引入与消去规则，以 induct 命名消去器。"
 doc = "spec/semantics.md#s-builtin-mltt"
 
 [[rule]]
 id = "D-builtin-mltt"
 layer = "dynamic"
 status = "documented"
-summary = "函数应用按 β 代入，投影与归纳消去器在构造子上计算，中性项保持中性。"
+summary = "函数应用按 β 代入，投影与归纳消去器（含 Option）在构造子上计算，中性项保持中性。"
 doc = "spec/semantics.md#d-builtin-mltt"
 
 [[rule]]
@@ -828,7 +884,7 @@ doc = "spec/semantics.md#s-purity"
 id = "S-byte-buffer"
 layer = "static"
 status = "documented"
-summary = "ByteBuffer 是运行时可变原语类型，所有操作要求 ~>，写入字节序列时检查 Byte 精化。"
+summary = "ByteBuffer 是运行时可变原语类型，所有操作要求 ~> 并使用 Option 与强类型 U*/F* 接口。"
 doc = "spec/semantics.md#s-byte-buffer"
 
 [[rule]]
@@ -849,7 +905,7 @@ doc = "spec/semantics.md#d-ref"
 id = "D-byte-buffer"
 layer = "dynamic"
 status = "documented"
-summary = "ByteBuffer 定长且初值全零，别名共享写入，失败不改变内容，快照保持调用时的字节序列。"
+summary = "ByteBuffer 定长且初值全零，支持 Byte/LE/BE 读写，越界或失败返回 false/None 且不改状态。"
 doc = "spec/semantics.md#d-byte-buffer"
 
 [[rule]]

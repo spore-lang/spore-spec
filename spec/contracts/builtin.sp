@@ -3,6 +3,8 @@ Spore preloads these basic types, dependent eliminators, identity proofs and cub
 Write `a ~= b` for `Id` and `a ~~ b` for `Path`.
 """)
 
+import numeric;
+
 ## Mathematical integers, including negative values.
 pub primitive type Int {
     ## Embeds a natural number as a nonnegative integer.
@@ -82,117 +84,105 @@ pub primitive type Int {
     pub fn remainder_bounds(
         x: Int, d: Int.NonZero, erased h: when (Int.division_valid(x, d))
     ) -> when (x % d >= 0, x % d < (if d.value < 0 { -d.value } else { d.value }));
+
+    ## Returns the nonnegative magnitude of an integer.
+    pub open fn abs(x: Int) -> Int;
+
+    ## Converts a nonnegative integer to `Nat`, returning `None` for negative values.
+    pub open fn to_nat(x: Int) -> Option[Nat];
 }
 
-## A byte value from zero up to but excluding 256. Host byte channels carry `List[Byte]`.
-pub open static Byte: Type@<0> = Int when (Int.le(0, self), Int.lt(self, 256));
+## Exact rational numbers in canonical reduced form (`denominator > 0`).
+pub primitive type Rat {
+    ## Embeds an integer as an exact rational with denominator `1`.
+    pub primitive fn of_int(n: Int) -> Rat;
 
-## IEEE 754 binary32 values. Use `bits` to observe the representation, including NaN payloads.
-pub primitive type F32 {
-    ## Interprets the low 32 bits of any integer as a binary32 encoding.
-    pub primitive fn from_bits(bits: Int) -> F32;
+    ## Constructs the reduced rational `num / den` for a nonzero integer denominator.
+    pub primitive fn of_pair(num: Int, den: Int.NonZero) -> Rat;
 
-    ## Returns the unsigned 32-bit encoding, including the sign of zero.
-    pub primitive fn bits(x: F32) -> Int;
+    ## Returns the signed canonical numerator (`0` for zero).
+    pub primitive fn numerator(x: Rat) -> Int;
 
-    ## Rounds an integer to the nearest binary32 value, breaking ties to even.
-    pub primitive fn from_int(x: Int) -> F32;
+    ## Returns the strictly positive canonical denominator (`1` for zero).
+    pub primitive fn denominator(x: Rat) -> Int;
 
-    ## Rounds to binary32 with ties to even. A NaN becomes the canonical quiet NaN.
-    pub primitive fn from_f64(x: F64) -> F32;
+    ## Adds two exact rationals.
+    pub primitive fn add(x: Rat, y: Rat) -> Rat;
 
-    ## Adds with one rounding to nearest, ties to even.
-    pub primitive fn add(x: F32, y: F32) -> F32;
+    ## Returns the additive inverse of an exact rational.
+    pub primitive fn negate(x: Rat) -> Rat;
 
-    ## Subtracts with one rounding to nearest, ties to even.
-    pub primitive fn subtract(x: F32, y: F32) -> F32;
+    ## Subtracts the second exact rational from the first.
+    pub primitive fn subtract(x: Rat, y: Rat) -> Rat;
 
-    ## Multiplies with one rounding to nearest, ties to even.
-    pub primitive fn multiply(x: F32, y: F32) -> F32;
+    ## Multiplies two exact rationals.
+    pub primitive fn multiply(x: Rat, y: Rat) -> Rat;
 
-    ## Divides with one rounding to nearest, ties to even. Zero divisors follow IEEE 754.
-    pub primitive fn divide(x: F32, y: F32) -> F32;
+    ## Tests whether the first rational is less than or equal to the second.
+    pub primitive fn le(x: Rat, y: Rat) -> Bool;
 
-    ## Returns the correctly rounded square root, preserving signed zeros.
-    pub primitive fn sqrt(x: F32) -> F32;
+    ## Tests strict rational order.
+    pub open fn lt(x: Rat, y: Rat) -> Bool;
 
-    ## Flips only the sign bit, even for a NaN.
-    pub primitive fn negate(x: F32) -> F32;
+    ## Tests whether the first rational is greater than or equal to the second.
+    pub open fn ge(x: Rat, y: Rat) -> Bool;
 
-    ## Steps toward positive infinity. A NaN becomes the canonical quiet NaN.
-    pub primitive fn next_up(x: F32) -> F32;
+    ## Tests whether the first rational is greater than the second.
+    pub open fn gt(x: Rat, y: Rat) -> Bool;
 
-    ## Steps toward negative infinity. A NaN becomes the canonical quiet NaN.
-    pub primitive fn next_down(x: F32) -> F32;
+    ## Tests canonical rational equality.
+    pub primitive fn same(x: Rat, y: Rat) -> Bool;
 
-    ## Compares numerically. Signed zeros compare equal. A NaN never compares equal.
-    pub primitive fn same(x: F32, y: F32) -> Bool;
+    ## Returns `false` for zero and `true` for every other rational.
+    pub open fn is_nonzero(x: Rat) -> Bool;
 
-    ## Tests strict numerical order. Returns false if either operand is a NaN.
-    pub primitive fn lt(x: F32, y: F32) -> Bool;
+    ## A rational with evidence that `Rat.is_nonzero` holds.
+    pub open static NonZero: Type@<0> = Rat when Rat.is_nonzero(self);
 
-    ## Tests non-strict numerical order. Returns false if either operand is a NaN.
-    pub primitive fn le(x: F32, y: F32) -> Bool;
+    ## Divides two exact rationals using a nonzero divisor.
+    pub primitive fn divide(x: Rat, y: Rat.NonZero) -> Rat;
 
-    ## Returns false for infinities and NaNs, true for all other values.
-    pub primitive fn is_finite(x: F32) -> Bool;
+    ## Rounds toward negative infinity to the greatest integer not exceeding `x`.
+    pub primitive fn floor(x: Rat) -> Int;
 
-    ## Rounds toward negative infinity. A NaN becomes the canonical quiet NaN.
-    pub fn from_f64_down(x: F64) -> F32;
+    ## Rounds toward positive infinity to the least integer not less than `x`.
+    pub primitive fn ceil(x: Rat) -> Int;
 
-    ## Rounds toward positive infinity. A NaN becomes the canonical quiet NaN.
-    pub fn from_f64_up(x: F64) -> F32;
+    ## Truncates toward zero to the nearest integer between `0` and `x`.
+    pub primitive fn trunc(x: Rat) -> Int;
 }
 
-## IEEE 754 binary64 values. Use `bits` to observe the representation, including NaN payloads.
-pub primitive type F64 {
-    ## Interprets the low 64 bits of any integer as a binary64 encoding.
-    pub primitive fn from_bits(bits: Int) -> F64;
+## An 8-bit unsigned machine byte (`numeric.U8`). Host byte channels carry `List[Byte]`.
+pub open static Byte: Type@<0> = numeric.U8;
 
-    ## Returns the unsigned 64-bit encoding, including the sign of zero.
-    pub primitive fn bits(x: F64) -> Int;
+## A Unicode scalar value (`0x0000..=0xD7FF` or `0xE000..=0x10FFFF`).
+pub primitive type Scalar {
+    ## Returns the Unicode scalar code point as a mathematical integer.
+    pub primitive fn to_int(c: Scalar) -> Int;
 
-    ## Rounds an integer to the nearest binary64 value, breaking ties to even.
-    pub primitive fn from_int(x: Int) -> F64;
+    ## Returns the Unicode scalar code point as an unsigned 32-bit machine integer.
+    pub primitive fn to_u32(c: Scalar) -> numeric.U32;
 
-    ## Widens exactly except that a NaN becomes the canonical quiet NaN.
-    pub primitive fn from_f32(x: F32) -> F64;
+    ## Converts an integer to `Scalar` when it is a valid Unicode scalar value.
+    pub primitive fn try_from_int(n: Int) -> Option[Scalar];
 
-    ## Adds with one rounding to nearest, ties to even.
-    pub primitive fn add(x: F64, y: F64) -> F64;
+    ## Converts a `U32` to `Scalar` when it is a valid Unicode scalar value.
+    pub primitive fn try_from_u32(n: numeric.U32) -> Option[Scalar];
 
-    ## Subtracts with one rounding to nearest, ties to even.
-    pub primitive fn subtract(x: F64, y: F64) -> F64;
+    ## Tests equality of two Unicode scalar values.
+    pub primitive fn same(x: Scalar, y: Scalar) -> Bool;
 
-    ## Multiplies with one rounding to nearest, ties to even.
-    pub primitive fn multiply(x: F64, y: F64) -> F64;
+    ## Tests code-point order `x <= y`.
+    pub primitive fn le(x: Scalar, y: Scalar) -> Bool;
 
-    ## Divides with one rounding to nearest, ties to even. Zero divisors follow IEEE 754.
-    pub primitive fn divide(x: F64, y: F64) -> F64;
+    ## Tests strict code-point order `x < y`.
+    pub open fn lt(x: Scalar, y: Scalar) -> Bool;
 
-    ## Returns the correctly rounded square root, preserving signed zeros.
-    pub primitive fn sqrt(x: F64) -> F64;
+    ## Tests code-point order `x >= y`.
+    pub open fn ge(x: Scalar, y: Scalar) -> Bool;
 
-    ## Flips only the sign bit, even for a NaN.
-    pub primitive fn negate(x: F64) -> F64;
-
-    ## Steps toward positive infinity. A NaN becomes the canonical quiet NaN.
-    pub primitive fn next_up(x: F64) -> F64;
-
-    ## Steps toward negative infinity. A NaN becomes the canonical quiet NaN.
-    pub primitive fn next_down(x: F64) -> F64;
-
-    ## Compares numerically. Signed zeros compare equal. A NaN never compares equal.
-    pub primitive fn same(x: F64, y: F64) -> Bool;
-
-    ## Tests strict numerical order. Returns false if either operand is a NaN.
-    pub primitive fn lt(x: F64, y: F64) -> Bool;
-
-    ## Tests non-strict numerical order. Returns false if either operand is a NaN.
-    pub primitive fn le(x: F64, y: F64) -> Bool;
-
-    ## Returns false for infinities and NaNs, true for all other values.
-    pub primitive fn is_finite(x: F64) -> Bool;
+    ## Tests strict code-point order `x > y`.
+    pub open fn gt(x: Scalar, y: Scalar) -> Bool;
 }
 
 ## Unicode strings.
@@ -201,7 +191,10 @@ pub primitive type Str {
     pub primitive fn same(x: Str, y: Str) -> Bool;
 
     ## Returns the Unicode scalar values in order, preserving NUL and combining characters.
-    pub primitive fn scalars(text: Str) -> List[Int];
+    pub primitive fn scalars(text: Str) -> List[Scalar];
+
+    ## Constructs a Unicode string from an ordered list of Unicode scalar values without normalization.
+    pub primitive fn from_scalars(xs: List[Scalar]) -> Str;
 }
 
 ## An opaque reference issued by a host. Each operation checks its owner, generation and liveness.
@@ -242,6 +235,27 @@ pub type@<u, v> Refined[A: Type@<u>, P: A -> Type@<v>] {
     pub erased field valid: P(value);
 
     refines value;
+}
+
+## An optional value that is either `None` or `Some` carrying a payload of type `A`.
+pub type@<u> Option[A: Type@<u>] {
+    cases {
+        ## Represents the absence of a value.
+        None;
+        ## Wraps a present value of type `A`.
+        Some {
+            ## The payload value carried when present.
+            pub field value: A;
+        }
+    }
+
+    ## Eliminates an optional value into a dependent motive `C`.
+    pub open fn@<i, v> induct[X: Type@<i>](
+        C: Option[X] -> Type@<v>,
+        at_none: C(Option[X].None {}),
+        at_some: (x: X) -> C(Option[X].Some { value: x }),
+        opt: Option[X]
+    ) -> C(opt);
 }
 
 ## Holds a value from one of two types. The branch determines the type of the payload.
@@ -303,20 +317,83 @@ pub primitive type@<u> Ref[A: Type@<u>] {
 
 ## A fixed-length mutable byte buffer. Aliases share writes. Snapshots remain immutable.
 pub primitive type ByteBuffer {
-    ## Allocates a fresh zero-filled buffer. Returns Left for an invalid length or failed reservation.
-    pub primitive fn new(length: Int) ~> Either[Unit, ByteBuffer];
+    ## Allocates a fresh zero-filled buffer. Returns `None` for an invalid length or failed reservation.
+    pub primitive fn new(length: Int) ~> Option[ByteBuffer];
 
     ## Returns the number of bytes in the buffer.
     pub primitive fn length(buffer: ByteBuffer) ~> Int;
 
-    ## Copies all bytes starting at offset. Returns false without changes on failure.
+    ## Reads one byte at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u8(buffer: ByteBuffer, offset: Int) ~> Option[Byte];
+
+    ## Writes one byte at `offset`. Returns `false` without changes when out of bounds.
+    pub primitive fn write_u8(buffer: ByteBuffer, offset: Int, value: Byte) ~> Bool;
+
+    ## Copies all bytes starting at offset. Returns `false` without changes on failure.
     pub primitive fn write(buffer: ByteBuffer, offset: Int, bytes: List[Byte]) ~> Bool;
 
-    ## Writes an unsigned 32-bit integer in little-endian order. Failure leaves the buffer unchanged.
-    pub primitive fn write_u32_le(buffer: ByteBuffer, offset: Int, value: Int) ~> Bool;
+    ## Reads a little-endian unsigned 16-bit integer at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u16_le(buffer: ByteBuffer, offset: Int) ~> Option[numeric.U16];
 
-    ## Captures exactly length bytes starting at offset. Returns Left on failure.
-    pub primitive fn snapshot(buffer: ByteBuffer, offset: Int, length: Int) ~> Either[Unit, List[Byte]];
+    ## Writes a little-endian unsigned 16-bit integer at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_u16_le(buffer: ByteBuffer, offset: Int, value: numeric.U16) ~> Bool;
+
+    ## Reads a big-endian unsigned 16-bit integer at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u16_be(buffer: ByteBuffer, offset: Int) ~> Option[numeric.U16];
+
+    ## Writes a big-endian unsigned 16-bit integer at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_u16_be(buffer: ByteBuffer, offset: Int, value: numeric.U16) ~> Bool;
+
+    ## Reads a little-endian unsigned 32-bit integer at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u32_le(buffer: ByteBuffer, offset: Int) ~> Option[numeric.U32];
+
+    ## Writes a little-endian unsigned 32-bit integer at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_u32_le(buffer: ByteBuffer, offset: Int, value: numeric.U32) ~> Bool;
+
+    ## Reads a big-endian unsigned 32-bit integer at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u32_be(buffer: ByteBuffer, offset: Int) ~> Option[numeric.U32];
+
+    ## Writes a big-endian unsigned 32-bit integer at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_u32_be(buffer: ByteBuffer, offset: Int, value: numeric.U32) ~> Bool;
+
+    ## Reads a little-endian unsigned 64-bit integer at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u64_le(buffer: ByteBuffer, offset: Int) ~> Option[numeric.U64];
+
+    ## Writes a little-endian unsigned 64-bit integer at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_u64_le(buffer: ByteBuffer, offset: Int, value: numeric.U64) ~> Bool;
+
+    ## Reads a big-endian unsigned 64-bit integer at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_u64_be(buffer: ByteBuffer, offset: Int) ~> Option[numeric.U64];
+
+    ## Writes a big-endian unsigned 64-bit integer at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_u64_be(buffer: ByteBuffer, offset: Int, value: numeric.U64) ~> Bool;
+
+    ## Reads a little-endian IEEE 754 binary32 at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_f32_le(buffer: ByteBuffer, offset: Int) ~> Option[numeric.F32];
+
+    ## Writes a little-endian IEEE 754 binary32 at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_f32_le(buffer: ByteBuffer, offset: Int, value: numeric.F32) ~> Bool;
+
+    ## Reads a big-endian IEEE 754 binary32 at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_f32_be(buffer: ByteBuffer, offset: Int) ~> Option[numeric.F32];
+
+    ## Writes a big-endian IEEE 754 binary32 at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_f32_be(buffer: ByteBuffer, offset: Int, value: numeric.F32) ~> Bool;
+
+    ## Reads a little-endian IEEE 754 binary64 at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_f64_le(buffer: ByteBuffer, offset: Int) ~> Option[numeric.F64];
+
+    ## Writes a little-endian IEEE 754 binary64 at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_f64_le(buffer: ByteBuffer, offset: Int, value: numeric.F64) ~> Bool;
+
+    ## Reads a big-endian IEEE 754 binary64 at `offset`. Returns `None` when out of bounds.
+    pub primitive fn read_f64_be(buffer: ByteBuffer, offset: Int) ~> Option[numeric.F64];
+
+    ## Writes a big-endian IEEE 754 binary64 at `offset`. Failure leaves the buffer unchanged.
+    pub primitive fn write_f64_be(buffer: ByteBuffer, offset: Int, value: numeric.F64) ~> Bool;
+
+    ## Captures exactly `length` bytes starting at `offset`. Returns `None` on failure.
+    pub primitive fn snapshot(buffer: ByteBuffer, offset: Int, length: Int) ~> Option[List[Byte]];
 }
 
 ## Natural numbers generated by zero and successor.

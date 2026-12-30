@@ -1,0 +1,53 @@
+rules = ["S-numeric-literals", "S-rational", "S-machine-int", "S-float"]
+
+[[binding]]
+name = "hex_int"
+type = "Int"
+
+[[binding]]
+name = "dec_rat"
+type = "Rat"
+
+[[binding]]
+name = "sci_rat"
+type = "Rat"
+
+[[binding]]
+name = "u8_max"
+type = "numeric.U8"
+
+[[binding]]
+name = "u16_hex"
+type = "numeric.U16"
+
+[[binding]]
+name = "u32_bin"
+type = "numeric.U32"
+
+[[binding]]
+name = "u64_oct"
+type = "numeric.U64"
+
+[[binding]]
+name = "i8_min"
+type = "numeric.I8"
+
+[[binding]]
+name = "i16_min"
+type = "numeric.I16"
+
+[[binding]]
+name = "i32_min"
+type = "numeric.I32"
+
+[[binding]]
+name = "i64_min"
+type = "numeric.I64"
+
+[[binding]]
+name = "f32_neg_zero"
+type = "numeric.F32"
+
+[[binding]]
+name = "f64_sci"
+type = "numeric.F64"
