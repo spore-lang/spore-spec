@@ -630,6 +630,8 @@ open CopyKernel public using (proof; commutes)
 
 [Partition](../Inference/Program/Partition.agda) 只展开指定深度。独立字段使用不同变量，未展开的尾部可以代入任意长度的列表，整数按出现的测试及其余值划分。[Family](../Inference/Program/Family.agda) 证明每个相关输入都是某个符号输入的实例，成功的归约沿[同时代入](../Inference/Program/Substitution.agda)保持。因此 `all-inputs` 不限制输入长度或执行步数。`branch-body` 将结果传给模式和守卫成功后实际进入的臂体。反向搜索必须给出有类型的具体输入、三次执行和不相容的转换结果。[把第二项写死成 1](../../spec/conformance/cases/static/reject/match-nested-motive-constant-second.sp)恰好通过四个使用递增列表的探针。独立搜索得到列表 `[1, 0]` 与默认值 `1`，两端都返回 `0`，见证却给出 `1`。
 
+同一个[元组参数](../../spec/conformance/cases/static/accept/match-pair-motive.sp)可以同时包含布尔分量和列表。模式逐层确定各个分量，再把整个元组代回动机。即使[两个分量都是列表](../../spec/conformance/cases/static/reject/match-pair-fields-distinct.sp)，它们的首项也是独立变量。两个位置都填入同一个样本列表时，用第二个首项代替第一个会漏过检查。分别填入 `[1]` 和 `[0]` 就能区分它们。
+
 [ProgramData](ProgramData.agda) 给出整数、布尔、单位、列表、和与积的内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive](ProgramMotive.agda) 对每条分支路径分别从有类型的求值得到左端点、右端点和见证字段，再用相同调用者环境上的两次转换搬运自反证明。它使用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。`Ordered.proof` 的类型是两个独立字段之间的内核 `Id`，`Natural.commutes` 把任意内核代入后的三个字段值对应回源码运行。
 
 **适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义追踪第一个结构参数，其余参数按顺序抽象。弱自环反驳这份终止证据，不能据此断言源程序发散。分支动机限于数据上的 `Id` 和末端 `refl`。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、多输入大小变化图、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
