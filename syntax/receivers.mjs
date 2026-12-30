@@ -56,6 +56,7 @@ export function checkReceiverScope(owner, members, report) {
         "StaticDecl",
         "FnDecl",
         "AxiomDecl",
+        "ExternDecl",
         "PrimitiveDecl",
         "OverloadDecl",
       ].includes(item.kind)

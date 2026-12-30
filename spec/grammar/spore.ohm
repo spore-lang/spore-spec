@@ -170,7 +170,7 @@ Spore {
 
   // 08. Container members and executable block items.
   ModuleItem = ImportDecl | OperatorDecl | MembershipDecl | VisibleDecl<ModuleDeclItem>
-  ModuleDeclItem = TypeDecl | ModuleDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
+  ModuleDeclItem = TypeDecl | ModuleDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | ExternDecl | OverloadDecl
   TypeItem = RefinesDecl | DefaultMatchDecl | AsDecl | CasesBlock | OperatorDecl | MembershipDecl | VisibleDecl<TypeMember>
   TypeMember = InstanceField | PropertyDecl | MethodDecl | TypeDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
   BlockItem = LetDecl | ~openKw FnDecl | OverloadDecl | OperatorDecl | AxiomDecl | ExprStmt
@@ -235,6 +235,10 @@ Spore {
             | SourceAxiom staticKw ValueBinder ValueSignature ";"    --value
   PrimitiveDecl = SourcePrimitive fnKw NameBinder FunctionSignature ";" --function
                 | SourcePrimitive staticKw ValueBinder ValueSignature ";" --value
+  ExternDecl = SourceExtern fnKw NameBinder ExternSignature ";" --function
+  SourceExtern = externKw
+  externKw = "extern" keywordBoundary
+  ExternSignature = TypedParams runtimeArrow Expr
   axiomKw = "axiom" keywordBoundary
   primitiveKw = "primitive" keywordBoundary
   SourceAxiom = axiomKw
@@ -273,7 +277,7 @@ Spore {
   InstanceField = Erased? fieldKw ident colon Expr Initializer? ";"
   PropertyDecl = propertyKw ValueBinder colon Expr Initializer ";"
   // Only field admits an optional default. A method defines a function-valued property.
-  // Source modifiers select an assumption or theory primitive on a signed fn/static.
+  // Source modifiers select an assumption, theory primitive or platform operation on a signed fn/static.
   // Defaults are inherited only after checking types, compatibility, and evidence.
 
   // 12. Closed overloads and scoped operator notation.
