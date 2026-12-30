@@ -18,7 +18,7 @@ open Language (Fin m)
 open R.Query q hiding (ρ)
 open import Inference.Program.Machine D
 open import Inference.Program.Rank D using (Envs; base)
-open import Evidence.Decision using (Witness; extract; gather)
+open import Evidence.Decision using (Witness; extract)
 import Evidence.Matrix as M
 import Inference.Program.Substitution D as S
 import Inference.Program.Family D direct as F
@@ -111,7 +111,7 @@ private
 
 search : ∀ d → ℕ → Choice (Proof d)
 search d fuel = do
-  h ← gather (λ t → F.search (goal t) d fuel) (variants witness)
+  h ← M.gather (λ t → F.search (goal t) d fuel) (variants witness)
   hit λ p → h (member p)
 
 verify : ∀ d fuel → Witness (search d fuel) → Proof d

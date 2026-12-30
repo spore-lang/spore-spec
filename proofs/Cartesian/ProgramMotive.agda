@@ -4,7 +4,8 @@
 -- the three fields is calculated independently by typed evaluation on
 -- the kernel caller. Only the comparison uses the branch certificate.
 open import Foundation
-open import Evidence.Decision using (Witness; extract; gather)
+open import Evidence.Decision using (Witness; extract)
+open import Evidence.Matrix using (gather)
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
 open import Inference.Program.Flow using (Table)

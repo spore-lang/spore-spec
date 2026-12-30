@@ -6,7 +6,15 @@ open import Foundation
 open import Data.Enumeration public using (prefix; suffix; mapped; cross; paired)
 open import Arithmetic.Integer using (ℤ; pos; neg)
 open import Arithmetic.Natural using (_<_; _≤_; rise; ≤-step; ≤-trans; ≤-refl; strict; below-sum)
-open import Evidence.Decision using (accepted; literal; integer?)
+open import Data.Decision using (All; prepend)
+open import Evidence.Decision using (Choice; hit; then-match; accepted; literal; integer?)
+
+-- Collect evidence at each position of a finite enumeration. Like all?,
+-- this preserves duplicate occurrences. Failure of a partial search
+-- leaves the proposition undecided.
+gather : {A : Set} {P : A → Set} → ((x : A) → Choice (P x)) → (xs : List A) → Choice (All P xs)
+gather f [] = hit λ ()
+gather f (x ∷ xs) = then-match (f x) λ p → then-match (gather f xs) λ ps → hit (prepend p ps)
 
 -- Each record/tuple is a product of its independent visible fields.
 -- A variant is a sum. A column with no test is opaque even if its

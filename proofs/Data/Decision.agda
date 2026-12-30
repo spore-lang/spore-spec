@@ -48,15 +48,17 @@ at? eq a (x ∷ xs) with eq a x
 All : (A → Set) → List A → Set
 All P xs = ∀ {x} → At x xs → P x
 
+prepend : {P : A → Set} {x : A} {xs : List A} → P x → All P xs → All P (x ∷ xs)
+prepend p _ here = p
+prepend _ ps (there i) = ps i
+
 all? : {P : A → Set} → ((a : A) → Dec (P a)) → (xs : List A) → Dec (All P xs)
 all? test [] = yes λ ()
 all? test (x ∷ xs) with test x
 ... | no p = no (λ f → p (f here))
 ... | yes p with all? test xs
 ...   | no q = no (λ f → q (λ i → f (there i)))
-...   | yes q = yes λ where
-    here → p
-    (there i) → q i
+...   | yes q = yes (prepend p q)
 
 every : {P : Fin n → Set} → ((x : Fin n) → Dec (P x)) → Dec ((x : Fin n) → P x)
 every {zero} test = yes λ ()

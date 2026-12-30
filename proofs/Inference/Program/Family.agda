@@ -24,7 +24,8 @@ open import Inference.Program.Rank D hiding (lhs; rhs; related)
 open import Inference.Program.Literals D using (support)
 open import Inference.Program.Partition D (support left-end right-end witness)
 open import Inference.Program.Conversion D using (module Endpoints)
-open import Evidence.Decision using (Witness; extract; gather)
+open import Evidence.Decision using (Witness; extract)
+open import Evidence.Matrix using (gather)
 import Inference.Program.Substitution D as S
 import Inference.Program.Decision D direct as A
 import Inference.Program.Simulation D as Sim
