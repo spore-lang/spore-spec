@@ -6,4 +6,4 @@ type = "Rat"
 
 [[binding]]
 name = "non_zero"
-type = "Rat.NonZero"
+type = "Refined[Rat, (self) => when (Rat.is_nonzero(self))]"
