@@ -7,27 +7,27 @@ module Cartesian.ListCall where
 
 open import Foundation using (_≡_; refl; cong; subst) renaming (List to Values)
 open import Syntax
+import Kernel.Spine as Spine
+open Spine using (parameter; type-arg; instantiates)
 open import Model using (Env; interpret; sound; computation)
 open import Cartesian.ImplicitLists using (Rhs; brackets; omitted; explicit)
-
-parameter : Ty (Γ ▻ U i) i
-parameter = El (cast (sub-U wk) top)
 
 empty : Tm Γ (Π (U i) (List parameter))
 empty = lam nil
 
-instantiate : (A : Ty Γ i) → parameter [ single (code A) ] ≈ A
-instantiate A = chain (lookup (code A)) decode
+module Empty {g i} {Γ : Ctx g} (A : Ty Γ i) where
+  σ = extend ident (type-arg ident A)
+  spine : Spine.Spine ident empty (nil {A = parameter} ⟨ σ ⟩)
+  spine = Spine.more (type-arg ident A) Spine.done
 
-call : (A : Ty Γ i) → Tm Γ (List A)
-call A = cast (List-cong (instantiate A)) (cast (sub-List _) (app empty (code A)))
+  call : Tm Γ (List A)
+  call = cast (List-cong (instantiates ident A)) (cast (sub-List σ) (Spine.call spine))
 
--- Beta leaves a substitution on the body. Push it through nil,
--- then convert the element type. Every step is a core derivation.
-reduces : (A : Ty Γ i) → call A ≃ nil
-reduces A = then-eq (cast-cong (List-cong (instantiate A))
-  (then-eq (cast-cong (sub-List _) (β-app nil (code A))) (sub-nil _)))
-  (cast-nil (instantiate A))
+  reduces : call ≃ nil
+  reduces = then-eq (cast-cong (List-cong (instantiates ident A))
+    (then-eq (cast-cong (sub-List σ) (Spine.beta spine)) (sub-nil σ)))
+    (cast-nil (instantiates ident A))
+open Empty public
 
 private
   variable

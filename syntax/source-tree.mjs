@@ -22,6 +22,7 @@ const SOURCE_NODES = new Set([
   "SourceModifier",
   "SourceAxiom",
   "SourcePrimitive",
+  "SourceExtern",
   "InstanceField",
   "CasesBlock",
   "TypeHeaderClause",
@@ -131,13 +132,14 @@ export function sourceView(
       if (isList) return children;
       if (!attributes && ["ModuleDoc", "Attribute"].includes(ctx.ctorName)) return [];
       if (
+        ctx.ctorName === "ExternDecl_function" ||
         ctx.ctorName === "AxiomDecl_function" ||
         ctx.ctorName === "AxiomDecl_value" ||
         ctx.ctorName === "PrimitiveDecl_function" ||
         ctx.ctorName === "PrimitiveDecl_value"
       ) {
         // The v1 Proof interface identifies assumptions by their semantic declaration and signature.
-        const origin = ctx.ctorName.startsWith("AxiomDecl_") ? "Axiom" : "Primitive";
+        const origin = ctx.ctorName.split("Decl_")[0];
         const form = ctx.ctorName.endsWith("_function") ? "function" : "value";
         children[0].kind = "SourceModifier";
         const signature = children.at(-2);

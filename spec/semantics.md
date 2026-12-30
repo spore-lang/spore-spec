@@ -611,9 +611,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 1. **选择来源。** 最终项目指定应用入口绑定、平台包的确定来源与目标。平台清单定位契约模块中的连接函数、向应用开放的模块和一个平台私有的宿主声明模块。解析保留实际的包、模块和声明身份。同一依赖图中出现第二个生命周期所有者、来源有歧义或目标不匹配，均在执行前拒绝。可以选择第三方平台。
 2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
 3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
-4. **检查宿主操作。** 只有选定宿主模块中的公开运行时函数签名可由所选目标提供函数体。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
+4. **检查宿主操作。** 只有选定平台私有宿主文件的顶层可写 [`pub extern fn`](syntax.md#g-extern)。签名必须单态、使用运行时箭头且符合下述数据通道限制。[未选中的模块](conformance/cases/static/reject/extern-outside-host.sp)即使同名也无权这样声明。为兼容既有平台，在同一位置的普通公开无体运行时函数签名视作隐式外部操作。两种形式按同一声明身份装配，均不得在源码中补体、引入逻辑假设或参与纯归约。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
 5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`（即 `numeric.U8`）。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、[越界字节字面量](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、`ByteBuffer`、任务凭证、闭包与宿主环境不得借此跨越接口。
 6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
+
+实现可以将这些操作交由普通 Spore 函数记录提供。记录按操作名及完整函数类型逐一对应，构造记录的函数须纯，真正调用操作才可产生效果。提供者只能看到所需接口和显式传入的能力，不得依赖待实现的操作本身。工具链须保留显式与隐式外部声明的身份及其实际绑定，以便分别列举声明与入口依赖。静态装配不授予运行时权限。
 
 清单编码、目标支持的外部类型与原生表示由工具链说明。上述检查不要求新增源码声明形式。静态可见、实例授权与一次操作能否成功分别判断。实例上的调用见 [D-platform](#d-platform)。
 
