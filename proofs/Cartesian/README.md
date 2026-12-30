@@ -698,7 +698,31 @@ open CopyKernel public using (proof; commutes)
 
 [先检查开关](../../spec/conformance/cases/static/accept/match-open-record-enabled-first.sp)和[先检查列表](../../spec/conformance/cases/static/reject/match-open-record-items-first.sp)只调整了 `result` 的字段测试顺序。证明的第二臂只知道 `enabled = false`。先检查开关就能跳过这一行，归约到 `2`。先检查 `items` 会卡住，因为还不知道列表是否非空。给出任意具体列表，计算都返回 `2`。因此即使所有分支在所有具体输入上都成立，也推不出原作用域中的转换。
 
-`Arms.Checked` 同时要求所有分支的符号证明和每个开放位置的两次转换。`local-commutes` 证明后续同时代入后三个表达式仍返回同一个值。若两次代入产生的局部环境在该叶子的类型上下文中相关，`local-related` 再用 [Fundamental.Total.results](../Inference/Program/Fundamental.agda) 证明两次结果相关。普通调用和整棵见证也使用这个定理。拒绝时，`Prefix` 保存先前各臂的成功证明和第一处失败的反证。回放核对源码路径、各个已访问位置的完整局部类型序列、两次比较的结果和报错位置。[Execution](../Inference/Program/Execution.agda) 只有在读回不同数据或证明模式测试确实卡住且见证返回数据时才给出转换反证。构造不出作用域或耗尽步数都不给出反证。
+`Arms.Checked` 同时要求所有分支的符号证明和每个开放位置的两次转换。拒绝时，`Prefix` 保存先前各臂的成功证明和第一处失败的反证。回放核对源码路径、各个已访问位置的完整局部类型序列、两次比较的结果和报错位置。构造不出作用域或耗尽步数都不给出反证。
+
+#### 两边都停在模式测试上时怎样判断转换
+
+[只取单元素列表的值](../../spec/conformance/cases/static/accept/match-suspended-fallback.sp)的 `single(xs)` 在列表长度未知时停在第一个模式上。在证明的回退臂，`refl(single(xs))` 仍然成立，因为两端和见证停在同一处。若[把见证改用另一个列表](../../spec/conformance/cases/static/reject/match-suspended-fallback-other.sp)，三个表达式都会停下来，但它们等待的输入不同。例如取 `xs = []` 和 `ys = [1]`，两端返回 `9`，见证返回 `1`。
+
+[Conversion.meeting 和 via](../Inference/Program/Conversion.agda) 证明，两个机器状态的调用在既有定义转换关系下可转换，当且仅当它们有到达同一状态的有限归约。证明对转换推导做归纳。若中间经过刚性树，沿转换传递读回结果并用读回的单射性恢复相同值。若一直是调用，[Machine.forks](../Inference/Program/Machine.agda) 用单步的确定性接合任意两个前缀。两个方向都不要求先有终止证书。
+
+[Execution.Stopped](../Inference/Program/Execution.agda) 对已经返回数据或确实停在模式、守卫上的状态给出判定。[StateEquality](../Inference/Program/StateEquality.agda) 比较整个状态，包括未试的分支、环境和后续调用。若两边都不能再走一步，共同后继只能是这两个状态自身。检查器报告的布尔值只用于核对结果。
+
+`local-commutes` 把两条归约前缀一起代入，所以即使新的赋值解除了停滞，转换仍成立。若两次代入产生的局部环境在该叶子的类型上下文中相关，`local-related` 用 [Fundamental.Total.evaluate](../Inference/Program/Fundamental.agda) 构造两次见证求值。沿共同后继继续执行，得到每次代入后三个表达式的相同结果，还得到两次结果之间的高阶关系。
+
+#### 守卫相同，后续调用不同
+
+`pick(xs, enabled)` 在列表非空且开关开启时取首项，其他时候返回 `0`。在非空列表的证明分支，两端都是 `mark(pick(xs, enabled))`。当开关未知时，先停在 `pick` 的守卫，栈上还有一次 `mark` 调用。三份源码的四个具体探针全部通过。
+
+| 源码 | 开关未知时检查见证 | 开关确定后 |
+| --- | --- | --- |
+| [保留调用](../../spec/conformance/cases/static/accept/match-guard-continuation.sp) | 见证也等待执行 `mark`，两个转换都成立 | 列表为 `[7]` 时，开启得 `7`，关闭得 `0` |
+| [省去恒等调用](../../spec/conformance/cases/static/reject/match-guard-continuation-open.sp) | 见证没有等待执行的 `mark`，两个转换都被反驳 | `mark` 单独测试 `7` 并返回 `7`，其余输入原样返回。所有具体实例都成立 |
+| [省去会改变结果的调用](../../spec/conformance/cases/static/reject/match-guard-continuation-changed.sp) | 首次失败位置与上一行相同 | `mark` 把 `7` 改成 `8`。取 `[7]` 并打开开关，两端得 `8`，见证得 `7` |
+
+第二行由 `Cases.verify` 证明所有暴露分支的实例，并由 `Open.stuck` 反驳开放转换。第三行由 `Motive.find` 找到有类型的反例。两种拒绝可以出现在同一位置，原因需要分别证明。
+
+#### 从程序字段到内核项
 
 [ProgramData](ProgramData.agda) 给出整数、布尔、单位、列表、和与积的内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive](ProgramMotive.agda) 对每条分支路径分别从有类型的求值得到左端点、右端点和见证字段，再用相同调用者环境上的两次转换搬运自反证明。它使用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。`Ordered.proof` 的类型是两个独立字段之间的内核 `Id`，`Natural.commutes` 把任意内核代入后的三个字段值对应回源码运行。
 

@@ -92,6 +92,33 @@ data _↝_ : State → State → Set where
   stop : ∀ {s} → s ↝ s
   move : ∀ {s t u} → step s ≡ hit t → t ↝ u → s ↝ u
 
+-- Determinism gives a common continuation to any two prefixes, even
+-- if neither of them has reached data. No fuel or termination premise.
+follow : ∀ {s t u} → s ↝ t → t ↝ u → s ↝ u
+follow stop q = q
+follow (move p r) q = move p (follow r q)
+
+data Meet (s t : State) : Set where
+  meet : ∀ {u} → s ↝ u → t ↝ u → Meet s t
+
+forks : ∀ {s t u} → s ↝ t → s ↝ u → Meet t u
+forks stop q = meet q stop
+forks p stop = meet stop p
+forks (move p r) (move q t) with trans (sym p) q
+... | refl = forks r t
+
+connect : ∀ {s t u} → Meet s t → Meet t u → Meet s u
+connect (meet p q) (meet r t) with forks q r
+... | meet a b = meet (follow p a) (follow t b)
+
+fixed : ∀ {s t} → step s ≡ miss → s ↝ t → s ≡ t
+fixed _ stop = refl
+fixed p (move q _) with trans (sym p) q
+... | ()
+
+ends-equal : ∀ {s t} → step s ≡ miss → step t ≡ miss → Meet s t → s ≡ t
+ends-equal p q (meet a b) = trans (fixed p a) (sym (fixed q b))
+
 -- A run may be placed in any evaluation context. Using this form in
 -- the logical relation also lets a recursive hypothesis escape in a
 -- closure and be used later with a different continuation.
@@ -102,16 +129,12 @@ complete : ∀ {j v} → Runs j v → (j ▷ []) ↝ (return v ▷ [])
 complete r = r [] stop
 
 unique : ∀ {s v w} → s ↝ (return v ▷ []) → s ↝ (return w ▷ []) → v ≡ w
-unique stop stop = refl
-unique stop (move () _)
-unique (move () _) stop
-unique (move p r) (move q t) with trans (sym p) q
-... | refl = unique r t
+unique p q with ends-equal refl refl (forks p q)
+... | refl = refl
 
 -- A successful prefix of a terminating deterministic run can be
 -- removed, even if it enters a nested branch with a larger telescope.
 suffix : ∀ {s t v} → s ↝ t → s ↝ (return v ▷ []) → t ↝ (return v ▷ [])
-suffix stop q = q
-suffix (move () _) stop
-suffix (move p r) (move q t) with trans (sym p) q
-... | refl = suffix r t
+suffix p q with forks p q
+... | meet l r with fixed refl r
+...   | refl = l

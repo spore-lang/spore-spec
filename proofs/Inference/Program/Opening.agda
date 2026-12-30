@@ -18,12 +18,12 @@ open import Inference.Program.Patterns using (Context)
 open import Inference.Program.Typing D direct using
   (Has; bind′; match′; Branches; finish; plain; guarded; Conditions; body′; test′)
 open R.Review m D direct q using (Typed; module Typed; typecheck)
-open import Inference.Program.Rank D using (Envs; base; Related)
+open import Inference.Program.Rank D using (Envs; base; Related; yield)
 import Inference.Program.Substitution D as Sub
 open import Evidence.Decision using (nat?)
 open import Inference.Program.Match (Fin m) using (probe; found; module Change; module Columns)
 open import Inference.Program.Refinement (Fin m) using (restore; Equation; recover)
-open import Inference.Program.Machine D using (run; _▷_)
+open import Inference.Program.Machine D using (run; _▷_; complete)
 open import Inference.Program.Execution D using (evaluate)
 
 private
@@ -199,8 +199,8 @@ module Collect (fuel : ℕ) where
 
 open import Evidence.Decision using (Witness; extract)
 open import Inference.Program.Execution D using
-  (Run; execute; module Goal; Against; same-data; apart-data; comparison-result; against; compare)
-open import Data.Decision using (All; accepts)
+  (End; stop-at; module Goal; module Stopped)
+open import Data.Decision using (All; accepts; position?)
 
 -- The endpoints share the refined caller. The argument of refl is
 -- evaluated in the larger scope, with pattern captures and let slots.
@@ -214,43 +214,39 @@ module Review where
     arg = run argument (locals frame) ▷ []
     open Goal lhs rhs arg public
 
-    record Proof : Set where
-      constructor proved
-      field
-        a : Run lhs
-        b : Run rhs
-        z : Run arg
-        conversions : Claim
+    observation : Dec Left → Dec Right → Observation
+    observation x y = map fst context , accepts x , accepts y
 
-      commutes = later a b z conversions
-      report = map fst context , accepts (compare a z) , accepts (compare b z)
+    passed-report : Claim → Observation
+    passed-report (p , q) = observation (yes p) (yes q)
 
     record Failure : Set where
       constructor refused
       field
-        x : Against lhs arg
-        y : Against rhs arg
+        x : Dec Left
+        y : Dec Right
         refute : ¬ Claim
-      report = map fst context , comparison-result x , comparison-result y
+      report = observation x y
 
     private
-      combine : Run arg → Against lhs arg → Against rhs arg → Proof ⊎ Failure
-      combine z (same-data a p) (same-data b q) = inl (proved a b z (p , q))
-      combine z x@(apart-data h) y = inr (refused x y λ p → h (fst p))
-      combine z x y@(apart-data h) = inr (refused x y λ p → h (snd p))
+      compare : End lhs → End rhs → End arg → Claim ⊎ Failure
+      compare a b z with Stopped.decide a z position? | Stopped.decide b z position?
+      ... | yes p | yes q = inl (p , q)
+      ... | no h | v = inr (refused (no h) v λ e → h (fst e))
+      ... | yes p | no h = inr (refused (yes p) (no h) λ e → h (snd e))
 
-    judge : ℕ → Choice (Proof ⊎ Failure)
+    judge : ℕ → Choice (Claim ⊎ Failure)
     judge n = do
-      z ← execute n arg
-      x ← against n lhs z
-      y ← against n rhs z
-      hit (combine z x y)
+      z ← stop-at n arg
+      x ← stop-at n lhs
+      y ← stop-at n rhs
+      hit (compare x y z)
 
   -- A refusal certifies the entire checked prefix, including the
   -- first bad arm. No comparison is required on the unvisited suffix.
   data Prefix : List Leaf → Set where
     error-at : ∀ {c cs} → AtLeaf.Failure c → Prefix (c ∷ cs)
-    passed : ∀ {c cs} → AtLeaf.Proof c → Prefix cs → Prefix (c ∷ cs)
+    passed : ∀ {c cs} → AtLeaf.Claim c → Prefix cs → Prefix (c ∷ cs)
 
   failed-path : ∀ {xs} → Prefix xs → List ℕ
   failed-path (error-at {c} _) = Leaf.path c
@@ -258,14 +254,14 @@ module Review where
 
   failed-report : ∀ {xs} → Prefix xs → List Observation
   failed-report (error-at e) = AtLeaf.Failure.report e ∷ []
-  failed-report (passed p rest) = AtLeaf.Proof.report p ∷ failed-report rest
+  failed-report (passed {c} p rest) = AtLeaf.passed-report c p ∷ failed-report rest
 
   refute : ∀ {xs} → Prefix xs → ¬ All AtLeaf.Claim xs
   refute (error-at e) all = AtLeaf.Failure.refute e (all here)
   refute (passed _ rest) all = refute rest (λ i → all (there i))
 
   private
-    scan : ℕ → ∀ xs → Choice (All AtLeaf.Proof xs ⊎ Prefix xs)
+    scan : ℕ → ∀ xs → Choice (All AtLeaf.Claim xs ⊎ Prefix xs)
     scan n [] = hit (inl λ ())
     scan n (c ∷ cs) with AtLeaf.judge c n
     ... | miss = miss
@@ -275,9 +271,9 @@ module Review where
     ...   | hit (inr ps) = hit (inr (passed p ps))
     ...   | hit (inl ps) = hit (inl λ { here → p ; (there i) → ps i })
 
-    observe : ∀ xs → All AtLeaf.Proof xs → List Observation
+    observe : ∀ xs → All AtLeaf.Claim xs → List Observation
     observe [] _ = []
-    observe (c ∷ cs) h = AtLeaf.Proof.report (h here) ∷ observe cs (λ p → h (there p))
+    observe (c ∷ cs) h = AtLeaf.passed-report c (h here) ∷ observe cs (λ p → h (there p))
 
   source : ℕ → Choice (Typed × List Leaf)
   source n = do
@@ -290,10 +286,9 @@ module Review where
     leaves = snd (extract (source n) p)
     paths = map Leaf.path leaves
     Converted = All AtLeaf.Claim leaves
-    Proof = All AtLeaf.Proof leaves
 
     private
-      check-all : Choice Proof
+      check-all : Choice Converted
       check-all = do
         inl p ← scan n leaves
           where (inr _) → miss
@@ -305,30 +300,29 @@ module Review where
           where (inl _) → miss
         hit e
 
-    verify : Witness check-all → Proof
+    verify : Witness check-all → Converted
     verify = extract check-all
 
     reject : Witness check-prefix → Prefix leaves
     reject = extract check-prefix
 
-    report : Proof → List Observation
+    report : Converted → List Observation
     report = observe leaves
 
-    converted : Proof → Converted
-    converted proof {c} e = AtLeaf.Proof.conversions (proof e)
+    later : Converted → ∀ {c} → At c leaves → ∀ σ → AtLeaf.Instantiated c σ
+    later proof {c} e = AtLeaf.commutes c (proof e)
 
-    later : Proof → ∀ {c} → At c leaves → ∀ σ → Σ Value (AtLeaf.After c σ)
-    later proof {c} e = AtLeaf.Proof.commutes (proof e)
-
-    -- The local runs enjoy the same higher-order relation as the
-    -- whole witness whenever the two later environments are related.
-    related : ∀ {c} → At c leaves → ∀ σ τ {v w} →
+    -- A substitution may unblock a shared test. Related environments
+    -- provide the two witness runs by the very same fundamental theorem.
+    -- Conversion supplies both endpoints on each side, six runs in all.
+    related : Converted → ∀ {c} → At c leaves → ∀ σ τ →
       Envs base (Leaf.context c) (Sub.env σ (locals (Leaf.frame c))) (Sub.env τ (locals (Leaf.frame c))) →
-      AtLeaf.After c σ v → AtLeaf.After c τ w → Related Q.carrier v w
-    related {c} _ σ τ e (_ , _ , p) (_ , _ , r) = Total.results (Leaf.typing c) e p r
-      where module Total = Typed.Total typed
+      Σ Value λ v → Σ Value λ w → AtLeaf.After c σ v × AtLeaf.After c τ w × Related Q.carrier v w
+    related proof {c} i σ τ e with Typed.Total.evaluate typed (Leaf.typing c) e
+    ... | yield v w p q h = v , w , AtLeaf.finish c (proof i) σ (complete p) ,
+      AtLeaf.finish c (proof i) τ (complete q) , h
 
     -- Only an actual suspended comparison at the reported site can
     -- refute the collection. A failed search has no such consequence.
-    stuck : ∀ {c} → At c leaves → Witness (AtLeaf.obstructed c n) → ¬ Converted
-    stuck {c} e h all = extract (AtLeaf.obstructed c n) h (all e)
+    stuck : ∀ {c} → At c leaves → Witness (AtLeaf.obstructed c position? n) → ¬ Converted
+    stuck {c} e h all = extract (AtLeaf.obstructed c position? n) h (all e)

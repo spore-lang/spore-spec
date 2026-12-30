@@ -81,13 +81,71 @@ module Endpoints (p : s ↝ (return v ▷ [])) (q : t ↝ (return w ▷ []))
   agrees : v ≡ w → Converts (U.call s) (U.call t)
   agrees e = Def.common lhs rhs (inj (trans (sym l) (trans (cong read e) r)))
 
--- Once one side of a conversion produces data, transport recovers
--- the other run. Substitution may identify previously distinct slots,
--- so this theorem deliberately transports only positive conversions.
-preserve : ∀ σ → (∀ i → Data (σ i)) → Observes s a → Converts (U.call s) (U.call t) →
+-- A conversion of calls is exactly a pair of traces to one state.
+-- Intermediate rigid bodies need not decode to machine states. Once
+-- a chain reaches them from a call, it already carries a data result.
+private
+  Rigid : U.Body State → Set
+  Rigid (U.call _) = ⊥
+  Rigid _ = ⊤
+
+  data Route : U.Body State → U.Body State → Set where
+    traces : Meet s t → Route (U.call s) (U.call t)
+    shared : ∀ {x y} → x ⇓ a → y ⇓ a → Route x y
+    trees : ∀ {x y} → Rigid x → Rigid y → Route x y
+
+  invert : ∀ {x y} → Route x y → Route y x
+  invert (traces (meet p q)) = traces (meet q p)
+  invert (shared p q) = shared q p
+  invert (trees p q) = trees q p
+
+  compose : ∀ {x y z} → Converts x y → Converts y z → Route x y → Route y z → Route x z
+  compose _ g (shared p q) _ = shared p (fst (Def.transports g) q)
+  compose f _ _ (shared p q) = shared (snd (Def.transports f) p) q
+  compose _ _ (traces p) (traces q) = traces (connect p q)
+  compose _ _ (traces _) (trees () _)
+  compose _ _ (trees _ ()) (traces _)
+  compose _ _ (trees p _) (trees _ q) = trees p q
+
+  route : ∀ {x y} → Converts x y → Route x y
+  route (Def.same {U.call s}) = traces (meet stop stop)
+  route (Def.same {U.atom _}) = trees tt tt
+  route (Def.same {U.join _ _}) = trees tt tt
+  route (Def.reverse e) = invert (route e)
+  route (Def.chain f g) = compose f g (route f) (route g)
+  route (Def.rigid _ _) = trees tt tt
+  route (Def.expand s) with step s in p | final s in q
+  ... | hit t | _ = traces (meet (move p stop) stop)
+  ... | miss | miss = traces (meet stop stop)
+  ... | miss | hit a = shared (forward (at-end q)) (quoted a)
+
+  data-meet : U.call s ⇓ a → U.call t ⇓ a → Meet s t
+  data-meet p q with backward p | backward q
+  ... | result′ {v} l x | result′ {w} r y with faithful {v} {w} x y refl
+  ...   | refl = meet l r
+
+  along : s ↝ t → Converts (U.call s) (U.call t)
+  along stop = Def.same
+  along (move {s} p k) = Def.chain
+    (subst (Converts (U.call s)) (cong (λ u → equation s u (final s)) p) (Def.expand s))
+    (along k)
+
+meeting : Converts (U.call s) (U.call t) → Meet s t
+meeting e with route e
+... | traces h = h
+... | shared p q = data-meet p q
+... | trees () _
+
+via : Meet s t → Converts (U.call s) (U.call t)
+via (meet p q) = Def.chain (along p) (Def.reverse (along q))
+
+-- Substitution may unblock a probe. It preserves the two prefixes
+-- and their shared continuation, without any readback requirement.
+preserve : ∀ σ → Converts (U.call s) (U.call t) →
   Converts (U.call (Sub.act D σ s)) (U.call (Sub.act D σ t))
-preserve σ h obs@(result′ {v} p l) e with backward (fst (Def.transports e) (forward obs))
-... | result′ {w} q r with faithful {v} {w} l r refl
-...   | refl with substitute σ h v (_ , l)
-...     | _ , k = Def.common (forward (result′ (Sub.steps D σ p) k))
-                             (forward (result′ (Sub.steps D σ q) k)) refl
+preserve σ e with meeting e
+... | meet p q = via (meet (Sub.steps D σ p) (Sub.steps D σ q))
+
+continue : Converts (U.call s) (U.call t) → t ↝ (return v ▷ []) → s ↝ (return v ▷ [])
+continue e z with meeting e
+... | meet p q = follow p (suffix q z)

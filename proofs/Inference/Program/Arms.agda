@@ -135,11 +135,10 @@ record Checked (d : ℕ) : Set where
     opened : Witness (Local.source allowance)
   module Sites = Local.Sites allowance opened
   field
-    local-proof : Sites.Proof
+    local-conversions : Sites.Converted
 
-  local-related = Sites.related
-  local-conversions = Sites.converted local-proof
-  local-commutes = Sites.later local-proof
+  local-related = Sites.related local-conversions
+  local-commutes = Sites.later local-conversions
 
 module Sound (proof : Proof d) where
   module Ordered = F.Sound (goal witness) (proof original)

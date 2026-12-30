@@ -27,6 +27,14 @@ implies (yes a) (no q) = no (λ f → q (f a))
 Eq : Set → Set
 Eq A = (x y : A) → Dec (x ≡ y)
 
+position? : Eq (Fin n)
+position? first first = yes refl
+position? first (more j) = no λ ()
+position? (more i) first = no λ ()
+position? (more i) (more j) with position? i j
+... | yes refl = yes refl
+... | no p = no λ { refl → p refl }
+
 at? : Eq A → (a : A) (xs : List A) → Dec (At a xs)
 at? eq a [] = no λ ()
 at? eq a (x ∷ xs) with eq a x

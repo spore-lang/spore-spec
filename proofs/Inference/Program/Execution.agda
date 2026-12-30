@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --without-K #-}
 
 -- An executable proof producer for open terms. The allowance only
--- limits this search. Exhaustion or blocking produces no certificate.
+-- limits this search. Exhaustion never produces a certificate.
 open import Inference.Program.Syntax
 
 module Inference.Program.Execution {Name : Set} (D : Language.Program Name) where
@@ -14,7 +14,9 @@ open import Inference.Program.Readback Name
 open import Inference.Program.Conversion D
 open import Evidence.Decision using (nat?)
 open import Inference.Matching nat? using (codes)
+import Data.Decision as C
 import Inference.Unfolding as U
+import Inference.Program.StateEquality D as StateEquality
 
 private
   variable
@@ -47,50 +49,68 @@ private
   returned _ = miss
 
 -- A scrutinee or a local definition can carry a function. Only the
--- conversion of the three final results requires data readback.
+-- three final results require data readback or a suspended test.
 evaluate : ℕ → ∀ s → Choice (Σ Value λ v → s ↝ (return v ▷ []))
 evaluate n s = then-match (halt n s) returned
 
-execute : ℕ → ∀ s → Choice (Run s)
-execute n s with evaluate n s
-... | miss = miss
-... | hit (v , h) with read v in p
-...   | hit c = hit (ran v h (c , p))
-...   | miss = miss
-
--- Only a genuine blocked probe qualifies, not a missing arm, a bad
--- application or a function returned where data were expected.
-data Waiting : State → Set where
+-- A comparison may stop at data or at a genuinely blocked test. Keep
+-- the complete retry and continuation. Exhaustion, missing arms and a
+-- function returned where data were expected produce neither proof.
+data StopReason : State → Set where
+  data-end : ∀ {v} → Data v → StopReason (return v ▷ [])
   row : ∀ {v ρ i p gs b bs k} → probe p v ≡ blocked →
-    Waiting (select (retry v ρ i (arm p gs b bs)) ▷ k)
+    StopReason (select (retry v ρ i (arm p gs b bs)) ▷ k)
   guard′ : ∀ {v r p gs b ρ k} → probe p v ≡ blocked →
-    Waiting (return v ▷ guard r p gs b ρ ∷ k)
+    StopReason (return v ▷ guard r p gs b ρ ∷ k)
+
+record End (s : State) : Set where
+  constructor endpoint
+  field
+    target : State
+    prefix : s ↝ target
+    halted : step target ≡ miss
+    admissible : StopReason target
+open End public
 
 private
-  waiting : ∀ t → Choice (Waiting t)
-  waiting (select (retry v ρ i (arm p gs b bs)) ▷ k) with probe p v in q
+  recognize : ∀ t → Choice (StopReason t)
+  recognize (return v ▷ []) with read v in p
+  ... | hit c = hit (data-end (c , p))
+  ... | miss = miss
+  recognize (select (retry v ρ i (arm p gs b bs)) ▷ k) with probe p v in q
   ... | blocked = hit (row q)
   ... | _ = miss
-  waiting (return v ▷ guard r p gs b ρ ∷ k) with probe p v in q
+  recognize (return v ▷ guard r p gs b ρ ∷ k) with probe p v in q
   ... | blocked = hit (guard′ q)
   ... | _ = miss
-  waiting _ = miss
+  recognize _ = miss
 
-  cannot : Waiting t → step t ≡ miss → ∀ {v} → t ↝ (return v ▷ []) → ⊥
-  cannot () _ stop
-  cannot _ e (move p _) with trans (sym e) p
-  ... | ()
+stop-at : ℕ → ∀ s → Choice (End s)
+stop-at n s = then-match (halt n s) λ { (at-end t h p) →
+  then-match (recognize t) λ r → hit (endpoint t h p r) }
 
-data Suspended (s : State) : Set where
-  paused : s ↝ t → Waiting t → step t ≡ miss → Suspended s
+execute : ℕ → ∀ s → Choice (Run s)
+execute n s with stop-at n s
+... | hit (endpoint _ h _ (data-end c)) = hit (ran _ h c)
+... | _ = miss
 
-suspend : ℕ → ∀ s → Choice (Suspended s)
-suspend n s = then-match (halt n s) λ { (at-end t h p) →
-  then-match (waiting t) λ r → hit (paused h r p) }
+-- Equality is checked on the full states, not just their scrutinees.
+-- Conversely, any derivation of conversion forces this equality.
+module Stopped (a : End s) (b : End t) where
+  Same = target a ≡ target b
+  Equal = Def.Converts (U.call s) (U.call t)
 
-apart : Suspended s → Run t → ¬ Def.Converts (U.call s) (U.call t)
-apart (paused h r p) a c with backward (snd (Def.transports c) (normal a))
-... | result′ q _ = cannot r p (suffix h q)
+  sound : Same → Equal
+  sound e = via (meet (subst (s ↝_) e (prefix a)) (prefix b))
+
+  exact : Equal → Same
+  exact e = ends-equal (halted a) (halted b)
+    (connect (meet stop (prefix a)) (connect (meeting e) (meet (prefix b) stop)))
+
+  decide : C.Eq Name → Dec Equal
+  decide eq with StateEquality.state? eq (target a) (target b)
+  ... | yes p = yes (sound p)
+  ... | no ne = no (ne ∘ exact)
 
 -- Once data are already present, decide the very same conversion by
 -- comparing the codes. This avoids repeating all the machine steps.
@@ -99,33 +119,14 @@ compare l r with codes (fst (output l)) (fst (output r))
 ... | yes p = yes (Def.common (normal l) (normal r) p)
 ... | no ne = no (ne ∘ Def.reflects (normal l) (normal r))
 
--- Decide against a *returned* argument. A blocked probe can refute
--- conversion to data even when the endpoint has no readback. Neither
--- exhaustion nor a partial projection is a comparison result.
-data Against (s t : State) : Set where
-  same-data : Run s → Def.Converts (U.call s) (U.call t) → Against s t
-  apart-data : ¬ Def.Converts (U.call s) (U.call t) → Against s t
-
-comparison-result : Against s t → Bool
-comparison-result (same-data _ _) = true
-comparison-result (apart-data _) = false
-
-against : ℕ → ∀ s → Run t → Choice (Against s t)
-against n s z with execute n s
-... | miss = then-match (suspend n s) λ p → hit (apart-data (apart p z))
-... | hit a with compare a z
-...   | yes e = hit (same-data a e)
-...   | no h = hit (apart-data h)
-
 -- A refl leaf may have additional lexical binders. Keep its machine
 -- state independent of the two endpoints. Family replay is the special
 -- case in which all three states start in the same environment.
 import Inference.Program.Substitution D as S
-import Data.Decision as C
-
 module Goal (l r z : State) where
-  Claim : Set
-  Claim = Def.Converts (U.call l) (U.call z) × Def.Converts (U.call r) (U.call z)
+  Left = Def.Converts (U.call l) (U.call z)
+  Right = Def.Converts (U.call r) (U.call z)
+  Claim = Left × Right
 
   decide : Run l → Run r → Run z → Dec Claim
   decide a b c = C.both (compare a c) (compare b c)
@@ -134,20 +135,25 @@ module Goal (l r z : State) where
   After σ v = let ends = λ s → S.act σ s ↝ (return v ▷ [])
               in ends l × ends r × ends z
 
-  later : Run l → Run r → Run z → Claim → ∀ σ → Σ Value (After σ)
-  later a b c (p , q) σ = S.val σ (value c) , change a p , change b q , S.steps σ (path c)
-    where
-    change : ∀ {s} (h : Run s) → Def.Converts (U.call s) (U.call z) →
-      S.act σ s ↝ (return (S.val σ (value c)) ▷ [])
-    change h e =
-      let same = Endpoints.reflects (path h) (path c) (snd (output h)) (snd (output c)) e
-      in S.steps σ (subst (λ v → _ ↝ (return v ▷ [])) same (path h))
+  Instantiated : (ℕ → Value) → Set
+  Instantiated σ = let eq = λ s → Def.Converts (U.call (S.act σ s)) (U.call (S.act σ z))
+                   in eq l × eq r
 
-  private
-    _>>=_ = then-match
+  commutes : Claim → ∀ σ → Instantiated σ
+  commutes (p , q) σ = preserve σ p , preserve σ q
 
-  obstructed : ℕ → Choice (¬ Claim)
-  obstructed n = do
-    s ← suspend n l
-    w ← execute n z
-    hit λ e → apart s w (fst e)
+  finish : Claim → ∀ σ {v} → S.act σ z ↝ (return v ▷ []) → After σ v
+  finish e σ h = continue (fst (commutes e σ)) h , continue (snd (commutes e σ)) h , h
+
+  later : Run z → Claim → ∀ σ → Σ Value (After σ)
+  later c e σ = S.val σ (value c) , finish e σ (S.steps σ (path c))
+
+  -- Failure of a suspended test can be observed against data or
+  -- against another suspended test with a different continuation.
+  obstructed : C.Eq Name → ℕ → Choice (¬ Claim)
+  obstructed eq n with stop-at n l | stop-at n z
+  ... | hit (endpoint _ _ _ (data-end _)) | _ = miss
+  ... | hit a | hit b with Stopped.decide a b eq
+  ...   | yes _ = miss
+  ...   | no h = hit (h ∘ fst)
+  obstructed eq n | _ | _ = miss

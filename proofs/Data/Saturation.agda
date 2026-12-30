@@ -57,37 +57,29 @@ private
   catalogued {n = n} (i , j , A) =
     paired (listed i) (paired (listed j) (present (rows grades n) (present grades grade) A))
 
-  position? : C.Eq (Fin m)
-  position? first first = yes refl
-  position? first (more j) = no λ ()
-  position? (more i) first = no λ ()
-  position? (more i) (more j) with position? i j
-  ... | yes refl = yes refl
-  ... | no p = no λ { refl → p refl }
-
   Has : CC.Table m n → Edge m n → Set
   Has t (i , j , A) = At A (t i j)
 
   add : CC.Table m n → Edge m n → CC.Table m n
-  add t (i , j , A) a b with position? a i | position? b j
+  add t (i , j , A) a b with C.position? a i | C.position? b j
   ... | yes _ | yes _ = A ∷ t a b
   ... | no _ | _ = t a b
   ... | yes _ | no _ = t a b
 
   keep : ∀ t (e : Edge m n) → Includes t (add t e)
-  keep t (i , j , A) a b with position? a i | position? b j
+  keep t (i , j , A) a b with C.position? a i | C.position? b j
   ... | yes _ | yes _ = there
   ... | no _ | _ = id
   ... | yes _ | no _ = id
 
   added : ∀ t (e : Edge m n) → Has (add t e) e
-  added t (i , j , A) with position? i i | position? j j
+  added t (i , j , A) with C.position? i i | C.position? j j
   ... | yes _ | yes _ = here
   ... | no p | _ = abort (p refl)
   ... | yes _ | no p = abort (p refl)
 
   extend : ∀ t (e : Edge m n) u → Includes t u → Has u e → Includes (add t e) u
-  extend t (i , j , A) u sub h a b with position? a i | position? b j
+  extend t (i , j , A) u sub h a b with C.position? a i | C.position? b j
   ... | yes refl | yes refl = λ where
     here → h
     (there p) → sub a b p

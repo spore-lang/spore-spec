@@ -81,7 +81,7 @@ module Sound {d} (proof : Proof d) where
   private
     specialize : ∀ σ ρ → AtInputs.Evidence ρ × AtInputs.Claim ρ →
       Σ Value (RunsAt (S.env σ ρ))
-    specialize σ ρ (e , claim) = Leaf.later (lhs e) (rhs e) (refl-argument e) claim σ
+    specialize σ ρ (e , claim) = Leaf.later (refl-argument e) claim σ
       where open AtInputs ρ
 
   all-inputs : ∀ {ρ ξ} → Envs base Γ ρ ξ → Σ Value (RunsAt ρ)

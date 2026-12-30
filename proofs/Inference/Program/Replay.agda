@@ -14,7 +14,7 @@ open import Inference.Program.Flow public using (Table; Matrix; cell; end-row)
 
 open Language (Fin m) public
 open import Evidence.Decision using (Witness; extract)
-open import Data.Decision using (accepts)
+open import Data.Decision using (accepts; position?)
 open import Data.WellFounded using (WF; Acc; no-chain)
 open import Inference.Program.Flow using (module Edges; position; graph)
 open import Inference.Comparison using (maximum)
@@ -210,13 +210,12 @@ module Review (D : Program) (direct : Table m) (question : Query) where
     module Leaf = Goal (start left-end) (start right-end) (start witness)
     open Leaf public using (Claim)
 
-    -- A blocked literal cannot silently choose a later row. If the
-    -- witness is data, conversion would force the blocked left endpoint
-    -- to return data as well.
+    -- A suspended left endpoint is incompatible with returned data
+    -- or a suspended witness with a distinct residual state.
     blocked : ℕ → Choice (Typed × (¬ Claim))
     blocked fuel = do
       t ← typecheck
-      bad ← Leaf.obstructed fuel
+      bad ← Leaf.obstructed position? fuel
       hit (t , bad)
 
     blocked-left : ∀ fuel → Witness (blocked fuel) → ¬ Claim
