@@ -404,4 +404,6 @@ read    : (X : Set) → Realize (code X) → X
 
 [Cubical.Probes.NewInput](Cubical/Probes.agda) 用第三种表示让没有原像的实参自身返回小类型宇宙，并验证这个返回纤维具有非平凡自环。
 
-以上结论是模型中的等式。[侧面语法和定义归约](Cartesian/README.md#从侧面语法到内核计算)另外验证了带普通项转换推导、局部依赖分支和维度投影的片段。[空列表示例](Cartesian/README.md#按面推断空列表的元素类型)从一份 `empty()` 生成各子句的赋型推导，证明后续代入的一致性，并说明空面上重新推断的限制。[依赖调用](Cartesian/README.md#从隐式调用到依赖应用)从声明和实参共同恢复隐式类型与值，按绑定顺序重建依赖应用，并为返回空列表、已绑定值或两个先前值之间的等式证明的一阶声明生成内核解释，证明转换保义。[回放接口](Cartesian/CallReplay.agda)把选定的 Rust 检查结果与独立生成的推导对照，按顺序检查[调用者上下文](Cartesian/CallLocals.agda)，并将成功推导送入[开放内核解释](Cartesian/CallContext.agda)逐项核对归约结果。全语言的源码保义性仍需验证。`S-purity` 和 `S-path` 保持不变。
+以上结论是模型中的等式。[侧面语法和定义归约](Cartesian/README.md#从侧面语法到内核计算)另外验证了带普通项转换推导、局部依赖分支和维度投影的片段。[空列表示例](Cartesian/README.md#按面推断空列表的元素类型)从一份 `empty()` 生成各子句的赋型推导，证明后续代入的一致性，并说明空面上重新推断的限制。[依赖调用](Cartesian/README.md#从隐式调用到依赖应用)从声明和实参共同恢复隐式类型与值，按绑定顺序重建依赖应用，并为返回空列表、已绑定值或两个先前值之间的等式证明的一阶声明生成内核解释，证明转换保义。
+
+[嵌套调用](Cartesian/README.md#嵌套调用和转换判定)将这些推导递归应用于参数类型、实参、结果类型和侧面，保留每个位置的未归约表达式。[转换判定](Inference/Conversion.agda)给出该一阶片段的规范形判据，[有限深度比较](Inference/Comparison.agda)另行解释可能的深度不足。[对照 Rust 检查器](Cartesian/README.md#对照-rust-检查器)展示如何从两个实际位置取出转换及后续代入的保义证明，并将调用对应到原定义的开放函数体。全语言的源码保义性仍需验证。`S-purity` 和 `S-path` 保持不变。

@@ -1,0 +1,7 @@
+rules = [
+  "S-app",
+  "S-generic-inference",
+  "S-eq-refl",
+  "S-dimension-intro",
+  "S-boundary-compatible",
+]

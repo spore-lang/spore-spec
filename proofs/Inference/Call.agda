@@ -8,7 +8,7 @@ open import Cartesian.Decision using (Decide; decided; and?)
 
 module Inference.Call {Name : Set} (names : Decide Name) where
 
-open import Inference.Matching names public
+open import Inference.Matching names public hiding (find; _or_; split-app; gather)
 open import Evidence.Decision using (Subsingleton; unique)
 
 record Declaration : Set where
@@ -28,22 +28,20 @@ open Arguments public
 -- The entire group may be omitted. Within a written group miss is
 -- the '_' at its own position. Check the arity before using any hint.
 module In (infer : Code → Choice Code) where
-  private
-    written-at : ℕ → List Pattern → List (Choice Code) → List Equation
-    written-at _ [] [] = []
-    written-at i (p ∷ ps) (miss ∷ vs) = written-at (suc i) ps vs
-    written-at i (p ∷ ps) (hit v ∷ vs) with infer v
-    ... | miss = invalid ∷ []
-    ... | hit t = match (meta i) [] v ∷ match p [] t ∷ written-at (suc i) ps vs
-    written-at _ _ _ = invalid ∷ []
+  written-at : ℕ → List Pattern → List (Choice Code) → List Equation
+  written-at _ [] [] = []
+  written-at i (p ∷ ps) (miss ∷ vs) = written-at (suc i) ps vs
+  written-at i (p ∷ ps) (hit v ∷ vs) with infer v
+  ... | miss = invalid ∷ []
+  ... | hit t = match (meta i) [] v ∷ match p [] t ∷ written-at (suc i) ps vs
+  written-at _ _ _ = invalid ∷ []
 
-    supplied : List Pattern → List (Choice Code) → List Equation
-    supplied ps [] = []
-    supplied ps vs@(_ ∷ _) = written-at 0 ps vs
+  supplied : List Pattern → List (Choice Code) → List Equation
+  supplied ps [] = []
+  supplied ps vs@(_ ∷ _) = written-at 0 ps vs
 
   -- For slot i the classifier may use *only* the preceding actual
-  -- terms. The first-order fragment admits independently synthesizable
-  -- operands, so their terms are unchanged by conversion.
+  -- terms. The caller supplies their canonical codes.
   operands : List Code → List Pattern → List Code → List Equation
   operands xs [] [] = []
   operands xs (p ∷ ps) (x ∷ ys) with infer x
@@ -81,10 +79,9 @@ module In (infer : Code → Choice Code) where
     same-inputs _ (_ ∷ _) [] ()
 
   module Apply (f : Declaration) (a : Arguments) (want : Choice Code) where
-    private
-      hint : Choice Code → List Equation
-      hint miss = []
-      hint (hit t) = match (result f) (actuals a) t ∷ []
+    hint : Choice Code → List Equation
+    hint miss = []
+    hint (hit t) = match (result f) (actuals a) t ∷ []
 
     constraints = supplied (implicit f) (written a) ++ hint want ++ operands [] (slots f) (actuals a)
     module P = Problem (length (implicit f)) constraints

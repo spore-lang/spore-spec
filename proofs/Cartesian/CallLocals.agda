@@ -6,7 +6,7 @@
 module Cartesian.CallLocals where
 
 open import Cartesian.CallReplay
-open import Cartesian.Decision using (decided)
+open import Cartesian.Decision using (decided; Decide)
 open import Arithmetic.Natural using (_<_; bottom; rise)
 import Syntax as K
 import Model as M
@@ -14,7 +14,7 @@ open K using (_▻_; _[_]; _⟨_⟩; wk; top; Π; Id; U; payload; extend; drop-b
 
 -- Only evidence for decidable code lookups is unique. Nothing here
 -- asserts that two inhabitants of Id in the interpretation coincide.
-unique : ∀ {Γ u x} (h k : Slot Γ u x) → h ≡ k
+unique : ∀ {ν u x} (h k : IsValue ν u x) → h ≡ k
 unique (a , b) (c , d) = cong₂ _,_ (decided (choice codes) a c) (decided (choice codes) b d)
 
 private
@@ -48,40 +48,47 @@ private
     in K.El (K.cast (K.chain (K.extend-at wk a) (K.sub-U (extend wk a)))
       (K.app (K.cast (K.sub-Π wk) top) a))
 
+module Keys (ν : Types) where
+  record Point : Set where
+    constructor point
+    field
+      u x : Code
+      h : IsValue ν u x
+
+  record Edge : Set where
+    constructor edge
+    field
+      u x y : Code
+      h : IsValue ν u x
+      k : IsValue ν u y
+      q : Code
+      e : IsProof ν u x y q
+
+  point-equal : ∀ p r → Point.x p ≡ Point.x r → p ≡ r
+  point-equal (point u x h) (point v .x k) refl with inj (trans (snd h) (sym (snd k)))
+  ... | refl = cong (point u x) (unique {ν} {u} {x} h k)
+
+  edge-equal : ∀ p r → Edge.q p ≡ Edge.q r → p ≡ r
+  edge-equal (edge u x y h k q e) (edge v a b l m .q f) refl with
+    cong (fst ∘ parts) (inj (trans e (sym f))) |
+    cong (fst ∘ (snd ∘ parts)) (inj (trans e (sym f))) |
+    cong (snd ∘ (snd ∘ parts)) (inj (trans e (sym f)))
+  ... | refl | refl | refl with unique {ν} {u} {x} h l | unique {ν} {u} {y} k m
+  ...   | refl | refl = cong (edge u x y h k q) (decided (choice codes) e f)
+
+  point? : Decide Point
+  point? p r with codes (Point.x p) (Point.x r)
+  ... | yes eq = yes (point-equal p r eq)
+  ... | no bad = no (bad ∘ cong Point.x)
+
 module Caller (Γ : List Code) where
   private
-    record Point : Set where
-      constructor point
-      field
-        u x : Code
-        h : Slot Γ u x
-
-    record Edge : Set where
-      constructor edge
-      field
-        u x y : Code
-        h : Slot Γ u x
-        k : Slot Γ u y
-        q : Code
-        e : About Γ u x y q
-
+    open Keys (infer Γ)
     point-code : ∀ p → (local (ordinal (Point.x p)) ≡ Point.x p) × (ordinal (Point.x p) < length Γ)
     point-code (point u x (h , k)) = located Γ u x (not-type Γ u h) k
 
     edge-code : ∀ p → (local (ordinal (Edge.q p)) ≡ Edge.q p) × (ordinal (Edge.q p) < length Γ)
     edge-code (edge u x y h k q e) = located Γ (id-type ∙ u ∙ x ∙ y) q (λ ()) e
-
-    point-equal : ∀ p r → Point.x p ≡ Point.x r → p ≡ r
-    point-equal (point u x h) (point v .x k) refl with inj (trans (snd h) (sym (snd k)))
-    ... | refl = cong (point u x) (unique {Γ} {u} {x} h k)
-
-    edge-equal : ∀ p r → Edge.q p ≡ Edge.q r → p ≡ r
-    edge-equal (edge u x y h k q e) (edge v a b l m .q f) refl with
-      cong (fst ∘ parts) (inj (trans e (sym f))) |
-      cong (fst ∘ (snd ∘ parts)) (inj (trans e (sym f))) |
-      cong (snd ∘ (snd ∘ parts)) (inj (trans e (sym f)))
-    ... | refl | refl | refl with unique {Γ} {u} {x} h l | unique {Γ} {u} {y} k m
-    ...   | refl | refl = cong (edge u x y h k q) (decided (choice codes) e f)
 
     positions : ∀ {X : Set} (name : X → Code) →
       (∀ p → (local (ordinal (name p)) ≡ name p) × (ordinal (name p) < length Γ)) →

@@ -4,7 +4,7 @@
 -- declaration, substitution and actual caller positions.
 module Cartesian.CallContext where
 
-open import Cartesian.CallReplay
+open import Cartesian.CallReplay hiding (module Applied)
 open import Cartesian.Substitution using (dependent-cong)
 open import Cartesian.CallDefinitions using (module Compile; module Shape)
 open import Cartesian.CallLocals public using (module Caller)
@@ -15,7 +15,7 @@ import Model as M
 
 module ForContext (Γ : List Code) where
   open Caller Γ
-  open Compile Γ T value proof public using (build; readback; Reads; is-id; is-type; as-local; as-list)
+  open Compile (infer Γ) (λ u _ → T u) value proof public using (build; readback; at-call; Reads; is-id; is-type; as-local; as-list)
 
   -- The meaning is an equality in the selected fibre. In particular
   -- the two proofs compared in the last clause have the very same
@@ -34,11 +34,6 @@ module ForContext (Γ : List Code) where
     evaluates (as-list _ _ _) = at-env
     evaluates (as-local {x = x} (is-type {u} h) e _ _) = returns-value u x (h , e)
     evaluates (as-local {x = q} (is-id {u} {x} {y} h k) e _ _) = returns-proof u x y h k q e
-
-  at-call : ∀ {c d A} {z : K.Tm Δ A} → c ≡ d →
-    Reads (specialized c) (reduced c) z → Reads (specialized d) (reduced d) z
-  at-call e (as-list h p q) = as-list h (trans p (cong specialized e)) (trans q (cong reduced e))
-  at-call e (as-local h k p q) = as-local h k (trans p (cong specialized e)) (trans q (cong reduced e))
 
 -- Only the binder shape is resolved by instance search. Generate both
 -- the open implementation and its readback theorem from that same plan.

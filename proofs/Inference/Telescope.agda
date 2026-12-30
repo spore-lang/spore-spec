@@ -96,6 +96,24 @@ module Extension where
   count ρ (generic _) v = cong (_, length (values ρ)) (longer (static ρ) v)
   count ρ (ordinary _) v = cong (length (static ρ) ,_) (longer (values ρ) v)
 
+reverse-onto : ∀ {X : Set} → List X → List X → List X
+reverse-onto [] ys = ys
+reverse-onto (x ∷ xs) ys = reverse-onto xs (x ∷ ys)
+
+private
+  twice : ∀ {X : Set} (xs ys zs : List X) →
+    reverse-onto (reverse-onto xs ys) zs ≡ reverse-onto ys (xs ++ zs)
+  twice [] ys zs = refl
+  twice (x ∷ xs) ys zs = twice xs (x ∷ ys) zs
+
+forward : ∀ {X : Set} (gs xs : List X) →
+  reverse-onto (reverse-onto xs (reverse-onto gs [])) [] ≡ gs ++ xs
+forward gs xs = trans (twice xs (reverse-onto gs []) [])
+  (trans (cong (reverse-onto (reverse-onto gs [])) (++-unit xs)) (twice gs [] xs))
+
+stack-of : Prefix → List Code
+stack-of ρ = reverse-onto (values ρ) (reverse-onto (static ρ) [])
+
 module Over (infer : Code → Choice Code) where
   open In infer
 
@@ -117,6 +135,44 @@ module Over (infer : Code → Choice Code) where
   stack : ∀ {ρ τ} bs → Feed ρ bs τ → List Code → List Code
   stack [] _ vs = vs
   stack (_ ∷ bs) (v , _ , ds) vs = stack bs ds (v ∷ vs)
+
+  arguments-of : ∀ {ρ τ} bs → Feed ρ bs τ → List Code
+  arguments-of [] _ = []
+  arguments-of (_ ∷ bs) (v , _ , ds) = v ∷ arguments-of bs ds
+
+  -- The application tree retains arguments in source order, while
+  -- variable lookup in the body counts back from the last binder.
+  private
+    last-first : ∀ (xs : List Code) v ys →
+      reverse-onto (xs ++ v ∷ []) ys ≡ v ∷ reverse-onto xs ys
+    last-first [] v ys = refl
+    last-first (x ∷ xs) v ys = last-first xs v (x ∷ ys)
+
+    reverse-stack : ∀ {ρ τ} bs (h : Feed ρ bs τ) zs →
+      reverse-onto (stack bs h zs) [] ≡ reverse-onto zs (arguments-of bs h)
+    reverse-stack [] h zs = refl
+    reverse-stack (_ ∷ bs) (v , _ , ds) zs = reverse-stack bs ds (v ∷ zs)
+
+    value-order : ∀ {ρ τ} ps (h : Feed ρ (map ordinary ps) τ) →
+      stack (map ordinary ps) h (stack-of ρ) ≡ stack-of τ
+    value-order [] e = cong stack-of e
+    value-order {ρ} (p ∷ ps) (v , _ , ds) =
+      trans (cong (stack (map ordinary ps) ds)
+        (sym (last-first (values ρ) v (reverse-onto (static ρ) [])))) (value-order ps ds)
+
+  ordered : ∀ {us τ} gs ps (h : Feed (prefix us []) (map generic gs ++ map ordinary ps) τ) →
+    stack (map generic gs ++ map ordinary ps) h (reverse-onto us []) ≡ stack-of τ
+  ordered [] ps = value-order ps
+  ordered {us} (p ∷ gs) ps (v , _ , ds) =
+    trans (cong (stack (map generic gs ++ map ordinary ps) ds) (sym (last-first us v [])))
+      (ordered gs ps ds)
+
+  source-order : ∀ {τ} gs ps (h : Feed (prefix [] []) (map generic gs ++ map ordinary ps) τ) →
+    arguments-of (map generic gs ++ map ordinary ps) h ≡ static τ ++ values τ
+  source-order {τ} gs ps h =
+    trans (sym (reverse-stack _ h []))
+      (trans (cong (λ vs → reverse-onto vs []) (ordered gs ps h))
+        (forward (static τ) (values τ)))
 
   private
     ordinary-step : ∀ us xs ps vs → Fits us (operands xs ps vs) →

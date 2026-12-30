@@ -56,6 +56,12 @@ private
   change : {E : Set g} {A B : E → Set i} (p : A ≡ B) → ((ρ : E) → A ρ) → (ρ : E) → B ρ
   change p f ρ = transport (cong (λ F → F ρ) p) (f ρ)
 
+  item-change : ∀ {E : Set g} {A B : E → Set i} (p : A ≡ B)
+    (x : (ρ : E) → A ρ) (xs : (ρ : E) → F.List (A ρ)) →
+    let q = cong (λ (T : E → Set i) ρ → F.List (T ρ)) p
+    in change q (λ ρ → x ρ F.∷ xs ρ) ≡ (λ ρ → change p x ρ F.∷ change q xs ρ)
+  item-change rfl x xs = rfl
+
   change-twice : ∀ {E : Set g} {A B C : E → Set i} (p : A ≡ B) (q : B ≡ C)
     (f : (ρ : E) → A ρ) → change (trans p q) f ≡ change q (change p f)
   change-twice rfl rfl f = rfl
@@ -64,10 +70,30 @@ private
     (f : (ρ : E) → B ρ) → change p (change (inverse p) f) ≡ f
   change-back rfl f = rfl
 
+  entry-change : {X : Set} {E : Set g} (C : X → E → Set i)
+    (t : (x : X) (ρ : E) → C x ρ) {x y : X} (e : x ≡ y) →
+    change (cong C e) (t x) ≡ t y
+  entry-change C t rfl = rfl
+
+  argument-change : ∀ {g i j} {E : Set g} {A : E → Set i}
+    (B : (ρ : E) → A ρ → Set j) (f : (ρ : E) (x : A ρ) → B ρ x)
+    {x y : (ρ : E) → A ρ} (e : x ≡ y) →
+    change (cong (λ u ρ → B ρ (u ρ)) e) (λ ρ → f ρ (x ρ)) ≡ (λ ρ → f ρ (y ρ))
+  argument-change B f rfl = rfl
+
+  refl-change : {E : Set g} {A : E → Set i} {x y : (ρ : E) → A ρ} (e : x ≡ y) →
+    change (trans (cong (λ f ρ → f ρ ≡ x ρ) e)
+                  (cong (λ f ρ → y ρ ≡ f ρ) e)) (λ _ → rfl) ≡ (λ _ → rfl)
+  refl-change rfl = rfl
+
   id-conversion : ∀ {E : Set g} {A B : E → Set i} (p : A ≡ B) (a b : (ρ : E) → A ρ) →
     _≡_ {A = E → Set i} (λ ρ → a ρ ≡ b ρ)
       (λ ρ → transport (cong (λ F → F ρ) p) (a ρ) ≡ transport (cong (λ F → F ρ) p) (b ρ))
   id-conversion rfl a b = rfl
+
+  refl-cast-change : ∀ {E : Set g} {A B : E → Set i} (p : A ≡ B) (a : (ρ : E) → A ρ) →
+    change (inverse (id-conversion p a a)) (λ _ → rfl) ≡ (λ _ → rfl)
+  refl-cast-change rfl a = rfl
 
 -- Each judgment gets its own interpretation. In particular a conversion
 -- must compute an equality of the two carriers before a term can cross it.
@@ -90,6 +116,7 @@ interpret Bool ρ = F.Bool
 interpret Str ρ = String
 interpret (When b) ρ = P.When (sound b ρ)
 interpret (payload X) ρ = X
+interpret (field-type P v) ρ = P (sound v ρ)
 interpret (U i) ρ = Set i
 interpret (El a) ρ = sound a ρ
 interpret (Either A D) ρ = interpret A ρ F.⊎ interpret D ρ
@@ -135,6 +162,7 @@ sound (slot x) ρ = π₂ ρ x
 sound (t ⟨ σ ⟩) ρ = sound t (substitute σ ρ)
 sound (cast p t) ρ = transport (cong (λ F → F ρ) (conversion p)) (sound t ρ)
 sound (literal a) ρ = a
+sound (field-value f v) ρ = f (sound v ρ)
 sound (code A) ρ = interpret A ρ
 sound (abort e) ρ = absurd (sound e ρ)
 sound unit ρ = tt
@@ -222,6 +250,8 @@ conversion (lookup t) = rfl
 conversion (sub-Empty σ) = rfl
 conversion (sub-Unit σ) = rfl
 conversion (sub-payload σ) = rfl
+conversion (field-list P v) = rfl
+conversion (field-id f g v) = rfl
 conversion (sub-Either σ) = rfl
 conversion (sub-left C a) = rfl
 conversion (sub-right C b) = rfl
@@ -262,6 +292,7 @@ conversion (Id-cong {b = b} {c = c} p q) =
   trans (cong (λ f ρ → f ρ ≡ sound b ρ) (computation p))
         (cong (λ f ρ → sound c ρ ≡ f ρ) (computation q))
 conversion (El-cong p) = computation p
+conversion (at-key d C e) = cong (λ k → interpret (C k)) e
 conversion (inst B p) = cong (λ f ρ → interpret B (ρ , f ρ)) (computation p)
 
 computation equal = rfl
@@ -271,14 +302,27 @@ computation (reindex p σ) = cong (λ f ρ → f (substitute σ ρ)) (computatio
 computation (cast-cong {Γ = Γ} {D = D} p q) =
   cong {Y = (ρ : Env Γ) → interpret D ρ}
     (λ f ρ → transport (cong (λ F → F ρ) (conversion p)) (f ρ)) (computation q)
+computation (field-nil P v) = rfl
+computation (field-item P f fs v) = rfl
+computation (field-refl f v) = rfl
+computation (code-cong p) = conversion p
+computation (refl-cast p x) = refl-cast-change (conversion p) (sound x)
+computation (refl-cong e) = refl-change (computation e)
+computation (at-entry d {C} t e) = entry-change (λ k → interpret (C k)) (λ k → sound (t k)) e
+computation (same-index d {x} {y} t p q) =
+  cong (λ i → sound (t i)) (F.DecidableEquality.paths _ d x y p q)
 computation (cast-chain p q x) = change-twice (conversion p) (conversion q) (sound x)
 computation (cast-back p x) = change-back (conversion p) (sound x)
 computation (sub-nil σ) = rfl
 computation (cast-nil p) = nil-conversion (conversion p)
+computation (cast-item p x xs) = item-change (conversion p) (sound x) (sound xs)
+computation (item-cong p q) = F.cong₂ (λ f g ρ → f ρ F.∷ g ρ) (computation p) (computation q)
 computation (lam-cong p) = cong (λ f ρ a → f (ρ , a)) (computation p)
 computation (app-cong {Γ = Γ} {B = B} p a) =
   cong {Y = (ρ : Env Γ) → interpret B (ρ , sound a ρ)}
     (λ f ρ → f ρ (sound a ρ)) (computation p)
+computation (argument-cong {B = B} f e) =
+  argument-change (λ ρ a → interpret B (ρ , a)) (sound f) (computation e)
 computation (sub-lam σ b) = rfl
 computation (sub-body σ b a) = rfl
 computation (sub-top σ a) = rfl

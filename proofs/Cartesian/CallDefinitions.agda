@@ -17,6 +17,7 @@ open import Agda.Builtin.Nat using () renaming (_-_ to _∸_)
 open import Agda.Primitive using (SSet; SSetω)
 import Syntax as K
 import Model as M
+import Kernel.Spine as Spine
 open K using (_▻_; _[_]; _⟨_⟩; _≈_; U; Id; extend; extend-wk; chain; top; wk)
 
 private
@@ -114,11 +115,11 @@ module Shape where
 
 open Shape
 
-module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ lzero)
-    (value : ∀ u x → Slot Γ u x → K.Tm Δ (T u))
-    (proof : ∀ u x y h k q → About Γ u x y q →
+module Compile {level} {Δ : K.Ctx level} (ν : Types) (T : ∀ u → .(p : hit type ≡ ν u) → K.Ty Δ lzero)
+    (value : ∀ u x → (h : IsValue ν u x) → K.Tm Δ (T u (fst h)))
+    (proof : ∀ u x y h k q → IsProof ν u x y q →
       K.Tm Δ (Id (value u x h) (value u y k))) where
-  open Over (infer Γ) using (Has; Feed; stack; assemble; output-type)
+  open Over ν using (Has; Feed; stack; assemble; output-type; arguments-of; source-order)
   open InContext using (Schema; bind; end)
 
   -- S ranges over all well-classified actuals for this prefix. They
@@ -147,37 +148,45 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
 
   -- Only a well-classified reference can supply a kernel term.
   data Valid : Kind → Code → SSet where
-    is-type : ∀ {u} → hit type ≡ infer Γ u → Valid element u
-    is-id : ∀ {u x y} → Slot Γ u x → Slot Γ u y → Valid witness (id-type ∙ u ∙ x ∙ y)
+    is-type : ∀ {u} → hit type ≡ ν u → Valid element u
+    is-id : ∀ {u x y} → IsValue ν u x → IsValue ν u y → Valid witness (id-type ∙ u ∙ x ∙ y)
 
   carrier : ∀ {k t} → Valid k t → K.Ty Δ lzero
-  carrier (is-type {u} _) = T u
+  carrier (is-type {u} p) = T u p
   carrier (is-id {u} {x} {y} h k) = Id (value u x h) (value u y k)
 
-  term : ∀ {k t} (a : Valid k t) x → hit t ≡ infer Γ x → K.Tm Δ (carrier a)
+  term : ∀ {k t} (a : Valid k t) x → hit t ≡ ν x → K.Tm Δ (carrier a)
   term (is-type {u} p) x e = value u x (p , e)
   term (is-id {u} {x} {y} h k) = proof u x y h k
 
   -- The open meaning of a result must depend only on its code, not
   -- the particular prefix that supplied its classification.
-  endpoints : ∀ u x y → Dec (Slot Γ u x × Slot Γ u y) → M.Env Δ → Set
+  endpoints : ∀ u x y → Dec (IsValue ν u x × IsValue ν u y) → M.Env Δ → Set
   endpoints u x y (yes (h , k)) = M.interpret (Id (value u x h) (value u y k))
   endpoints u x y (no _) _ = ⊥
 
+  element-type : ∀ t → Dec (hit type ≡ ν t) → M.Env Δ → Set
+  element-type t (yes h) = M.interpret (T t h)
+  element-type _ (no _) _ = ⊥
+
+  element-meaning : ∀ t h d → M.interpret (T t h) ≡ element-type t d
+  element-meaning t h (yes _) = refl
+  element-meaning t h (no bad) = abort (bad h)
+
   meaning : Kind → Code → M.Env Δ → Set
-  meaning element t = M.interpret (T t)
+  meaning element t = element-type t (choice codes (hit type) (ν t))
   meaning witness t =
-    let u , x , y = parts t in endpoints u x y (and? (slot? Γ u x) (slot? Γ u y))
+    let u , x , y = parts t in endpoints u x y (and? (isValue? ν u x) (isValue? ν u y))
 
   endpoint-meaning : ∀ u x y h k d →
     M.interpret (Id (value u x h) (value u y k)) ≡ endpoints u x y d
   endpoint-meaning u x y h k (no bad) = abort (bad (h , k))
   endpoint-meaning u x y h k (yes (l , r)) = cong₂ (λ a b → M.interpret (Id (value u x a) (value u y b)))
-    (unique {Γ} {u} {x} h l) (unique {Γ} {u} {y} k r)
+    (unique {ν} {u} {x} h l) (unique {ν} {u} {y} k r)
 
   represents : ∀ {k t} (p : Valid k t) → M.interpret (carrier p) ≡ meaning k t
-  represents (is-type _) = refl
-  represents (is-id {u} {x} {y} h k) = endpoint-meaning u x y h k (and? (slot? Γ u x) (slot? Γ u y))
+  represents (is-type {t} h) = element-meaning t h (choice codes (hit type) (ν t))
+  represents (is-id {u} {x} {y} h k) = endpoint-meaning u x y h k (and? (isValue? ν u x) (isValue? ν u y))
 
   record Domain (w : Scope) (k : Kind) : SSetω where
     constructor field-type
@@ -194,7 +203,7 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
       index : ℕ
       slot : Label w
       located : ∀ s → lookup index (inputs w s) ≡ hit (actual slot s)
-      typed : ∀ s → hit (actual (key d) s) ≡ infer Γ (actual slot s)
+      typed : ∀ s → hit (actual (key d) s) ≡ ν (actual slot s)
       body : K.Tm (Θ w) (A d)
       selects : ∀ s → Return.Select (use index) (σ w s) body
         (term (valid d s) (actual slot s) (typed s)) (converts d s)
@@ -225,7 +234,7 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
     none : Bindings c done
     _▸_ : ∀ {e es} → Entry c e → Bindings c es → Bindings c (e ◁ es)
 
-  pair-type : ∀ u x y → Valid element u → hit u ≡ infer Γ x → hit u ≡ infer Γ y →
+  pair-type : ∀ u x y → Valid element u → hit u ≡ ν x → hit u ≡ ν y →
     Valid witness (id-type ∙ u ∙ x ∙ y)
   pair-type u x y (is-type p) h k = is-id (p , h) (p , k)
 
@@ -280,7 +289,7 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
       trans (cong (λ a → read (snoc (ρ w s) b v) (name b a)) (sym (lengths w s)))
         (new-slot (ρ w s) b v) }
 
-    classified : ∀ {p} → domain b ≡ p → ∀ z → read (ρ w (fst z)) p ≡ infer Γ (actual newest z)
+    classified : ∀ {p} → domain b ≡ p → ∀ z → read (ρ w (fst z)) p ≡ ν (actual newest z)
     classified eq (s , v , _ , e) = trans (cong (read (ρ w s)) (sym eq)) e
 
     previous : Label w → Label next
@@ -316,12 +325,32 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
     weaken a none = none
     weaken a (e ▸ xs) = lift a e ▸ weaken a xs
 
+  -- Position matters. Equal normal forms at distinct positions may
+  -- have different source trees, including in the implicit prefix.
+  Expand : Code → SSetω
+  Expand v = ∀ {k t} (d : Valid k t) (h : hit t ≡ ν v) → Spine.Expansion (term d v h)
+
+  record Replacement (v : Code) : SSetω where
+    constructor replace-by
+    field
+      as-type : ∀ h → Spine.TypeExpansion (T v h)
+      as-term : Expand v
+  open Replacement
+
+  index-of : Address → ℕ
+  index-of here = zero
+  index-of (up i) = suc (index-of i)
+
+  Replacements : List Code → SSetω
+  Replacements vs = ∀ i {v} → lookup (index-of i) vs ≡ hit v → Replacement v
+
   record Step {w : Scope} (c : Registry w) (b : Binder) (t : Tag) : SSetω where
     constructor push
     field
       {i} : Level
       parameter-type : K.Ty (Θ w) i
       input : ∀ s v → Has (ρ w s) b v → K.Tm Δ (parameter-type [ σ w s ])
+      replace : ∀ s v h → Replacement v → Spine.Expansion (input s v h)
     open Extend w b parameter-type input public using (next; weaken; record-at)
     field
       cell : Cell next
@@ -331,23 +360,28 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
   open Step
 
   type-step : ∀ {w} (c : Registry w) b → domain b ≡ rigid type → Step c b (sort-at here (name b (arity w)))
-  type-step {w} c b eq = push (U lzero) give (stored d) (sort d holds)
+  type-step {w} c b eq = push (U lzero) give
+    (λ s v h a → Spine.convert (K.rev (K.sub-U (σ w s))) (Spine.TypeExpansion.as-code (as-type a (valid-type s v h))))
+    (stored d) (sort d holds)
     where
-      give = λ s v (h : Has (ρ w s) b v) → type-arg (σ w s) (T v)
+      valid-type = λ s v (h : Has (ρ w s) b v) → trans (cong (read (ρ w s)) (sym eq)) (snd h)
+      give = λ s v h → type-arg (σ w s) (T v (valid-type s v h))
       module E = Extend w b (U lzero) give
       d : Domain E.next element
       d = field-type E.newest (λ z → is-type (E.classified eq z))
-        parameter (λ z → instantiates (σ w (fst z)) (T (actual E.newest z)))
+        parameter (λ z → instantiates (σ w (fst z)) (T (actual E.newest z) (E.classified eq z)))
 
   term-step : ∀ {w k} {c : Registry w} {r} b (d : Domain w k) → Link c d r →
     domain b ≡ source (key d) → Step c b (local-at (raise r) 0 (name b (arity w)) (source (key d)))
-  term-step {w} b d h eq = push (A d) give vacant (binding
+  term-step {w} b d h eq = push (A d) give
+    (λ s v e supplied → Spine.convert (K.rev (converts d s)) (as-term supplied (valid d s) (classified s v e)))
+    vacant (binding
     (variable-at 0 E.newest (λ _ → refl)
       (λ z → classified (fst z) (fst (snd z)) (snd (snd z))) top
       (λ z → Return.here (converts d (fst z)) (tm (fst z) (fst (snd z)) (snd (snd z)))))
     (E.lift-link vacant h))
     where
-      classified : ∀ s v → Has (ρ w s) b v → hit (actual (key d) s) ≡ infer Γ v
+      classified : ∀ s v → Has (ρ w s) b v → hit (actual (key d) s) ≡ ν v
       classified s v p = trans (sym (reads (key d) s)) (trans (cong (read (ρ w s)) (sym eq)) (snd p))
       tm = λ s v p → term (valid d s) v (classified s v p)
       give = λ s v p → K.cast (K.rev (converts d s)) (tm s v p)
@@ -356,10 +390,15 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
   -- Readback for an arbitrary classified call. The classifier and the
   -- constructor or local address must both agree with the open reduct.
   data Reads (t : Code) (z : Choice Value) : ∀ {A : K.Ty Δ lzero} → K.Tm Δ A → SSetω where
-    as-list : ∀ {u} → Valid element u → list ∙ u ≡ t → hit (nil u) ≡ z →
-      Reads t z (K.nil {A = T u})
-    as-local : ∀ {k u x} (a : Valid k u) (e : hit u ≡ infer Γ x) → u ≡ t → hit (named x) ≡ z →
+    as-list : ∀ {u} (h : Valid element u) → list ∙ u ≡ t → hit (nil u) ≡ z →
+      Reads t z (K.nil {A = carrier h})
+    as-local : ∀ {k u x} (a : Valid k u) (e : hit u ≡ ν x) → u ≡ t → hit (named x) ≡ z →
       Reads t z (term a x e)
+
+  at-call : ∀ {c d A} {z : K.Tm Δ A} → c ≡ d →
+    Reads (specialized c) (reduced c) z → Reads (specialized d) (reduced d) z
+  at-call e (as-list h p q) = as-list h (trans p (cong specialized e)) (trans q (cong reduced e))
+  at-call e (as-local h k p q) = as-local h k (trans p (cong specialized e)) (trans q (cong reduced e))
 
   record Definition (w : Scope) (bs : List Binder) (p : Pattern) (y : Body) : SSetω where
     constructor define
@@ -368,10 +407,13 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
       {R} : K.Ty (Θ w) i
       fn-body : K.Tm (Θ w) R
       decode : Code → M.Env Δ → Set
-      checked : ∀ s → Schema (infer Γ) decode p y (ρ w s) bs (σ w s) fn-body
+      checked : ∀ s → Schema ν decode p y (ρ w s) bs (σ w s) fn-body
       accurate : ∀ s {τ} (ds : Feed (ρ w s) bs τ) t (e : read τ p ≡ hit t) →
-        Reads t (unfold Γ y (stack bs ds (inputs w s)) t)
-          (InContext.Compiled.reduced (InContext.apply-feed (infer Γ) decode (checked s) ds e))
+        Reads t (unfold ν y (stack bs ds (inputs w s)) t)
+          (InContext.Compiled.reduced (InContext.apply-feed ν decode (checked s) ds e))
+      expansions : ∀ s {τ} (ds : Feed (ρ w s) bs τ) t (e : read τ p ≡ hit t) →
+        Replacements (arguments-of bs ds) →
+        Spine.Inputs (InContext.Compiled.spine (InContext.apply-feed ν decode (checked s) ds e))
   open Definition
 
   elt : Code → Code
@@ -382,23 +424,25 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
   bind-one e decl = define (K.lam (fn-body decl)) (decode decl)
     (λ s → bind (input e s) λ v h → checked decl (s , v , h))
     (λ { s (v , h , ds) → accurate decl (s , v , h) ds })
+    (λ { s (v , h , ds) t eq rs →
+      Spine.push (replace e s v h (rs here refl))
+        (expansions decl (s , v , h) ds t eq (λ i → rs (up i))) })
 
   finish : ∀ {w} (l : Label w) s {τ t} → ρ w s ≡ τ → read τ (source l) ≡ hit t →
     actual l s ≡ t
   finish {w} l s h e = inj (trans (sym (reads l s))
     (trans (cong (λ a → read a (source l)) h) e))
 
-  as-type : ∀ {u} (p : Valid element u) {A : K.Ty Δ lzero} → A ≈ carrier p → A ≈ T u
-  as-type (is-type _) c = c
-
   empty-list : ∀ {w} (d : Domain w element) →
     Definition w [] (rigid list ∗ source (key d)) empty
   empty-list {w} d = define K.nil result-type
-    (λ s → end (Return.nil (as-type (valid d s) (converts d s))) (λ t e → cong result-type (finish l s refl e)))
+    (λ s → end (Return.nil (converts d s)) (λ t e →
+      trans (cong (λ f ρ → List (f ρ)) (represents (valid d s))) (cong result-type (finish l s refl e))))
     (λ s ds t e → let eq = finish l s ds e in
-      as-list (valid d s) eq (cong (unfold Γ empty (inputs w s)) eq))
+      as-list (valid d s) eq (cong (unfold ν empty (inputs w s)) eq))
+    (λ _ _ _ _ _ → Spine.finish)
     where
-      result-type = λ t → M.interpret (K.List (T (elt t)))
+      result-type = λ t ρ → List (meaning element (elt t) ρ)
       l : Label w
       l = label (rigid list ∗ source (key d)) (λ s → list ∙ actual (key d) s)
         (λ s → cong (hit list ⊛_) (reads (key d) s))
@@ -409,8 +453,9 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
     (λ s → end (selects x s) (λ t e → trans (represents (valid d s)) (cong (meaning k) (finish (key d) s refl e))))
     (λ s ds t e → let eq = finish (key d) s ds e in
       as-local (valid d s) (typed x s) eq
-        (sym (unfold-variable Γ (index x) (inputs w s) t (actual (slot x) s)
+        (sym (unfold-variable ν (index x) (inputs w s) t (actual (slot x) s)
           (located x s) (trans (cong hit (sym eq)) (typed x s)))))
+    (λ _ _ _ _ _ → Spine.finish)
 
   compile : ∀ {w} {c : Registry w} {xs zs n q bs p y} → Search (arity w) xs zs n q bs p y →
     Bindings c xs → Bindings c zs → request bs p ≡ q → Definition w bs p y
@@ -434,15 +479,29 @@ module Compile {level} {Δ : K.Ctx level} (Γ : List Code) (T : Code → K.Ty Δ
   start : Scope
   start = scope Δ ⊤ (λ _ → prefix [] []) (λ _ → []) (λ _ → K.ident) (0 , 0) (λ _ → refl)
 
-  build : ∀ {p} → Builds p → Realization Γ p
+  build : ∀ {p} → Builds p → Implementation ν p
   build plan = let decl = compile {start} {λ _ → vacant} plan none none refl in realize (decode decl) (checked decl tt)
+
+  expand : ∀ p → ⦃ plan : Builds p ⦄ → ∀ a want
+    (d : In.Apply.Derivation ν (signature p) a want) → Replacements (fst d ++ actuals a) →
+    Spine.Expansion (Applied.term (build {p} plan) a (want , d))
+  expand p ⦃ plan ⦄ a want d rs =
+    let f = signature p
+        decl = compile {start} {λ _ → vacant} plan none none refl
+        ds = assemble f a want d
+        eq = output-type f a want d
+        order = source-order (implicit f) (slots f) ds
+        children = expansions decl tt ds _ eq (λ i h →
+          rs i (trans (cong (lookup (index-of i)) (sym order)) h))
+        app = InContext.apply-feed ν (decode decl) (checked decl tt) ds eq
+    in Spine.convert (InContext.Compiled.convert app) (Spine.expand children Spine.fixed)
 
   -- The source observation and the kernel reduct below come from the
   -- same call derivation. There is no Rust observation in the premises.
   readback : ∀ p → ⦃ plan : Builds p ⦄ → ∀ key a want
-    (d : In.Apply.Derivation (infer Γ) (signature p) a want) →
-    let c = Query.call Γ key p a want d
-    in Reads (specialized c) (reduced c) (Application.reduced (build {p} plan) a (want , d))
+    (d : In.Apply.Derivation ν (signature p) a want) →
+    let c = Read.call ν key p a want d
+    in Reads (specialized c) (reduced c) (Applied.reduced (build {p} plan) a (want , d))
   readback p ⦃ plan ⦄ key a want d =
     accurate (compile {start} {λ _ → vacant} plan none none refl) tt (assemble (signature p) a want d)
       _ (output-type (signature p) a want d)

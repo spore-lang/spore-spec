@@ -17,6 +17,9 @@ open import Cartesian.Guard using (tests; arrange)
 open import Agda.Primitive using (SSetω)
 open import Kernel.Elaboration nat? using (module InContext)
 open import Cartesian.CallKernel nat? using (module ForCall)
+open import Inference.Conversion using (blank)
+open import Inference.Conversion public using
+  (Call; invoke; callee; inputs; operands; domains; specialized; reduced)
 import Syntax as K
 import Model as M
 
@@ -56,14 +59,21 @@ origin Γ _ = unknown
 infer : List Code → Code → Choice Code
 infer Γ v = classifier Γ (origin Γ v)
 
-Slot : List Code → Code → Code → Set
-Slot Γ u x = (hit type ≡ infer Γ u) × (hit u ≡ infer Γ x)
+Types = Code → Choice Code
 
-About : List Code → Code → Code → Code → Code → Set
-About Γ u x y q = hit (id-type ∙ u ∙ x ∙ y) ≡ infer Γ q
+IsValue : Types → Code → Code → Set
+IsValue ν u x = (hit type ≡ ν u) × (hit u ≡ ν x)
 
+IsProof : Types → Code → Code → Code → Code → Set
+IsProof ν u x y q = hit (id-type ∙ u ∙ x ∙ y) ≡ ν q
+
+isValue? : ∀ ν u x → Dec (IsValue ν u x)
+isValue? ν u x = and? (choice codes (hit type) (ν u)) (choice codes (hit u) (ν x))
+
+Slot = IsValue ∘ infer
+About = IsProof ∘ infer
 slot? : ∀ Γ u x → Dec (Slot Γ u x)
-slot? Γ u x = and? (choice codes (hit type) (infer Γ u)) (choice codes (hit u) (infer Γ x))
+slot? Γ = isValue? (infer Γ)
 
 -- Project each part separately so Cubical Agda need not invert
 -- constructor paths by indexed pattern matching.
@@ -96,10 +106,52 @@ module Context where
   check Γ [] = yes tt
   check Γ (t ∷ ts) = and? (form? Γ t) (check (Γ ++ t ∷ []) ts)
 
+  -- A local classified in a prefix still has that classifier in
+  -- the complete context. We need this when an Id proof is passed
+  -- through a generic argument and becomes a value of a small type.
   private
-    accept : ∀ {A : Set} → Dec A → Choice A
-    accept (yes p) = hit p
-    accept (no _) = miss
+    later : ∀ (δ ts : List Code) i {t} → hit t ≡ lookup i δ → hit t ≡ lookup i (δ ++ ts)
+    later [] _ _ ()
+    later (_ ∷ _) _ zero h = h
+    later (_ ∷ δ) ts (suc i) h = later δ ts i h
+
+    weaken : ∀ δ ts x {t} → hit t ≡ infer δ x → hit t ≡ infer (δ ++ ts) x
+    weaken δ ts (ref 0) ()
+    weaken δ ts (ref 1) h = h
+    weaken δ ts (ref 2) h = h
+    weaken δ ts (ref 3) ()
+    weaken δ ts (ref 4) ()
+    weaken δ ts (ref (suc (suc (suc (suc (suc i)))))) h = later δ ts i h
+    weaken δ ts (ref 3 ∙ x) h with infer δ x in p | h
+    ... | hit (ref 0) | e rewrite sym (weaken δ ts x (sym p)) = e
+    ... | hit (ref (suc _)) | ()
+    ... | hit (_ ∙ _) | ()
+    ... | miss | ()
+    weaken δ ts (ref 0 ∙ _) ()
+    weaken δ ts (ref 1 ∙ _) ()
+    weaken δ ts (ref 2 ∙ _) ()
+    weaken δ ts (ref (suc (suc (suc (suc _)))) ∙ _) ()
+    weaken δ ts ((_ ∙ _) ∙ _) ()
+
+    grow : ∀ δ ts t → Form δ t → Form (δ ++ ts) t
+    grow δ ts t (inl p) = inl p
+    grow δ ts t (inr (inl p)) = inr (inl (weaken δ ts t p))
+    grow δ ts t (inr (inr (e , (a , b) , (c , d)))) =
+      let u , x , y = parts t in inr (inr (e ,
+        (weaken δ ts u a , weaken δ ts x b) , (weaken δ ts u c , weaken δ ts y d)))
+
+    stored : ∀ δ ts → Typed δ ts → ∀ i {t} → hit t ≡ lookup i ts → Form (δ ++ ts) t
+    stored δ [] _ _ ()
+    stored δ ts@(u ∷ _) (h , _) zero e = subst (Form (δ ++ ts)) (sym (inj e)) (grow δ ts u h)
+    stored δ (u ∷ ts) (_ , hs) (suc i) {t} e =
+      subst (λ Γ → Form Γ t) (++-assoc δ (u ∷ []) ts) (stored (δ ++ u ∷ []) ts hs i e)
+
+  classifier-at : ∀ Γ → Typed [] Γ → ∀ i {t} → hit t ≡ lookup i Γ → Form Γ t
+  classifier-at Γ = stored [] Γ
+
+  accept : ∀ {A : Set} → Dec A → Choice A
+  accept (yes p) = hit p
+  accept (no _) = miss
 
   admit : ∀ Γ → Witness (accept (check [] Γ)) → Typed [] Γ
   admit Γ = extract (accept (check [] Γ))
@@ -107,8 +159,11 @@ module Context where
 -- Read only transparent bodies in the observer. A projection uses the
 -- actual substitution, even when its binder was absent from the source
 -- call. Empty list constructors retain their element type in core.
-data Value : Set where
-  nil named : Code → Value
+Value = Code
+
+nil named : Code → Value
+nil u = blank (list ∙ u)
+named = id
 
 private
   named-at : Code → Code → Choice Code → Choice Value
@@ -117,15 +172,15 @@ private
   ... | yes _ = hit (named v)
   ... | no _ = miss
 
-unfold : List Code → Body → List Code → Code → Choice Value
-unfold Γ empty xs (ref 3 ∙ t) = hit (nil t)
-unfold Γ empty xs _ = miss
-unfold Γ (use i) xs t = then-match (lookup i xs) λ v → named-at t v (infer Γ v)
+unfold : Types → Body → List Code → Code → Choice Value
+unfold ν empty xs (ref 3 ∙ t) = hit (nil t)
+unfold ν empty xs _ = miss
+unfold ν (use i) xs t = then-match (lookup i xs) λ v → named-at t v (ν v)
 
-unfold-variable : ∀ Γ i xs t v → lookup i xs ≡ hit v → hit t ≡ infer Γ v →
-  unfold Γ (use i) xs t ≡ hit (named v)
-unfold-variable Γ i xs t v pos ty =
-  trans (cong (λ a → then-match a (λ x → named-at t x (infer Γ x))) pos)
+unfold-variable : ∀ ν i xs t v → lookup i xs ≡ hit v → hit t ≡ ν v →
+  unfold ν (use i) xs t ≡ hit (named v)
+unfold-variable ν i xs t v pos ty =
+  trans (cong (λ a → then-match a (λ x → named-at t x (ν x))) pos)
     (trans (cong (named-at t v) (sym ty)) same)
   where
     same : named-at t v (hit t) ≡ hit (named v)
@@ -133,14 +188,22 @@ unfold-variable Γ i xs t v pos ty =
     ... | yes _ = refl
     ... | no bad = abort (bad refl)
 
-record Call : Set where
-  constructor invoke
-  field
-    callee : ℕ
-    inputs operands domains : List Code
-    specialized : Code
-    reduced : Choice Value
-open Call public
+-- Invert the transparent instruction without inspecting a proof
+-- of an equality in the interpreted carrier.
+projected : ∀ ν i xs t {v} → unfold ν (use i) xs t ≡ hit v → lookup i xs ≡ hit v
+projected ν i xs t e with lookup i xs
+... | miss = e
+... | hit x with ν x
+...   | miss = abort (bad e)
+  where
+    bad : ∀ {x : Code} → miss ≡ hit x → ⊥
+    bad ()
+...   | hit u with codes u t
+...     | yes _ = e
+...     | no _ = abort (bad e)
+  where
+    bad : ∀ {x : Code} → miss ≡ hit x → ⊥
+    bad ()
 
 data Observation : Set where
   assertion : Call → Code → Code → Observation
@@ -150,9 +213,9 @@ data Observation : Set where
 -- A successful replay gives the derivation itself. A negative result
 -- rules out *all* derivations for this query, including alternate
 -- implicit solutions. The observation is never an input to the search.
-module Inspect {D : Set} (Γ : List Code) (read : D → Observation) (test : Dec D) where
+module Inspect {D O : Set} (Γ : List Code) (read : D → O) (test : Dec D) where
   private
-    observe : Dec D → Choice (List Code × Observation)
+    observe : Dec D → Choice (List Code × O)
     observe (yes d) = hit (Γ , read d)
     observe (no _) = miss
 
@@ -169,21 +232,21 @@ module Inspect {D : Set} (Γ : List Code) (read : D → Observation) (test : Dec
   verified = capture test
   impossible = reject test
 
-module Query (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments) where
+module Read (ν : Types) (key : ℕ) (src : Program) (a : Arguments) where
   private f = signature src
-  module A = In.Apply (infer Γ) f a
-  open Over (infer Γ) using (assemble; stack) renaming (domains to classifiers)
+  module A = In.Apply ν f a
+  open Over ν using (assemble; stack) renaming (domains to classifiers)
 
   call : ∀ want → A.Derivation want → Call
   call want d = invoke key (fst d) (actuals a)
-    (classifiers (telescope f) feed) t (unfold Γ (returns src) (stack (telescope f) feed []) t)
+    (classifiers (telescope f) feed) t (unfold ν (returns src) (stack (telescope f) feed []) t)
     where
       feed = assemble f a want d
       t = A.output want d
 
 -- A realization is attached to the declaration and caller context,
 -- independently of any call, expected type, guard or observation.
-record Realization (Γ : List Code) (src : Program) : SSetω where
+record Implementation (ν : Types) (src : Program) : SSetω where
   constructor realize
   field
     {g} : Level
@@ -192,16 +255,24 @@ record Realization (Γ : List Code) (src : Program) : SSetω where
     {A} : K.Ty Δ level
     {body} : K.Tm Δ A
     decode : Code → M.Env Δ → Set
-    schema : InContext.Implements (infer Γ) decode src K.ident body
+    schema : InContext.Implements ν decode src K.ident body
 
-Solution : List Code → Program → Arguments → Set
-Solution Γ src a = Σ (Choice Code) (In.Apply.Derivation (infer Γ) (signature src) a)
+Solved : Types → Program → Arguments → Set
+Solved ν src a = Σ (Choice Code) (In.Apply.Derivation ν (signature src) a)
 
-module Application {Γ src} (r : Realization Γ src) (a : Arguments) (s : Solution Γ src a) where
-  open Realization r
-  open InContext (infer Γ) decode using (module Given; module Compiled)
+module Applied {ν src} (r : Implementation ν src) (a : Arguments) (s : Solved ν src a) where
+  open Implementation r
+  open InContext ν decode using (module Given; module Compiled)
   open Compiled (Given.synth src schema a (fst s) (snd s)) public
     using (term; target; reduced; reduces; preserves; reflexivity)
+
+module Query (Γ : List Code) = Read (infer Γ)
+Realization : List Code → Program → SSetω
+Realization Γ = Implementation (infer Γ)
+Solution = Solved ∘ infer
+
+module Application {Γ : List Code} {src} (r : Realization Γ src) (a : Arguments) (s : Solution Γ src a) =
+  Applied r a s
 
 calls : Observation → List Call
 calls (returned c _) = c ∷ []
@@ -265,11 +336,7 @@ module Compare (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
 
   private
     matches : ∀ v → Dec (v ≡ hit (named z))
-    matches miss = no λ ()
-    matches (hit (nil _)) = no λ ()
-    matches (hit (named x)) with codes x z
-    ... | yes p = yes (cong (hit ∘ named) p)
-    ... | no bad = no (bad ∘ cong (λ { (hit (named y)) → y ; _ → z }))
+    matches v = choice codes v (hit (named z))
 
     decide : Dec Proof
     decide with check
@@ -329,7 +396,7 @@ module Side (Γ : List Code) (key : ℕ) (src : Program) (a : Arguments)
   open Inspect Γ read (to-dec verdict) public
 
   module Kernel ⦃ r : Realization Γ src ⦄ {obs} (p : replay ≡ hit obs) (valid : Context.Typed [] Γ) where
-    open Realization r
+    open Implementation r
     source-trace : Trace Γ key src a (snd obs)
     source-trace = let xs = rows cs (fst (fst (verified p))) in
       trace valid (map snd xs) (trans (align xs) (cong (calls ∘ snd) (snd (verified p))))

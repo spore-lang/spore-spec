@@ -118,20 +118,27 @@ private
   same-ground i (suc n) qs (h , u) (k , v) =
     cong₂ _,_ (decided bool? h k) (same-ground (suc i) n qs u v)
 
+split-app : ∀ {x y} u v → (u ⊛ v) ≡ hit (x ∙ y) → (u ≡ hit x) × (v ≡ hit y)
+split-app miss _ ()
+split-app (hit _) miss ()
+split-app (hit _) (hit _) p =
+  cong (λ { (hit (u ∙ _)) → hit u ; _ → miss }) p ,
+  cong (λ { (hit (_ ∙ v)) → hit v ; _ → miss }) p
+
 -- Pick the first observation of a slot. Checking *all* equations below
 -- is what detects incompatible later observations or a wrong rigid head.
+_or_ : Choice X → Choice X → Choice X
+miss or b = b
+hit a or _ = hit a
+
+find : ℕ → Pattern → Code → Choice Code
+find i (meta j) t with nat? i j
+... | yes _ = hit t
+... | no _ = miss
+find i (a ∗ b) (x ∙ y) = find i a x or find i b y
+find _ _ _ = miss
+
 private
-  _or_ : Choice X → Choice X → Choice X
-  miss or b = b
-  hit a or _ = hit a
-
-  find : ℕ → Pattern → Code → Choice Code
-  find i (meta j) t with nat? i j
-  ... | yes _ = hit t
-  ... | no _ = miss
-  find i (a ∗ b) (x ∙ y) = find i a x or find i b y
-  find _ _ _ = miss
-
   Agrees : Choice Code → Bool → Choice Code → Set
   Agrees u b miss = b ≡ false
   Agrees u b (hit x) = (b ≡ true) × (u ≡ hit x)
@@ -156,13 +163,7 @@ private
     first {u = lookup i us} {a = occurs i a} {b = occurs i b} (find i a x) (find i b y)
       (observe i us xs a x (fst parts)) (observe i us xs b y (snd parts))
     where
-      split : ∀ u v → (u ⊛ v) ≡ hit (x ∙ y) → (u ≡ hit x) × (v ≡ hit y)
-      split miss _ ()
-      split (hit _) miss ()
-      split (hit _) (hit _) p =
-        cong (λ { (hit (u ∙ _)) → hit u ; _ → miss }) p ,
-        cong (λ { (hit (_ ∙ v)) → hit v ; _ → miss }) p
-      parts = split (inst us xs a) (inst us xs b) e
+      parts = split-app (inst us xs a) (inst us xs b) e
 
 source : ℕ → List Equation → Choice Code
 source i [] = miss
@@ -177,12 +178,13 @@ private
     first {u = lookup i us} {a = occurs i p} {b = mentioned i qs} (find i p t) (source i qs)
       (observe i us xs p t e) (determined i us qs es)
 
-  -- The actual candidate is computed before replaying any equations.
-  gather : ℕ → ℕ → List Equation → Choice (List Code)
-  gather i zero qs = hit []
-  gather i (suc n) qs = then-match (source i qs) λ x →
-    then-match (gather (suc i) n qs) λ xs → hit (x ∷ xs)
+-- The actual candidate is computed before replaying any equations.
+gather : ℕ → ℕ → List Equation → Choice (List Code)
+gather i zero qs = hit []
+gather i (suc n) qs = then-match (source i qs) λ x →
+  then-match (gather (suc i) n qs) λ xs → hit (x ∷ xs)
 
+private
   correct : ∀ i qs us → Fits us qs → (xs : List Code) →
     (∀ j → lookup j xs ≡ lookup (i + j) us) →
     Grounded i (length xs) qs → gather i (length xs) qs ≡ hit xs
