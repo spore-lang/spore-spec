@@ -475,7 +475,9 @@ finish(hold(keep(x), keep(y), q))
 
 - `reachable` 从求值推导得到所有可达调用的终止证据，`local` 给出反向构造。求值结果唯一。
 - `transports` 沿转换双向搬运求值推导。只要两个待比较的项各自可求值，`Compared` 就能决定它们是否可转换。若整个调用关系良基，可以直接用 `Total.Compare`。`agrees` 保证不同终止证据和比较策略得到同一个值。
-- `Substitute` 允许把原子替换为仍含调用的项。对应的定义体只需逐条可转换。文件末尾的例子在代入后多调用一层辅助函数，仍能证明结果为 7、排除 8。另一个不可达的自循环没有求值结果。
+- `Substitute.Compatible.stable` 允许把原子替换为仍含调用的项。对应的定义体只需逐条可转换，保持转换不要求代入项能求值。
+- 固定原项的求值结果和各位置预期的像。`Evaluation.preserve` 与 `required` 证明，代入后得到预期结果的充要条件是原结果中出现的每个位置都能求到指定的像。例子中第 0 位经过辅助函数得到 7，第 1 位会无限递归。只用第 0 位时得到 7 并排除 8，加入第 1 位后则无法得到预期的数对。
+- `Compose.sequential` 将连续两次代入合成为一次，`compatible` 证明合成后定义体仍逐条可转换。第二次代入也作用于第一次放进去的项。同一张表将 0 换成 1、1 换成 2，作用于 0 一次和两次的结果不可转换。
 
 [Resolved](../Inference/Resolved.agda) 将原有的名义应用、形参投影和空列表编译为上述请求。请求的索引保留完整的已赋型树，投影还带实际实参位置的查找证据。`forward`、`backward` 证明原有转换与新关系双向相容。判断时无需信任检查器报告的归约结果。
 
@@ -501,13 +503,16 @@ finish(hold(keep(x), keep(y), q))
 | [逐子句限制](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/dimensions.rs#L178-L201) | `Side` 和实际的 `Cube`。按维度位置排列每个子句中的测试，[Guard](Guard.agda) 证明满足关系保持。 |
 | [透明展开](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L238-L286)、[归约与比较](https://github.com/spore-lang/spore/blob/770ad8a39d4bfdc0a42dc09cff76a6f589e764fc/crates/sporec-typeck/src/normalize.rs#L705-L814) | `Link.Expansion` 和 `Conversion` 对照 `Checker::reduce`。`Comparison` 保留此提交的深度判定，结构比较见下文。 |
 
-后续的结构比较和递归回放对应 [Spore 提交 `caee440`](https://github.com/spore-lang/spore/commit/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d)。
+后续的结构比较和递归回放对应 [Spore 提交 `721c393`](https://github.com/spore-lang/spore/commit/721c39364ecf83665cf84423ec329f35c528bd05)。
 
 | 检查器步骤 | 对应的证明或核对项 |
 | --- | --- |
-| [每侧的额度与高度](https://github.com/spore-lang/spore/blob/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d/crates/sporec-typeck/src/normalize.rs#L726-L801)、[直接比较](https://github.com/spore-lang/spore/blob/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d/crates/sporec-typeck/src/normalize.rs#L939-L1046) | `Progress.terminates` 给出结构递降的良基关系。`HeadComparison` 按需展开定义，`Bound.sufficient` 和 `covered` 给出两种充分条件。 |
-| [读取调用者](https://github.com/spore-lang/spore/blob/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d/crates/sporec-typeck/src/replay_calls/source.rs#L426-L475)、[核对递归方程与实际比较](https://github.com/spore-lang/spore/blob/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d/crates/sporec-typeck/src/replay_calls/readback/recursive.rs) | `RecursiveList.Observed` 将原始位置与每次比较的高度、额度、归约结果和见证联系起来。 |
-| [提取自调用边](https://github.com/spore-lang/spore/blob/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d/crates/sporec-typeck/src/termination.rs#L247-L262)、[生成回放](https://github.com/spore-lang/spore/blob/caee440a2e2b3fa0cc0a8e637375ff30b2bf038d/crates/sporec-typeck/src/replay_calls/mod.rs#L479-L566) | `Flow.accepted` 检查递归调用并导出良基性。`RecursiveKernel.Observed` 用同一份输入重建见证的内核解释。 |
+| [每侧的额度与高度](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L727-L820)、[直接比较](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L967-L1076) | `Progress.terminates` 给出结构递降的良基关系。`HeadComparison` 按需展开定义，`Bound.sufficient` 和 `covered` 给出两种充分条件。 |
+| [局部事实代入](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/normalize.rs#L916-L937)、[代入表](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/core.rs#L34-L59)和[子项复用](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/core.rs#L548-L602) | `Substitute` 和 `Compose` 说明同时代入与连续代入的区别。Rust 在同一次比较、同一张表下只记住代入前后未改变的输入。进入遮蔽变量的作用域时会另做代入。 |
+| [读取调用者](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/replay_calls/source.rs#L426-L475)、[核对递归方程与实际比较](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/replay_calls/readback/recursive.rs) | `RecursiveList.Observed` 将原始位置与每次比较的高度、额度、归约结果和见证联系起来。 |
+| [提取自调用边](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/termination.rs#L290-L303)、[生成回放](https://github.com/spore-lang/spore/blob/721c39364ecf83665cf84423ec329f35c528bd05/crates/sporec-typeck/src/replay_calls/mod.rs#L479-L566) | `Flow.accepted` 检查递归调用并导出良基性。`RecursiveKernel.Observed` 用同一份输入重建见证的内核解释。 |
+
+高度表只借用仍存活的原项和弱头，后续步骤的临时节点不写回这张表。弱引用、分段栈、`let` 的实现和终止分析中投影信息的释放由 Rust 回归测试覆盖，Agda 没有建模这些内存操作。
 
 [ExpressionAudit](ExpressionAudit.agda) 以子项在前的顺序记录每个完整表达式的位置、分类和规范形。包含插入项、结果类型和未使用的参数类型，排除未饱和的构造头。Rust 在同一上下文内逐对比较类型，只在类型相符时比较值。Agda 核对位置表一次，`Between` 可从任意两个普通位置取出转换判定和肯定结论的内核解释。`Type@<0>` 本身另有 `universe` 位置，可用 `Any` 查询。
 

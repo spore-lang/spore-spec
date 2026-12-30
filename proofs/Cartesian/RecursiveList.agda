@@ -193,9 +193,10 @@ module Rename (σ : ℕ → ℕ) where
     equation [] = Def.same
     equation (_ ∷ _) = Def.same
 
-  module Preservation = Sub.Commutes (ref ∘ rename) (λ i → literal) equation
+  module Preservation = Sub.Compatible equation
   open Preservation public using (stable)
-  open Preservation.Total terminates terminates rule rule public using (after)
+  module Positions = Preservation.Evaluation (ref ∘ rename)
+  open Positions.Total (λ i → literal) terminates terminates rule rule public using (after)
 
 -- The observer emits the heights of every actual input and its
 -- reduct, down to the final empty case, in order.

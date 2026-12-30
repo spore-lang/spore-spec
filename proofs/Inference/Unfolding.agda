@@ -44,6 +44,14 @@ module Definitions {X : Set} (body : X → Body X) where
     invert (pair p q) = _ , _ , p , q , refl
     invert (delta p) = p
 
+  Components : Body X → Body X → Code → Set
+  Components s t (ref _) = ⊥
+  Components s t (u ∙ v) = (s ⇓ u) × (t ⇓ v)
+
+  components : ∀ {s t v} → join s t ⇓ v → Components s t v
+  components {s} {t} e = let _ , _ , p , q , h = invert e
+                         in subst (Components s t) h (p , q)
+
   unique : ∀ {t u v} → t ⇓ u → t ⇓ v → u ≡ v
   unique literal q = invert q
   unique (pair l r) q = let _ , _ , p , s , e = invert q
@@ -209,16 +217,10 @@ module Substitute {X Y : Set} (source : X → Body X) (target : Y → Body Y)
   act (join x y) = join (act x) (act y)
   act (call x) = call (request x)
 
-  module Commutes (ρ : ℕ → Code) (values : ∀ i → Q._⇓_ (sub i) (ρ i))
-      (clauses : ∀ x → Q.Converts (act (source x)) (target (request x))) where
-    open import Inference.Conversion using (map-code)
+  Clauses = ∀ x → Q.Converts (act (source x)) (target (request x))
 
-    preserve : ∀ {s v} → P._⇓_ s v → Q._⇓_ (act s) (map-code ρ v)
-    preserve (P.literal {i}) = values i
-    preserve (P.pair p q) = Q.pair (preserve p) (preserve q)
-    preserve (P.delta {x} {v} e) = Q.delta
-      (fst (Q.transports (clauses x)) (preserve e))
-
+  -- Conversion does not require any of the replacement terms to run.
+  module Compatible (clauses : Clauses) where
     stable : ∀ {s t} → P.Converts s t → Q.Converts (act s) (act t)
     stable P.same = Q.same
     stable (P.reverse p) = Q.reverse (stable p)
@@ -226,13 +228,55 @@ module Substitute {X Y : Set} (source : X → Body X) (target : Y → Body Y)
     stable (P.rigid p q) = Q.rigid (stable p) (stable q)
     stable (P.expand x) = Q.chain (Q.expand _) (Q.reverse (clauses x))
 
-    module Total (wf : WF P.Calls) (wf′ : WF Q.Calls) (r : X → Rule) (s′ : Y → Rule) where
-      private
-        module L = P.Total wf r
-        module R = Q.Total wf′ s′
+    -- Evaluation only needs images of positions visible in the result.
+    module Evaluation (ρ : ℕ → Code) where
+      open import Inference.Conversion using (map-code)
 
-      after : ∀ s → value (fst (R.evaluate (act s))) ≡ map-code ρ (value (fst (L.evaluate s)))
-      after s = Q.unique (snd (R.evaluate (act s))) (preserve (snd (L.evaluate s)))
+      Needed : Code → Set
+      Needed (ref i) = Q._⇓_ (sub i) (ρ i)
+      Needed (a ∙ b) = Needed a × Needed b
+
+      preserve : ∀ {s v} → P._⇓_ s v → Needed v → Q._⇓_ (act s) (map-code ρ v)
+      preserve P.literal h = h
+      preserve (P.pair p q) (l , r) = Q.pair (preserve p l) (preserve q r)
+      preserve (P.delta {x} e) h = Q.delta (fst (Q.transports (clauses x)) (preserve e h))
+
+      required : ∀ {s v} → P._⇓_ s v → Q._⇓_ (act s) (map-code ρ v) → Needed v
+      required P.literal h = h
+      required (P.pair p q) h = let l , r = Q.components h in required p l , required q r
+      required (P.delta {x} e) h = required e (fst (Q.transports (stable (P.expand x))) h)
+
+      module Total (values : ∀ i → Q._⇓_ (sub i) (ρ i)) (wf : WF P.Calls) (wf′ : WF Q.Calls)
+          (r : X → Rule) (s′ : Y → Rule) where
+        private
+          module L = P.Total wf r
+          module R = Q.Total wf′ s′
+
+          supply : ∀ v → Needed v
+          supply (ref i) = values i
+          supply (a ∙ b) = supply a , supply b
+
+        after : ∀ s → value (fst (R.evaluate (act s))) ≡ map-code ρ (value (fst (L.evaluate s)))
+        after s = let trace , e = L.evaluate s
+                  in Q.unique (snd (R.evaluate (act s))) (preserve e (supply (value trace)))
+
+-- Substitution is simultaneous. A second pass must also act on terms
+-- inserted by the first pass, including any new requests they contain.
+module Compose {X Y Z : Set} (source : X → Body X) (middle : Y → Body Y) (target : Z → Body Z)
+    (σ : ℕ → Body Y) (f : X → Y) (τ : ℕ → Body Z) (g : Y → Z) where
+  module First = Substitute source middle σ f
+  module Second = Substitute middle target τ g
+  module Both = Substitute source target (Second.act ∘ σ) (g ∘ f)
+  private module R = Definitions target
+
+  sequential : ∀ t → Both.act t ≡ Second.act (First.act t)
+  sequential (atom _) = refl
+  sequential (join a b) = cong₂ join (sequential a) (sequential b)
+  sequential (call _) = refl
+
+  compatible : First.Clauses → Second.Clauses → Both.Clauses
+  compatible p q x = subst (λ t → R.Converts t (target (g (f x)))) (sym (sequential (source x)))
+    (R.chain (Second.Compatible.stable q (p x)) (q (f x)))
 
 -- An extra indirection on the target side is harmless. A disjoint
 -- loop rules out using a global termination assumption for this test.
@@ -252,15 +296,46 @@ private
 
     module P = Definitions source
     module Q = Definitions target
-    module Change = Substitute source target (λ _ → call result) (λ _ → entry)
-    module Law = Change.Commutes (λ _ → ref 7) (λ _ → Q.delta Q.literal)
-      (λ _ → Q.reverse (Q.expand helper))
+    image : ℕ → Body Name
+    image zero = call result
+    image (suc _) = call loop
+
+    module Change = Substitute source target image (λ _ → entry)
+    module Law = Change.Compatible (λ _ → Q.reverse (Q.expand helper))
+    module Here = Law.Evaluation (λ _ → ref 7)
 
     computes : Q._⇓_ (call entry) (ref 7)
-    computes = Law.preserve (P.delta {tt} P.literal)
+    computes = Here.preserve (P.delta {tt} P.literal) (Q.delta Q.literal)
 
     divergent : ∀ {v} → ¬ (Q._⇓_ (call loop) v)
     divergent h = no-chain (λ _ → loop) (Q.reachable h) (λ _ → Q.here)
+
+    missing : ¬ Here.Needed (ref 1)
+    missing = divergent
+
+    uses-loop : ¬ (Q._⇓_ (Change.act (join (call tt) (atom 1))) (ref 7 ∙ ref 7))
+    uses-loop e = missing (snd (Here.required (P.pair (P.delta {tt} P.literal) (P.literal {1})) e))
+
+    -- The same table maps 0 to 1 and 1 to 2. A result can still
+    -- contain a key. Only a fixed input may skip the next pass.
+    aliases : ℕ → Body Name
+    aliases zero = atom 1
+    aliases 1 = atom 2
+    aliases i = atom i
+
+    module Twice = Compose target target target aliases id aliases id
+    equations : Twice.First.Clauses
+    equations entry = Q.same
+    equations helper = Q.same
+    equations result = Q.same
+    equations loop = Q.same
+
+    combined : Twice.Both.Clauses
+    combined = Twice.compatible equations equations
+
+    different : ¬ Q.Converts (Twice.First.act (atom 0)) (Twice.Both.act (atom 0))
+    different h with Q.reflects Q.literal Q.literal h
+    ... | ()
 
     open import Inference.Structural using (expanded; accept; reject)
     checked = Q.local (λ _ → expanded) (call entry) (Q.reachable computes)
