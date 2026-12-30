@@ -471,7 +471,7 @@ finish(hold(keep(x), keep(y), q))
 
 ### 对照 Rust 检查器
 
-在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls`。规范仓库的 `mise run test:proofs` 可单独检查模型和[递归组合示例](ExpressionExamples.agda)。回放从解析树读取源码，另从实际检查器读出未归约的项、隐式实参、逐项特化的类型、约束子句和归约结果。Agda 独立重算，成功时用 `certificate` 核对整棵树，失败时用 `impossible` 排除该判定的推导。Rust 还要求错误落在指定表达式内。
+在编译器仓库执行 `SPORE_SPEC=/path/to/spore-spec mise run replay:calls`。加上 `--keep` 可在任务打印的目录中保留验证通过的 `ObservedCalls.agda` 和证明依赖。规范仓库的 `mise run test:proofs` 可单独检查模型和[递归组合示例](ExpressionExamples.agda)。回放从解析树读取源码，另从实际检查器读出未归约的项、隐式实参、逐项特化的类型、约束子句和归约结果。Agda 独立重算，成功时用 `certificate` 核对整棵树，失败时用 `impossible` 排除该判定的推导。Rust 还要求错误落在指定表达式内。
 
 | 检查器步骤 | 对应的证明或核对项 |
 | --- | --- |
@@ -517,6 +517,33 @@ actual-body = Decl13At6.at-declaration (Links117.unfold-at 19 refl) refl
 
 delta-law : C._≈_ Endpoint.invocation Endpoint.unfolded
 delta-law = Endpoint.computes
+```
+
+每次回放都给查询的源码输入命名，可以直接使用原查询的内核定理。沿用上面的导入，`AtEquality.Check.proof` 给出第 37 个查询中由三个不同表达式得到的等式见证。第 45 个查询的条件是 `(i = 1 & j = 0) | i = 0`。令两个维度相同后，第一项不可能成立。`AtWall` 将重新检查所得的结果与原来的第二行比较。`same-tree` 保留整个实参树，`commutes` 允许再代入普通内核变量。
+
+```agda
+module AtEquality (X : Code → Set) where
+  module O = Model.Open _ context37 X
+  open Kernel.InFrame O.frame using (is-type)
+  module Check = Compare.Kernel.AtType caller37 lhs37 rhs37 witness37
+    O.frame evidence37 (is-type refl) using (proof; commutes)
+
+module AtWall (X : Code → Set) where
+  open import Evidence.Decision using (nat?)
+  open import Cartesian.Faces using (Dim) renaming (end to endpoint)
+  open import Cartesian.CallDefinitions using (module Shape)
+  module O = Model.Open _ context45 X
+  open Kernel.InFrame O.frame using (is-type)
+  module Original = Side.Kernel side45 O.frame evidence45
+  module Changed = Original.Recheck {Y = ⊥} nat? (λ _ → var 0) (λ ())
+  fresh = Changed.sufficient (λ ())
+  at-zero : ℕ +ᵈ ⊥ → Dim ℕ
+  at-zero _ = endpoint false
+  module Again = Changed.Accepted.AtPoint fresh at-zero (inr refl) (inr refl)
+    using (same-tree; module AtPosition)
+  open Again public using (same-tree)
+  open Again.AtPosition.AtType (Shape.up Shape.here) refl (is-type refl)
+    public using (commutes)
 ```
 
 另有一项深度探测。在长度 48 的两个列表中，只有末项 `keep(x)` 和 `x` 的写法不同。Rust 比较这两个列表，以及比较第二个列表和返回第一个列表的调用，都在深度 48 返回 `false`。`audit124` 的 `Between.retry` 在两处分别核验深度 48 的否定和 49 的肯定，并恢复带类型的转换。这个探测独立于规范用例，深度常数不属于语言规则。
