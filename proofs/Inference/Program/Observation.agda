@@ -41,12 +41,30 @@ private
     hit (argument x s t true ∷ es)
   visits _ _ _ _ _ _ _ = miss
 
-  classify : (Code → Choice Code) → List Code → Choice (List Code)
+  classify : ∀ {A : Set} → (A → Choice Code) → List A → Choice (List Code)
   classify infer [] = hit []
   classify infer (x ∷ xs) = do
     t ← infer x
     ts ← classify infer xs
     hit (t ∷ ts)
+
+  project-all : List Code → List ℕ → Choice (List Code)
+  project-all xs = classify (λ i → T.lookup i xs)
+
+  projected-spine : T.Pattern → List ℕ → T.Pattern
+  projected-spine f [] = f
+  projected-spine f (i ∷ is) = projected-spine (f T.∗ T.prior (suc i)) is
+
+  module Project (σ : ℕ ⊎ ℕ → Code) where
+    open Sp.Under σ
+
+    under : ∀ xs is {ys} → project-all xs is ≡ hit ys →
+      project-all (map act xs) is ≡ hit (map act ys)
+    under xs [] refl = refl
+    under xs (i ∷ is) eq with T.lookup i xs in h | project-all xs is in t | eq
+    ... | miss | _ | ()
+    ... | hit _ | miss | ()
+    ... | hit x | hit ys | refl rewrite trans (get i xs) (cong option h) | under xs is t = refl
 
   bindings : List Code → Env → Choice (List (Value × Code))
   bindings ts [] = hit []
@@ -58,6 +76,31 @@ private
 
 module Compare {fuel} {q : Source} {c : Constructor} (s : Review.Site fuel q c) where
   open Review.Site s hiding (bindings)
+
+  -- Read the declaration before specializing. If two type slots both
+  -- receive the same projection, the instantiated domains alone cannot
+  -- say which of the two was used in the original declaration.
+  record Applied (j : ℕ) (is : List ℕ) (written live : List T.Pattern) : Set where
+    constructor applied
+    field
+      spine : motive ≡ projected-spine (abstract-name (4 + j)) is
+      header : written ≡ live
+      {xs ts} : List Code
+      values : project-all field-codes is ≡ hit xs
+      types : project-all domains is ≡ hit ts
+      supplies : Sp.specialize (T.prefix [] []) (map T.ordinary live) xs ≡ hit (T.prefix [] xs , ts)
+
+    module After (σ : ℕ ⊎ ℕ → Code) where
+      open Sp.Under σ
+      inputs : project-all (map act field-codes) is ≡ hit (map act xs)
+      inputs = Project.under σ field-codes is values
+
+      classifiers : project-all (map act domains) is ≡ hit (map act ts)
+      classifiers = Project.under σ domains is types
+
+      typed : Sp.specialize (T.prefix [] []) (map slot (map T.ordinary written)) (map act xs) ≡
+        hit (T.prefix [] (map act xs) , map act ts)
+      typed rewrite header = trans (commute (T.prefix [] []) (map T.ordinary live) xs) (cong image supplies)
 
   -- The projection exported by Rust currently covers ordinary explicit
   -- argument lists. The call judgment also handles implicit arguments.

@@ -65,11 +65,27 @@ as-code newest γ X = X
 as-code (earlier p σ) γ X = as-code p (M.substitute σ γ) X
 as-code (compose p) γ X = as-code p γ X
 
+-- Read the selected universe variable through the exact same
+-- weakenings. Decoding this term recovers the original field family.
+read-code : {x : Tm Γ A} {D : Ty Γ k} → Decodes x D → Tm Γ (U k)
+read-code newest = cast (sub-U wk) top
+read-code (earlier p σ) = cast (sub-U σ) (read-code p ⟨ σ ⟩)
+read-code (compose p) = read-code p
+
+classifies : {x : Tm Γ A} {D : Ty Γ k} (p : Decodes x D) → D ≈ El (read-code p)
+classifies newest = same
+classifies (earlier p σ) = chain (under (classifies p) σ) (sub-El σ (read-code p))
+classifies (compose p) = classifies p
+
+read-back : {x : Tm Γ A} {D : Ty Γ k} (p : Decodes x D) → ∀ γ →
+  as-code p γ (M.sound (read-code p) γ) F.≡ M.sound x γ
+read-back newest γ = F.refl
+read-back (earlier p σ) γ = read-back p (M.substitute σ γ)
+read-back (compose p) γ = read-back p γ
+
 decoded : {D : Ty Γ k} {x : Tm Γ A} (p : Decodes x D) → ∀ γ →
   as-code p γ (M.interpret D γ) F.≡ M.sound x γ
-decoded newest γ = F.refl
-decoded (earlier p σ) γ = decoded p (M.substitute σ γ)
-decoded (compose p) γ = decoded p γ
+decoded p γ = F.trans (F.cong (λ f → as-code p γ (f γ)) (M.conversion (classifies p))) (read-back p γ)
 
 -- Resolving an in-bounds source position synthesizes the universe,
 -- the classifier and the variable together.
@@ -94,6 +110,74 @@ locate last (skip ())
 locate (more h) here = located _ _ (first h)
 locate (more h) (skip p) with locate h p
 ... | located i C q = located i C (later q)
+
+-- A result family may receive just a prefix of the fields before
+-- reading some later fields repeatedly or in a different order. Track
+-- the context after that prefix, not just the number of arguments.
+data Prefix : ∀ {g i d e} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} {Ξ : Ctx e} →
+    Fields Γ A Δ → F.ℕ → Sub Δ Ξ → SSetω where
+  stop : (h : Fields Γ A Δ) → Prefix h 0 (drop h)
+  finish : Prefix (last {A = A}) 1 ident
+  take : ∀ {n e} {Ξ : Ctx e} {π : Sub Δ Ξ} {h : Fields (Γ ▻ A) B Δ} →
+    Prefix h n π → Prefix (more h) (F.suc n) π
+
+complete : (h : Fields Γ A Δ) → Prefix h (arity h) ident
+complete vacant = stop vacant
+complete last = finish
+complete (more h) = take (complete h)
+
+record Group {g e} (Γ : Ctx g) (Ξ : Ctx e) : SSetω where
+  constructor group
+  field
+    {level} : Level
+    {type} : Ty Γ level
+    telescope : Fields Γ type Ξ
+
+opening : ∀ {e n} {Ξ : Ctx e} {π : Sub Δ Ξ} {h : Fields Γ A Δ} → Prefix h n π → Group Γ Ξ
+opening (stop _) = group vacant
+opening finish = group last
+opening (take h) = group (more (Group.telescope (opening h)))
+
+-- Dropping the complete telescope agrees with forgetting the
+-- remaining suffix and then forgetting just the supplied prefix.
+forget : ∀ {e n} {Ξ : Ctx e} {π : Sub Δ Ξ} {h : Fields Γ A Δ} →
+  (ps : Prefix h n π) (X : Ty Γ j) → X [ drop h ] ≈ X [ drop (Group.telescope (opening ps)) ] [ π ]
+forget (stop h) X = under (rev identity) (drop h)
+forget finish X = rev identity
+forget (take {π = π} {h = h} ps) X =
+  chain (rev (subst₂ wk (drop h)))
+    (chain (forget ps (X [ wk ])) (under (subst₂ wk (drop (Group.telescope (opening ps)))) π))
+
+-- A position can be read once its classifier comes from the supplied
+-- context. In particular a skipped dependency cannot be invented.
+record Available {g i d e j} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} {Ξ : Ctx e}
+    (h : Fields Γ A Δ) (n : F.ℕ) (π : Sub Δ Ξ) (Y : Ty Ξ j) : SSetω where
+  constructor available
+  field
+    {classifier} : Ty Δ j
+    at-slot : Position h n classifier
+    agrees : classifier ≈ Y [ π ]
+
+module Select where
+  sole′ : Available (last {A = A}) 0 wk A
+  sole′ = available sole same
+
+  first′ : ∀ {h : Fields (Γ ▻ A) B Δ} → Available (more h) 0 (wk ∘ drop h) A
+  first′ {h = h} = available (first h) (subst₂ wk (drop h))
+
+  keep : ∀ {e n} {Ξ : Ctx e} {π : Sub Δ Ξ} {h : Fields (Γ ▻ A) B Δ} {Y : Ty Ξ j} →
+    Available h n π Y → Available (more h) (F.suc n) π Y
+  keep (available p e) = available (later p) e
+
+  omit : ∀ {e n l} {Ξ : Ctx e} {X : Ty Ξ l} {π : Sub Δ (Ξ ▻ X)} {h : Fields (Γ ▻ A) B Δ} {Y : Ty Ξ j} →
+    Available h n π (Y [ wk ]) → Available (more h) (F.suc n) (wk ∘ π) Y
+  omit {π = π} (available p e) = available (later p) (chain e (subst₂ wk π))
+
+  -- A field supplied in the prefix may be supplied again.
+  again : ∀ {e n} {Ξ : Ctx e} {π : Sub Δ Ξ} {h : Fields (Γ ▻ A) B Δ} →
+    (ps : Prefix h n π) →
+    Available (more h) 0 π (A [ wk ] [ drop (Group.telescope (opening ps)) ])
+  again {h = h} ps = available (first h) (forget ps (_ [ wk ]))
 
 -- Inverting a projection type does not require guessing a motive.
 reopen : (h : Fields Γ A Δ) (D : Ty Δ k) → D [ split h ] [ pack h ] ≈ D

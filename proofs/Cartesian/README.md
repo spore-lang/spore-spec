@@ -803,6 +803,10 @@ open CopyKernel public using (proof; commutes)
 
 [只取字段](../../spec/conformance/cases/static/accept/eliminate-record-values.sp)时，`C(p.T, p.x, p.y)` 的形参正好是字段上下文。用 `curry` 抽象类型代码，再用 `invoke-β` 还原它。若形参类型直接由主语决定，例如 `C(p: Box, a: p.T, b: p.T, c: p.T)`，则可[只选部分字段并重复读取](../../spec/conformance/cases/static/accept/eliminate-record-order.sp)。`Read.Append` 对每次读取单独生成位置和类型转换。`C(p, p.y, p.x, p.y)` 与 [最后改取 `p.x`](../../spec/conformance/cases/static/reject/eliminate-record-order-other.sp)有相同的域和主语，仍会得到不同的转换判定。
 
+[重排投影](../../spec/conformance/cases/static/accept/eliminate-record-prefix.sp)时，返回族也可以只取得它需要的字段。例如 `C(p.T, p.y, p.x, p.y)` 先取得一个类型，再取得这个类型里的三个值。`Prefix` 保留按声明顺序传入的前缀。`Available` 证明下一个投影的类型在保留的上下文中已经可用。它允许跳过无关字段，也可以[回读已传入的字段](../../spec/conformance/cases/static/accept/eliminate-record-revisit.sp)。取 `p = Box { T: Bool, x: true, y: false }`，将 `C(A, a, b, c)` 定成 `a ~= c`，目标就归约到 `false ~= false`。
+
+还需要保留代入前的形参表。例如 `C(p.T, p.y, p.T, p.x, p.y)` 给 `A` 和 `B` 都传入了 `p.T`。最后两个值可以声明成[依赖 A](../../spec/conformance/cases/static/accept/eliminate-record-prefix-repeat.sp)，也可以声明成[依赖 B](../../spec/conformance/cases/static/accept/eliminate-record-rebind.sp)。实参和最终类型都无法区分两者。`Compare.Applied` 比较源码和检查器中的原始声明，按位置取值，验证各个域在后续代入下仍一致。`Read.Prior` 从给定的类型实参往回追溯到它所绑定的形参。`Read.Declared` 要求同一份形参表的内核解释恰好给出接受这次代入的上下文。这样，任意良型的 `F` 仍能在该上下文中分别使用 `A`、`B`。
+
 形成返回类型时复用 [Kernel.Spine](../Kernel/Spine.agda) 的应用及 β 归约。`Return.written` 保留归约前的表达式，`Return.conversion` 给出把值转回原类型后的项转换。它允许分支主体和主语中还有未归约的计算。`Presented.Verified` 用同一次机器运行分别解释转换前后的项。
 
 [倒序调用](../../spec/conformance/cases/static/accept/eliminate-tuple-motive-inverse.sp)能区分三种顺序。字段按 `x, y` 声明，分支按 `y, x` 传参，返回类型仍为 `C(p, p.0, p.1)`。因此回调声明中的结果应写成 `C((y, x), y, x)`。如果[只改成 `C((y, x), x, y)`](../../spec/conformance/cases/static/reject/eliminate-tuple-motive-inverse-other.sp)，记录仍能还原，两个参数也都能通过检查，最后的类型转换却失败。用 `exchange` 替换动机中每一次参数引用，能同时解释主语和这两个投影。只有相互独立的域才允许在内核中这样交换。

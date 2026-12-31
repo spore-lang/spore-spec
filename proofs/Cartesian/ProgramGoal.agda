@@ -8,12 +8,13 @@ open import Inference.Program.Syntax using (module Language)
 module Cartesian.ProgramGoal {Name : Set} (D : Language.Program Name) where
 
 open import Agda.Primitive using (SSetω; Level)
-open import Foundation using (ℕ; zero; suc; _+_; _≡_; refl; _,_)
+open import Foundation using (ℕ; zero; suc; _+_; _≡_; refl; _,_; List)
 open import Inference.Program.Constructor D using (abstract-name; module T)
 import Syntax as K
 import Model as M
 import Kernel.Spine as S
 import Kernel.Pattern as P
+import Cartesian.ProgramSignature D as Types
 open K using (Ctx; Ty; Tm; Sub; _▻_; _[_]; _⟨_⟩; _≈_; _≃_)
 open T using (Pattern; _∗_; prior)
 
@@ -24,21 +25,13 @@ private
     Δ : Ctx d
     Θ : Ctx e
 
-  -- Abstract the very arguments checked in the extended context.
-  -- Their positions, expansions and dependency order cannot change
-  -- between the formation judgment and beta reduction.
-  record Call (σ : Sub Δ Γ) {Y : Ty Δ j} (r : Tm Δ Y) : SSetω where
-    constructor call
-    field
-      {level} : Level
-      {type} : Ty Γ level
-      op : Tm Γ type
-      spine : S.Spine σ op r
-      inputs : S.Inputs spine
-
-    evaluated = S.expand inputs S.fixed
-    reduces : S.expression evaluated ≃ r
-    reduces = K.then-eq (S.contracts evaluated) (S.beta spine)
+  -- The head may itself be the result of applying a telescope prefix.
+  -- In either case use the same dependent application and beta rule.
+  reduce : ∀ {σ : Sub Δ Γ} {B : Ty Γ i} {b : Tm Γ B} {R : Ty Δ j} {r : Tm Δ R}
+    (s : S.Spine σ b r) → S.Inputs s → S.Expansion (b ⟨ σ ⟩) → S.Expansion r
+  reduce s is f =
+    let e = S.expand is f
+    in S.expands (S.expression e) (K.then-eq (S.contracts e) (S.beta s))
 
 data Terminal : ∀ {u l e} {Ξ : Ctx u} {X : Ty Ξ l} {Ψ : Ctx e} → P.Fields Ξ X Ψ → SSetω where
   last : ∀ {u l} {Ξ : Ctx u} {X : Ty Ξ l} → Terminal (P.last {A = X})
@@ -93,6 +86,9 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
   -- permit swapping two terms of that classifier.
   data Input : ℕ → ∀ {j} {X : Ty Ω j} → Tm Ω X → SSetω where
     subject : Input 0 K.top
+    type′ : ∀ {j l n} {X : Ty Δ j} {E : Ty Δ l} (pos : P.Position h n X)
+      (d : P.Decodes (P.project pos) E) →
+      Input (suc n) (P.read-code (P.earlier d (P.split h)))
     field′ : ∀ {j n} {X : Ty Δ j} (p : P.Position h n X) →
       Input (suc n) (P.project p ⟨ P.split h ⟩)
     final : ∀ {u v l n} {Ξ : Ctx u} {Υ : Ctx v} {X : Ty Ξ l}
@@ -104,15 +100,17 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
     convert : ∀ {j n} {X Y : Ty Ω j} {x : Tm Ω X} (eq : X ≈ Y) →
       Input n x → Input n (K.cast eq x)
 
-  data Arguments : Pattern → ∀ {e} {Θ : Ctx e} → Sub Ω Θ → SSetω where
-    family : ∀ j → Arguments (abstract-name (4 + j)) K.wk
-    give : ∀ {e j p n} {Θ : Ctx e} {B : Ty Θ j} {σ : Sub Ω Θ} {x : Tm Ω (B [ σ ])} →
-      Arguments p σ → Input n x → S.Expansion x → Arguments (p ∗ prior n) (K.extend σ x)
-
   private
     projections : Pattern → ℕ → ℕ → Pattern
     projections p _ zero = p
     projections p n (suc k) = projections (p ∗ prior n) (suc n) k
+
+  data Arguments : Pattern → ∀ {e} {Θ : Ctx e} → Sub Ω Θ → SSetω where
+    family : ∀ j → Arguments (abstract-name (4 + j)) K.wk
+    prefix : ∀ {n e} {Ξ : Ctx e} {π : Sub Δ Ξ} j → P.Prefix h n π →
+      Arguments (projections (abstract-name (4 + j)) 1 n) (π K.∘ P.split h)
+    give : ∀ {e j p n} {Θ : Ctx e} {B : Ty Θ j} {σ : Sub Ω Θ} {x : Tm Ω (B [ σ ])} →
+      Arguments p σ → Input n x → S.Expansion x → Arguments (p ∗ prior n) (K.extend σ x)
 
   record Supplied (p : Pattern) : SSetω where
     constructor supplied
@@ -150,8 +148,11 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
 
   private
     close : ∀ {p} {σ : Sub Ω Θ} {B : Ty Θ j} {b : Tm Θ B} {Y : Ty Ω k} {r : Tm Ω Y} →
-      Arguments p σ → (s : S.Spine σ b r) → S.Inputs s → Call K.wk r
-    close {b = b} (family j) s is = call b s is
+      Arguments p σ → (s : S.Spine σ b r) → S.Inputs s → S.Expansion r
+    close (family j) s is = reduce s is S.fixed
+    close {σ = σ} {b = b} (prefix j ps) s is =
+      let fs = P.Group.telescope (P.opening ps)
+      in reduce s is (S.expands _ (K.reindex (P.invoke-β fs b {f = P.curry fs b} K.equal) σ))
     close (give {x = x} ps place a) s is = close ps (S.more x s) (S.push a is)
 
   -- An arbitrary open kernel family can have any level. Identity
@@ -159,13 +160,26 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
   data Form : Pattern → ∀ {k} → Ty Ω k → SSetω where
     apply : ∀ {k e p} {Θ : Ctx e} {σ : Sub Ω Θ} →
       Arguments p σ → (F : Ty Θ k) → Form p (F [ σ ])
-    -- A declaration over just the field telescope can be applied
-    -- without passing a separate copy of the subject.
-    values : ∀ {k} j (F : Ty Δ k) →
-      Form (projections (abstract-name (4 + j)) 1 (P.arity h)) (F [ P.split h ])
     change : ∀ {k p} {C D′ : Ty Ω k} → Form p C → C ≈ D′ → Form p D′
     identity : ∀ {j a b} {X : Ty Ω j} {x y : Tm Ω X} → Input a x → Input b y →
       S.Expansion x → S.Expansion y → Form (abstract-name 2 ∗ prior a ∗ prior b) (K.Id x y)
+
+  -- Check the family *before* applying its arguments. The very same
+  -- context must interpret the source header and receive the computed
+  -- substitution. The result can use any of its binders independently.
+  record Declared (p : Pattern) (ps : List Pattern) : SSetω where
+    constructor declared
+    field
+      {height level} : Level
+      {context} : Ctx height
+      {subject-type} : Ty Γ level
+      {fields} : P.Fields Γ subject-type context
+      {assignment} : Sub Ω context
+      arguments : Arguments p assignment
+      signature : Types.Signature 0 ps fields
+
+    instantiate : (F : Ty context k) → Form p (F [ assignment ])
+    instantiate F = apply arguments F
 
   -- The unary case uses the original context. The longer case derives
   -- the whole family context from the field telescope, at mixed levels.
@@ -182,46 +196,97 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
     instantiate : (F : Ty context k) → Form (full j) (F [ assignment ])
     instantiate F = apply arguments F
 
-  -- A second declaration form binds the subject and then arguments
-  -- whose types are read from it, e.g. C(p : Box, a : p.T, b : p.T).
-  -- Later arguments may skip, revisit or permute its projections.
-  -- Only the contexts are weakened. An input retains its own slot.
-  record Chosen (p : Pattern) : SSetω where
+  -- The context kept by the first arguments can be the subject or a
+  -- prefix of its fields. A later argument can skip or repeat a slot
+  -- only when its classifier is available in that context.
+  record Chosen {e} {Ξ : Ctx e} (base : Sub Ω Ξ) (p : Pattern) : SSetω where
     constructor chosen
     field
       {level} : Level
       {context} : Ctx level
       {assignment} : Sub Ω context
       arguments : Arguments p assignment
-      retain : Sub context Ω
-      cancel : ∀ {l} (X : Ty Ω l) → X [ retain ] [ assignment ] ≈ X
+      retain : Sub context Ξ
+      cancel : ∀ {l} (X : Ty Ξ l) → X [ retain ] [ assignment ] ≈ X [ base ]
 
-  begin : ∀ j → Chosen (head j)
-  begin j = chosen (with-subject j) K.ident (λ X → K.chain (K.under K.identity initial) (eta X))
+  start-with : ∀ {p} {σ : Sub Ω Θ} → Arguments p σ → Chosen σ p
+  start-with {σ = σ} args = chosen args K.ident (λ X → K.under K.identity σ)
 
-  module Append {p n} (s : Chosen p) (index : P.Index n (P.arity h)) where
+  begin : ∀ j → Chosen initial (head j)
+  begin j = start-with (with-subject j)
+
+  from-fields : ∀ {e n} {Ξ : Ctx e} {π : Sub Δ Ξ} j → P.Prefix h n π →
+    Chosen (π K.∘ P.split h) (projections (abstract-name (4 + j)) 1 n)
+  from-fields j ps = start-with (prefix j ps)
+
+  module Supply {e p n l} {Ξ : Ctx e} {base : Sub Ω Ξ} (s : Chosen base p)
+      (X : Ty (Chosen.context s) l) {Y : Ty Ω l} {value : Tm Ω Y}
+      (place : Input n value) (drop : X [ Chosen.assignment s ] ≈ Y) where
     open Chosen s
     private
-      pos = P.Located.position (P.locate h index)
-      field-type = P.Located.classifier (P.locate h index) [ P.split h ]
-      value = P.project pos ⟨ P.split h ⟩
-      drop = cancel field-type
       operand = K.cast (K.rev drop) value
       extended = K.extend assignment operand
 
-    -- The caller can recover the actual projection after every later
-    -- substitution even if two positions eventually hold equal values.
     original : K.cast drop operand ≃ value
     original = K.cast-back drop value
-    after = λ {e} {Ξ : Ctx e} (τ : Sub Ξ Ω) → K.reindex original τ
+    after = λ {d} {Ψ : Ctx d} (τ : Sub Ψ Ω) → K.reindex original τ
 
-    result : Chosen (p ∗ prior (suc n))
-    result = chosen (give arguments (convert (K.rev drop) (field′ pos)) S.fixed)
-      (retain K.∘ K.wk) (λ X →
+    result : Chosen base (p ∗ prior n)
+    result = chosen (give arguments (convert (K.rev drop) place) S.fixed)
+      (retain K.∘ K.wk) (λ Z →
         K.chain (K.under (K.rev (K.subst₂ retain K.wk)) extended)
-          (K.chain (K.extend-wk assignment operand (X [ retain ])) (cancel X)))
+          (K.chain (K.extend-wk assignment operand (Z [ retain ])) (cancel Z)))
 
-  choose : ∀ {p} (s : Chosen p) (F : Ty (Chosen.context s) k) → Form p (F [ Chosen.assignment s ])
+  module Extend {e p n l} {Ξ : Ctx e} {base : Sub Ω Ξ} (s : Chosen base p)
+      (X : Ty Ξ l) {Y : Ty Ω l} {value : Tm Ω Y}
+      (place : Input n value) (at-base : X [ base ] ≈ Y) where
+    open Supply s (X [ Chosen.retain s ]) place
+      (K.chain (Chosen.cancel s X) at-base) public
+
+  module Append {p n} (s : Chosen initial p) (index : P.Index n (P.arity h)) where
+    open P.Located (P.locate h index)
+    open Extend s (classifier [ P.split h ]) (field′ position) (eta _) public
+
+  module Select {e p n l} {Ξ : Ctx e} {π : Sub Δ Ξ} {X : Ty Ξ l}
+      (s : Chosen (π K.∘ P.split h) p) (slot : P.Available h n π X) where
+    open P.Available slot
+    open Extend s X (field′ at-slot)
+      (K.rev (K.chain (K.under agrees (P.split h)) (K.subst₂ π (P.split h)))) public
+
+  -- Follow the chosen type argument in the *declared* telescope. At a
+  -- repeated type, either occurrence can classify a later argument.
+  -- They remain distinct in F even though both receive the same input.
+  data Prior : ∀ {e p l} {Ξ : Ctx e} {σ : Sub Ω Ξ} →
+      Arguments p σ → Ty Δ l → Ty Ξ l → SSetω where
+    recent : ∀ {e p l m n} {Ξ : Ctx e} {σ : Sub Ω Ξ} {args : Arguments p σ}
+      {X : Ty Δ m} {D : Ty Δ l} {pos : P.Position h n X} {d : P.Decodes (P.project pos) D} →
+      Prior (give {B = K.U l} args (convert (K.rev (K.sub-U σ)) (type′ pos d)) S.fixed)
+        D S.parameter
+    older : ∀ {e p l m n} {Ξ : Ctx e} {σ : Sub Ω Ξ} {args : Arguments p σ}
+      {D : Ty Δ l} {Y : Ty Ξ l} {B : Ty Ξ m} {x : Tm Ω (B [ σ ])}
+      {place : Input n x} {a : S.Expansion x} →
+      Prior args D Y → Prior (give {B = B} args place a) D (Y [ K.wk ])
+
+  lookup : ∀ {p l} {σ : Sub Ω Θ} {args : Arguments p σ} {D : Ty Δ l} {Y : Ty Θ l} →
+    Prior args D Y → Y [ σ ] ≈ D [ P.split h ]
+  lookup (recent {σ = σ} {d = d}) =
+    let a = P.earlier d (P.split h)
+    in K.chain (K.lookup-extend σ (P.read-code a)) (K.rev (P.classifies a))
+  lookup (older {σ = σ} {Y = Y} {x = x} r) = K.chain (K.extend-wk σ x Y) (lookup r)
+
+  module Bind {e p l m n} {Ξ : Ctx e} {base : Sub Ω Ξ} (s : Chosen base p)
+      {X : Ty Δ m} {D : Ty Δ l} (pos : P.Position h n X) (d : P.Decodes (P.project pos) D) where
+    open Supply s (K.U l) (type′ pos d) (K.sub-U _) public
+
+  module Use {e p l m n} {Ξ : Ctx e} {base : Sub Ω Ξ} (s : Chosen base p)
+      {Ψ : Ctx m} {π : Sub Δ Ψ} {X : Ty Ψ l} {Y : Ty (Chosen.context s) l}
+      (r : Prior (Chosen.arguments s) (X [ π ]) Y) (slot : P.Available h n π X) where
+    open P.Available slot
+    open Supply s Y (field′ at-slot)
+      (K.chain (lookup r) (K.under (K.rev agrees) (P.split h))) public
+
+  choose : ∀ {p} {σ : Sub Ω Θ} (s : Chosen σ p) (F : Ty (Chosen.context s) k) →
+    Form p (F [ Chosen.assignment s ])
   choose s F = apply (Chosen.arguments s) F
 
   private
@@ -235,10 +300,7 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
 
   check : ∀ {p} {C : Ty Ω k} → Form p C → S.TypeExpansion C
   check (apply {σ = σ} args F) =
-    let module R = Call (close args (S.done {b = K.code F}) S.finish)
-    in decode σ F R.reduces
-  check (values j F) = decode (P.split h) F
-    (K.reindex (P.invoke-β h (K.code F) {f = P.curry h (K.code F)} K.equal) (P.split h))
+    decode σ F (S.contracts (close args (S.done {b = K.code F}) S.finish))
   check (change f p) = S.expands-type (S.TypeExpansion.formation (check f)) (K.chain (S.TypeExpansion.converts (check f)) p)
   check (identity a b x y) = S.expands-type (K.Id (S.expression x) (S.expression y))
     (K.Id-cong (S.contracts x) (S.contracts y))

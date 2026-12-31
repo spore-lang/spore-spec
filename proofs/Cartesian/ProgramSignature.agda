@@ -85,6 +85,20 @@ data Field : ℕ → Pattern → ∀ {g i} {Γ : Ctx g} → Ty Γ i → SSetω w
   apply : {x : Tm Γ A} → (f : Operator n j A) → Variable n m x →
     Field n (prior j ∗ prior m) (at-variable f x)
 
+-- A branch can retain a prefix and then read a different sequence of
+-- fields. Compose its weakenings without losing the original binder
+-- in the signature. These are derived rules for Field.
+held : Field n p A → Field n p (A [ K.ident ])
+held f = convert f (K.rev K.identity)
+
+compose : ∀ {l} {Ξ : Ctx l} {σ : K.Sub Δ Γ} {τ : K.Sub Ξ Δ} →
+  Field n p (A [ σ ] [ τ ]) → Field n p (A [ σ K.∘ τ ])
+compose {σ = σ} {τ} f = convert f (K.subst₂ σ τ)
+
+advance : ∀ {l} {B : Ty Δ l} {σ : K.Sub Δ Γ} →
+  Field n p (A [ σ ]) → Field (suc n) p (A [ σ K.∘ wk {A = B} ])
+advance f = compose (weaken f)
+
 -- Refer to the classifier at an intermediate prefix without printing
 -- another copy of its derivation as a separate kernel type.
 classifier : {A : Ty Γ i} → (n : ℕ) → Field n p A → Ty Γ i
