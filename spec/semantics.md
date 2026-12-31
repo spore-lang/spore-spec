@@ -337,7 +337,13 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 对原语整数字面量匹配，若整个匹配在动机 `C(s)` 下检查，字面量分支 `k` 按 `C(k)` 检查。残余 `_` 分支由内核原语字面量消去保证主语不等于已列字面量，对每个已列的 k，证据类型 `when (k = s)` 在该分支归约为 `builtin.Empty`。
 
-在检查每个子模式时使用该位置的期望类型。遇到直接声明 `as super` 或 `refines` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和先前无守卫臂的模式失败反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
+字段类型按声明顺序实例化，子模式按书写顺序检查。先把字段类型中对前面字段的引用换成同一主语的投影。每个测试成功后，后续子模式、守卫和正文都可用这个等式归约类型。若 `value: F(tag)`，且 `F(true)` 归约为 `Int`，则 [先匹配 `tag` 再测试 `value: 7`](conformance/cases/dynamic/ok/eliminate-record-index.sp) 合法。[反过来测试](conformance/cases/static/reject/eliminate-record-reverse.sp) 时还不能使用该等式。`value: let v` 只引入绑定，可以先保留 `v: F(p.tag)`，再在正文中利用后续测试。上述等式不转给[另一个主语](conformance/cases/static/reject/eliminate-record-foreign.sp)或[守卫失败后的下一臂](conformance/cases/static/reject/eliminate-record-guard.sp)。
+
+检查动机时按声明顺序重建完整主语。跳过的字段仍由原投影给出。即便两个字段具有同一类型，也要保留[原来的参数位置](conformance/cases/static/reject/eliminate-tuple-permuted.sp)，包括[同一等式的两个证明](conformance/cases/static/reject/eliminate-proof-other.sp)。[返回族自身的匹配](conformance/cases/static/accept/eliminate-case-result.sp)按同一主语的分支归约。若[标签带有类型字段](conformance/cases/static/accept/eliminate-case-tag-family.sp)，在 `kind: From { T, sample }` 分支中，`value: Elem(kind)` 可以归约为 `value: T`。这条等式允许 `sample` 和 `value` 作为同型实参使用，但[交换两者](conformance/cases/static/reject/eliminate-case-tag-family-other.sp)还要重新检查依赖整个输入的返回类型。
+
+结果类型可以同时依赖主语和多个投影。例如在 [`C(p, p.kind, p.value)`](conformance/cases/static/accept/eliminate-case-tag-motive.sp) 中，`p.kind` 表示包括全部载荷在内的标签。即使第一个参数仍构造同一个 `p`，后两个参数也要[逐一对应](conformance/cases/static/reject/eliminate-case-tag-motive-other.sp)。
+
+遇到直接声明 `as super` 或 `refines` 的记录时先按 [S-refinement-pattern](#s-refinement-pattern) 展开，再做通常的模式合法性和覆盖检查。在第 i 臂可使用当前模式成功的证据和先前无守卫臂的模式失败反证。它们来自实际选择该臂的有序匹配，见 [S-condition-evidence](#s-condition-evidence)。
 
 #### S-default-match
 
@@ -348,7 +354,7 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 3. 归纳根声明的模式在声明处沿词法上的 `cases` 逐层特化，包括[嵌套分支](conformance/cases/dynamic/ok/default-match-family.sp)。任何已获得模式的分支都不得[重复声明或覆盖](conformance/cases/static/reject/default-match-override.sp)，即使模式相同。上层没有指定模式时，分支可以声明自己的模式，作用范围仅含该分支和它的词法子分支。普通嵌套 `type`、额外的子类型关系、`as super` 和 `refines` 不传播默认模式。
 4. 对每个分支注入 `ι: C -> T`，先代入 [S-index](#s-index) 核验的所属实例，再将 T 的模式限制到 C。例如在[带索引的 Expr](conformance/cases/static/accept/default-match-indexed.sp) 中，数字分支仍要检查字段 n，布尔分支直接失败。对任意 `x: C`，特化的成功条件与在 T 下用原模式匹配 `ι(x)` 一致。排除不相交的标签，已知命中的标签仍须检查剩余字段模式。若标签和索引已决定成败且没有剩余测试，直接取对应结果。不能因某个中性字段或开放索引尚不能判定就选择失败。保留原绑定身份与依赖结果族，不在 C 下重新解析兄弟分支名，也不把任意子类型当成可测试分支。
 
-元组的默认模式按分量的静态视图递归组成。每一项都须有唯一的默认模式。依赖对的后项类型可引用已保存的前项投影；这不向构造表达式引入模式绑定。零元组 `builtin.Unit` 的空模式恒成功，单元元组保留一层产品。透明别名和已保存的元组值使用同一规则。例如 `(: Bool, : Bool)` 的默认模式是 `(Bool.True {}, Bool.True {})`。普通记录仍须声明自己的模式，空记录也不借用 `Unit` 的规则。
+元组的默认模式按分量的静态视图递归组成。每一项都须有唯一的默认模式。依赖对的后项类型可引用已保存的前项投影。为后项选取模式时，可使用前项测试成功时的等式。例如在[依赖对的默认模式](conformance/cases/dynamic/ok/eliminate-default-tag.sp)中，命中 `Mode[A].On` 后，`F(p.0)` 归约为 `Bool`，于是 `p.1` 使用布尔默认模式。此时[另一个依赖对](conformance/cases/static/reject/eliminate-default-tag-other.sp)的 `F(q.0)` 仍然未知。构造表达式不引入模式绑定。零元组 `builtin.Unit` 的空模式恒成功，单元元组保留一层产品。透明别名和已保存的元组值使用同一规则。例如 `(: Bool, : Bool)` 的默认模式是 `(Bool.True {}, Bool.True {})`。普通记录仍须声明自己的模式，空记录也不借用 `Unit` 的规则。
 
 裸条件先确定主语的静态类型，展开透明别名，只使用该视图已确定的有效模式。类型未知或没有模式时拒绝，不搜索父类型、隐藏子类型、同名构造器或转换函数。显式模式按普通规则检查。对业务判定可显式调用[具名谓词](conformance/cases/dynamic/ok/named-access-condition.sp)，或传入策略函数。
 
@@ -749,6 +755,10 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 声明头的 `[]` 与一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 绑定隐式参数，`()` 绑定显式参数。两者均可接收类型或值，后续参数及结果类型可依赖前面的绑定。隐式参数组中省略约束时由上下文推断，不默认补成 `Type`；checking 模式下，期望类型为 `[A] -> B` 时可在外层自动插入对应的隐式 lambda 抽象，显式书写时使用 `[A] => e`。调用者可以省略整个隐式实参组，也可以用后缀 `f[T, value]` 按声明顺序逐项补传。每个补传的实参都须满足对应参数在前序代入后的约束。独立的 `[...]` 仍按 S-list-literals 解释。
 
 每次应用独立求解。[声明处的警告](#s-implicit-parameter)不参与求解，也不改变应用的合法性。省略的隐式实参与位置上的 `_` 产生待解变量。局部约束必须确定唯一解（按定义相等合并）。约束不足、存在多个不等价的解或约束矛盾时，拒绝该次应用。可用补传或类型注解消除歧义。例如 `fn empty[A: Type]() -> List[A] { [] }` 可由期望的 `List[Int]` 推断 A，缺少期望类型时须写 `empty[Int]()`。按位置补传也要满足全部约束。`@{}` 创建独立的未完成目标，按 [S-holes](#s-holes) 检查。
+
+若元组实参的依赖类型要等隐式参数求解后才确定，按声明顺序把已检查的前项代入后项，逐项核对原来的分量。例如 [`expose((true, Bool, false, refl(false)))`](conformance/cases/static/accept/eliminate-tuple-inferred.sp) 从第一项推得 `A = Bool`，第二项决定第三项的类型，第四项必须证明 `false ~= false`。换成 [`refl(true)`](conformance/cases/static/reject/eliminate-tuple-inferred-proof.sp) 就无法通过。这个规则只用于构造元组，不能把任意独立分量的元组类型当作依赖元组的子类型。
+
+分量仍按原顺序各求值一次。后项需要用运行时结果作索引时，按 [S-purity](#s-purity) 使用[已保存的值](conformance/cases/static/accept/eliminate-tuple-saved.sp)。[重新读取同一个引用](conformance/cases/static/reject/eliminate-tuple-reread.sp)不能沿用先前测试得到的等式。补传隐式参数也遵守同一要求。
 
 推断只使用局部约束，不按名字或导入顺序搜索结构，也不假设能从 `F.obj(A)` 反推出 F 或 A。隐式的值参数可用于计算，参数分组本身不决定擦除。当载体相同的两份结构都符合已知约束时，[`combine(6, 7)`](conformance/cases/static/reject/implicit-structure-ambiguous.sp) 无法确定所用的结构，可以写 `combine[addition](6, 7)`。显式选择操作的结构值也可作为普通参数，如 `app_zip(F)(x,y)`。普通参数没有自动柯里化，这里第一步必须确实返回函数。
 

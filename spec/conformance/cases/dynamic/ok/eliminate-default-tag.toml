@@ -1,0 +1,16 @@
+rules = ["S-app", "S-generic-inference", "S-match", "S-default-match", "S-if", "S-inductive", "D-if"]
+
+[[binding]]
+name = "yes"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "no"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "off"
+type = "Bool"
+value = "false"

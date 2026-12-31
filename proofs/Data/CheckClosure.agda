@@ -68,11 +68,7 @@ module Verify {m n} (table : Table m n) where
     }
 
   extract : accepts verify ≡ true → Closure (Fin m) n
-  extract = certificate ∘ from verify
-    where
-    from : {P : Set} → (d : Dec P) → accepts d ≡ true → P
-    from (yes p) _ = p
-    from (no _) ()
+  extract = certificate ∘ from-yes verify
 
 private
   decreasing : Table 1 1

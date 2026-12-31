@@ -1,0 +1,16 @@
+rules = ["S-match", "S-record-field", "D-nat-match", "D-record"]
+
+[[binding]]
+name = "literal"
+type = "Int"
+value = "1"
+
+[[binding]]
+name = "bind"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "unit"
+type = "Int"
+value = "0"

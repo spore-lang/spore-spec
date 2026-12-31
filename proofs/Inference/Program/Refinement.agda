@@ -144,3 +144,22 @@ recover (ordered o k p q) x h with inspect (ordered o k p q) x | h
 ...   | miss | ()
 ...   | hit (u , v , s) | ok with joined {a = probe p u} {probe q v} ok
 ...     | l , r , f , g , refl = pack′ s (recover p u f) (recover q v g)
+
+-- A successful probe belongs to one lexical environment. Both the
+-- symbolic opening pass and an actual machine step preserve that suffix.
+record Binding : Set where
+  constructor entered
+  field
+    pat : Pattern
+    subject : Value
+    prefix outer : Env
+    success : probe pat subject ≡ found prefix
+
+  rebuild = recover pat subject success
+  after = λ σ → Equation.enter rebuild σ outer success
+
+change : (ℕ → Value) → Binding → Binding
+change σ b = entered pat (S.val subject) (S.env prefix) (S.env outer) (fst (after σ))
+  where
+  open Binding b
+  module S = Change σ

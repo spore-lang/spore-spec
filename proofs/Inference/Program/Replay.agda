@@ -14,7 +14,7 @@ open import Inference.Program.Flow public using (Table; Matrix; cell; end-row)
 
 open Language (Fin m) public
 open import Evidence.Decision using (Witness; extract)
-open import Data.Decision using (accepts; position?)
+open import Data.Decision using (accepts; position?; from-yes; from-no)
 open import Data.WellFounded using (WF; Acc; no-chain)
 open import Inference.Program.Flow using (module Edges; position; graph)
 open import Inference.Comparison using (maximum)
@@ -231,14 +231,10 @@ module Review (D : Program) (direct : Table m) (question : Query) where
     decide e = Leaf.decide (lhs e) (rhs e) (refl-argument e)
 
     accept : ∀ e → accepts (decide e) ≡ true → Claim
-    accept e with decide e
-    ... | yes p = λ _ → p
-    ... | no _ = λ ()
+    accept e = from-yes (decide e)
 
     reject : ∀ e → accepts (decide e) ≡ false → ¬ Claim
-    reject e with decide e
-    ... | yes _ = λ ()
-    ... | no p = λ _ → p
+    reject e = from-no (decide e)
 
   open AtInputs (Query.ρ question) public
 

@@ -97,6 +97,11 @@ data Sub where
   single : Tm Γ A → Sub Γ (Γ ▻ A)
   at-path : {a b : Tm Γ A} → Tm Γ (Path R a b) → Sub Γ (Γ ▻ A ▻ paths R a)
   at-id : {a b : Tm Γ A} → Tm Γ (Id a b) → Sub Γ (Γ ▻ A ▻ witness a)
+  -- Present two consecutive binders as a single dependent argument.
+  at-pair : (A : Ty Γ i) (B : Ty (Γ ▻ A) j) → Sub (Γ ▻ A ▻ B) (Γ ▻ Σ A B)
+  unpair : (A : Ty Γ i) (B : Ty (Γ ▻ A) j) → Sub (Γ ▻ Σ A B) (Γ ▻ A ▻ B)
+  -- Only independent adjacent binders can be exchanged this way.
+  exchange : (A : Ty Γ i) (D : Ty Γ j) → Sub (Γ ▻ A ▻ D [ wk ]) (Γ ▻ D ▻ A [ wk ])
   at-left : (D : Ty Γ j) → Sub (Γ ▻ A) (Γ ▻ Either A D)
   at-right : {D : Ty Γ j} → (A : Ty Γ i) → Sub (Γ ▻ D) (Γ ▻ Either A D)
   at-item : (C : Ty (Γ ▻ List A) j) →
@@ -158,9 +163,10 @@ data Tm where
 
   left : {D : Ty Γ j} → Tm Γ A → Tm Γ (Either A D)
   right : {D : Ty Γ j} → Tm Γ D → Tm Γ (Either A D)
-  either-induction : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) →
-    Tm (Γ ▻ A) (C [ at-left D ]) → Tm (Γ ▻ D) (C [ at-right A ]) →
-    (x : Tm Γ (Either A D)) → Tm Γ (C [ single x ])
+  -- Form the eliminator in the context of its open scrutinee.
+  -- This also lets a type-valued elimination serve as a motive.
+  either-body : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) →
+    Tm (Γ ▻ A) (C [ at-left D ]) → Tm (Γ ▻ D) (C [ at-right A ]) → Tm (Γ ▻ Either A D) C
   nil : Tm Γ (List A)
   item : Tm Γ A → Tm Γ (List A) → Tm Γ (List A)
   list-induction : (C : Ty (Γ ▻ List A) j) → Tm Γ (C [ single nil ]) →
@@ -173,8 +179,8 @@ data Tm where
   bit : F.Bool → Tm Γ Bool
   text : String → Tm Γ Str
   same-text : Tm Γ Str → Tm Γ Str → Tm Γ Bool
-  bool-induction : (C : Ty (Γ ▻ Bool) j) → Tm Γ (C [ single (bit F.false) ]) →
-    Tm Γ (C [ single (bit F.true) ]) → (b : Tm Γ Bool) → Tm Γ (C [ single b ])
+  bool-body : (C : Ty (Γ ▻ Bool) j) → Tm Γ (C [ single (bit F.false) ]) →
+    Tm Γ (C [ single (bit F.true) ]) → Tm (Γ ▻ Bool) C
   digits : F.ℕ → Tm Γ Nat
   integer : I.ℤ → Tm Γ Int
   of-nat neg-succ : Tm Γ Nat → Tm Γ Int
@@ -191,6 +197,15 @@ data Tm where
 
   nat-induction : (C : Ty (Γ ▻ Nat) j) → Tm Γ (C [ single zero ]) →
     Tm (Γ ▻ Nat ▻ C) (C [ next ] [ wk ]) → (n : Tm Γ Nat) → Tm Γ (C [ single n ])
+
+either-induction : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) →
+  Tm (Γ ▻ A) (C [ at-left D ]) → Tm (Γ ▻ D) (C [ at-right A ]) →
+  (x : Tm Γ (Either A D)) → Tm Γ (C [ single x ])
+either-induction C l r x = either-body C l r ⟨ single x ⟩
+
+bool-induction : (C : Ty (Γ ▻ Bool) j) → Tm Γ (C [ single (bit F.false) ]) →
+  Tm Γ (C [ single (bit F.true) ]) → (b : Tm Γ Bool) → Tm Γ (C [ single b ])
+bool-induction C f t b = bool-body C f t ⟨ single b ⟩
 
 data _≈_ where
   same : A ≈ A
@@ -218,12 +233,19 @@ data _≈_ where
   lookup : (t : Tm Γ (U i)) → El (cast (sub-U wk) top) [ single t ] ≈ El t
   sub-Empty : (σ : Sub Δ Γ) → Empty [ σ ] ≈ Empty
   sub-Unit : (σ : Sub Δ Γ) → Unit [ σ ] ≈ Unit
+  unit-split : (C : Ty (Γ ▻ Unit) k) → C [ single unit ] [ wk ] ≈ C
   sub-payload : (σ : Sub Δ Γ) → payload X [ σ ] ≈ payload X
   field-list : (P : X → Set) (v : Tm Γ (payload X)) →
     List (field-type P v) ≈ field-type (λ a → F.List (P a)) v
   field-id : {P : X → Set} (f g : (a : X) → P a) (v : Tm Γ (payload X)) →
     Id (field-value f v) (field-value g v) ≈ field-type (λ a → f a F.≡ g a) v
   sub-Either : {D : Ty Γ j} (σ : Sub Δ Γ) → Either A D [ σ ] ≈ Either (A [ σ ]) (D [ σ ])
+  sub-pair : (C : Ty (Γ ▻ Σ A B) k) → C [ at-pair A B ] [ unpair A B ] ≈ C
+  sub-fields : (D : Ty (Γ ▻ A ▻ B) k) → D [ unpair A B ] [ at-pair A B ] ≈ D
+  sub-exchange : {D : Ty Γ j} (C : Ty (Γ ▻ A ▻ D [ wk ]) k) →
+    C [ exchange D A ] [ exchange A D ] ≈ C
+  sub-components : (C : Ty (Γ ▻ Σ A B) k) (a : Tm Γ A) (b : Tm Γ (B [ single a ])) →
+    C [ at-pair A B ] [ extend (single a) b ] ≈ C [ single (pair a b) ]
   sub-left : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) (a : Tm Γ A) →
     (C [ at-left D ]) [ single a ] ≈ C [ single (left a) ]
   sub-right : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k) (b : Tm Γ D) →
@@ -317,6 +339,7 @@ data _≃_ where
     x ≃ y → xs ≃ ys → item x xs ≃ item y ys
   lam-cong : {s t : Tm (Γ ▻ A) B} → s ≃ t → lam s ≃ lam t
   app-cong : {f h : Tm Γ (Π A B)} → f ≃ h → (a : Tm Γ A) → app f a ≃ app h a
+  apply-top-cong : {f h : Tm Γ (Π A B)} → f ≃ h → apply-top f ≃ apply-top h
   -- Changing the argument changes the fibre. Keep the conversion
   -- induced by this very reduction rather than comparing result types.
   argument-cong : (f : Tm Γ (Π A B)) {x y : Tm Γ A} (p : x ≃ y) →
@@ -348,12 +371,18 @@ data _≃_ where
     id-induction C d (refl a) ≃ d
   β-unit : (C : Ty (Γ ▻ Unit) j) (d : Tm Γ (C [ single unit ])) →
     unit-induction C d unit ≃ d
-  β-left : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k)
-    (l : Tm (Γ ▻ A) (C [ at-left D ])) (r : Tm (Γ ▻ D) (C [ at-right A ])) (a : Tm Γ A) →
-    either-induction C l r (left a) ≃ cast (sub-left C a) (l ⟨ single a ⟩)
-  β-right : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k)
-    (l : Tm (Γ ▻ A) (C [ at-left D ])) (r : Tm (Γ ▻ D) (C [ at-right A ])) (b : Tm Γ D) →
-    either-induction C l r (right b) ≃ cast (sub-right C b) (r ⟨ single b ⟩)
+  β-left-open : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k)
+    (l : Tm (Γ ▻ A) (C [ at-left D ])) (r : Tm (Γ ▻ D) (C [ at-right A ])) →
+    either-body C l r ⟨ at-left D ⟩ ≃ l
+  β-right-open : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k)
+    (l : Tm (Γ ▻ A) (C [ at-left D ])) (r : Tm (Γ ▻ D) (C [ at-right A ])) →
+    either-body C l r ⟨ at-right A ⟩ ≃ r
+  sub-left-term : {D : Ty Γ j} {C : Ty (Γ ▻ Either A D) k}
+    (t : Tm (Γ ▻ Either A D) C) (a : Tm Γ A) →
+    t ⟨ single (left a) ⟩ ≃ cast (sub-left C a) (t ⟨ at-left D ⟩ ⟨ single a ⟩)
+  sub-right-term : {D : Ty Γ j} {C : Ty (Γ ▻ Either A D) k}
+    (t : Tm (Γ ▻ Either A D) C) (b : Tm Γ D) →
+    t ⟨ single (right b) ⟩ ≃ cast (sub-right C b) (t ⟨ at-right A ⟩ ⟨ single b ⟩)
   β-nil : (C : Ty (Γ ▻ List A) j) (z : Tm Γ (C [ single nil ]))
     (s : Tm (Γ ▻ List A ▻ A [ wk ] ▻ C [ wk ]) (C [ at-item C ])) →
     list-induction C z s nil ≃ z
@@ -412,6 +441,18 @@ data _≃_ where
     (s : Tm (Γ ▻ Nat ▻ C) (C [ next ] [ wk ])) (n : Tm Γ Nat) →
     let h = nat-induction C z s n in
     nat-induction C z s (suc n) ≃ cast (sub-next C n h) (s ⟨ extend (single n) h ⟩)
+
+β-left : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k)
+  (l : Tm (Γ ▻ A) (C [ at-left D ])) (r : Tm (Γ ▻ D) (C [ at-right A ])) (a : Tm Γ A) →
+  either-induction C l r (left a) ≃ cast (sub-left C a) (l ⟨ single a ⟩)
+β-left C l r a = then-eq (sub-left-term (either-body C l r) a)
+  (cast-cong (sub-left C a) (reindex (β-left-open C l r) (single a)))
+
+β-right : {D : Ty Γ j} (C : Ty (Γ ▻ Either A D) k)
+  (l : Tm (Γ ▻ A) (C [ at-left D ])) (r : Tm (Γ ▻ D) (C [ at-right A ])) (b : Tm Γ D) →
+  either-induction C l r (right b) ≃ cast (sub-right C b) (r ⟨ single b ⟩)
+β-right C l r b = then-eq (sub-right-term (either-body C l r) b)
+  (cast-cong (sub-right C b) (reindex (β-right-open C l r) (single b)))
 
 -- Function extensionality is a derived term. Its two conversions are
 -- explicit and use the same path structure at every argument.

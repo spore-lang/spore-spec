@@ -156,7 +156,7 @@ doc = "spec/semantics.md#s-inductive"
 id = "S-match"
 layer = "static"
 status = "checked"
-summary = "match 在各臂之外检查主语，只用无守卫臂检查穷尽性，普通 let 解构须覆盖全部输入。"
+summary = "match 在各臂之外检查主语，按顺序用同一主语上的成功测试细化依赖字段与结果类型，只用无守卫臂检查穷尽性，普通 let 解构须覆盖全部输入。"
 doc = "spec/semantics.md#s-match"
 
 [[rule]]

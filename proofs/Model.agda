@@ -144,6 +144,9 @@ substitute (single a) ρ = ρ , sound a ρ
 substitute (lift σ) ρ = substitute σ (π₁ ρ) , π₂ ρ
 substitute (at-path {b = b} p) ρ = (ρ , sound b ρ) , sound p ρ
 substitute (at-id {b = b} p) ρ = (ρ , sound b ρ) , sound p ρ
+substitute (at-pair A B) ((ρ , a) , b) = ρ , (a , b)
+substitute (unpair A B) (ρ , (a , b)) = (ρ , a) , b
+substitute (exchange A D) ((ρ , a) , b) = (ρ , b) , a
 substitute (at-left D) (ρ , x) = ρ , F.inl x
 substitute (at-right A) (ρ , y) = ρ , F.inr y
 substitute (at-item C) (((ρ , xs) , x) , ih) = ρ , x F.∷ xs
@@ -193,9 +196,9 @@ sound (id-induction C d p) ρ =
 sound (unit-induction C d u) ρ = sound d ρ
 sound (left x) ρ = F.inl (sound x ρ)
 sound (right y) ρ = F.inr (sound y ρ)
-sound (either-induction C l r t) ρ =
+sound (either-body C l r) (ρ , v) =
   either-elim (λ v → interpret C (ρ , v)) (λ x → sound l (ρ , x))
-              (λ y → sound r (ρ , y)) (sound t ρ)
+              (λ y → sound r (ρ , y)) v
 sound nil ρ = F.[]
 sound (item x xs) ρ = sound x ρ F.∷ sound xs ρ
 sound (list-induction C base step xs) ρ =
@@ -208,8 +211,8 @@ sound (w-induction C step t) ρ =
 sound (bit b) ρ = b
 sound (text str) ρ = str
 sound (same-text x y) ρ = primStringEquality (sound x ρ) (sound y ρ)
-sound (bool-induction C f t b) ρ =
-  P.elim (λ x → interpret C (ρ , x)) (sound f ρ) (sound t ρ) (sound b ρ)
+sound (bool-body C f t) (ρ , b) =
+  P.elim (λ x → interpret C (ρ , x)) (sound f ρ) (sound t ρ) b
 sound (digits n) ρ = n
 sound (integer n) ρ = n
 sound (of-nat n) ρ = I.pos (sound n ρ)
@@ -249,10 +252,15 @@ conversion (lookup-extend σ t) = rfl
 conversion (lookup t) = rfl
 conversion (sub-Empty σ) = rfl
 conversion (sub-Unit σ) = rfl
+conversion (unit-split C) = rfl
 conversion (sub-payload σ) = rfl
 conversion (field-list P v) = rfl
 conversion (field-id f g v) = rfl
 conversion (sub-Either σ) = rfl
+conversion (sub-pair C) = rfl
+conversion (sub-fields D) = rfl
+conversion (sub-exchange C) = rfl
+conversion (sub-components C a b) = rfl
 conversion (sub-left C a) = rfl
 conversion (sub-right C b) = rfl
 conversion (sub-List σ) = rfl
@@ -321,6 +329,9 @@ computation (lam-cong p) = cong (λ f ρ a → f (ρ , a)) (computation p)
 computation (app-cong {Γ = Γ} {B = B} p a) =
   cong {Y = (ρ : Env Γ) → interpret B (ρ , sound a ρ)}
     (λ f ρ → f ρ (sound a ρ)) (computation p)
+computation (apply-top-cong {Γ = Γ} {A = A} {B = B} p) =
+  cong {Y = (ρ : Env (Γ ▻ A)) → interpret B ρ}
+    (λ f ρ → f (π₁ ρ) (π₂ ρ)) (computation p)
 computation (argument-cong {B = B} f e) =
   argument-change (λ ρ a → interpret B (ρ , a)) (sound f) (computation e)
 computation (sub-lam σ b) = rfl
@@ -340,8 +351,10 @@ computation (η-unit x) = rfl
 computation (η-pair p) = rfl
 computation (η-function f) = rfl
 computation β-digit-zero = rfl
-computation (β-left C l r a) = rfl
-computation (β-right C l r b) = rfl
+computation (β-left-open C l r) = rfl
+computation (β-right-open C l r) = rfl
+computation (sub-left-term t a) = rfl
+computation (sub-right-term t b) = rfl
 computation (β-nil C base step) = rfl
 computation (β-item C base step x xs) = rfl
 computation (β-sup C step a f) = rfl

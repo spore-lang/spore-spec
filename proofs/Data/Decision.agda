@@ -14,6 +14,14 @@ accepts : Dec A → Bool
 accepts (yes _) = true
 accepts (no _) = false
 
+from-yes : (d : Dec A) → accepts d ≡ true → A
+from-yes (yes p) _ = p
+from-yes (no _) ()
+
+from-no : (d : Dec A) → accepts d ≡ false → ¬ A
+from-no (yes _) ()
+from-no (no p) _ = p
+
 both : Dec A → Dec B → Dec (A × B)
 both (yes a) (yes b) = yes (a , b)
 both (no p) _ = no (λ h → p (fst h))

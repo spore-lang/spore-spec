@@ -1,0 +1,1 @@
+rules = ["S-app", "S-generic-inference", "S-match", "S-equality", "S-universe"]

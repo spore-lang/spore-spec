@@ -1,0 +1,16 @@
+rules = ["S-match", "S-case-ctor", "D-nat-match", "D-record"]
+
+[[binding]]
+name = "first"
+type = "Bool"
+value = "true"
+
+[[binding]]
+name = "second"
+type = "Bool"
+value = "false"
+
+[[binding]]
+name = "third"
+type = "Bool"
+value = "false"
