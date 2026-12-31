@@ -1,21 +1,26 @@
-name: Policy - PR
+name: Policy - Check
 
 on:
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
   pull_request:
     branches:
       - main
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 
 jobs:
   pr-message:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
     timeout-minutes: 10
     name: PR message
     runs-on: ubuntu-latest
@@ -40,3 +45,15 @@ jobs:
       - name: Skip PR message checks for Renovate
         if: github.event.pull_request.user.login == 'renovate[bot]'
         run: echo "Renovate PRs are exempt from the repository title and description conventions."
+
+  required:
+    name: All Required Checks Passed (Policy)
+    needs: [pr-message]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: ${{ github.event_name == 'merge_group' && 'pr-message' || '' }}
