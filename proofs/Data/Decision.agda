@@ -27,6 +27,14 @@ implies (yes a) (no q) = no (λ f → q (f a))
 Eq : Set → Set
 Eq A = (x y : A) → Dec (x ≡ y)
 
+position? : Eq (Fin n)
+position? first first = yes refl
+position? first (more j) = no λ ()
+position? (more i) first = no λ ()
+position? (more i) (more j) with position? i j
+... | yes refl = yes refl
+... | no p = no λ { refl → p refl }
+
 at? : Eq A → (a : A) (xs : List A) → Dec (At a xs)
 at? eq a [] = no λ ()
 at? eq a (x ∷ xs) with eq a x
@@ -40,15 +48,17 @@ at? eq a (x ∷ xs) with eq a x
 All : (A → Set) → List A → Set
 All P xs = ∀ {x} → At x xs → P x
 
+prepend : {P : A → Set} {x : A} {xs : List A} → P x → All P xs → All P (x ∷ xs)
+prepend p _ here = p
+prepend _ ps (there i) = ps i
+
 all? : {P : A → Set} → ((a : A) → Dec (P a)) → (xs : List A) → Dec (All P xs)
 all? test [] = yes λ ()
 all? test (x ∷ xs) with test x
 ... | no p = no (λ f → p (f here))
 ... | yes p with all? test xs
 ...   | no q = no (λ f → q (λ i → f (there i)))
-...   | yes q = yes λ where
-    here → p
-    (there i) → q i
+...   | yes q = yes (prepend p q)
 
 every : {P : Fin n → Set} → ((x : Fin n) → Dec (P x)) → Dec ((x : Fin n) → P x)
 every {zero} test = yes λ ()

@@ -607,7 +607,162 @@ open CopyKernel public using (proof; commutes)
 
 [RecursiveKernel](RecursiveKernel.agda) 复用调用者的参数位置和现有列表消去规则。上面的 `CopyKernel.proof` 给出任意后续内核代入下该见证的解释，`commutes` 证明代入与列表归纳的次序不影响结果。这里得到的是模型中的相等，没有从模型相等反推内核的判断相等。
 
-**边界。** 一般证明要求给出定义方程和可达调用的终止证据。源码回放要求唯一解析的纯一阶调用、已确定的层级及受支持的依赖声明。无环定义导出投影或空列表，递归的检查器对应目前覆盖上述两条列表方程。侧面限于一个源码条件和路径投影给出的期望类型。解析、名字解析、两个投影程序、任意模式匹配、其他引入与消去规则、函数外延和 Rust 独立的头归约步数限制仍在对应定理之外。Rust 可先认出相同语法。Agda 的普通树还会把读取名字或刚性应用记录为请求，头展开的计数单位与 Rust 的内部步数不同。两者无需在耗尽位置一致。回放检查给定程序的观察，尚无对任意 Rust 执行的模拟定理。
+**这条回放的边界。** 一般证明要求给出定义方程和可达调用的终止证据。上述调用者要求唯一解析的纯一阶调用、已确定的层级及受支持的依赖声明。无环定义导出投影或空列表，递归例子核对两条列表方程和比较额度。侧面限于一个源码条件和路径投影给出的期望类型。Rust 可先认出相同语法。Agda 的普通树还会把读取名字或刚性应用记录为请求，头展开的计数单位与 Rust 的内部步数不同。两者无需在耗尽位置一致。
+
+### 模式匹配与高阶递归
+
+[更新列表首项](../../spec/conformance/cases/static/accept/recursive-callback-list-motive.sp)把两个问题放在一个调用者里。`repeat` 递归地转发回调，返回一个函数。`update` 对非空列表的首项调用这个函数，`replace` 直接填入新值。两边都保留尾部。证明按原列表匹配，每一臂给出 `refl`。若把非空分支的见证[改成单元素列表](../../spec/conformance/cases/static/reject/recursive-callback-list-dropped-tail.sp)，长度为二时就会失败。
+
+[Replay](../Inference/Program/Replay.agda) 读取解析树和检查后定义共同确定的程序、直接调用边及一个 `Id` 目标。Rust 测试构建从原文件生成 `ObservedPrograms.agda`，Agda 从程序重建下列推导。
+
+| 规则 | 证明如何对照实现 |
+| --- | --- |
+| [S-match](../../spec/semantics.md#s-match) | [Patterns](../Inference/Program/Patterns.agda) 的同一份模式推导给出依序绑定的变量、下降关系和覆盖矩阵。[Check](../Inference/Program/Check.agda) 检查所有臂，只用无守卫的臂证明穷尽。[Agreement](../Inference/Program/Agreement.agda) 把矩阵判定与实际取出的字段对应起来。 |
+| [S-termination](../../spec/semantics.md#s-termination) | [Flow](../Inference/Program/Flow.agda) 逐个实参核对来源，验证每次调用的矩阵。[Rank](../Inference/Program/Rank.agda) 从有类型的子结构构造良基关系。[树的函数字段](../../spec/conformance/cases/static/accept/recursive-tree-branch-result.sp)只在提供相关实参并得到两次调用的结果后产生子树，允许各子树没有共同的有限高度上界。 |
+| [S-app](../../spec/semantics.md#s-app) | [Fundamental](../Inference/Program/Fundamental.agda) 在两个相关环境中同时求值。函数必须对任意相关实参给出相关结果，递归调用须使用已经验证的下降证据。恒等映射给出单个程序的全性。另一个实例逐定义核对[精确转发与直接传递](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp)的对应关系。 |
+| [S-eq-refl](../../spec/semantics.md#s-eq-refl) | [Conversion](../Inference/Program/Conversion.agda) 复用已有的定义展开与头比较。[Simulation](../Inference/Program/Simulation.agda) 从严格求值推导构造按需取头的推导。回放核对后者在守卫全部成功后选择的臂、读出的值以及两个端点与见证实参的三组比较。 |
+
+在函数体内，直接调用的实参可以提供下降证据。若把同组中的[具名函数](../../spec/conformance/cases/static/accept/recursive-named-callback.sp)作为值传出，还不知道回调将收到什么实参。[Typing.acquire](../Inference/Program/Typing.agda) 要求调用图中有一条不依赖任何参数下降的边，随后按同一个基本定理证明它适用于任意相关实参。
+
+例如，[函数列表](../../spec/conformance/cases/static/accept/recursive-list-of-functions.sp)中的函数可以忽略实参。严格求值可能多访问一次递归分支，所以记录按需推导中的臂序列。[带多个字段的构造子](../../spec/conformance/cases/static/accept/match-multi-case-fields.sp)中，第一个子模式失败会跳过后面的字段。`...` 省略的字段也不会被取头，写出 `_` 则会。若在开放整数上[无法判定首个字面量测试](../../spec/conformance/cases/static/reject/match-blocked-before-default.sp)，不能跳到兜底臂。搜索额度不足也不能证明不可转换。
+
+#### 代入后都相等，为什么开放项仍可能卡住
+
+下面两个函数都用一条记录模式匹配列表，命中时返回 `1`，否则返回 `2`。只交换两个字段的书写顺序，考察输入 `[x, 1]`。
+
+| 先测试的字段 | 保留中性变量 `x` | 给 `x` 代入任意整数 |
+| --- | --- | --- |
+| [先看尾部](../../spec/conformance/cases/static/accept/match-tail-before-open-head.sp) | 尾部 `[1]` 不是空列表，直接回退到 `2` | 返回 `2` |
+| [先看首项](../../spec/conformance/cases/static/reject/match-open-head-before-tail.sp) | 无法判定 `x` 是否等于 `0`，停在第一条模式 | 非零时首项测试失败，零时尾部测试失败，都返回 `2` |
+
+回放在第二个例子上同时证明 `Test.Pointwise` 和 `¬ Test.Claim`。[Family.Sound.pointwise](../Inference/Program/Family.agda) 从符号输入的穷尽划分得到任意有类型实参下的两次转换。[Replay.blocked-left](../Inference/Program/Replay.agda) 用开放项的停滞推导反驳它与可读数据的转换。即使全部实例都能通过，也不能据此让原来的开放 `refl(2)` 通过。
+
+绑定和测试都按源码顺序进行。覆盖矩阵和重建的值仍按声明顺序排列。[倒序绑定](../../spec/conformance/cases/static/accept/match-reversed-field-bindings.sp)依次引入 `z`、`y`、`x`，函数体按 `[x, y, z]` 读回。匹配[转发回调的递归函数](../../spec/conformance/cases/static/accept/recursive-reversed-field-forwarding.sp)时，先绑定的尾部仍对应原输入的严格子结构。[拆分首项与尾部](../../spec/conformance/cases/static/accept/match-reversed-list-motive.sp)在两个分支中分别构造列表和整数的有序对，用这两个分量重建 `Id` 见证。
+
+[交错取字段](../../spec/conformance/cases/static/accept/match-interleaved-callback.sp)先取第三个字段里的函数，再取第一个字段里的整数，最后依次测试列表和布尔值。[Fields](../Inference/Program/Fields.agda)每次取一个字段，保留其余字段的相对次序。[Routing](../Inference/Program/Routing.agda)证明两边的测试结果与声明顺序下的覆盖矩阵一致。重新打包剩余字段保留各自的下降来源，不能凭空取得递归许可。跳过的字段仍可延迟求值。第三个输入的列表为空，归约不会再执行 `test(false)`。
+
+#### 记录作为开放输入
+
+[递归转发与记录匹配](../../spec/conformance/cases/static/accept/recursive-record-motive.sp)的输入是任意 `Packet`。两端的函数分别转发零次和一次。若 `items` 至少有两项且 `enabled` 为真，两端都取 `left`。其他批次取 `backup`，缺失的记录返回零。定义体和证明按不同次序绑定字段。
+
+[Literals](../Inference/Program/Literals.agda)从定义组和查询的模式收集整数测试与构造深度。[Partition](../Inference/Program/Partition.agda)按这些测试划分输入，独立字段不消耗额外深度。这个例子需要识别外层构造子和两层列表。分解到第二项后，尾部仍是任意列表。深度只用于搜索，找到的证明适用于所有满足类型的实参。
+
+把最后一个非空分支的[见证改成 `backup`](../../spec/conformance/cases/static/reject/recursive-record-motive-wrong-field.sp)，虽然字段同为整数，结果却可能不同。例如 `left = 2`、`backup = 3`、`items = [0, 1]`、`enabled = true` 时，两端都是 `2`，见证是 `3`。回放分别核对编译器的取头结果与 Agda 重建的反例。
+
+#### 两个转发版本如何共用一个证明
+
+在 [`down`](../../spec/conformance/cases/static/accept/recursive-callback-forwarding.sp) 中，`y => use(y)` 和 `use` 的来源信息可以不同。[Preservation](../Inference/Program/Preservation.agda) 沿同一份赋型推导重新计算来源，保留局部变量的类型、顺序和覆盖矩阵。对重定向后的函数体，`typed-body` 使用目标定义自己的调用边。对调用者，`retyped` 分别给出左端点、右端点和 `refl` 实参的推导。
+
+[Decision](../Inference/Program/Decision.agda) 从同一个基本定理得到数据结果的双向转换保义。对使用整数槽位的调用者，[ProgramKernel](ProgramKernel.agda) 的 `Realize.Redirect.commutes` 进一步证明，每次内核代入后，改写的三个表达式仍分别求出原来三个内核项所表示的值。对应关系要求参数类型、次序和改写后的定义体一致。这里没有添加函数判等规则。
+
+#### 为什么可以对同一个回调调用两次
+
+把递归分支改成 [`down(k, x => use(use(x)))`](../../spec/conformance/cases/static/accept/recursive-callback-composition.sp)。令 `use` 为布尔取反，`n` 为一。到了零分支，程序对 `true` 取反两次，得到 `true`。如果直接把包装函数换成 `use`，就会得到 [`false`](../../spec/conformance/cases/static/reject/recursive-callback-contracted.sp)。终止性允许这两个调用，转换判定仍须保留它们。
+
+| 调用 | 显式第一实参 | 被调用的函数 |
+| --- | --- | --- |
+| `down(k, …)` | `k` 是 `n` 的严格子结构 | 递归定义本身 |
+| 内层 `use(x)` | 原值 | 闭包创建时保存的函数 |
+| 外层 `use(use(x))` | 未知 | 同一个保存的函数 |
+
+[Rank](../Inference/Program/Rank.agda) 用同一个严格子结构关系解释两类下降。`saved` 只连接闭包及其环境内的值，不能接到显式参数的投影上。`callee-accessible` 对任意有限的闭包环境构造可达性证明。[原地递归](../../spec/conformance/cases/static/reject/recursive-callback-forwarding-no-descent.sp)仍缺少 `n` 的下降证据。
+
+[Capture](../Inference/Program/Capture.agda) 从函数体的赋型推导找回每次局部调用，按顺序核对检查器给出的捕获位置。进入闭包后增加的形参、`let` 和模式绑定只影响当前读取的位置。[两个同类型的回调](../../spec/conformance/cases/static/accept/recursive-callback-exchange.sp)分别在不同的绑定深度使用，交换位置会使核对失败。`strictCalls` 给出实际形参、对应的调用推导和任意后续代入下的下降证据。
+
+验证定义组终止后，`Verified.Total.meaning` 将同一基本定理用于这次调用。对外层的 `use`，`operands` 先给出内层在两个相关环境中求得的一对相关值，再给出任意后续代入下的两次求值。这样就能把内层结果作为外层调用的实参，而无须假设这个结果比 `x` 小。`contextual` 证明返回数据的调用在同时代入、接上相同的后续调用后仍可转换。
+
+回放还读取流求解后的递归分量。对于由一元闭包调用保存的形参而形成的环，检查器可能把几处调用合成一条边。`Capture.Analysis.Edge` 保留一个矩阵和一组非空的候选来源。每个来源都需要自己的 `strictCalls` 证明，并从赋型推导重建矩阵的四个格子。若直接传入当前闭包的形参，第一格为原值。在 `let y = right(x); left(y)` 中，两个实参都可能写成第零个局部变量。调用 `left` 时，原来的 `x` 已移到第一号槽位，`y` 与它的大小关系未知。
+
+`Cycle.applies` 从环境取出原参数和保存的回调。给定该次实参求值，它在任意后续代入下同时给出进入回调的归约前缀和这条矩阵边要求的下降。`Cycle.well-founded` 与具名函数共用同一套大小变化判定。候选来源按调用者和矩阵配对。闭包的目标集合、分量划分和源码投影仍由 Rust 提供。
+
+#### 连续两次调用才能看出的下降
+
+[交织两个列表](../../spec/conformance/cases/static/accept/recursive-alternating-lists.sp)的递归分支调用 `weave(ys, tail, t => use(t))`。第一步将原来的 `ys` 放到第一格，把 `xs` 的尾部放到第二格。下一步只要还能递归，两个列表都比两步前在原位置的列表短。
+
+| 调用者的参数 | 下一次的第一格 | 下一次的第二格 | 两次后的原位置 |
+| --- | --- | --- | --- |
+| `xs` | 未知 | 严格变小 | 严格变小 |
+| `ys` | 原值 | 未知 | 严格变小 |
+
+矩阵的行是调用者，列是被调用者。表中省略了回调。它和列表一样参与赋型、求值和矩阵核对。每次复合必须经过同一个中间位置。若把下一步改为 [`reset([x], tail)`](../../spec/conformance/cases/static/reject/recursive-reset-loses-descent.sp)，第二格虽然收到了较短的尾部，却不参与下一次下降。矩阵的平方失去所有已知关系。[单纯交换两个列表](../../spec/conformance/cases/static/reject/recursive-alternating-no-descent.sp)的平方则只保留原值。
+
+- [Telescope](../Inference/Program/Telescope.agda) 证明，按源码顺序求值全部实参，再按绑定顺序进入函数体，与逐次应用得到的机器执行一致。投影按组内最大参数个数补未知格。[相互递归的树遍历](../../spec/conformance/cases/static/accept/recursive-mutual-tree-slots.sp)将第一格的树传到另一个函数的第三格，再通过给定方向的分支函数取得子树。
+- [Patterns.project](../Inference/Program/Patterns.agda) 区分原输入的子结构和程序自行装入的字段。[解构刚保存的元组](../../spec/conformance/cases/static/accept/recursive-destructured-list.sp)只能取回字段原有的来源。[原样传回列表](../../spec/conformance/cases/static/reject/recursive-destructuring-no-descent.sp)不算下降。继续匹配并取尾部才算。
+- [Saturation](../Data/Saturation.agda) 从直接调用出发，每步补入一条尚未记录的复合路径。函数名和矩阵的组合有限。[Enumeration.distinct](../Data/Enumeration.agda) 排除了无穷多次不同的发现。`complete` 给出包含全部直接边且对复合封闭的最小表。`decide` 复用 [CheckClosure](../Data/CheckClosure.agda) 的幂等自环判定，决定这张调用图是否存在大小变化证书。
+- [Structural](../Data/Structural.agda) 对任意传递的严格子结构关系证明良基性。先将重复同一张矩阵的调用分块，直到得到幂等幂，再用 [Descending](../Data/Descending.agda) 合并有限种矩阵和函数名。每个实参只需给出可达性证明，无需指定数值高度。
+- 对失败的终止检查，回放必须找回实际报告的矩阵，确认它幂等且没有严格对角线。`Least.least` 证明每个包含直接调用且对复合封闭的表都含有这条路径。`Loop.refute` 因此排除了任何满足上述条件的证书。只有直接自环没有严格关系时，回放还用常值赋值反驳投影关系的良基性。搜索超限不能给出这些证据。
+
+#### 分支动机与后续代入
+
+[Arms](../Inference/Program/Arms.agda) 保留两个端点，只剥去证明树叶子上的 `refl`。除按序检查整棵树外，还逐层选出每个臂，保留其守卫、原作用域和失败后的回退路径。这样[被遮住的错误见证](../../spec/conformance/cases/static/reject/match-shadowed-wrong-witness.sp)也会被检查。检查兜底臂时保留先前无守卫字面量的排除事实。`_` 和 [`let rest`](../../spec/conformance/cases/static/accept/match-residual-literal-motive.sp) 获得相同的排除事实，后者还将剩余的值绑定到 `rest`。[带守卫的模式](../../spec/conformance/cases/static/reject/match-guarded-literal-residual.sp)失败时不能推出该事实。
+
+[Partition](../Inference/Program/Partition.agda) 只展开指定深度。独立字段使用不同变量，未展开的尾部可以代入任意长度的列表，整数按出现的测试及其余值划分。[Family](../Inference/Program/Family.agda) 证明每个相关输入都是某个符号输入的实例，成功的归约沿[同时代入](../Inference/Program/Substitution.agda)保持。因此 `all-inputs` 不限制输入长度或执行步数。`branch-body` 将结果传给模式和守卫成功后实际进入的臂体。反向搜索必须给出有类型的具体输入、三次执行和不相容的转换结果。[把第二项写死成 1](../../spec/conformance/cases/static/reject/match-nested-motive-constant-second.sp)恰好通过四个使用递增列表的探针。独立搜索得到列表 `[1, 0]` 与默认值 `1`，两端都返回 `0`，见证却给出 `1`。
+
+同一个[元组参数](../../spec/conformance/cases/static/accept/match-pair-motive.sp)可以同时包含布尔分量和列表。模式逐层确定各个分量，再把整个元组代回动机。即使[两个分量都是列表](../../spec/conformance/cases/static/reject/match-pair-fields-distinct.sp)，它们的首项也是独立变量。两个位置都填入同一个样本列表时，用第二个首项代替第一个会漏过检查。分别填入 `[1]` 和 `[0]` 就能区分它们。
+
+#### 从分支环境重建被匹配的值
+
+在 `match p { (let x, _) => … }` 中，分支环境只有 `x` 这一个新名字。要重建 `p`，还需保留原来的第二个分量。[Refinement.restore](../Inference/Program/Refinement.agda) 按字段顺序分别读取绑定值和未绑定的投影。字面量与构造子直接取自模式。结果同时给出两个序列各自剩余的部分，因此嵌套模式不能拿走相邻字段或外层调用者的变量。
+
+[Agreement.agree](../Inference/Program/Agreement.agda) 从同一次模式赋型推导得到两个相关环境中的分支选择和带下降证据的绑定。`Refinement.recover` 只要求模式测试成功，所以普通分支、守卫和仍含未知量的开放比较都能用它重建被匹配的值。`Equation.enter` 证明，后续同时代入后重新测试仍得到代入后的绑定，重建得到代入后的原值，外层环境保持完整。重建使用纯求值给出的值，未增加对省略字段的求值要求。它没有证明 Rust 检查器中局部等式的存储方式或运行时读操作可以重复执行。
+
+普通解构 `let` 按 [S-match](../../spec/semantics.md#s-match) 进入单臂匹配。[交换绑定名字的例子](../../spec/conformance/cases/static/accept/match-let-bound-pair.sp)先保存 `(left, right)`，再按 `(let right, let left)` 解构。新名字 `right` 取得原来的左分量，所以 `refl(right)` 成立。[换成 `refl(left)`](../../spec/conformance/cases/static/reject/match-let-shadowed-component.sp) 时，检查必须在两个局部定义和一次解构之后找出错误分量。
+
+#### 在每个 `refl` 处检查开放转换
+
+[Replay.Typed](../Inference/Program/Replay.agda) 保存同一组定义的赋型、终止证据、等式两端和见证的推导。[Opening](../Inference/Program/Opening.agda) 沿见证的赋型推导，按源码顺序进入局部定义、分支和守卫。每个叶子都保留自己的 `Has` 推导。对未知的被匹配变量，`restore` 给绑定和省略的字段分配不同的槽位。它把同一次细化作用到调用者、局部变量和之前的匹配等式上。两个端点使用细化后的调用者，`refl` 的参数还能使用该臂新绑定的名字。
+
+同一个 [`Retains`](../Inference/Program/Opening.agda) 证明伴随整个分支环境。每个绑定只在头部增加一个槽位，细化同时作用于已有槽位和原参数。`Leaf.caller-related` 从两个相关的局部环境中逐层去掉额外绑定，得到原调用者的相关环境。即使参数类型相同，去掉绑定也不能交换参数。
+
+[受守卫约束的递归回调](../../spec/conformance/cases/static/accept/recursive-guard-motive.sp)把 `enabled` 和 `tail` 组成元组。检查元组时依次细化已有分量，第二个测试沿用第一个测试得到的代入。守卫成功时，回调取出尾部首项 `y`。回退臂可以重新绑定名字。普通布尔模式失败时可知剩下的布尔值，带守卫的模式失败时不能这样推断。[证明漏掉开关条件](../../spec/conformance/cases/static/reject/recursive-guard-missing-condition.sp)时，列表 `[1, 0]` 和关闭的开关给出具体反例。两端取第一项 `1`，见证取第二项 `0`。
+
+[把列表保存到局部变量再装入元组](../../spec/conformance/cases/static/accept/match-shared-list-alias.sp)沿用原列表的槽位。把两个同类型的列表[交换位置](../../spec/conformance/cases/static/reject/match-shared-list-alias-swapped.sp)时，若只给两边相同的列表，四个探针都看不出错误。分别取空列表和 `[1]` 就能区分它们。
+
+[先检查开关](../../spec/conformance/cases/static/accept/match-open-record-enabled-first.sp)和[先检查列表](../../spec/conformance/cases/static/reject/match-open-record-items-first.sp)只调整了 `result` 的字段测试顺序。证明的第二臂只知道 `enabled = false`。先检查开关就能跳过这一行，归约到 `2`。先检查 `items` 会卡住，因为还不知道列表是否非空。给出任意具体列表，计算都返回 `2`。因此即使所有分支在所有具体输入上都成立，也推不出原作用域中的转换。
+
+`Arms.Checked` 同时要求所有分支的符号证明和每个开放位置的两次转换。拒绝时，`Prefix` 保存先前各臂的成功证明和第一处失败的反证。回放核对源码路径、各个已访问位置的完整局部类型序列、两次比较的结果和报错位置。构造不出作用域或耗尽步数都不给出反证。
+
+#### 两边都停在模式测试上时怎样判断转换
+
+[只取单元素列表的值](../../spec/conformance/cases/static/accept/match-suspended-fallback.sp)的 `single(xs)` 在列表长度未知时停在第一个模式上。在证明的回退臂，`refl(single(xs))` 仍然成立，因为两端和见证停在同一处。若[把见证改用另一个列表](../../spec/conformance/cases/static/reject/match-suspended-fallback-other.sp)，三个表达式都会停下来，但它们等待的输入不同。例如取 `xs = []` 和 `ys = [1]`，两端返回 `9`，见证返回 `1`。
+
+[Conversion.meeting 和 via](../Inference/Program/Conversion.agda) 证明，两个机器状态的调用在既有定义转换关系下可转换，当且仅当它们有到达同一状态的有限归约。证明对转换推导做归纳。若中间经过刚性树，沿转换传递读回结果并用读回的单射性恢复相同值。若一直是调用，[Machine.forks](../Inference/Program/Machine.agda) 用单步的确定性接合任意两个前缀。两个方向都不要求先有终止证书。
+
+[Execution.Stopped](../Inference/Program/Execution.agda) 对已经返回数据或确实停在模式、守卫上的状态给出判定。[StateEquality](../Inference/Program/StateEquality.agda) 比较整个状态，包括未试的分支、环境和后续调用。若两边都不能再走一步，共同后继只能是这两个状态自身。检查器报告的布尔值只用于核对结果。
+
+`local-context` 对两条归约前缀做同一次代入，再接上任意相同的求值栈。即使代入解除了停滞，两端仍可转换。[Substitution.plug](../Inference/Program/Substitution.agda) 只替换旧栈帧中的值。新栈帧可以含有原代入无法产生的变量。例如输入为 `[11, 22]`、`true`、`99` 时，把上面的 `select`、`nested` 和局部见证 `y` 的结果分别与新变量 `z` 配对，三者都得到 `(22, z)`。对新栈帧再做一次旧代入，可能错误地替换掉 `z`。
+
+反过来，代入后的结果未必是原程序的结果。[Substitution.split](../Inference/Program/Substitution.agda) 沿一条已停下的执行轨迹，恢复原程序唯一的停点。前半段是原执行加上代入和新栈，后半段从停点继续，可以进入刚被解开的守卫，也可以把值交给新栈。[Execution.Goal.settle](../Inference/Program/Execution.agda) 只需见证一侧的轨迹，即可把同一个最终状态传给两端，即使它仍停在守卫上。若原程序到不了任何停点，代入、加栈和转换都保持这一性质。搜索用完步数不能证明这件事。
+
+新栈为空时得到 `local-commutes`。对确实进入分支体的执行，[Arms.Sound.branch-body](../Inference/Program/Arms.agda) 在选取后续代入之前就给出共同结果，代入后的三个计算都能把相应的结果交给调用者。若两次代入产生的局部环境在该叶子的类型上下文中相关，`local-related` 用 [Fundamental.Total.evaluate](../Inference/Program/Fundamental.agda) 构造两次见证求值。沿共同后继继续执行，得到每次代入后三个表达式的相同结果，还得到两次结果之间的高阶关系。
+
+#### 守卫相同，后续调用不同
+
+`pick(xs, enabled)` 在列表非空且开关开启时取首项，其他时候返回 `0`。在非空列表的证明分支，两端都是 `mark(pick(xs, enabled))`。当开关未知时，先停在 `pick` 的守卫，栈上还有一次 `mark` 调用。三份源码的四个具体探针全部通过。
+
+| 源码 | 开关未知时检查见证 | 开关确定后 |
+| --- | --- | --- |
+| [保留调用](../../spec/conformance/cases/static/accept/match-guard-continuation.sp) | 见证也等待执行 `mark`，两个转换都成立 | 列表为 `[7]` 时，开启得 `7`，关闭得 `0` |
+| [省去恒等调用](../../spec/conformance/cases/static/reject/match-guard-continuation-open.sp) | 见证没有等待执行的 `mark`，两个转换都被反驳 | `mark` 单独测试 `7` 并返回 `7`，其余输入原样返回。所有具体实例都成立 |
+| [省去会改变结果的调用](../../spec/conformance/cases/static/reject/match-guard-continuation-changed.sp) | 首次失败位置与上一行相同 | `mark` 把 `7` 改成 `8`。取 `[7]` 并打开开关，两端得 `8`，见证得 `7` |
+
+第二行由 `Cases.verify` 证明所有暴露分支的实例，并由 `Open.stuck` 反驳开放转换。第三行由 `Motive.find` 找到有类型的反例。两种拒绝可以出现在同一位置，原因需要分别证明。
+
+#### 从程序字段到内核项
+
+[ProgramData](ProgramData.agda) 为整数、布尔、单位、列表、和与积给出内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramMotive.Identify](ProgramMotive.agda) 沿用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。它分别求值左端点、右端点与见证，用两次转换把见证上的自反证明搬到两个独立字段之间的内核 `Id`。整棵树、单独暴露的分支和每个 `refl` 位置都用这个构造。
+
+- `Ordered.proof` 接收原调用者，按源码顺序求值。单独暴露一个分支时，`AtArm.proof` 仍用同一个调用者。
+- `AtSite.proof` 在该位置的局部赋值上构造 `Id`。`Caller.reconstruct` 从保留的参数读回内核调用者。端点使用这个调用者，见证可以使用局部绑定。`local-related` 提供三次求值的一致性。
+- 任意内核代入后，`Natural.commutes` 把三个字段值分别对应回源码运行。`AtSite.agrees-with` 证明局部见证的值与同一调用者上的整棵树及每个暴露分支都一致。这不要求被遮住的分支在运行时可达。
+
+局部赋值由槽位映射和赋值后的环境赋型组成。对于闭合数据，`AtSite.sample`、调用者样本和反例搜索共用 [Family.data-env](../Inference/Program/Family.agda)。它逐项检查类型和已组装分量的来源，不能凭空给某个分量增加递降事实。环境含高阶值时，`AtSite.instantiate` 直接接收 `Envs` 证据。
+
+为排除某个位置根本没有局部赋值的情况，回放还独立要求 `examples`。[Partition.propose](../Inference/Program/Partition.agda) 读取细化后的原参数，给其中的未知槽位填入反例搜索使用的代表值，再检查整个局部环境。比如先排除 `0` 和 `2` 的兜底臂可以取 `5`，填 `2` 会失败。构造样本失败不能反驳分支证明。通用的 `AtSite.proof` 对所有有类型的赋值成立，构造时不读取这个样本。
+
+例如在[带守卫的回调](../../spec/conformance/cases/static/accept/recursive-guard-motive.sp)中，给列表 `[11, 22]`、开关 `true` 和默认值 `99`。守卫绑定 `y = 22`，外层模式绑定 `x = 11` 和 `tail = [22]`。恢复调用者时依次去掉 `y`、`x` 和 `tail`，见证仍能取到 `y`。两端独立计算也得到 `22`。
+
+**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。开放检查能细化自由槽位和已组装数据里的分量，细化后要求对整个主语重新测试成功。它不求解任意守卫。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、自定义度量、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
 
 ## 其他限制图
 
@@ -641,7 +796,7 @@ open CopyKernel public using (proof; commutes)
 
 | 环节 | 已有的起点 | 还需证明 |
 | --- | --- | --- |
-| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[嵌套调用](#嵌套调用和转换判定)按前缀检查参数，递归构造实参和各子句的赋型推导，关联原声明和代入后的函数体。 | 验证解析、声明环境、纯度与语法树投影，覆盖其他依赖期望类型的引入形式、一般定义体和高阶约束。 |
+| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[嵌套调用](#嵌套调用和转换判定)按前缀检查参数，递归构造实参和各子句的赋型推导，关联原声明和代入后的函数体。 | 验证解析、声明环境、纯度与语法树投影，将[模式匹配与高阶递归](#模式匹配与高阶递归)推广到一般消去动机、依赖字段和自定义度量。 |
 | 2. 普通转换与投影 | [BoundaryView](BoundaryView.agda) 验证视图和重定型。[转换判定](../Inference/Conversion.agda)覆盖选定一阶表达式。[逐位置比较](ExpressionAudit.agda)连接开放内核解释，区分不可转换与深度不足。 | 把一般记录、归纳消去、类型导向的转换、递归展开和头归约步数与实现逐步对应。全语言的规范化和判等完备性仍是独立问题。 |
 | 3. 一般依赖侧面 | [SourceFibre](SourceFibre.agda) 允许只在指定顶点有类型的侧面。初值来自纯函数应用，相交分支共享局部声明。 | 对任意有类型的初值和不同局部声明，构造交集上的比较及其代入律。必须保留实际索引路径上的运输，单凭依赖对相等不够。 |
 | 4. 运行时与资源 | [StrictProjection](StrictProjection.agda) 保留取得维度函数的求值次序。[Observers](Observers.agda) 排除在所给语言中纯粹地取出任意计算的返回值。 | 将这些定理与完整求值、擦除、纯度多态以及可变引用、缓冲区和主机句柄的语义接合。分别证明拟开放的操作仍保持隔离。 |

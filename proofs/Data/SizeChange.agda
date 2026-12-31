@@ -47,6 +47,24 @@ record Closure (Q : Set) (n : ℕ) : Set where
     closed : ∀ {a b c M N} → At M (edges a b) → At N (edges b c) → At (M ∙ N) (edges a c)
     loops : ∀ {a M} → At M (edges a a) → M ∙ M ≡ M → Strict M
 
+-- Repetition of a stored self-summary eventually exposes a strict
+-- diagonal. Only the finite certificate matters here. Both numerical
+-- measures and higher-order structural descent use this same power.
+module Repetition {Q : Set} {n : ℕ} (graph : Closure Q n) (a : Q) (M : Matrix n)
+    (member : At M (Closure.edges graph a a)) where
+  open Closure graph
+  module P = Powers _∙_ associative M
+  open P public using (power)
+
+  private
+    stores : ∀ k → At (power k) (edges a a)
+    stores zero = member
+    stores (suc k) = closed {a} {a} {a} member (stores k)
+
+  strict-power : Σ ℕ λ k → Strict (power k)
+  strict-power with P.idempotent (edges a a) stores
+  ... | k , e = k , loops {a} (stores k) e
+
 module Sound {Q : Set} {n : ℕ} (graph : Closure Q n) where
   open Closure graph
 
@@ -54,12 +72,9 @@ module Sound {Q : Set} {n : ℕ} (graph : Closure Q n) where
   -- constraints of its summary arbitrarily often. One of those powers
   -- must be idempotent, contradicting the checked strict diagonal.
   excludes : ∀ {a M x y} → At M (edges a a) → Obeys M x y → ¬ (x ⊑ y)
-  excludes {a} {M} {x} {y} member ok growth = impossible (idempotent (edges a a) stores)
+  excludes {a} {M} {x} {y} member ok growth = impossible strict-power
     where
-    open Powers _∙_ associative M
-    stores : ∀ k → At (power k) (edges a a)
-    stores zero = member
-    stores (suc k) = closed {a} {a} {a} member (stores k)
+    open Repetition graph a M member using (power; strict-power)
 
     replay : Obeys M x x
     replay i j {false} p = ≤-trans (growth j) (ok i j p)
@@ -69,9 +84,8 @@ module Sound {Q : Set} {n : ℕ} (graph : Closure Q n) where
     repeat zero = replay
     repeat (suc k) = combine M (power k) {x} {x} {x} replay (repeat k)
 
-    impossible : (Σ ℕ λ k → power k ∙ power k ≡ power k) → ⊥
-    impossible (k , e) with loops {a} (stores k) e
-    ... | i , p = strict (repeat k i i p)
+    impossible : (Σ ℕ λ k → Strict (power k)) → ⊥
+    impossible (k , i , p) = strict (repeat k i i p)
 
   module Calls {X : Set} (name : X → Q) (size : X → Vector n)
                (names : List Q) (listed : ∀ x → At (name x) names) where

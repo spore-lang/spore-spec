@@ -50,11 +50,15 @@ module Verify {m n} (table : Table m n) where
   Decreases : Set
   Decreases = ∀ a → All (λ M → M ∙ M ≡ M → Strict M) (table a a)
 
+  decreases? : Dec Decreases
+  decreases? =
+    every λ a → all? (λ M → implies (matrix? (M ∙ M) M) (strict? M)) (table a a)
+
   verify : Dec (Composes × Decreases)
   verify = both
     (every λ a → every λ b → every λ c →
       all? (λ M → all? (λ N → at? matrix? (M ∙ N) (table a c)) (table b c)) (table a b))
-    (every λ a → all? (λ M → implies (matrix? (M ∙ M) M) (strict? M)) (table a a))
+    decreases?
 
   certificate : Composes × Decreases → Closure (Fin m) n
   certificate (comp , dec) = record

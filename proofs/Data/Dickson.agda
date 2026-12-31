@@ -4,7 +4,9 @@ module Data.Dickson where
 
 open import Foundation hiding (no)
 open import Arithmetic.Natural
-open import Data.WellFounded using (Acc; below; WF)
+open import Data.WellFounded using (WF)
+import Data.Descending as D
+open D public using (step; restrict; union; total)
 
 -- A constructive version of Dickson's lemma. Good R U certifies
 -- accessibility of the tree of bad sequences in U. After choosing x,
@@ -19,32 +21,12 @@ private
 residual : (A → A → Set) → (A → Set) → A → A → Set
 residual R U x y = U y × (¬ R x y)
 
-data Good {A : Set} (R : A → A → Set) : (A → Set) → Set₁ where
-  step : ∀ {U} → ((x : A) → U x → Good R (residual R U x)) → Good R U
-
-restrict : (∀ {x} → V x → U x) → Good R U → Good R V
-restrict sub (step f) = step λ x h →
-  restrict (λ { (v , no) → sub v , no }) (f x (sub h))
-
-union : Good R U → Good R V → Good R (λ x → U x ⊎ V x)
-union {R = R} {U = U} (step f) = right
-  where
-  right : ∀ {V} → Good R V → Good R (λ x → U x ⊎ V x)
-  right (step g) = step λ where
-    x (inl u) → restrict (λ where (inl a , no) → inl (a , no)
-                                  (inr b , _)  → inr b)
-                         (union (f x u) (step g))
-    x (inr v) → restrict (λ where (inl a , _)  → inl a
-                                  (inr b , no) → inr (b , no))
-                         (right (g x v))
+Good : {A : Set} → (A → A → Set) → (A → Set) → Set₁
+Good R = D.Finite (λ y x → ¬ R x y)
 
 pullback : (f : A → B) → (∀ {x y} → S (f x) (f y) → R x y) →
            (∀ {x} → U x → V (f x)) → Good S V → Good R U
-pullback f mono sub (step next) = step λ x u →
-  pullback f mono (λ { (h , no) → sub h , (λ p → no (mono p)) }) (next _ (sub u))
-
-total : (A : Set) → A → Set
-total A _ = ⊤
+pullback f mono = D.pullback f (λ _ _ p q → p (mono q))
 
 split : (n m : ℕ) → (m < n) ⊎ (n ≤ m)
 split zero m = inr bottom
@@ -108,9 +90,4 @@ dickson (suc n) =
 -- descendant inside the residual support of all its ancestors.
 accessible : {B : Set} {R S : B → B → Set} → (∀ {x y z} → S y x → S z y → S z x) →
              (∀ {x y} → S y x → ¬ R x y) → Good R (total B) → WF S
-accessible {R = R} {S = S} compose bad good x = go good x tt (λ _ → tt)
-  where
-  go : ∀ {U} → Good R U → ∀ x → U x → (∀ {y} → S y x → U y) → Acc S x
-  go (step f) x u all = below λ y edge →
-    go (f x u) y (all edge , bad edge)
-       (λ next → all (compose edge next) , bad (compose edge next))
+accessible {R = R} compose bad = D.accessible {R = λ y x → ¬ R x y} compose bad
