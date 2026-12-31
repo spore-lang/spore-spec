@@ -762,7 +762,56 @@ open CopyKernel public using (proof; commutes)
 
 例如在[带守卫的回调](../../spec/conformance/cases/static/accept/recursive-guard-motive.sp)中，给列表 `[11, 22]`、开关 `true` 和默认值 `99`。守卫绑定 `y = 22`，外层模式绑定 `x = 11` 和 `tail = [22]`。恢复调用者时依次去掉 `y`、`x` 和 `tail`，见证仍能取到 `y`。两端独立计算也得到 `22`。
 
-**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。开放检查能细化自由槽位和已组装数据里的分量，细化后要求对整个主语重新测试成功。它不求解任意守卫。逻辑字段解释没有把一般递归定义编译成内核原语。任意依赖字段、一般消去动机、自定义度量、函数判等、运行时箭头以及解析、名字解析、Rust 投影和任意检查器执行的正确性仍待证明。
+**适用范围。** 该程序片段支持已解析的纯函数、顺序守卫、嵌套模式、有限和与积、列表、特定良基树以及高阶参数和结果。每个定义有一组非空的显式参数。投影中的坏环不能单独证明源码发散。分支动机限于数据上的 `Id` 和末端 `refl`。开放检查能细化自由槽位和已组装数据里的分量，细化后要求对整个主语重新测试成功。它不求解任意守卫。逻辑字段解释没有把一般递归定义编译成内核原语。下节单独处理含依赖字段或一般动机的消去。
+
+### 依赖字段和消去动机
+
+`C(p)` 是整个匹配的返回类型，称为消去动机。检查一条分支时，需要把原输入 `p` 换成该分支能看到的构造器。先得到哪些等式取决于模式的测试顺序。字段的类型及构造器的参数位置仍按声明顺序确定。
+
+| 源码 | 哪个位置决定目标 | 交换或省略位置的影响 |
+| --- | --- | --- |
+| [三个依赖分量](../../spec/conformance/cases/static/accept/eliminate-tuple-family.sp) | 第三项的类型是 `D(x,y)`，回调结果是 `C((x,y,z))` | [两个独立分量](../../spec/conformance/cases/static/accept/eliminate-tuple-inverse.sp)可以反向传参，回调的结果类型也必须把次序换回来。 |
+| [主语和多个投影](../../spec/conformance/cases/static/accept/eliminate-record-motive.sp) | `C(p, p.T, p.x, p.y)` 同时读整个输入、类型和两个值 | 即使回调仍构造原来的 `p`，单独[交换最后两个投影](../../spec/conformance/cases/static/reject/eliminate-record-motive-other.sp)也会失败。动机也可直接写成 [`p.x ~= p.y`](../../spec/conformance/cases/static/accept/eliminate-record-id.sp)。 |
+| [省略字段](../../spec/conformance/cases/static/accept/eliminate-record-field.sp) | `z` 的类型仍含原来的 `B` 和 `x` | 把 `x` 换成同类型的 `y` 会失败。两个[等式证据](../../spec/conformance/cases/static/reject/eliminate-proof-other.sp)也各自保留原来的槽位。 |
+| [返回类型还要匹配](../../spec/conformance/cases/static/accept/eliminate-case-projections.sp) | `Target` 取类型字段，`read` 取值字段，两次匹配的分支顺序相反 | 右支的 `value` 服从 `T`，换成 [`spare`](../../spec/conformance/cases/static/reject/eliminate-case-projections-other.sp) 会得到 `U`。 |
+| [先测标签](../../spec/conformance/cases/static/accept/eliminate-tuple-tag-family.sp) | `F(b)` 随布尔标签变化，整个结果还可依赖原输入 | 对 `b` 的测试决定下一域，回调结果里还要重建标签与实际值。 |
+| [标签里还有类型字段](../../spec/conformance/cases/static/accept/eliminate-case-tag-family.sp) | `From { T, sample }` 使后面的 `value` 具有类型 `T` | `take(T, sample, value)` 返回原来那一盒的 `C`。[交换后两个实参](../../spec/conformance/cases/static/reject/eliminate-case-tag-family-other.sp)能通过每次参数检查，最后重建的盒子却变了。 |
+| [直接取出值](../../spec/conformance/cases/static/accept/eliminate-case-tag-value.sp) | 类型程序从 `From` 取出 `T`，取值程序返回盒子里的 `value` | `sample` 属于另一个类型字段 `U`，即便在同一个分支也[不能替代](../../spec/conformance/cases/static/reject/eliminate-case-tag-value-other.sp) `value`。 |
+
+#### 从分支到内核项
+
+[Kernel.Pattern](../Kernel/Pattern.agda) 用 `Fields Γ A Δ` 表示一串字段。它们可以跨层级，后面的类型可以使用前面全部变量。空串用 `Unit`，末项保留自己的类型，其余由依赖对连接。拆开主语得到 `split`，把展开的环境交还给原动机得到 `pack`。两次转换 `restore` 和 `reopen` 分别从主语和字段环境出发。`Position` 同时确定变量及经过弱化的类型。
+
+给定任意 `C : Ty (Γ ▻ A) k` 和分支 `b : Tm Δ D`，只需内核推导 `D ≈ C [ pack ]`，`Eliminate` 就形成整个开放项。`After.branch` 允许主语还带着未归约的计算。在任意后续代入下，结果等于原分支在实际字段上的值，沿重建主语的那条等式运输到正确的纤维。这里没有假定动机为 `Id`、纤维为集合或证据唯一。`curry` 把同一正文按字段逐个抽象，`invoke-β` 在原字段环境中给出应用后的转换推导。
+
+[Kernel.Branch](../Kernel/Branch.agda) 把待检查的后缀抽象成依赖函数，再消去头部。若引入构造器载荷的代入为 `σ`，下一域使用 `B [ σ ]`，结果同时使用提升后的 `lift σ`。`Boolean` 与 `Tagged` 共用这一规则。`Family` 和 `Condition` 用相同的开放消去项计算宇宙中的类型，再用 `El` 的合同性进行转换。[Model](../Model.agda) 解释每个新增的上下文操作和计算规则。两个独立槽位可以交换，依赖后项没有相应的无条件交换规则。
+
+#### 从同一份源码恢复分支
+
+以 [`C(p, p.kind, p.value)`](../../spec/conformance/cases/static/accept/eliminate-case-tag-motive.sp) 为例。匹配到 `From { T, sample }` 后，回调依次接收 `T, sample, value`。动机里的 `p.kind` 仍是整个 `From { T, sample }`，`p.value` 才是第三个实参。[空载荷](../../spec/conformance/cases/static/accept/eliminate-tuple-tag-motive.sp)则不消耗回调位置。[Shape](../Inference/Program/Shape.agda) 用同一棵构造器结构解释值和类型表达式。[Constructor](../Inference/Program/Constructor.agda) 的 `assemble` 证明代入字段与读回主语一致，`nested-at` 证明在打开载荷的上下文中解释动机与在外层记录上取投影一致。
+
+1. [Elimination](../Inference/Program/Elimination.agda) 在已有的程序机上执行选择和守卫，停在开放回调处。它保留选中的路径、局部变量、实际算子和实参。给定将来逐个应用回调的执行，`finishes` 构造接上任意后续栈的运行，`converts` 给出相应转换。
+2. [Motive](../Inference/Program/Motive.agda) 从声明及新鲜槽位依次算出字段类型。只有先前的参数可见。主语在动机中占第零位，回调自己的参数从零重新编号。`rebuild` 对整个动机做代入，包括重复出现的主语与投影。分支复用 [Telescope](../Inference/Telescope.agda) 的调用判定。[Specialization](../Inference/Specialization.agda) 证明读取前缀、实参赋型和结果转换在同时代入下保持，允许两个位置后来变成同一个值。[Instantiation](../Inference/Program/Instantiation.agda) 进一步从同一份实际参数构造程序机的代入和类型代码的代入。若字段都能读回为一阶数据，主语、字段和实参三处的读回都与代入后的代码相符。其余参数仍可含闭包。
+3. [Clauses](../Inference/Program/Clauses.agda) 要求每个构造器都能选中已检查的结果，而且每个源码结果位置都被覆盖。独立检查使用 `recover` 搜索。与实现对照时，`certify` 直接组合已观察的分支推导，只再检查路径覆盖。重叠模式可能超出这一充分条件。只有确实发生了调用或结果类型不匹配时，`refute` 才能反证同一个证书。探测受阻、缺少覆盖或用尽预算均不能导出类型错误。[TypeFamily](../Inference/Program/TypeFamily.agda) 用同一判定检查类型族的定义，证明类型检查和实际计算选择了同一分支。
+4. [ProgramSignature](ProgramSignature.agda) 从字段形成规则同时生成符号类型和内核类型。[ProgramElimination](ProgramElimination.agda) 将分支变为实际投影或柯里化应用。回调需要满足逐次应用的关系。结果关系可以依赖整个主语。[ProgramBranches](ProgramBranches.agda) 让两臂共享一个动机和外部参数。[ProgramResult](ProgramResult.agda) 在同一实际输入上分别执行类型和值的程序。[ProgramIndexed](ProgramIndexed.agda) 再把测试标签、特化后续参数及其回调连起来。
+5. [ProgramTagged](ProgramTagged.agda) 在首字段携带依赖参数时先打开它们，再特化后续参数。`slot` 区分原来就有的字段与外部常量。增加一个字段时，只有后者的编号后移。`Successive.FromFields` 从展开环境中的正文生成两段应用，证明先传标签各字段、再传剩余字段能恢复原正文。`Cases.Project` 对直接投影分别证明类型和值的运行，无需外部回调。
+6. [Observation](../Inference/Program/Observation.agda) 核对来自实现的主语、路径、字段类型、已捕获的位置、每个实参和最终结果的转换判定。拒绝时只接受从第一项到首个失败处的准确前缀。[ProgramExamples](ProgramExamples.agda) 反证了同型实参换序和漏采。`Payload.Realize` 把结果族取为第二个投影的类型，给出两支实际返回最后一个参数的闭包和逐次应用证明。
+
+#### 返回类型也是一次依赖调用
+
+[ProgramGoal](ProgramGoal.agda) 的 `Form` 把返回类型所用的位置和内核中的开放族连起来。对 `C(p, p.T, p.x, p.y)`，第一个参数保留整份记录。第二个参数取得一个类型，后两个参数各自在这个类型里取值。`Read.Full` 逐步生成这些实参。对任意长度的字段组，`preserves` 证明取回的主语是原值，`agrees` 证明按声明打开的字段和逐次投影给出同一个环境。
+
+[只取字段](../../spec/conformance/cases/static/accept/eliminate-record-values.sp)时，`C(p.T, p.x, p.y)` 的形参正好是字段上下文。用 `curry` 抽象类型代码，再用 `invoke-β` 还原它。若形参类型直接由主语决定，例如 `C(p: Box, a: p.T, b: p.T, c: p.T)`，则可[只选部分字段并重复读取](../../spec/conformance/cases/static/accept/eliminate-record-order.sp)。`Read.Append` 对每次读取单独生成位置和类型转换。`C(p, p.y, p.x, p.y)` 与 [最后改取 `p.x`](../../spec/conformance/cases/static/reject/eliminate-record-order-other.sp)有相同的域和主语，仍会得到不同的转换判定。
+
+形成返回类型时复用 [Kernel.Spine](../Kernel/Spine.agda) 的应用及 β 归约。`Return.written` 保留归约前的表达式，`Return.conversion` 给出把值转回原类型后的项转换。它允许分支主体和主语中还有未归约的计算。`Presented.Verified` 用同一次机器运行分别解释转换前后的项。
+
+[倒序调用](../../spec/conformance/cases/static/accept/eliminate-tuple-motive-inverse.sp)能区分三种顺序。字段按 `x, y` 声明，分支按 `y, x` 传参，返回类型仍为 `C(p, p.0, p.1)`。因此回调声明中的结果应写成 `C((y, x), y, x)`。如果[只改成 `C((y, x), x, y)`](../../spec/conformance/cases/static/reject/eliminate-tuple-motive-inverse-other.sp)，记录仍能还原，两个参数也都能通过检查，最后的类型转换却失败。用 `exchange` 替换动机中每一次参数引用，能同时解释主语和这两个投影。只有相互独立的域才允许在内核中这样交换。
+
+对返回族调用，[ProgramBranches](ProgramBranches.agda) 的 `Evaluation` 在同一条记录里保存选中分支的赋型推导、实际字段、它们重建的输入和程序机运行。`Readable` 直接用记录中的字段和原调用者做后续代入，仅要求字段能读回。闭包可以留在外部参数中。
+
+[倒序参数的闭合计算](../../spec/conformance/cases/static/accept/eliminate-tuple-inverse.sp)取 `p = (true, false)`，回调返回它的第二个参数。分支调用 `k(false, true)`，所以得到 `true`。`Order.Concrete` 同时给出内核函数、程序机闭包、结果和这一次输入的类型转换。编译器的 `replay:calls` 对照同一例子的函数定义、构造器和逐项检查记录，还核对 `Tagged`、`Payload` 所用的定义。`static selected` 让 Spore 在原文件中归约这个调用。这个静态断言由编译器独立检查。
+
+**边界。** 任意动机是对内核中已经良型的 `C` 量化。可自动恢复的源码覆盖显式字段组、元组、二分构造器、布尔分支、按位置投影、部分透明类型族和开放回调。带标签的源码回放支持布尔首项或有两个构造器的首项决定第二项。类型程序可以选取声明中的常量或构造器内的一个小类型。它的源码表示仍限于这个片段。任意嵌套的依赖模式与守卫、任意递归定义的依赖结果、全部透明展开及 Rust 解析和观察器本身的正确性仍待证明。[原有递归证明](#模式匹配与高阶递归)继续检查其覆盖的 `Id` 和递降义务。两部分共用选择、代入和转换机制，尚未覆盖它们的所有组合。
 
 ## 其他限制图
 
@@ -796,7 +845,7 @@ open CopyKernel public using (proof; commutes)
 
 | 环节 | 已有的起点 | 还需证明 |
 | --- | --- | --- |
-| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[嵌套调用](#嵌套调用和转换判定)按前缀检查参数，递归构造实参和各子句的赋型推导，关联原声明和代入后的函数体。 | 验证解析、声明环境、纯度与语法树投影，将[模式匹配与高阶递归](#模式匹配与高阶递归)推广到一般消去动机、依赖字段和自定义度量。 |
+| 1. 从检查结果得到推导 | [SourceClauses](SourceClauses.agda) 拆分已赋型表达式。[嵌套调用](#嵌套调用和转换判定)按前缀检查参数，递归构造实参和各子句的赋型推导，关联原声明和代入后的函数体。[依赖消去](#依赖字段和消去动机)处理开放动机及字段前缀。 | 验证解析、声明环境、纯度与语法树投影，将[高阶递归](#模式匹配与高阶递归)同依赖模式、守卫和自定义度量组合。 |
 | 2. 普通转换与投影 | [BoundaryView](BoundaryView.agda) 验证视图和重定型。[转换判定](../Inference/Conversion.agda)覆盖选定一阶表达式。[逐位置比较](ExpressionAudit.agda)连接开放内核解释，区分不可转换与深度不足。 | 把一般记录、归纳消去、类型导向的转换、递归展开和头归约步数与实现逐步对应。全语言的规范化和判等完备性仍是独立问题。 |
 | 3. 一般依赖侧面 | [SourceFibre](SourceFibre.agda) 允许只在指定顶点有类型的侧面。初值来自纯函数应用，相交分支共享局部声明。 | 对任意有类型的初值和不同局部声明，构造交集上的比较及其代入律。必须保留实际索引路径上的运输，单凭依赖对相等不够。 |
 | 4. 运行时与资源 | [StrictProjection](StrictProjection.agda) 保留取得维度函数的求值次序。[Observers](Observers.agda) 排除在所给语言中纯粹地取出任意计算的返回值。 | 将这些定理与完整求值、擦除、纯度多态以及可变引用、缓冲区和主机句柄的语义接合。分别证明拟开放的操作仍保持隔离。 |

@@ -40,8 +40,16 @@ import Cartesian.Guarded
 import Cartesian.GuardedExamples
 import Cartesian.GuardedLimit
 import Cartesian.Products
+import Cartesian.ProgramBranches
+import Cartesian.ProgramElimination
+import Cartesian.ProgramExamples
+import Cartesian.ProgramGoal
+import Cartesian.ProgramIndexed
 import Cartesian.ProgramKernel
 import Cartesian.ProgramMotive
+import Cartesian.ProgramResult
+import Cartesian.ProgramSignature
+import Cartesian.ProgramTagged
 import Cartesian.RecursiveKernel
 import Cartesian.RuntimeArrow
 import Cartesian.Store
@@ -92,13 +100,21 @@ import Inference.Interpretation
 import Inference.Opacity
 import Inference.Overload
 import Inference.Principal
+import Inference.Program.Clauses
+import Inference.Program.Constructor
+import Inference.Program.Instantiation
+import Inference.Program.Observation
+import Inference.Program.Shape
+import Inference.Program.TypeFamily
 import Inference.Substitution
 import Inference.Unique
 
 import Kernel.Boundary
+import Kernel.Branch
 import Kernel.Carrier
 import Kernel.Certificate
 import Kernel.Dependencies
+import Kernel.Pattern
 
 import Levels.Decision
 import Levels.Formation

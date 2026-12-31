@@ -161,3 +161,8 @@ module Language (Name : Set) where
     global : Name → Value
 
   Env = List Value
+
+-- Replay and the closed examples must agree on the actual signature.
+-- Two independently defined functions out of ⊥ need not be convertible.
+closed-program : Language.Program ⊥
+closed-program ()

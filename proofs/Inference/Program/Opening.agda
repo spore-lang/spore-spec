@@ -22,32 +22,13 @@ open import Inference.Program.Rank D using (Envs; extend; base; Related; yield)
 import Inference.Program.Substitution D as Sub
 open import Evidence.Decision using (nat?)
 open import Inference.Program.Match (Fin m) using (probe; found; module Change; module Columns)
-open import Inference.Program.Refinement (Fin m) using (restore; Equation; recover)
+open import Inference.Program.Refinement (Fin m) using (restore; change)
+open import Inference.Program.Refinement (Fin m) public using (Binding; entered)
 open import Inference.Program.Machine D using (run; _▷_; complete)
 open import Inference.Program.Execution D using (evaluate)
 
 private
   _>>=_ = then-match
-
--- Keep the successful test, including the outer suffix. This gives
--- both the bindings and the inverse equation at every later assignment.
-record Binding : Set where
-  constructor entered
-  field
-    pat : Pattern
-    subject : Value
-    prefix outer : Env
-    success : probe pat subject ≡ found prefix
-
-  rebuild = recover pat subject success
-  later = λ σ → Equation.enter rebuild σ outer success
-
-private
-  change : (ℕ → Value) → Binding → Binding
-  change σ b = entered pat (S.val subject) (S.env prefix) (S.env outer) (fst (later σ))
-    where
-    open Binding b
-    module S = Change σ
 
 -- A scope grows only at its head. In particular, two equally typed
 -- variables cannot be exchanged, and a later refinement must act on
