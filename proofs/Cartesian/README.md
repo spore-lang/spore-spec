@@ -813,6 +813,10 @@ open CopyKernel public using (proof; commutes)
 
 对返回族调用，[ProgramBranches](ProgramBranches.agda) 的 `Evaluation` 在同一条记录里保存选中分支的赋型推导、实际字段、它们重建的输入和程序机运行。`Readable` 直接用记录中的字段和原调用者做后续代入，仅要求字段能读回。闭包可以留在外部参数中。
 
+从元组字面量进入同一套消去规则时，[Kernel.Pattern](../Kernel/Pattern.agda) 的 `Components` 逐项记录赋型和转换。下一项的类型已经代入转换后的前项。`Literal.packed` 和 `opened` 证明打包后再打开会恢复这些实参。`Eliminate.Supplied.agrees` 证明对任意后续环境，匹配该字面量和把同一批实参直接交给分支的结果一致。依赖结果沿重建等式运输。
+
+[`expose((true, Bool, false, refl(false)))`](../../spec/conformance/cases/static/accept/eliminate-tuple-inferred.sp) 返回第二个位置给出的类型 `p.1` 中的值。`Inferred` 用 `Bool` 解释求解出的参数，逐项构造四个分量，证明内核投影得到 `false`，程序机输出相应的编码。回放核对函数的匹配表达式、返回目标和字段声明。尾部调用的隐式求解和静态断言由 Spore 检查，Agda 的闭合实例显式提供这组输入。
+
 [倒序参数的闭合计算](../../spec/conformance/cases/static/accept/eliminate-tuple-inverse.sp)取 `p = (true, false)`，回调返回它的第二个参数。分支调用 `k(false, true)`，所以得到 `true`。`Order.Concrete` 同时给出内核函数、程序机闭包、结果和这一次输入的类型转换。编译器的 `replay:calls` 对照同一例子的函数定义、构造器和逐项检查记录，还核对 `Tagged`、`Payload` 所用的定义。`static selected` 让 Spore 在原文件中归约这个调用。这个静态断言由编译器独立检查。
 
 **边界。** 任意动机是对内核中已经良型的 `C` 量化。可自动恢复的源码覆盖显式字段组、元组、二分构造器、布尔分支、按位置投影、部分透明类型族和开放回调。带标签的源码回放支持布尔首项或有两个构造器的首项决定第二项。类型程序可以选取声明中的常量或构造器内的一个小类型。它的源码表示仍限于这个片段。任意嵌套的依赖模式与守卫、任意递归定义的依赖结果、全部透明展开及 Rust 解析和观察器本身的正确性仍待证明。[原有递归证明](#模式匹配与高阶递归)继续检查其覆盖的 `Id` 和递降义务。两部分共用选择、代入和转换机制，尚未覆盖它们的所有组合。

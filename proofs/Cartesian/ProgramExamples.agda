@@ -115,8 +115,6 @@ module Order where
     bit-field : S.Field 0 a X
     bit-field = S.parameter 0 X
     both = K.Σ X (X [ K.wk ])
-    subject : K.Tm K.ε both
-    subject = K.pair (K.bit true) (K.cast (K.rev (K.cancel (K.bit true) X)) (K.bit false))
 
     related : E.Relation (K.Bool {Γ = K.ε ▻ both}) lzero
     related _ b v = flag b ≡ v
@@ -127,6 +125,12 @@ module Order where
     simplify : ∀ {g d e} {Γ : K.Ctx g} {Δ : K.Ctx d} {Ξ : K.Ctx e} (ρ : K.Sub Δ Γ) (τ : K.Sub Ξ Δ) →
       (K.Bool [ ρ ] [ τ ]) K.≈ K.Bool
     simplify ρ τ = K.chain (K.under (K.sub-Bool ρ) τ) (K.sub-Bool τ)
+
+    inputs = P.next {A = X} {σ = K.ident} {h = P.last {A = X [ K.wk ]}}
+      (K.bit true) (K.rev K.identity)
+      (P.final (K.bit false) (K.rev (simplify K.wk _)))
+    subject : K.Tm K.ε both
+    subject = K.cast K.identity (P.Literal.term inputs)
 
     body′ : K.Tm K.ε (P.arrows Swap.h′ Swap.target′)
     body′ = K.lam (K.lam (K.cast (K.chain (simplify K.wk K.wk)
@@ -257,3 +261,42 @@ module Payload where
 
     type-conversion = λ s → B.Outcome.conversion (fst (correct s))
     value-conversion = λ s → B.Evaluation.conversion (B.Presented.Verified.answer (snd (correct s)))
+
+-- eliminate-tuple-inferred. A is Bool here. T is a value supplied by
+-- the caller. The last conversion uses the actual x, including its cast.
+module Inferred where
+  import Kernel.Spine as Spine
+  open T using (_∗_; prior)
+  fields′ = abstract-name 4 ∷ abstract-name 0 ∷ prior 1 ∷ (abstract-name 2 ∗ prior 2 ∗ prior 2) ∷ []
+  shape = form product′ fields′
+  query = source [] (direct (prior 2)) (match (var 0)
+    (arm (fields tuple wild (fields tuple wild (fields tuple bind wild))) done (var 0) end))
+
+  X = K.Bool {Γ = K.ε}
+  schema : S.Layout K.ε fields′
+  schema = S.layout (S.more (S.parameter 0 X) (S.more S.universe
+    (S.more S.decode (S.last (S.identity S.newest S.newest)))))
+  start = K.extend {A = X} K.ident (K.cast (K.rev K.identity) (K.bit true))
+  typed = K.extend start (Spine.type-arg start X)
+  fit = K.rev (Spine.instantiates start X)
+  assemble : ∀ {δ} → P.Components (S.Layout.telescope schema) K.ident δ → K.Tm K.ε (S.Layout.subject schema)
+  assemble xs = K.cast K.identity (P.Literal.term xs)
+  subject = assemble (P.next (K.bit true) (K.rev K.identity)
+    (P.next (K.code X) (K.rev (K.sub-U start))
+      (P.next (K.bit false) fit (P.final (K.refl (K.bit false))
+        (K.chain (K.Id-cast fit) (K.rev (Spine.indexed typed (K.cast fit (K.bit false)))))))))
+
+  module Run (name : Set → Value) (encode : (A : Set) → A → Value) where
+    fs : E.Codecs (S.Layout.telescope schema)
+    fs = E.next (λ _ → flag) (E.next (λ _ → name)
+      (E.next (λ ρ → encode (snd ρ)) (E.end′ (λ _ _ → one))))
+    module Select = E.Source.Fields.Select {fuel = 48} query shape tt refl schema fs 2
+      (P.skip (P.skip P.here)) refl refl refl using (module After)
+    module Applied = Select.After K.ident {x = subject} Spine.fixed tt neutral
+      using (actual; output; preserves; runs; conversion)
+    selected : M.sound Applied.actual tt ≡ false
+    selected = refl
+    machine : Applied.output ≡ encode Bool false
+    machine = sym Applied.preserves
+    runs = Applied.runs
+    conversion = Applied.conversion

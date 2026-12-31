@@ -1,4 +1,4 @@
-rules = ["S-match", "S-default-match", "S-if", "S-inductive", "D-if"]
+rules = ["S-app", "S-generic-inference", "S-match", "S-default-match", "S-if", "S-inductive", "D-if"]
 
 [[binding]]
 name = "yes"

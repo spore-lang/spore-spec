@@ -756,6 +756,10 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每次应用独立求解。[声明处的警告](#s-implicit-parameter)不参与求解，也不改变应用的合法性。省略的隐式实参与位置上的 `_` 产生待解变量。局部约束必须确定唯一解（按定义相等合并）。约束不足、存在多个不等价的解或约束矛盾时，拒绝该次应用。可用补传或类型注解消除歧义。例如 `fn empty[A: Type]() -> List[A] { [] }` 可由期望的 `List[Int]` 推断 A，缺少期望类型时须写 `empty[Int]()`。按位置补传也要满足全部约束。`@{}` 创建独立的未完成目标，按 [S-holes](#s-holes) 检查。
 
+若元组实参的依赖类型要等隐式参数求解后才确定，按声明顺序把已检查的前项代入后项，逐项核对原来的分量。例如 [`expose((true, Bool, false, refl(false)))`](conformance/cases/static/accept/eliminate-tuple-inferred.sp) 从第一项推得 `A = Bool`，第二项决定第三项的类型，第四项必须证明 `false ~= false`。换成 [`refl(true)`](conformance/cases/static/reject/eliminate-tuple-inferred-proof.sp) 就无法通过。这个规则只用于构造元组，不能把任意独立分量的元组类型当作依赖元组的子类型。
+
+分量仍按原顺序各求值一次。后项需要用运行时结果作索引时，按 [S-purity](#s-purity) 使用[已保存的值](conformance/cases/static/accept/eliminate-tuple-saved.sp)。[重新读取同一个引用](conformance/cases/static/reject/eliminate-tuple-reread.sp)不能沿用先前测试得到的等式。补传隐式参数也遵守同一要求。
+
 推断只使用局部约束，不按名字或导入顺序搜索结构，也不假设能从 `F.obj(A)` 反推出 F 或 A。隐式的值参数可用于计算，参数分组本身不决定擦除。当载体相同的两份结构都符合已知约束时，[`combine(6, 7)`](conformance/cases/static/reject/implicit-structure-ambiguous.sp) 无法确定所用的结构，可以写 `combine[addition](6, 7)`。显式选择操作的结构值也可作为普通参数，如 `app_zip(F)(x,y)`。普通参数没有自动柯里化，这里第一步必须确实返回函数。
 
 推断让实际参数与期望类型共同提供约束，并保留显式补充方式；不导入 typeclass、trait 或默认值规则。

@@ -14,6 +14,6 @@ fn active[A: Type@<0>](p: (s: Mode[A], : F(s))) -> Bool {
     if p { p.1 } else { false }
 }
 
-static yes = active[Bool]((Mode[Bool].On { sample: false }, true));
+static yes = active((Mode[Bool].On { sample: false }, true));
 static no = active[Bool]((Mode[Bool].On { sample: true }, false));
-static off = active[Bool]((Mode[Bool].Off {}, ()));
+static off = active((Mode[Bool].Off {}, ()));

@@ -290,6 +290,46 @@ rebuilds last ρ = F.refl
 rebuilds (more {A = A} {B = B} h) ρ =
   F.cong (M.substitute (at-pair A B)) (rebuilds h (M.substitute (unpair A B) ρ))
 
+-- A tuple expression supplies checked components. Each conversion
+-- uses the preceding values after conversion, even when one of the
+-- outer parameters was determined by a later component.
+data Components {e} {Ξ : Ctx e} : ∀ {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} →
+    Fields Γ A Δ → Sub Ξ Γ → Sub Ξ Δ → SSetω where
+  empty : {σ : Sub Ξ Γ} → Components vacant σ σ
+  final : {σ : Sub Ξ Γ} {X : Ty Ξ i} (x : Tm Ξ X) (p : X ≈ A [ σ ]) →
+    Components (last {A = A}) σ (extend σ (cast p x))
+  next : {σ : Sub Ξ Γ} {δ : Sub Ξ Δ} {X : Ty Ξ i} {h : Fields (Γ ▻ A) B Δ} →
+    (x : Tm Ξ X) (p : X ≈ A [ σ ]) → Components h (extend σ (cast p x)) δ →
+    Components (more h) σ δ
+
+module Literal where
+  term : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} → Components h σ δ → Tm Θ (A [ σ ])
+  term (empty {σ = σ}) = cast (rev (sub-Unit σ)) unit
+  term (final x p) = cast p x
+  term (next {σ = σ} x p ys) = cast (rev (sub-Σ σ))
+    (pair (cast p x) (cast (rev (extend-at σ (cast p x))) (term ys)))
+
+  packed : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} →
+    (xs : Components h σ δ) → ∀ η →
+    M.substitute (pack h ∘ δ) η F.≡ M.substitute (extend σ (term xs)) η
+  packed empty η = F.refl
+  packed (final _ _) η = F.refl
+  packed (next {A = A} {B = B} _ _ ys) η = F.cong (M.substitute (at-pair A B)) (packed ys η)
+
+  opened : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} →
+    (xs : Components h σ δ) → ∀ η →
+    M.substitute (split h ∘ extend σ (term xs)) η F.≡ M.substitute δ η
+  opened {h = h} {δ = δ} xs η = F.trans (F.cong (M.substitute (split h)) (F.sym (packed xs η)))
+    (recovers h (M.substitute δ η))
+
+  -- The very same values instantiate the callback, including the types
+  -- of its later parameters. Its reduction is ordinary spine reduction.
+  spine : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} →
+    {D : Ty Δ k} → Components h σ δ → (b : Tm Δ D) → S.Spine σ (curry h b) (b ⟨ δ ⟩)
+  spine empty b = S.done
+  spine (final x p) b = S.more (cast p x) S.done
+  spine (next x p ys) b = S.more (cast p x) (spine ys b)
+
 -- Supplying a payload does not change the surrounding parameter
 -- assignment. A client only needs to realize the callback there.
 outer : (h : Fields Γ A Δ) (ρ : M.Env (Γ ▻ A)) →
@@ -340,18 +380,34 @@ module Eliminate {g i d k} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d}
 
   -- The selected body is also defined at a neutral subject in the
   -- model. Recover its whole fibre, including non-discrete fields.
+  at-fields : ∀ δ ρ (e : M.substitute (pack h) δ F.≡ ρ) →
+    M.sound body ρ F.≡ F.subst (M.interpret C) e (M.sound (cast p b) δ)
+  at-fields δ _ F.refl = on-fields δ
+
   at-environment : ∀ ρ →
     let δ = M.substitute (split h) ρ
     in M.sound body ρ F.≡
        F.subst (M.interpret C) (rebuilds h ρ) (M.sound (cast p b) δ)
-  at-environment ρ =
-    let δ = M.substitute (split h) ρ
-        r = rebuilds h ρ
-    in F.trans (F.sym (natural _ _ r)) (F.cong (F.subst (M.interpret C) r) (on-fields δ))
-    where
-    natural : ∀ v w (e : v F.≡ w) →
-      F.subst (M.interpret C) e (M.sound body v) F.≡ M.sound body w
-    natural _ _ F.refl = F.refl
+  at-environment ρ = at-fields (M.substitute (split h) ρ) ρ (rebuilds h ρ)
+
+  -- Compare evaluating a match on the literal with feeding its cached
+  -- components straight to the callback. Transport the dependent result
+  -- along the actual reconstruction, with no uniqueness of proofs.
+  module Supplied {e} {Ξ : Ctx e} {σ : Sub Ξ Γ} {δ : Sub Ξ Δ}
+      (xs : Components h σ δ) where
+    inputs = Literal.spine xs (cast p b)
+    direct = S.apply inputs (callback ⟨ σ ⟩)
+    direct-β : direct ≃ (cast p b ⟨ δ ⟩)
+    direct-β = S.beta inputs
+
+    placed = extend σ (Literal.term xs)
+    actual = body ⟨ placed ⟩
+    agrees : ∀ η → M.sound actual η F.≡
+      F.subst (M.interpret C) (Literal.packed xs η) (M.sound direct η)
+    agrees η =
+      let e = Literal.packed xs η
+      in F.trans (at-fields (M.substitute δ η) (M.substitute placed η) e)
+        (F.cong (F.subst (M.interpret C) e) (F.sym (F.cong (λ f → f η) (M.computation direct-β))))
 
   module After {e} {Ω : Ctx e} (σ : Sub Ω Γ) {s : Tm Γ A} (x : S.Expansion s) where
     open Apply σ x public
