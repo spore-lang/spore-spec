@@ -8,6 +8,8 @@ open import Inference.Program.Syntax
 module Inference.Program.Observation {Name : Set} (D : Language.Program Name) where
 
 open import Foundation
+open import Agda.Builtin.Nat using () renaming (_-_ to _∸_)
+open import Arithmetic.Natural using (+-suc; +-zero)
 open Language Name hiding (body; result; domains)
 open import Data.Decision using (accepts)
 open import Inference.Program.Motive D
@@ -66,13 +68,45 @@ private
     ... | hit _ | miss | ()
     ... | hit x | hit ys | refl rewrite trans (get i xs) (cong option h) | under xs is t = refl
 
+  local-type : List Code → Value → Choice Code
+  local-type ts (neutral i) = T.lookup i ts
+  local-type _ _ = miss
+
   bindings : List Code → Env → Choice (List (Value × Code))
   bindings ts [] = hit []
-  bindings ts (neutral i ∷ xs) = do
-    t ← T.lookup i ts
+  bindings ts (x ∷ xs) = do
+    t ← local-type ts x
     rest ← bindings ts xs
-    hit ((neutral i , t) ∷ rest)
-  bindings _ _ = miss
+    hit ((x , t) ∷ rest)
+
+  -- Recover the number of local bindings from the selected environment
+  -- and the original caller. No observer input is needed.
+  split-locals : Env → Env → Env × Env
+  split-locals xs env = cut (length xs ∸ length env) xs
+
+  prefix-size : (xs ys : Env) → length (xs ++ ys) ≡ length ys + length xs
+  prefix-size [] ys = sym (+-zero _)
+  prefix-size (_ ∷ xs) ys = trans (cong suc (prefix-size xs ys)) (sym (+-suc _ _))
+
+  difference : ∀ n m → (n + m) ∸ n ≡ m
+  difference zero m = refl
+  difference (suc n) m = difference n m
+
+  separated : (xs ys : Env) → split-locals (xs ++ ys) ys ≡ (xs , ys)
+  separated xs ys rewrite prefix-size xs ys | difference (length ys) (length xs) = join xs ys
+
+  -- The classifier pass cannot change an actual binding.
+  binding-values : ∀ ts xs {bs} → bindings ts xs ≡ hit bs → map fst bs ≡ xs
+  binding-values ts [] refl = refl
+  binding-values ts (x ∷ xs) eq with local-type ts x | bindings ts xs in rest | eq
+  ... | miss | _ | ()
+  ... | hit _ | miss | ()
+  ... | hit _ | hit _ | refl = cong (x ∷_) (binding-values ts xs rest)
+
+  reconnect : ∀ n (xs : Env) → fst (cut n xs) ++ snd (cut n xs) ≡ xs
+  reconnect zero xs = refl
+  reconnect (suc n) [] = refl
+  reconnect (suc n) (x ∷ xs) = cong (x ∷_) (reconnect n xs)
 
 module Compare {fuel} {q : Source} {c : Constructor} (s : Review.Site fuel q c) where
   open Review.Site s hiding (bindings)
@@ -113,13 +147,28 @@ module Compare {fuel} {q : Source} {c : Constructor} (s : Review.Site fuel q c) 
     t ← T.inst [] operands (T.result callee)
     visits operator arguments t expected arguments ss ts
 
+  private
+    caller = Review.caller fuel q c
+
+    collect : Env × Env → Choice (Report × Env)
+    collect (xs , rest) = do
+      bs ← bindings domains xs
+      vs ← trace
+      hit (report path scrutinee domains bs vs verdict , rest)
+
+  -- Rebuild the report from the selected site alone. Returning the
+  -- remaining environment lets us require the original caller without
+  -- deciding equality of closures.
+  replay : Choice (Report × Env)
+  replay = collect (split-locals locals caller)
+
   record Agrees (r : Report) : Set where
     constructor agrees
     field
       chosen : path ≡ Report.route r
       discriminant : scrutinee ≡ Report.subject r
       telescope : domains ≡ Report.classifiers r
-      lexical : locals ≡ map fst (Report.locals r) ++ Review.caller fuel q c
+      lexical : locals ≡ map fst (Report.locals r) ++ caller
       typed : bindings domains (map fst (Report.locals r)) ≡ hit (Report.locals r)
       calls : trace ≡ hit (Report.checks r)
       decision : verdict ≡ Report.success r
@@ -131,3 +180,28 @@ module Compare {fuel} {q : Source} {c : Constructor} (s : Review.Site fuel q c) 
 
     refutation : Report.success r ≡ false → ¬ Check.Derivation
     refutation e = reject (trans decision e)
+
+    recovered : replay ≡ hit (r , caller)
+    recovered = trans (cong collect boundary) fields′
+      where
+      xs = map fst (Report.locals r)
+      boundary : split-locals locals caller ≡ (xs , caller)
+      boundary = trans (cong (λ ys → split-locals ys caller) lexical) (separated xs caller)
+
+      fields′ : collect (xs , caller) ≡ hit (r , caller)
+      fields′ rewrite typed | calls | decision | chosen | discriminant | telescope = refl
+
+  unique : ∀ {r r′} → Agrees r → Agrees r′ → r ≡ r′
+  unique a b = cong fst (T.inj (trans (sym (Agrees.recovered a)) (Agrees.recovered b)))
+
+  -- One comparison with the recovered record gives all seven checks.
+  certify : ∀ {r} → replay ≡ hit (r , caller) → Agrees r
+  certify eq with split-locals locals caller in parts | eq
+  ... | xs , _ | p with bindings domains xs in h | trace in t | p
+  ...   | miss | _ | ()
+  ...   | hit _ | miss | ()
+  ...   | hit bs | hit vs | refl with binding-values domains xs h
+  ...     | refl = agrees refl refl refl lexical h t refl
+    where
+    lexical = trans (sym (reconnect (length locals ∸ length caller) locals))
+      (cong (λ u → fst u ++ snd u) parts)

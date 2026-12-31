@@ -795,7 +795,9 @@ open CopyKernel public using (proof; commutes)
 3. [Clauses](../Inference/Program/Clauses.agda) 要求每个构造器都能选中已检查的结果，而且每个源码结果位置都被覆盖。独立检查使用 `recover` 搜索。与实现对照时，`certify` 直接组合已观察的分支推导，只再检查路径覆盖。重叠模式可能超出这一充分条件。只有确实发生了调用或结果类型不匹配时，`refute` 才能反证同一个证书。探测受阻、缺少覆盖或用尽预算均不能导出类型错误。[TypeFamily](../Inference/Program/TypeFamily.agda) 用同一判定检查类型族的定义，证明类型检查和实际计算选择了同一分支。
 4. [ProgramSignature](ProgramSignature.agda) 从字段形成规则同时生成符号类型和内核类型。[ProgramElimination](ProgramElimination.agda) 将分支变为实际投影或柯里化应用。回调需要满足逐次应用的关系。结果关系可以依赖整个主语。[ProgramBranches](ProgramBranches.agda) 让两臂共享一个动机和外部参数。[ProgramResult](ProgramResult.agda) 在同一实际输入上分别执行类型和值的程序。[ProgramIndexed](ProgramIndexed.agda) 再把测试标签、特化后续参数及其回调连起来。
 5. [ProgramTagged](ProgramTagged.agda) 在首字段携带依赖参数时先打开它们，再特化后续参数。`slot` 区分原来就有的字段与外部常量。增加一个字段时，只有后者的编号后移。`Successive.FromFields` 从展开环境中的正文生成两段应用，证明先传标签各字段、再传剩余字段能恢复原正文。`Cases.Project` 对直接投影分别证明类型和值的运行，无需外部回调。
-6. [Observation](../Inference/Program/Observation.agda) 核对来自实现的主语、路径、字段类型、已捕获的位置、每个实参和最终结果的转换判定。拒绝时只接受从第一项到首个失败处的准确前缀。[ProgramExamples](ProgramExamples.agda) 反证了同型实参换序和漏采。`Payload.Realize` 把结果族取为第二个投影的类型，给出两支实际返回最后一个参数的闭包和逐次应用证明。
+6. [Observation](../Inference/Program/Observation.agda) 的 `Compare.replay` 只用源码选出的检查位置就能重建一份记录。它根据分支环境与原调用环境的长度确定局部绑定的数量，再用声明中的类型给这些绑定赋型。比较时还要交还完整的原调用环境。拒绝时只记录从第一项到首个失败处的准确前缀。
+
+`Compare.certify` 和 `Agrees.recovered` 证明，整份记录连同原调用环境吻合，等价于逐项核对路径、主语、字段类型、局部绑定及其类型、实参和结果的检查过程、最终判定。`Compare.unique` 由此证明同一位置至多接受一份记录，包括拒绝程序的记录。它没有要求赋型证明唯一。[ProgramExamples](ProgramExamples.agda) 分别排除同型实参换序、漏采实参、遗漏或调换局部绑定。`Payload.Realize` 把结果族取为第二个投影的类型，给出两支实际返回最后一个参数的闭包和逐次应用证明。
 
 #### 返回类型也是一次依赖调用
 

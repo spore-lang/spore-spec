@@ -178,7 +178,18 @@ module Order where
   original : O.Report
   original = observed (visit 1 ∷ visit 0 ∷ done′ ∷ [])
   exact : Audit.Agrees original
-  exact = Audit.agrees refl refl refl refl refl refl refl
+  exact = Audit.certify refl
+
+  -- Even a report with the correct calls and verdict must keep the
+  -- two local bindings in their original lexical order.
+  missing-locals : ¬ Audit.Agrees (record original { locals = [] })
+  missing-locals a with Audit.unique a exact
+  ... | ()
+
+  swapped-locals : ¬ Audit.Agrees (record original { locals = (neutral 1 , A) ∷ (neutral 0 , A) ∷ [] })
+  swapped-locals a with Audit.unique a exact
+  ... | ()
+
   wrong-order : ¬ Audit.Agrees (observed (visit 0 ∷ visit 1 ∷ done′ ∷ []))
   wrong-order a with Audit.Agrees.calls a
   ... | ()
