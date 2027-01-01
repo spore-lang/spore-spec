@@ -1,0 +1,1 @@
+static return = 1;

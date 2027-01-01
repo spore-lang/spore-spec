@@ -21,6 +21,7 @@ HEADER_DIAGNOSTIC_RULES: dict[str, frozenset[str]] = {
     "E_AXIOM_PURITY": frozenset({"S-axiom", "S-purity"}),
     "E_CASES_DUPLICATE": frozenset({"S-inductive"}),
     "E_ERASED_PARAMETER": frozenset({"S-erased-parameter"}),
+    "E_GUARD_FALLTHROUGH": frozenset({"S-control-exit"}),
     "E_HEADER_ARITY": frozenset({"S-generic-placement", "S-index"}),
     "E_HEADER_BOUND": frozenset({"S-where", "S-parameter-constraints", "S-record-projection"}),
     "E_HEADER_DUPLICATE": frozenset(
@@ -48,7 +49,10 @@ HEADER_DIAGNOSTIC_RULES: dict[str, frozenset[str]] = {
     "E_RECORD_RETAINED": frozenset({"S-record-projection"}),
     "E_RECORD_TARGET": frozenset({"S-record-projection"}),
     "E_RELATION_INCOMPLETE": frozenset({"S-relation-completeness", "S-where", "S-path-shadow"}),
+    "E_RETURN_POSITION": frozenset({"S-control-exit"}),
+    "E_RETURN_SCOPE": frozenset({"S-control-exit"}),
     "E_TYPE_UNIVERSE": frozenset({"S-type-item-membership"}),
+    "E_UNREACHABLE_AFTER_EXIT": frozenset({"S-control-exit"}),
     "E_WHERE_SUBJECT": frozenset({"S-where"}),
 }
 

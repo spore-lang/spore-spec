@@ -1,0 +1,41 @@
+rules = ["S-control-exit", "S-integer-division", "S-task", "D-if", "D-task", "D-ref"]
+
+[[binding]]
+name = "div_ok"
+type = "Int"
+value = "3"
+
+[[binding]]
+name = "div_zero"
+type = "Int"
+value = "99"
+
+[[binding]]
+name = "match_hit"
+type = "Int"
+value = "5"
+
+[[binding]]
+name = "match_early"
+type = "Int"
+value = "10"
+
+[[binding]]
+name = "trace_hit"
+type = "() ~> Int"
+value = "12"
+
+[[binding]]
+name = "trace_early"
+type = "() ~> Int"
+value = "1"
+
+[[binding]]
+name = "task_hit"
+type = "() ~> Int"
+value = "10"
+
+[[binding]]
+name = "task_early"
+type = "() ~> Int"
+value = "7"

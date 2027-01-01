@@ -1,0 +1,6 @@
+fn f(x: Int) -> Int {
+    guard (x > 0) else {
+        return 0;
+    };
+    x
+}

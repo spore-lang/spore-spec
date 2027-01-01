@@ -930,6 +930,20 @@ summary = "task 块按从左到右展开为 task.Task.bind 与 done，具名条�
 doc = "spec/semantics.md#s-task"
 
 [[rule]]
+id = "G-control-exit"
+layer = "syntax"
+status = "checked"
+summary = "guard 仅在语句位置用作上下文关键字，return 为硬关键字，两者均在控制位置表达提前退出。"
+doc = "spec/syntax.md#g-control-exit"
+
+[[rule]]
+id = "S-control-exit"
+layer = "static"
+status = "checked"
+summary = "guard 与 return 按纯作用域延续展开，else 分支须无条件退出且禁止不可达后续语句。"
+doc = "spec/semantics.md#s-control-exit"
+
+[[rule]]
 id = "D-platform"
 layer = "dynamic"
 status = "documented"

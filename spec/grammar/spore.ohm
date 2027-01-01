@@ -25,11 +25,12 @@ Spore {
   importKw = "import" keywordBoundary
   propertyKw = "property" keywordBoundary
   awaitKw = "await" keywordBoundary
+  returnKw = "return" keywordBoundary
 
   keywordBoundary = ~identPart
   keyword = typeKw | moduleKw | letKw | staticKw
           | fnKw | fieldKw | methodKw | propertyKw | importKw
-          | ifKw | elseKw | matchKw | whenKw | awaitKw
+          | ifKw | elseKw | matchKw | whenKw | awaitKw | returnKw
 
   identStart = letter | "_"
   identPart = alnum | "_"
@@ -173,7 +174,9 @@ Spore {
   ModuleDeclItem = TypeDecl | ModuleDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | ExternDecl | OverloadDecl
   TypeItem = RefinesDecl | DefaultMatchDecl | AsDecl | CasesBlock | OperatorDecl | MembershipDecl | VisibleDecl<TypeMember>
   TypeMember = InstanceField | PropertyDecl | MethodDecl | TypeDecl | StaticDecl | FnDecl | AxiomDecl | PrimitiveDecl | OverloadDecl
-  BlockItem = LetDecl | ~openKw FnDecl | OverloadDecl | OperatorDecl | AxiomDecl | ExprStmt
+  BlockItem = LetDecl | GuardStmt | ~openKw FnDecl | OverloadDecl | OperatorDecl | AxiomDecl | ExprStmt
+  guardKw = "guard" keywordBoundary
+  GuardStmt = guardKw (NamedCondition | ControlMatch) elseKw BlockExpr ";"
   ExprStmt = Expr ";"
   VisibleDecl<decl> = Attribute* Visibility? decl
   // Documentation metadata is inert. No expression arguments or user-defined attributes.
@@ -298,7 +301,9 @@ Spore {
 
   // 13. Expressions and fixed, right-associative arrows.
   // A relation inside a header target needs grouping, so A: B <: C cannot chain.
-  Expr = Expression<OperatorChain<TrailedExpr, infixOp>>
+  Expr = ReturnExpr | Expression<OperatorChain<TrailedExpr, infixOp>>
+  ReturnExpr = returnKw &( ";" | "}" | "," | ")" | "]" ) --unit
+             | returnKw Expression<OperatorChain<TrailedExpr, infixOp>> --value
   HeaderExpr = Expression<OperatorChain<RestrictedTrailedExpr, infixOp>>
   HeaderTargetExpr = Expression<OperatorChain<RestrictedTrailedExpr, headerInfixOp>>
   headerInfixOp = ~relationOp infixOp

@@ -1,0 +1,5 @@
+id = "syntax-guard-group"
+left = "guard-group-left.sp"
+right = "guard-group-right.sp"
+same = true
+rules = ["G-control-exit"]
