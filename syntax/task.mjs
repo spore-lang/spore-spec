@@ -37,6 +37,10 @@ export function checkTaskSyntax(root, report) {
       for (const part of node.children ?? []) visit(part, true);
       return;
     }
+    if (node.kind === "RecExpr") {
+      for (const part of node.children ?? []) visit(part, false);
+      return;
+    }
     if (node.kind === "AwaitExpr" || node.kind === "RestrictedAwaitExpr") {
       if (!inTask) {
         report(

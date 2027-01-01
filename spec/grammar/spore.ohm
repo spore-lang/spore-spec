@@ -197,7 +197,7 @@ Spore {
   // 09. Types, modules, cases, and relationships between existing types.
   ContainerBody<item> = ScopeBody<item> | ";"
   ModuleDecl = moduleKw ident ContainerBody<ModuleItem>
-  TypeDecl = primitiveKw? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
+  TypeDecl = (primitiveKw | cyclicKw)? typeKw TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
   casesKw = "cases" keywordBoundary
   CasesBlock = casesKw "{" CaseDecl* "}"
   CaseDecl = Attribute* TypeBinder TypeHeaderClause? WhereClause? ContainerBody<TypeItem>
@@ -240,6 +240,7 @@ Spore {
   externKw = "extern" keywordBoundary
   ExternSignature = TypedParams runtimeArrow Expr
   axiomKw = "axiom" keywordBoundary
+  cyclicKw = "cyclic" keywordBoundary
   primitiveKw = "primitive" keywordBoundary
   SourceAxiom = axiomKw
   SourcePrimitive = primitiveKw
@@ -345,9 +346,11 @@ Spore {
   // 15. Structural trailers, distinct from symbolic postfix operators.
   RestrictedTrailedExpr = Atom StructuralTrailer*
   TrailedExpr = PrimaryExpr (StructuralTrailer | CtorBody)*
-  PrimaryExpr = IfExpr | MatchExpr | TaskExpr | AwaitExpr | BlockExpr | Atom
+  PrimaryExpr = IfExpr | MatchExpr | TaskExpr | RecExpr | AwaitExpr | BlockExpr | Atom
   taskKw = "task" keywordBoundary
+  recKw = "rec" keywordBoundary
   TaskExpr = taskKw BlockExpr
+  RecExpr = recKw BlockExpr
   AwaitExpr = awaitKw TrailedExpr
   RestrictedAwaitExpr = awaitKw (RestrictedAwaitExpr | RestrictedTrailedExpr)
   StructuralTrailer = "(" TrailingList<Expr> ")" --call

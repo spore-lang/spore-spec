@@ -136,6 +136,27 @@ function scopeVisitor(reference, reserved) {
     if (kind === "Refinement") scope = new Set(scope).add("self");
     if (["MatchArm", "BlockExpr", "FunctionType", "ConditionType"].includes(kind))
       scope = new Set(scope);
+    if (kind === "RecExpr") {
+      const block = children.at(-1);
+      const body = child(block, "BlockBody_result") ?? child(block, "BlockBody_statements");
+      if (body) {
+        const recScope = new Set(scope);
+        for (const part of body.children) {
+          const item = part.kind === "VisibleDecl" ? part.children.at(-1) : part;
+          if (item.kind === "LetDecl") {
+            const binding = item.children.at(-1);
+            bind(ident(child(binding, "ValueBinder")), recScope);
+          } else {
+            const binder =
+              child(item, "NameBinder") ?? child(child(item, "NamedBinding"), "ValueBinder");
+            if (item.kind === "OverloadDecl") bind(ident(item), recScope);
+            else bind(ident(binder), recScope);
+          }
+        }
+        for (const part of body.children) visit(part, recScope, instance);
+      }
+      return;
+    }
     if (kind === "BlockBody_result" || kind === "BlockBody_statements") {
       // Block declarations can be used before their definition. A let is sequential.
       for (const part of children) {

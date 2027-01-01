@@ -1245,3 +1245,51 @@ test("retired effect names remain usable as identifiers, not handlers", () => {
     recognize("fn perform(effect: Int, handle: Int, resume: Int) -> Int { effect }").accepted,
   );
 });
+
+test("cyclic type declarations and rec expressions stay distinct from modifiers and ordinary names", () => {
+  const source = `
+    pub cyclic type Node { pub field value: Int; pub field next: Node; }
+    fn sample() -> Int {
+      let cyclic = 1;
+      let rec = 2;
+      let root = rec {
+        let a = Node { value: cyclic, next: b };
+        let b = Node { value: rec, next: a };
+        a
+      };
+      root.next.value
+    }
+  `;
+  const match = sharedParser.match(source);
+  assert.ok(match.accepted, match.diagnostic?.message);
+  const treeNodes = nodes(match.shape());
+  assert.equal(treeNodes.filter((n) => n.n === "RecExpr").length, 1);
+  assert.equal(match.sourceTree().children[0].children[1].children[0].kind, "cyclicKw");
+  for (const invalid of [
+    "primitive cyclic type Bad;",
+    "cyclic primitive type Bad;",
+    "fn f() -> Int { rec 1 }",
+    "fn f(rec: cyclic) -> Int { rec }",
+  ]) {
+    if (invalid === "fn f(rec: cyclic) -> Int { rec }") {
+      assert.equal(recognize(invalid).accepted, true, invalid);
+    } else {
+      assert.equal(recognize(invalid).accepted, false, invalid);
+    }
+  }
+  const awaitInsideRec = `
+    import task;
+    cyclic type Node { field value: Int; field next: Node; }
+    fn bad() -> task.Task[Int, _ => Int, Int] {
+      task {
+        rec {
+          let x = await task.Task.request[Int, _ => Int](1);
+          x
+        }
+      }
+    }
+  `;
+  const headers = sharedParser.match(awaitInsideRec).headers();
+  assert.equal(headers.status, "rejected");
+  assert.equal(headers.diagnostics[0].code, "E_AWAIT_SCOPE");
+});

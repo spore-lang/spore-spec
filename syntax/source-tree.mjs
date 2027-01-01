@@ -52,6 +52,7 @@ const SOURCE_NODES = new Set([
   "MatchGuard",
   "IfExpr",
   "TaskExpr",
+  "RecExpr",
   "AwaitExpr",
   "RestrictedAwaitExpr",
   "AsDecl",

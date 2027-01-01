@@ -120,6 +120,7 @@ const KEEP = new Set([
   "LevelAtom_hole",
   "IfExpr",
   "TaskExpr",
+  "RecExpr",
   "AwaitExpr",
   "AsDecl",
   "RefinesDecl",

@@ -1,0 +1,31 @@
+rules = ["S-cyclic-type", "S-rec", "D-rec"]
+
+[[binding]]
+name = "two_node_ring"
+type = "Node"
+value = "Node { value: 1, next: Node { value: 2, next: <cycle> } }"
+
+[[binding]]
+name = "self_loop"
+type = "Node"
+value = "Node { value: 7, next: <cycle> }"
+
+[[binding]]
+name = "three_node_sum"
+type = "Int"
+value = "52"
+
+[[binding]]
+name = "closure_cycle"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "case_ring_weight"
+type = "Int"
+value = "42"
+
+[[binding]]
+name = "local_reclaim_sum"
+type = "Int"
+value = "42"

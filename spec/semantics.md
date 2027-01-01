@@ -215,11 +215,11 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
   2. `Id.funext`、`Path.funext`、`Id.pointwise`、`Path.pointwise` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
-  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
+  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref`、`ByteBuffer`、`HostHandle` 或 [`cyclic type`](#s-cyclic-type)（含非擦除字段间接可达可循环类型）的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
 - **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
   - **无环元素约束。** 为防止通过可变单元构造引用环并确保不可达单元可确定性即时回收，[`builtin.Ref[A]`](conformance/cases/static/accept/ref-acyclic.sp) 及其原语操作要求元素类型 A 为静态**无环数据**（经泛型调用与字段展开按结构判定）：
-    - 允许纯基础与数值原语、`ByteBuffer`、`HostHandle`、`Id`、宇宙 `Type@<u>`、条件谓词 `when (C)`、元组／依赖对，以及各可达分支的非擦除独立字段均无环的记录与归纳类型（`erased field` 不进入运行存储，不阻碍无环判定）。
-    - 拒绝 `Ref` 本身、任意函数箭头（含纯箭头 `->`、运行时箭头 `~>` 与纯度变量箭头 `-[p]->`，见[拒绝纯函数](conformance/cases/static/reject/ref-function.sp)、[拒绝运行时箭头](conformance/cases/static/reject/ref-runtime-arrow.sp)、[拒绝泛型函数实例](conformance/cases/static/reject/ref-generic-function.sp)与[拒绝容器包裹函数](conformance/cases/static/reject/ref-option-function.sp)）、`Path` 与维度类型、含未约束存在型分支参数的类型，以及非擦除字段含上述类型的记录（例如含 `get_or` 函数字段的 [`Array`](conformance/cases/static/reject/ref-array.sp) 与[嵌套可变单元](conformance/cases/static/reject/ref-nested.sp)）。
+    - 允许纯基础与数值原语、`ByteBuffer`、`HostHandle`、`Id`、宇宙 `Type@<u>`、条件谓词 `when (C)`、元组／依赖对，以及各可达分支的非擦除独立字段均无环的普通记录与归纳类型（`erased field` 不进入运行存储，不阻碍无环判定）。
+    - 拒绝 `Ref` 本身、任意函数箭头（含纯箭头 `->`、运行时箭头 `~>` 与纯度变量箭头 `-[p]->`，见[拒绝纯函数](conformance/cases/static/reject/ref-function.sp)、[拒绝运行时箭头](conformance/cases/static/reject/ref-runtime-arrow.sp)、[拒绝泛型函数实例](conformance/cases/static/reject/ref-generic-function.sp)与[拒绝容器包裹函数](conformance/cases/static/reject/ref-option-function.sp)）、`Path` 与维度类型、含未约束存在型分支参数的类型、[`cyclic type`](conformance/cases/static/reject/cyclic-ref.sp)，以及非擦除字段含上述类型的记录（例如含 `get_or` 函数字段的 [`Array`](conformance/cases/static/reject/ref-array.sp) 与[嵌套可变单元](conformance/cases/static/reject/ref-nested.sp)）。
 
 #### S-byte-buffer
 
@@ -325,6 +325,28 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 - `type Bad { field run: Bad -> Empty; }` 可以将自身传给自己的字段，绕过函数调用图得到空类型的闭项。拒绝在类型形成时生效，即使尚未调用该字段。方法和派生定义的计算依赖另按 [S-termination](#s-termination) 检查。
 
 这里不额外引入通用归纳原理或构造器重建等式。
+
+#### S-cyclic-type
+
+[`cyclic type`](syntax.md#g-cyclic-rec) 显式标记**非归纳可循环类型**；声明在 `cases` 内的全部分支均继承所在根类型的可循环属性。普通未标 `cyclic` 的 `type` 仍严格保持无环值与归纳／结构树语义。
+
+- **正性仍须成立。** `cyclic type` 允许字段直接或经由容器引用自身以表示有限图节点，但仍受 [S-inductive](#s-inductive) 的严格正性检查约束；函数参数逆变位置上的自引用（如[非正自引用](conformance/cases/static/reject/cyclic-negative-positivity.sp)）仍静态拒绝。
+- **子类型边界。** 为维持可循环布局与无环视图隔离，`cyclic type` 及其分支不得通过 `<:` 继承非 `cyclic` 父类型（见[非法继承非可循环父类型](conformance/cases/static/reject/cyclic-subtype-inductive.sp)）。
+- **无结构递减证据。** 解构 `cyclic type` 的字段（即使与接收者同型）不产生 [S-termination](#s-termination) 所需的严格子结构减小关系，因为值可能在 [`rec { ... }`](#s-rec) 中指向自身或形成回边。纯全函数 `->` 遍历 `cyclic type` 须提供显式良基度量（如 `Nat` 步数或 `decreases`，见[拒绝无限递归遍历](conformance/cases/static/reject/cyclic-termination.sp)），无界图遍历须使用 `~>`。
+- **非 Kan 与非 Ref 载体。** `cyclic type` 及其非擦除可达复合类型既不是 Kan 类型（见 [拒绝作为 Path 载体](conformance/cases/static/reject/cyclic-path.sp)），也不满足 [`Ref[A]`](#s-purity) 的无环要求（见 [拒绝放入 Ref](conformance/cases/static/reject/cyclic-ref.sp)）；`Id`（`~=`）与 `refl` 照常成立。
+
+#### S-rec
+
+[`rec { ... }`](syntax.md#g-cyclic-rec) 表达式用于构造相互引用的一组绑定并由末尾表达式返回结果。静态检查如下：
+
+- **允许的块项与作用域。** `rec { ... }` 内部只允许若干带初值的单名 `let x [: T] = e;`（不带局部层级 `@<...>`、不带解构模式、同一 `rec` 内名字不得重复、不得遗漏 `=` 初值，且禁止裸语句与嵌套 declaration），并必须以一个结果表达式结尾。所有绑定名在整个 `rec` 块的所有初值与结尾表达式中相互可见；外层 `await` 不得跨越 `rec` 边界（见 [rec 内拒绝 await](conformance/cases/static/reject/cyclic-await-in-rec.sp)）。
+- **有限类型提示与纯度。** 省略 `: T` 注解时按构造头与有限表达式做不动点提示推断，无法确定有限类型时静态拒绝，不推导无限等递归类型（`rec_annotation`）。`rec` 的纯度等于全部初值及结尾表达式纯度之并 `\/`；在类型计算与定义相等中，`rec` 表达式保持中性不展开，从而保持转换判定终止。
+- **安全初始化检查（守卫约束）。** 先于成环类型检查执行保守的抽象初始化分析，防止观察未密封单元：
+  - 将未密封的递归绑定写入记录／分支构造器字段、元组、列表或被闭包捕获均合法（详见[综合接受案例](conformance/cases/static/accept/cyclic-rec.sp)）。
+  - 在密封点前通过字段读取、模式匹配、函数调用或其他观察操作触及未完成绑定（包括通过局部辅助函数与闭包间接提前读取），一律在编译期拒绝（`rec_early_read`，见[拒绝提前读取](conformance/cases/static/reject/cyclic-early-read.sp)）。
+  - 没有实际构造值支撑的纯别名互相引用（`let a: Node = b; let b: Node = a;`）静态拒绝（`rec_alias_cycle`，见[拒绝纯别名环](conformance/cases/static/reject/cyclic-alias-cycle.sp)）。
+  - 内层 `rec` 不得直接或经闭包／构造器发布仍属于未密封外层 `rec` 组的绑定（`rec_escape`，见[拒绝内层越权发布](conformance/cases/static/reject/cyclic-nested-escape.sp)）；将未密封绑定传入未知高阶回调或携带未密封绑定的递归调用同样静态拒绝（`rec_unknown_call` / `rec_recursive_call`）。
+- **可循环类型约束。** 初始化安全检查通过后，在 `rec` 内部绑定的直接引用依赖图上划分强连通分量（包括长度为 1 的自环与多节点相互依赖环）。对每个成环依赖分量 `C`：其中每个非函数类型的绑定必须（经透明别名展开后）落入 [`cyclic type`](#s-cyclic-type) 及其分支，且分量 `C` 中至少包含一个 `cyclic type`（允许捕获 `cyclic type` 的辅助闭包一同入环，但拒绝没有 `cyclic type` 支撑的普通 `type` 环或纯闭包环）。不符合者静态拒绝（`non_cyclic_rec`，见[拒绝非可循环类型成环](conformance/cases/static/reject/cyclic-non-cyclic-rec.sp)）。
 
 #### S-match
 
@@ -1095,6 +1117,14 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 `Ref.new(initial)` 先求值 `initial` 一次，在运行时存储中分配一个独立的可变单元，写入该值并返回指向该单元的句柄。不同次 `Ref.new` 分配的单元彼此独立，修改其中一个不影响另一个。
 
 `Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。因 [S-purity](#s-purity) 已禁止通过 `Ref` 形成引用环，运行时可以在不再存在任何可达引用时立即确定性回收对应单元及其不再被持有的旧值，无需保留到当前入口调用结束。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
+
+### D-rec
+
+[`rec { ... }`](semantics.md#s-rec) 在运行时采用“预留私有绑定槽位 → 严格顺序构造 → SCC 凝缩密封 → 外部引用计数整块回收”模型，与无环值共用确定性引用计数而无需全局追踪垃圾回收（见[成环图案例](conformance/cases/dynamic/ok/cyclic-ring.sp)）：
+
+- **求值与密封。** 进入 `rec { ... }` 时，在私有构造成环槽上为各绑定分配未密封占位，按源码顺序从左到右严格求值每条 `let` 的初值（普通参数、构造字段、容器仍从左到右严格求值，构建中引用邻近槽位保持占位而不读取其字段）。全部绑定初值求得后执行原子密封：解引用别名占位，并在本次构造新分配的节点与闭包子图上按强连通分量（SCC）分类。
+- **SCC 块与确定性回收。** 不处于任何环中的节点与普通无环数据一样保持独立引用计数；同一环内的全部节点（及互引闭包）凝缩为单一不可变 **SCC 块**，对外表现为单个引用计数对象——同块内部的互指边与回边不增加块的外部引用计数 `external_rc`。当外部作用域对该 SCC 块的最后一个可达引用释放（`external_rc` 归零）时，整个 SCC 块在同一确定性步骤中整块销毁，并随后递减其向外指向的外部无环节点或下游 SCC 块的引用计数。
+- **有限呈现与终止。** 密封完成且全部环绑定替换为冻结节点后才求值结尾表达式。显示包含 SCC 节点的值时维护当前活跃展开路径与已见节点集：回到当前祖先路径上的边打印为 `<cycle>`，指向同一作用域内此前已展开过的环内节点打印为 `<shared>`，保证所有成环结构显示必终止且在解释执行与原生编译下输出一致。
 
 ### D-byte-buffer
 
