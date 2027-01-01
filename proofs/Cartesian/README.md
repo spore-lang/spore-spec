@@ -1004,4 +1004,4 @@ open CopyKernel public using (proof; commutes)
 
 对于[外部限制图](#其他限制图)，已证明的嵌入与填充保持定理有各自的结构前提。任意外部图连同指定填充能否嵌入此宇宙，仍没有一般定理。
 
-[现行纯度规则](../../spec/semantics.md#s-purity)和[路径规则](../../spec/semantics.md#s-path)继续排除含 `~>`、纯度未确定为 `Pure` 的箭头、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型参与立方操作。`Id` 仍可用于这些类型。模型定理没有向源码开放强制执行、运行时函数外延或 η 归约。
+[现行纯度规则](../../spec/semantics.md#s-purity)和[路径规则](../../spec/semantics.md#s-path)继续排除含 `~>`、纯度未确定为 `Pure` 的箭头、`Ref` 或 `HostHandle` 的类型参与立方操作。`Id` 仍可用于这些类型。模型定理没有向源码开放强制执行、运行时函数外延或 η 归约。

@@ -217,16 +217,16 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   1. `A ~> B` 与 `A -> B` 是互异的类型构造子，不得在逻辑内核中擦除或等同为 `A -> B`。
   2. `Id.funext`、`Path.funext`、`Id.pointwise`、`Path.pointwise` 与[函数 η 归约](conformance/cases/static/accept/purity-eta.sp)仅适用于纯箭头 `A -> B`，不适用于[运行时箭头](conformance/cases/static/reject/purity-eta-runtime.sp)或[纯度尚未确定的箭头](conformance/cases/static/reject/purity-eta-variable.sp)。见[禁止对运行时函数应用 funext](conformance/cases/static/reject/purity-funext-runtime.sp)。
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
-  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
-- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
+  4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
+- **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。运行时可变原语收敛为正交的两个基础能力：`builtin.HostHandle`（宿主不透明外部资源句柄）与 `builtin.Ref`（Spore 内部无环共享可变单元，其 `new`、`get`、`set` 均要求 `Runtime` `~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
 
-#### S-byte-buffer
+#### S-byte-array
 
-[核心契约](contracts/builtin.sp)的 `builtin.ByteBuffer: Type@<0>` 表示固定长度的可变字节缓冲区。按 [S-primitive](#s-primitive) 核对声明身份，不能用[记录构造](conformance/cases/static/reject/byte-buffer-forged.sp)创建。与 `Ref` 一样，缓冲区不满足 [Kan 条件](#s-path)。可以构造同一缓冲区的 `Id` 自反证明，不能将它用作[`Path` 的载体](conformance/cases/static/reject/byte-buffer-path.sp)。
+[核心契约](contracts/builtin.sp)的 `builtin.ByteArray: Type@<0>` 表示纯值语义的连续字节序列。按 [S-primitive](#s-primitive) 核对声明身份，不能用[记录构造](conformance/cases/static/reject/byte-array-forged.sp)创建。与 `Str` 相同，`ByteArray` 为纯不可变语义数据，满足 [Kan 条件](#s-path)，既可用作 [`Id` 与 `Path` 的载体](conformance/cases/static/accept/byte-array.sp)，其全部原语（`new`、`from_list`、`length`、`get`、`set`、`write`、`slice`、`to_list`、`push`、`append`、`same`）也只要求纯箭头 `->`，并可在封闭输入上直接参与静态求值与 `refl` 定义归约。
 
-`new`、`length`、`write`、`snapshot` 及各字节序的定宽整数／浮点读写方法都要求 `~>`。可以[保存函数值](conformance/cases/static/accept/byte-buffer.sp)，即使只查询长度，也不能在纯定义或[证明的类型](conformance/cases/static/reject/byte-buffer-proof.sp)中调用。运行时调用不参与定义归约。求值后保存的局部结果按 [S-purity](#s-purity) 使用。
+`set`、`push` 与 `write` 分别要求 `Byte`（`numeric.U8`）或 `List[Byte]`，在检查期直接拒绝[越界字节元素](conformance/cases/static/reject/byte-array-invalid-byte.sp)或裸 `List[Int]`；`set` 与 `write` 成功时返回更新后的新 `ByteArray` 值（`Option[ByteArray]`），不改变任何已有别名或旧快照的值语义。
 
-`write` 接受 `List[Byte]`（即 `List[numeric.U8]`），`write_u8`、`write_u16_*`、`write_u32_*`、`write_u64_*`、`write_f32_*`、`write_f64_*` 分别接受对应强类型机器值，不再接受裸 `List[Int]` 或需要运行时校验数值范围。偏移与 `new`/`snapshot` 的长度仍接受任意 `Int`，`new` 与各类读取及 `snapshot` 返回 `Option`，范围或分配失败由 [D-byte-buffer](#d-byte-buffer) 处理。只有不可变字节序列快照可按 [S-platform](#s-platform) 通过字节通道。
+定宽无符号整数与 IEEE 754 浮点数的端序编解码由标准模块 [`bytes`](contracts/bytes.sp) 以纯公开函数（`pub open fn`）建立在 `ByteArray` 与 [`numeric`](contracts/numeric.sp) 之上，不引入额外运行时原语。只有不可变 `List[Byte]`（可经 `ByteArray.to_list` 与 `ByteArray.from_list` 互转）可直接跨 [S-platform](#s-platform) 字节通道。
 
 #### S-termination
 
@@ -536,11 +536,11 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每个源文件默认是一个模块，顶层声明直接属于这个模块，无需显式的外层 module 包装。不同文件有各自的模块作用域；显式 module 用于在当前容器中继续组织嵌套声明，模块名使用小写。
 
-包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin`、`numeric` 和 `task` 三个约定模块。
+包记录模块和声明的归属及依赖，调用者通过库公开的模块和声明复用它们。语言标准核心包提供 `builtin`、`bytes`、`numeric` 和 `task` 四个约定模块。
 
-每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。`builtin` 不公开单字母顶层标识符，双字母标识符须单独审核，目前仅有 `Id`。例如良基树名为 `WellFoundedTree`，[不预加载 `W`](conformance/cases/static/reject/builtin-single-letter.sp)；定宽机器数字 `U8`/`I8` 等置于 `numeric` 模块内，通过 `import numeric;` 访问，不占用 `builtin` 顶层命名空间。此限制不适用于用户声明、局部绑定或运算符。
+每个模块的外层默认作用域预加载 `builtin` 的公开名字、[顶层运算符登记](grammar/prelude.sp)与内建静态名字 `Type`、`Purity`、`Pure`、`Runtime`。`builtin` 不公开单字母顶层标识符，双字母标识符须单独审核，目前仅有 `Id`。例如良基树名为 `WellFoundedTree`，[不预加载 `W`](conformance/cases/static/reject/builtin-single-letter.sp)；定宽机器数字 `U8`/`I8` 等置于 `numeric` 模块内，byte-buffer 替代后的端序编解码置于 `bytes` 模块内，分别通过 `import numeric;` 与 `import bytes;` 访问，不占用 `builtin` 顶层命名空间。此限制不适用于用户声明、局部绑定或运算符。
 
-除了 `Int`、`Rat`、`Scalar`、`Str`、`Option`、`Byte`（`= numeric.U8`）、`List`、`Array`、`Ref`、`ByteBuffer` 和 `Refined` 等基础类型，`Id`、`Path` 等也能直接使用。`numeric` 中的 `U8..U64`、`I8..I64`、`F32`、`F64` 须通过 `import numeric;`（或限定名）访问其类型与方法名；带后缀数字字面量按 [S-numeric-literals](#s-numeric-literals) 直接解析到规范类型身份。两族的运输与转换写作 `Id.transport`、`Path.transport`、`Id.to_path` 和 `Path.to_id`。预加载的 `refl` 和 `funext` 分别是 `Id.refl` 和 `Id.funext` 的透明别名。常值路径写作 `Path.refl(a)`，函数路径写作 `Path.funext(h)`。
+除了 `Int`、`Rat`、`Scalar`、`Str`、`Option`、`Byte`（`= numeric.U8`）、`ByteArray`、`List`、`Array`、`Ref` 和 `Refined` 等基础类型，`Id`、`Path` 等也能直接使用。`numeric` 中的 `U8..U64`、`I8..I64`、`F32`、`F64` 与 `bytes` 中的 `read_*`／`write_*` 须通过 `import numeric;` / `import bytes;`（或限定名）访问其类型与函数名；带后缀数字字面量按 [S-numeric-literals](#s-numeric-literals) 直接解析到规范类型身份。两族的运输与转换写作 `Id.transport`、`Path.transport`、`Id.to_path` 和 `Path.to_id`。预加载的 `refl` 和 `funext` 分别是 `Id.refl` 和 `Id.funext` 的透明别名。常值路径写作 `Path.refl(a)`，函数路径写作 `Path.funext(h)`。
 
 [运算符登记](#s-operator)按词法嵌套继承。导入模块不会引入符号或扩充候选。即使调用方定义了自己的 `Int` 或 `Nat`，预设登记中引用的仍是标准库原声明。若要换用自己的实现，在当前作用域显式登记整个目标。
 
@@ -586,7 +586,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 原语按标准库包、模块、所属类型（若有）、名字、声明种类和签名登记。只有标准库包的 `builtin` 与 `numeric` 两个核心模块可以声明登记项；模块间依赖保持无环的声明顺序（`builtin` 可私有 `import numeric;`）。模块限定名和透明别名保留所引用的原语身份。`task` 等其他标准模块、用户包内同名的模块或成员、未登记的签名和函数局部的原语声明均为静态错误。
 
-`primitive type` 按普通类型声明绑定层级、参数与成员名。`Int`、`Rat`、`Scalar`、`Str`、`Ref`、`ByteBuffer`、`HostHandle` 在 `builtin` 中，[`U8..U64`、`I8..I64`](#s-machine-int) 与 [`F32`、`F64`](#s-float) 在 `numeric` 中分别声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 与 `primitive static` 的实现由内核提供，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
+`primitive type` 按普通类型声明绑定层级、参数与成员名。`Int`、`Rat`、`Scalar`、`Str`、`ByteArray`、`Ref`、`HostHandle` 在 `builtin` 中，[`U8..U64`、`I8..I64`](#s-machine-int) 与 [`F32`、`F64`](#s-float) 在 `numeric` 中分别声明为 `primitive type`。类型正文可以包含成员签名和普通源码定义。`primitive fn` 与 `primitive static` 的实现由内核提供，普通函数须按 [S-definition-completeness](#s-definition-completeness) 完成定义。类型标记只指定类型族的来源，每个 `primitive fn` 或 `primitive static` 按自己的完整身份和签名核对。族级操作在所属模块及本族成员的作用域中检查，自行绑定使用的层级和参数。类型头的层级、载体和端点只绑定在形成签名中。例如 `Id.refl(a)` 从 a 推断载体及其宇宙，无需给出另一个端点。原语成员与其他类型成员共用 [S-associated-function](#s-associated-function) 的归属和作用域规则。
 
 给定 `T: Type@<k>` 和 `x, y: T`，`builtin.Id[T, x, y]` 与 `builtin.Path[T, x, y]` 都属于 `Type@<k>`。显式宇宙注解须与此结果一致。引入与消去按对应族的内核规则检查，原语类型的正文不产生空记录构造或记录 η。`Id.refl` 和 `Id.induct` 按 [S-id](#s-id) 登记。`Path.induct`、`Path.induct_refl`、`Path.transport` 和 `Path.transport_refl` 按 [S-path](#s-path) 登记。`Path.refl`、`Id.to_path`、`Path.to_id` 和两族的[函数外延性操作](#s-equality)都按 `builtin` 中对应的纯函数体计算。
 
@@ -612,7 +612,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 普通 `let`、`static`、`fn` 的带注解声明缺少初值／函数体时，是待完成义务，必须在同一所属作用域内补上唯一且类型、参数、可见性兼容的定义。分写的 `fn` 或 `static` 声明与定义须[一致标注 `open`](conformance/cases/static/reject/open-signature.sp)。完整定义不得再次定义；内层同名绑定也不补全外层声明。识别成功不表示完整性成立。实例 field 的要求可以保留给实例构造或子类型补全，不能当成空实现；证明 field 遵守同样规则。`property` 与 `method` 必须在定义处给出实现，不能留给子类型。
 
-标准核心模块 `builtin`、`numeric` 与 `task` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。操作系统路径、文件与结果类型等其余标准库模块不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
+标准核心模块 `builtin`、`bytes`、`numeric` 与 `task` 的公开契约以[核心契约存根](contracts/)为准：存根给出类型、构造器、透明定义与函数签名，普通函数的计算由本文各规则的方程规定。实现按来源、模块、声明身份、可见性与完整签名核对登记的外部定义。缺失、重复或不匹配均拒绝。`task.run` 只能在 `~>` 中按 [D-task](#d-task) 使用共用执行器。操作系统路径、文件与结果类型等其余标准库模块不属于本规范。第三方平台的[私有宿主模块](#s-platform)无权替换这些核心契约。外部实现本身不提供定义归约方程或证明。
 
 未完成的普通定义总是提示补函数体或初值。只有原位置允许给 `fn`／`static` 加修饰符，且能确认该绑定的所有用途都会擦除时，才可建议在原关键字前添加 `axiom`。公开接口的调用方式未知时，只提示补定义。
 
@@ -626,7 +626,7 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 2. **限制导入。** 应用按 [S-container-scope](#s-container-scope) 用 `import cli;` 等整模块导入。平台专用包须声明依赖同一平台并获得最终项目明确接受。普通库只见自身的依赖，不能因被应用调用就获得平台模块。即使平台内部的某个宿主声明为 `pub`，应用及其库也不能导入宿主声明模块。平台公开模块的成员仍按 [S-visibility](#s-visibility) 检查。向库显式传递回调或能力记录仍是普通传参。
 3. **检查应用与导出。** 连接函数有形如 `connect(app: App) -> Exports` 的普通单参数纯函数类型。参数须在运行时可用。按普通类型规则将所选入口作为这个实参检查，允许入口私有，也允许应用值本身是函数或包含多个回调的记录。[入口类型不符](conformance/cases/static/reject/platform-entry-mismatch.sp)或[连接时执行运行时调用](conformance/cases/static/reject/platform-eager-connect.sp)均拒绝。宿主只能调用结果记录里公开的入口字段。宿主所需的入口与实际导出须逐项一致。应用无需接收汇总全部宿主操作的参数。
 4. **检查宿主操作。** 只有选定平台私有宿主文件的顶层可写 [`pub extern fn`](syntax.md#g-extern)。签名必须单态、使用运行时箭头且符合下述数据通道限制。[未选中的模块](conformance/cases/static/reject/extern-outside-host.sp)即使同名也无权这样声明。为兼容既有平台，在同一位置的普通公开无体运行时函数签名视作隐式外部操作。两种形式按同一声明身份装配，均不得在源码中补体、引入逻辑假设或参与纯归约。其他同名声明仍按 [S-definition-completeness](#s-definition-completeness) 检查，见[未选择的同名模块](conformance/cases/static/reject/platform-unselected-host.sp)。装配核对来源、目标、模块、操作名、可见性及完整签名，包含纯度与调用约定。缺失、重复、额外、不匹配或目标无法表示的绑定均拒绝。这个通道不得引入纯函数、原语、归约规则或证明。实际宿主须履行声明的行为契约，签名检查不能证明设备确实执行了操作。
-5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`（即 `numeric.U8`）。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、[越界字节字面量](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、`ByteBuffer`、任务凭证、闭包与宿主环境不得借此跨越接口。
+5. **检查数据通道。** 宿主声明模块使用预加载的 `builtin.Byte`（即 `numeric.U8`）。`List[Byte]` 对应独立的有长度字节缓冲通道，可作参数和结果。按归约后的类型身份核对，拒绝 `List[Int]`、同名仿制类型、[越界字节字面量](conformance/cases/static/reject/platform-byte-out-of-range.sp)以及用文本通道替代。`Ref`、`ByteArray`（须先经 `ByteArray.to_list` 转为 `List[Byte]`）、任务凭证、闭包与宿主环境不得借此跨越接口。
 6. **检查资源操作。** `HostHandle` 是不透明原语类型，只有宿主可以签发，拒绝[记录构造](conformance/cases/static/reject/platform-forged-handle.sp)。接收它的私有宿主操作必须返回 `HandleResult[A]`，包含成功的 `Ok { value: A }` 与失效的 `StaleHandle`。其中 `A` 是支持跨界的普通数据。公开接口可自行处理这个结果。保存、复制或捕获句柄并不保证以后仍能使用它。
 
 实现可以将这些操作交由普通 Spore 函数记录提供。记录按操作名及完整函数类型逐一对应，构造记录的函数须纯，真正调用操作才可产生效果。提供者只能看到所需接口和显式传入的能力，不得依赖待实现的操作本身。工具链须保留显式与隐式外部声明的身份及其实际绑定，以便分别列举声明与入口依赖。静态装配不授予运行时权限。
@@ -831,7 +831,7 @@ u \/ (u + 1)                 = u + 1
 
 对于 `A: Type@<u>` 和 `a, b: A`，`a ~~ b` 固定形成 `builtin.Path@<u>[A, a, b]: Type@<u>`，按该原语族的定义等式展开为 `@i -> A@[i = 0 => a, i = 1 => b]`。`Path.refl(a)` 是常值路径 `@_ => a`。对于 `p: a ~~ b`，`p@0 ≡ a`、`p@1 ≡ b`。`@i => t` 的两个端点都须通过定义相等检查。[结构维度](dimensions.md)
 
-立方结构只作用于 Kan 类型。按结构判定：`Int`、`Rat`、`Scalar`、`Str`、`numeric.U8..U64`、`numeric.I8..I64`、`numeric.F32`、`numeric.F64` 等纯原语、宇宙 `Type@<u>`、纯箭头 `->`、元组与依赖对、只含 Kan 独立字段的记录与归纳类型、`Id`，以及载体为 Kan 类型的 `Path` 和维度类型都是 Kan 类型。含运行时箭头 `~>`、未确定为 `Pure` 的纯度箭头、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型不是 Kan 类型。`Path[A, a, b]`、维度类型、`Path.induct`、`Path.transport` 及 `Id.to_path`／`Path.to_id` 要求载体与动机的目标为 Kan 类型，例如[运行时函数之间的路径](conformance/cases/static/reject/path-runtime-carrier.sp)静态拒绝。`Id`、`refl` 与 `Id.induct` 不要求 Kan，对[运行时函数](conformance/cases/static/accept/id-runtime-carrier.sp)照常成立。
+立方结构只作用于 Kan 类型。按结构判定：`Int`、`Rat`、`Scalar`、`Str`、`ByteArray`、`numeric.U8..U64`、`numeric.I8..I64`、`numeric.F32`、`numeric.F64` 等纯原语、宇宙 `Type@<u>`、纯箭头 `->`、元组与依赖对、只含 Kan 独立字段的记录与归纳类型、`Id`，以及载体为 Kan 类型的 `Path` 和维度类型都是 Kan 类型。含运行时箭头 `~>`、未确定为 `Pure` 的纯度箭头、`Ref` 或 `HostHandle` 的类型不是 Kan 类型。`Path[A, a, b]`、维度类型、`Path.induct`、`Path.transport` 及 `Id.to_path`／`Path.to_id` 要求载体与动机的目标为 Kan 类型，例如[运行时函数之间的路径](conformance/cases/static/reject/path-runtime-carrier.sp)静态拒绝。`Id`、`refl` 与 `Id.induct` 不要求 Kan，对[运行时函数](conformance/cases/static/accept/id-runtime-carrier.sp)照常成立。
 
 `Id` 与 `Path` 是不同的类型族。维度投射要求路径或其他维度函数。`Id.to_path(p)` 沿 `p: a ~= b` 在族 `x => Path[A, a, x]` 中运输 `Path.refl(a)`。`Path.to_id(q)` 沿 `q: a ~~ b` 在族 `x => Id[A, a, x]` 中运输 `Id.refl(a)`。类型检查不隐式插入这两个函数。两个方向的[逐点往返](conformance/cases/static/accept/identity-path-bridges.sp)都由路径见证，不增加定义等式。
 
@@ -1103,18 +1103,20 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
 
-### D-byte-buffer
+### D-byte-array
 
-每次调用按 [D-app](#d-app) 从左到右求值各实参一次。缓冲区的所有别名共享同一状态，包括闭包捕获的别名。以下操作按实际调用顺序生效。
+每次调用按 [D-app](#d-app) 从左到右求值各实参一次。`ByteArray` 采用纯不可变值语义：任意旧值及其衍生切片不随后续 `set`、`write`、`push` 或 `append` 改变。实现应在底层引用计数唯一（`RC == 1`）时原地修改或扩充缓冲并在共享（`RC > 1`）时按写时复制（COW）分离；这一优化不得改变任何别名或旧值的观察结果。参见[值语义与共享示例](conformance/cases/dynamic/ok/byte-array-basic.sp)与[端序编解码示例](conformance/cases/dynamic/ok/byte-array-typed.sp)。
 
-- `ByteBuffer.new(n)` 成功时返回 `Option.Some`，其中是含 n 个零字节的独立缓冲区。负长度、目标无法表示的容量或可报告的存储预留失败返回 `Option.None`。长度可以为零。`ByteBuffer.length(b)` 始终返回 b 创建时的长度。
-- `ByteBuffer.read_u8(b, i)` 读取偏移 `i` 处的单个 `Byte`；`ByteBuffer.write_u8(b, i, x)` 在偏移 `i` 处写入单个 `Byte`；`ByteBuffer.write(b, i, xs)` 从偏移 `i` 开始按顺序写入 `xs` 中的全部字节。
-- 定宽读写 `read_{u16,u32,u64,f32,f64}_{le,be}` 与 `write_{u16,u32,u64,f32,f64}_{le,be}` 分别按小端序（`le`）或大端序（`be`）从偏移 `i` 开始读写对应位宽（2、4 或 8 字节）的原始位模式，偏移无需对齐，浮点操作完整保留 `-0.0` 与 NaN（含信号 NaN）载荷。
-- `ByteBuffer.snapshot(b, i, m)` 成功时返回 `Option.Some`，其中是从 i 开始的 m 个字节构成的 `List[Byte]`。失败返回 `Option.None`。[快照](conformance/cases/dynamic/ok/byte-buffer-snapshot.sp)保留调用时的内容。可继续通过任一别名写入 b，也可以将旧快照写回 b，包括源区间和目标区间重叠的情况。
+- `ByteArray.new(n)` 成功时返回 `Option.Some`，其中是含 n 个零字节的新数组。负长度、目标无法表示的容量或可报告的存储预留失败返回 `Option.None`。长度可以为零。`ByteArray.length(b)` 返回数组字节数。
+- `ByteArray.from_list(xs)` 按顺序构造包含 `xs` 全部字节的 `ByteArray`；`ByteArray.to_list(b)` 按顺序返回 `List[Byte]`。
+- `ByteArray.get(b, i)` 在 `0 ≤ i < n` 时返回 `Option.Some(b[i])`，否则返回 `Option.None`。
+- `ByteArray.set(b, i, x)` 在 `0 ≤ i < n` 时返回将偏移 `i` 更新为 `x` 的 `Option.Some(b')`，否则返回 `Option.None`。
+- `ByteArray.write(b, i, xs)` 从偏移 `i` 开始顺序写入 `xs` 的 m 个字节；当 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i` 时返回更新后的 `Option.Some(b')`（末端空写 `i = n, m = 0` 有效），否则返回 `Option.None`。
+- `ByteArray.slice(b, i, m)` 当 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i` 时返回 `Option.Some`（从 `i` 开始的 m 个字节构成的 `List[Byte]`），否则返回 `Option.None`。实现可让非空全段切片或 `to_list` 与不可变数组零拷贝共享只读存储，短切片不长期保留整块更大后端数组。
+- `ByteArray.push(b, x)` 返回在末尾追加单个字节 `x` 后的新数组；`ByteArray.append(l, r)` 返回 `l` 与 `r` 拼接后的新数组；`ByteArray.same(l, r)` 逐字节比较结构相等。
+- 标准模块 `bytes` 的 `read_{u16,u32,u64,f32,f64}_{le,be}` 与 `write_{u16,u32,u64,f32,f64}_{le,be}` 建立在 `ByteArray.slice`／`ByteArray.write` 与 `numeric` 字节转换之上，按小端序（`le`）或大端序（`be`）读写 2、4 或 8 字节，偏移无需对齐，越界返回 `Option.None`，并完整保留 `-0.0` 与 NaN 载荷位模式。
 
-设缓冲区长度为 n，操作涉及 m 个字节。按数学整数检查[区间](conformance/cases/dynamic/ok/byte-buffer-bounds.sp)，须满足 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i`。空区间在末端也有效。写入成功返回 `true`，读取成功返回 `Option.Some`，区间外保持原样。区间无效或所需存储预留失败时写入返回 `false`、读取返回 `Option.None`，整个缓冲区保持调用前的内容。失败不撤销[实参求值](conformance/cases/dynamic/ok/byte-buffer-order.sp)已经产生的作用。
-
-实现可以让非空快照与缓冲区共享存储，在下一次写入前分离。空写不需要分离，空快照不保留原字节存储。宿主因资源耗尽而终止的情形按 [S-safety](#s-safety) 处理，不构成一次返回。
+宿主因资源耗尽而终止的情形按 [S-safety](#s-safety) 处理。
 
 ### D-platform
 

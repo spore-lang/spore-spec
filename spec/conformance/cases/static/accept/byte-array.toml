@@ -1,0 +1,9 @@
+rules = ["S-byte-array", "S-primitive", "S-path", "S-eq-refl"]
+
+[[binding]]
+name = "size"
+type = "ByteArray -> Int"
+
+[[binding]]
+name = "allocate"
+type = "Int -> Option[ByteArray]"
