@@ -5,6 +5,7 @@
 -- gets a distinct fresh slot. No later tests are guessed by this pass.
 open import Foundation
 open import Data.Dickson using (Fin)
+import Inference.Program.Operands as O
 open import Inference.Program.Syntax
 open import Inference.Program.Flow using (Table)
 import Inference.Program.Replay as R
@@ -419,8 +420,8 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
     private
       immediate : ∀ a → Choice (a ≡ Rtn.emit)
       immediate Rtn.emit = hit refl
-      immediate (Rtn.recur _) = miss
-      immediate Rtn.unread = miss
+      immediate (Rtn.recur _ _) = miss
+      immediate (Rtn.unread _) = miss
 
     direct-sites : Choice (All (λ p → fst (snd p) ≡ Rtn.emit) (Rtn.labels [] plan))
     direct-sites = M.gather (λ p → immediate (fst (snd p))) (Rtn.labels [] plan)
@@ -429,7 +430,7 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
     simple ok = Dispatch.completion λ e r →
       let s = choose e r
           i = written (Dispatch.Selected.position s)
-      in Dispatch.direct-call e s i (extract direct-sites ok i)
+      in Dispatch.direct-call e s i O.inherit refl (extract direct-sites ok i)
 
     open Log.AtSites n leaves public using (verify; reject; report)
     open Log public using (failed-path; failed-report; refute)

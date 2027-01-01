@@ -172,6 +172,25 @@ verify {Ξ} (call (inside t ps qs) i x e _) j h with skip qs i in pre | h
   where
   param = trans (sym (trans (offset qs i pre qs (ps ++ Ξ) refl) (offset ps k eq ps Ξ refl))) e
 
+-- The source justifying a closure edge depends on the language of
+-- the lambda. The edge table and the size-change check do not.
+module Component {w : ℕ} (OriginOf : Matrix w → Set) where
+  record Edge : Set where
+    constructor edge
+    field
+      observed : Matrix w
+      origin : OriginOf observed
+      others : List (OriginOf observed)
+
+    sources = origin ∷ others
+
+  module Order {n} (edges : Fin n → Fin n → List Edge) where
+    table = graph w (λ i j → map Edge.observed (edges i j))
+    open Calls table public using (terminate) renaming (Call to Link)
+
+    well-founded : Witness terminate → WF Link
+    well-founded = extract terminate
+
 module Analysis (defs : Definitions) where
   inputs = λ f → parameters id (domains (D f)) []
 
@@ -275,22 +294,10 @@ module Analysis (defs : Definitions) where
       checked : Verified (calls owner) site-index parameter
       agrees : hit observed ≡ expected (Verified.site checked)
 
-  record Edge : Set where
-    constructor edge
-    field
-      observed : Matrix 2
-      origin : Source observed
-      others : List (Source observed)
-
-    sources = origin ∷ others
+  open Component Source public using (Edge; edge; module Edge)
 
   module Cycle {n} (edges : Fin n → Fin n → List Edge) where
-    table = graph 2 (λ i j → map Edge.observed (edges i j))
-    open Calls table using (terminate) renaming (Call to Link)
-
-    well-founded : Witness terminate → WF Link
-    well-founded = extract terminate
-
+    open Component.Order Source edges public
     -- Both slots contain finite values. The first only tests equality,
     -- the second is ordered by descent through a closure environment.
     point : Value → Value → Axes

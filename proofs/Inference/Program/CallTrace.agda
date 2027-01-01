@@ -4,6 +4,7 @@
 -- compiler supplies a tree of static sites. Each invocation below
 -- records a selected site, its caller and exactly its local values.
 open import Foundation
+open import Inference.Program.Operands as O using (Change)
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax using (module Language)
 import Inference.Program.Replay as R
@@ -33,6 +34,7 @@ private
     a : Label
     γ ξ δ : Env
     ts : List Term
+    c : Change
     es : List Entry
 
 -- The same v must work for the declaration and the actual operand
@@ -52,11 +54,11 @@ record Visit (rhs : Term) (v : Value) (a : Label) (γ ξ : Env) : Set where
 -- In particular, there is no step for an unread position. To
 -- continue, the arguments written at this position have to produce
 -- the environment of the next entry, in declaration order.
-data Chain (rhs : Term) (v : Value) : Env → List Entry → Set where
+data Chain (rhs : Term) : Value → Env → List Entry → Set where
   finish : Visit rhs v a γ ξ → fst (snd a) ≡ emit →
     Chain rhs v γ (at-call a γ ξ ∷ [])
-  advance : Visit rhs v a γ ξ → fst (snd a) ≡ recur ts →
-    Evaluated ξ types ts δ → Chain rhs v δ es →
+  advance : ∀ {w} → Visit rhs v a γ ξ → fst (snd a) ≡ recur ts c →
+    Evaluated ξ types ts δ → O.project (O.pull c) v w ≡ v → Chain rhs w δ es →
     Chain rhs v γ (at-call a γ ξ ∷ es)
 
 private
@@ -70,13 +72,13 @@ private
 determined : ∀ {rhs′ w fs} → Chain rhs v γ es → Chain rhs′ w γ fs → es ≡ fs
 determined (finish p _) (finish q _) with Path.determined (Visit.arrived p) (Visit.arrived q)
 ... | refl , refl = refl
-determined (finish p h) (advance q k _ _) with Path.determined (Visit.arrived p) (Visit.arrived q)
+determined (finish p h) (advance q k _ _ _) with Path.determined (Visit.arrived p) (Visit.arrived q)
 ... | refl , refl with trans (sym h) k
 ...   | ()
-determined (advance p h _ _) (finish q k) with Path.determined (Visit.arrived p) (Visit.arrived q)
+determined (advance p h _ _ _) (finish q k) with Path.determined (Visit.arrived p) (Visit.arrived q)
 ... | refl , refl with trans (sym h) k
 ...   | ()
-determined (advance p h xs ps) (advance q k ys qs) with Path.determined (Visit.arrived p) (Visit.arrived q)
+determined (advance p h xs _ ps) (advance q k ys _ qs) with Path.determined (Visit.arrived p) (Visit.arrived q)
 ... | refl , refl with trans (sym h) k
 ...   | refl with same-arguments xs ys
 ...     | refl = cong (_ ∷_) (determined ps qs)
@@ -97,7 +99,8 @@ module Later (σ : ℕ → Value) where
 
   replay-all : Chain rhs v γ es → Chain rhs (val v) (env γ) (map change es)
   replay-all (finish p h) = finish (again p) h
-  replay-all (advance p h xs tail) = advance (again p) h (arguments xs) (replay-all tail)
+  replay-all (advance {c = c} p h xs eq tail) =
+    advance (again p) h (arguments xs) (O.mapped val (O.pull c) eq) (replay-all tail)
 
   same-calls : ∀ {rhs′ w fs} → Chain rhs v γ es → Chain rhs′ w (env γ) fs → fs ≡ map change es
   same-calls h q = determined q (replay-all h)

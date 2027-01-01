@@ -92,6 +92,12 @@ fn no_arguments() -> List[Str] { [] }
 
 后续形参的类型和返回类型使用已经检查的实参。例如 [`deliver[B, D, C](tail, x, p, q, k)`](conformance/cases/static/accept/recursive-dependent-arguments.sp) 的指标变成 `i = latest(tail, x)`，依次要求 `p: B(i)` 和 `q: D(i, p)`，结果为 `C(i, p, q)`。若[改传旧的 `seed`](conformance/cases/static/reject/recursive-dependent-wrong-seed.sp)，检查 `p` 时就无法完成转换。代入不捕获[返回类型内部的模式绑定](conformance/cases/static/accept/recursive-index-guarded-substitution.sp)。
 
+在[同时更换字段和回调的调用](conformance/cases/static/accept/recursive-dependent-substitution.sp)中，令 `i = latest(tail, x)`。传入 `p′ = change(i, p)` 后，下一项要有类型 `D(i, p′)`。`move(i, p, q)` 满足这个要求，[原来的 `q`](conformance/cases/static/reject/recursive-dependent-stale-field.sp) 不一定满足。后续函数的返回类型也要代入前面传入的新函数。即使各项都能单独通过检查，[整个调用的结果](conformance/cases/static/reject/recursive-dependent-stale-result.sp)仍须与分支要求的类型相容。
+
+[只更换中间的类型族](conformance/cases/static/accept/recursive-dependent-mixed-families.sp)时，传入 `(i, a) => D(i, change(i, a))`。回调的第三项随之改为 `b: D(i, change(i, a))`。虽然回调的结果仍为 `C(i)`，也必须重新检查参数类型。[原来的回调](conformance/cases/static/reject/recursive-dependent-stale-domain.sp)只接受 `D(i, a)`，可用 `(i, a, b) => k(i, change(i, a), b)` 适配。
+
+递归调用与普通调用一样保留实参的词法作用域。例如 [`down[n ~= n](tail, x, refl(n))`](conformance/cases/static/accept/recursive-generic-caller-index.sp) 中，类型实参引用调用者的 `n`。传入 `x` 只实例化被调用者的形参，不能据此[改用 `refl(x)`](conformance/cases/static/reject/recursive-generic-captured-index.sp)。同理，[传入 `i => F(n)`](conformance/cases/static/accept/recursive-dependent-pullback.sp) 时，新回调对任意 `i` 都应返回 `F(n)` 的元素。
+
 #### S-overload
 
 [G-overload](syntax.md#g-overload) 声明一个封闭的候选集合。只收集显式列出的表达式，按声明处的词法环境解析并保留声明身份。名字在整个所在作用域可见。前置引用仍须满足局部变量的作用域和初始化要求。普通 `fn` 各自绑定一个函数值，同名定义不能自动组成候选集。
@@ -238,6 +244,8 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 4. 未获证的递归或调用 `~>` 函数均引入 `Runtime` 纯度。组合调用纯度时不能因本地递归已通过而消去外围的 `Runtime`。在要求 `Pure` 的上下文中拒绝，允许推断时保守保留 `Runtime`。运行步数、一次实际执行结果和尾递归优化均不能改变判断。
 
 [递归分支直接返回调用结果](conformance/cases/static/accept/recursive-index-suspended-argument.sp)时，`even(tail)` 虽然没有出现在返回类型中，仍须检查该实参及整次调用的下降关系。原样传递的回调和依赖参数只能提供非增关系。[返回 `Id` 的递归证明](conformance/cases/static/accept/recursive-id-reordered-inputs.sp)还须分别检查两个端点，即使[只有右端点改变](conformance/cases/static/reject/recursive-id-wrong-right.sp)。
+
+[组合新的回调](conformance/cases/static/accept/recursive-dependent-composition.sp)时，调用新回调与沿列表尾递归是两种不同的调用。前者可以调用自己保存的纯函数，包括[从隐式参数组捕获的类型族](conformance/cases/static/accept/recursive-dependent-pullback-telescope.sp)。这种下降只连接闭包和它实际保存的值。重算字段或新建闭包本身不能证明递归下降。
 
 #### S-task
 

@@ -48,6 +48,7 @@ import Cartesian.ProgramIndexed
 import Cartesian.ProgramKernel
 import Cartesian.ProgramMotive
 import Inference.Program.Iteration
+import Inference.Program.OperandFlow
 import Inference.Program.Identity
 import Cartesian.ProgramResult
 import Cartesian.ProgramSignature
