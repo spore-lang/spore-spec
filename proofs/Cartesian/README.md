@@ -748,13 +748,13 @@ open CopyKernel public using (proof; commutes)
 1. [Opening](../Inference/Program/Opening.agda) 的 `Parameters` 顺序核对 `B`、`D` 和 `C` 三个应用的参数前缀。检查器从实际推得的类型中读出族与字段的位置。去掉公共指标后，前缀依次是 `[]`、`[0]`、`[0, 1]`。Agda 由字段数重建顺序，即使三次比较都成功，也不能互换最后两个字段。若[保留旧种子](../../spec/conformance/cases/static/reject/recursive-dependent-wrong-seed.sp)，日志在第二臂检查 `p` 时停止。若[第一臂就失败](../../spec/conformance/cases/static/reject/recursive-dependent-first-argument.sp)，后续递归调用只保留源码位置，`deferred` 不能证明调用合法或执行完成。
 2. [Reentry](../Inference/Program/Reentry.agda) 重新检查递归实参的类型和运行，证明该位置的指标与把实参同时代入声明所得的指标一致。即使[参数不出现在结果中](../../spec/conformance/cases/static/accept/recursive-index-suspended-argument.sp)，仍需验证。若[返回类型中另有同名绑定](../../spec/conformance/cases/static/accept/recursive-index-guarded-substitution.sp)，代入只替换对应的形参。
 3. [Iteration](../Inference/Program/Iteration.agda) 按检查器记录的矩阵验证每次转移。原样传递的字段和回调占据各自的位置，不能给出严格下降。每个 `Jump` 保留实际选中的位置、实参求值、下降关系和指标等式。`Verified.terminates` 沿该关系作良基归纳，得到以真实末端应用结束的 `Trace`。普通分支用 `immediate` 直接完成。两种推导都交给 `Client.Certified`。
+4. 对[两个端点不同的递归证明](../../spec/conformance/cases/static/accept/recursive-id-reordered-inputs.sp)，[Identity](../Inference/Program/Identity.agda) 在同一位置分别检查两边。左端沿实参前进，`Execution.Equation` 沿同一条执行轨迹把右端的结果传回调用者。两端最终落在同一次 `refl` 上。只要[右端传错参数](../../spec/conformance/cases/static/reject/recursive-id-wrong-right.sp)，检查就失败。
 
 [SourcePath](../Inference/Program/SourcePath.agda) 在原有的选择推导中保留分支编号。每一步都能在任意后续栈中还原成程序机的执行。即使两个位置的操作数和局部绑定完全相同，`determined` 仍能从同一个起点推出它们选中的位置一致。比如[重复守卫](../../spec/conformance/cases/static/accept/match-private-repeated-guard.sp)中的两个 `k(b)`，输入 `true` 时选中 `[0]`，输入 `false` 时选中 `[1, 1]`。
 
 [CallTrace](../Inference/Program/CallTrace.agda) 把这样的选择接成一条有限的调用序列。每个位置都给出声明两端与实际操作数的同一个值。只有递归位置能转到下一次调用，下一组实参必须在当前绑定下求出。最后一个位置必须是直接应用或 `refl`。`determined` 说明初始实参相同的两条成功序列逐项一致，无需先假定最终值相同。`Later.replay-all` 给出为机器槽位赋值后的执行。`same-calls` 和 `same-sites` 将任意这样的执行与原序列比较，实参和局部环境逐项代入，位置保持不变。
 
 [转交两个依赖参数的递归](../../spec/conformance/cases/static/accept/recursive-dependent-open-helper.sp)中，输入 `[8, 5, 7, 1]` 和种子 `0` 时，外层守卫先失败，位置 `[2]` 传入 `[5, 7, 1]` 和 `8`。下次走 `[0, 0]`，传入 `[1]` 和 `7`。最后才在 `[0, 1]` 调用 `k`。在任意内核代入下，`Selected.Along` 从每次调用保留的推导恢复调用者、局部赋型和指标等式。`readback` 证明按顺序读回的全部调用者重新编码后与程序机上的实参逐项一致，各次指标也都与起点相同。这里三次指标都是 `1`，转交的 `p`、`q` 和 `k` 始终相同。
-4. 对[两个端点不同的递归证明](../../spec/conformance/cases/static/accept/recursive-id-reordered-inputs.sp)，[Identity](../Inference/Program/Identity.agda) 在同一位置分别检查两边。左端沿实参前进，`Execution.Equation` 沿同一条执行轨迹把右端的结果传回调用者。两端最终落在同一次 `refl` 上。只要[右端传错参数](../../spec/conformance/cases/static/reject/recursive-id-wrong-right.sp)，检查就失败。
 
 [递归建立的不变量](../../spec/conformance/cases/static/accept/recursive-id-invariant.sp)可供另一个查询复用。`Family.Via` 要求两份程序的定义、调用矩阵和两个端点逐项一致，还要证明新见证满足共同端点。即便如此，[直接写 `refl(seed)`](../../spec/conformance/cases/static/reject/recursive-id-blocked-refl.sp) 仍可能因开放转换停住而失败。
 
@@ -844,6 +844,12 @@ open CopyKernel public using (proof; commutes)
 [Progress](../Inference/Program/Progress.agda) 和这里的按需推导使用同一条完整执行。两者要求的展开权限可以不同。严格求值 `forget(sealed(b))` 时，要先计算实参，因而会停在 `sealed`。检查器只求头部，可以直接得到 `7`。不能把严格求值的停点当作检查器发出的请求。
 
 [Arms.For.Client.Probe.AtInput](../Inference/Program/Arms.agda) 用同一个有类型的赋值生成两个端点和见证的执行。每个位置的 `Explanation` 都带着本次执行的请求证明。`Written.Terms` 把同一份开放观察交给任意一对相关调用者。每个表达式分别得到两个结果及相应的逻辑关系。即使某个转换失败，这六次解释仍然有效。
+
+`Written` 接收检查器导出的 `accessOpen`。这条等式把三个开放项的请求记录和头部与 Agda 的求值结果逐项对齐。[`Observation`](../Inference/Program/Arms.agda) 的类型同时固定声明组、问题、分支树和访问权限。即使两个查询最后都返回同一个整数，也不能把用左端点代替右端点的查询记录交给原来的 `Id`。
+
+在 `Chosen.AccessLog` 中，`replay` 证明只要每次查找都给出原来的回答，包括原先被拒绝的请求，任何不小于原额度的求值都会重现三个完整回答，连同暂停的实参和环境。`logs` 只取其中的事件序列。反过来，两套权限若都从同一张声明表取定义，`requires` 从相同的事件序列就能推出相同的查找回答，无需预设结果一致。例如[重复守卫](../../spec/conformance/cases/static/accept/match-private-repeated-guard.sp)允许展开 `test`，在私有的 `any` 处记下一次拒绝。授予 `any` 的展开权限后，再大的额度也无法重现这条拒绝记录。换过定义体的两张声明表不能用这个反推。
+
+每个 `Chosen.Replies` 使用[调用证明](../Inference/Program/Delivery.agda)的 `Invocation.runs`。同一次调用的赋型和执行确定实参，再把原来的三个开放回答解释到这些实参上。对于有数据布局的结果，`left-read`、`right-read` 和 `written-read` 分别证明求出左端、右端和见证的完整值，三者都等于起始内核应用的指标。这里复用同一份开放记录，递归深度不受观察额度限制。
 
 `Written.Converted` 用通过的转换证明，在每个调用者处同时给出两个端点和见证的公共值。[Relation.converse](../Inference/Program/Relation.agda) 在函数和树的选择器上交换实参，再交换实际执行。`reverse-inputs` 只反转自由参数上的关系，递降证据由各自的执行重新建立。两个公共值仍然相关，数据类型上还可以证明它们相等。这不要求两个回调的语法相同。
 

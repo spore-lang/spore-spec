@@ -21,7 +21,7 @@ open import Inference.Program.Telescope D using (Prefix; supply; load)
 open import Inference.Program.Rank D using
   (Axes; Envs; Computes; Related; yield; Below; callee; step′; saved; callee-accessible; module Size; module Calls)
 open Calls direct using (Call)
-open import Inference.Program.Decision D direct using (Ground; module Checked)
+open import Inference.Program.Decision D direct using (module Checked)
 import Inference.Program.Conversion D as Conversion
 import Inference.Unfolding as U
 import Inference.Program.Substitution D as Sub

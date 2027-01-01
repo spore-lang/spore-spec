@@ -191,6 +191,11 @@ consulted (inr _ ∷ xs) e (there p) = consulted xs e p
 consulted (inl _ ∷ xs) e here = cong (λ { [] → miss ; (x ∷ _) → x }) e
 consulted (inl _ ∷ xs) e (there p) = consulted xs (cong (λ { [] → [] ; (_ ∷ ys) → ys }) e) p
 
+same-answers : ∀ xs → SameOn δ ε xs → answers δ xs ≡ answers ε xs
+same-answers [] _ = refl
+same-answers (inr _ ∷ xs) h = same-answers xs (h ∘ there)
+same-answers (inl _ ∷ xs) h = cong₂ _∷_ (h here) (same-answers xs (h ∘ there))
+
 stable : ∀ {s t : Script A} {xs a} → s ⊑ t → read δ s ≡ hit (xs , a) →
   SameOn δ ε xs → read ε t ≡ hit (xs , a)
 stable more-time () _

@@ -103,8 +103,19 @@ module For (plan : Rtn.Shape witness) where
     -- values, without running another probe or fixing a sample bound.
     private module Original = Requests.Probe boundary (R.Query.ρ q) left-end right-end witness
 
-    module Written (n : ℕ) (seen : Witness (Original.Capture.sample n)) where
-      private module Read = Original.Replay n seen
+    -- Keep the exact query and access policy as parameters of the
+    -- observation. A projected query with the same left side cannot
+    -- stand in for the two endpoints of an identity.
+    record Observation : Set where
+      no-eta-equality
+      constructor observed
+      field
+        allowance : ℕ
+        seen : Witness (Original.Capture.sample allowance)
+        displayed : Original.Summary
+        printed : Original.report allowance seen ≡ displayed
+      private module Read = Original.Replay allowance seen
+      module AccessLog = Read.Checked printed
 
       module Given {ρ ξ : Env} (env : Envs base Γ ρ ξ) where
         open O.Instance (O.begin env) using (slots; caller-ok)
@@ -132,7 +143,8 @@ module For (plan : Rtn.Shape witness) where
       -- typing and descent. The original three logs and a *shared*
       -- reply suffice to prove their result, with no conversion premise
       -- or claim that the original and replacement return the same value.
-      open Read public using (Shared; AgreesOn)
+      open Read public using (Shared)
+      open AccessLog public using (AgreesOn)
 
       transfer : Shared → ∀ E edges (policy : Transparency.Access E) →
         AgreesOn (Transparency.Access.lookup policy) →
@@ -148,7 +160,7 @@ module For (plan : Rtn.Shape witness) where
           all : ∀ {ρ ξ} → Order.Envs Order.base Γ ρ ξ → Σ Value (R.Review.RunsAt m E edges q ρ)
           all env =
             let open New.Instance (New.begin env)
-                hl , hr , hz = Read.consulted-bodies {ε = Transparency.Access.lookup policy} eq
+                hl , hr , hz = AccessLog.consulted-bodies {ε = Transparency.Access.lookup policy} eq
                 _ , l = Total.terminates lhs-ok env
                 _ , r = Total.terminates rhs-ok env
                 v , h = Total.terminates witness-ok env
@@ -159,26 +171,43 @@ module For (plan : Rtn.Shape witness) where
             in v , subst (at-value _) (Use.determines slots lz a z) l ,
                    subst (at-value _) (Use.determines slots rz c z) r , h
 
-      module Converted (p : R.Review.Universal m D direct q) {ρ ξ} (env : Envs base Γ ρ ξ) where
+      -- Use the value of a given execution. In particular, it can
+      -- come from a recursive invocation deep inside the original call.
+      module AtResult (p : R.Review.Universal m D direct q) {ρ ξ v}
+          (env : Envs base Γ ρ ξ) (steps : R.Review.RunsAt m D direct q ρ v) where
         private
           module Sound = F.Sound q p
           back = reverse-inputs types env
-          first-call = Sound.all-inputs env
           second-call = Sound.all-inputs back
 
-        value = fst first-call
         peer-value = fst second-call
-        open Given.Common env (snd first-call) public
+        open Given.Common env steps public
         module Other = Given.Common back (snd second-call)
 
-        -- All six replies come from one open observation of the three
-        -- terms. Higher-order results remain related. Only at a data
-        -- carrier do we conclude that full readback agrees literally.
-        preserves : Related carrier value peer-value
-        preserves = Sound.related env (snd first-call) (snd second-call)
+        -- Higher-order results remain related. Only at a data carrier
+        -- can the caller force all three replies to the very same value.
+        preserves : Related carrier v peer-value
+        preserves = Sound.related env steps (snd second-call)
 
-        identical : A.Ground carrier → Data value × (value ≡ peer-value)
+        identical : A.Ground carrier → Data v × (v ≡ peer-value)
         identical g = A.observe carrier g preserves
+
+        module Force (g : A.Ground carrier) where
+          private actual = fst (identical g)
+          left-read = ClientSound.Saved.reads lhs actual
+          right-read = ClientSound.Saved.reads rhs actual
+          written-read = ClientSound.Saved.reads operand actual
+          same = snd (identical g)
+
+      module Converted (p : R.Review.Universal m D direct q) {ρ ξ} (env : Envs base Γ ρ ξ) where
+        private first-call = R.Review.Universal.all-inputs p env
+        value = fst first-call
+        open AtResult p env (snd first-call) public
+
+    module Written (n : ℕ) (seen : Witness (Original.Capture.sample n))
+        {view : Original.Summary} (printed : Original.report n seen ≡ view) where
+      observation = observed n seen view printed
+      open Observation observation public hiding (allowance; seen; printed)
 
     -- The source judgment has no partition bound. A successful
     -- collection and the conversions at exactly its sites suffice.

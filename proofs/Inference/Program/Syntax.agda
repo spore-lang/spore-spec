@@ -18,6 +18,18 @@ data Ty : Set where
   -- A leaf carries a value of A. A fork supplies a child for each I.
   tree : Ty → Ty → Ty
 
+-- A closure may be in a field. In that case first eliminate the field
+-- and apply it. Scalar conversion cannot decide function equality.
+Ground : Ty → Set
+Ground int = ⊤
+Ground bool = ⊤
+Ground unit = ⊤
+Ground (list a) = Ground a
+Ground (product a b) = Ground a × Ground b
+Ground (sum a b) = Ground a × Ground b
+Ground (tree _ _) = ⊥
+Ground (_ ⇒ _) = ⊥
+
 private
   _>>=_ = then-match
 

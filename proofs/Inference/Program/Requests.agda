@@ -431,7 +431,9 @@ module Probe (boundary : T.Access) (ρ : Env) (l r z : Term) where
 
   open Snapshot public
 
-  report : ∀ n → Witness (Capture.sample n) → (Log × Shape) × (Log × Shape) × (Log × Shape)
+  Summary = (Log × Shape) × (Log × Shape) × (Log × Shape)
+
+  report : ∀ n → Witness (Capture.sample n) → Summary
   report n h = let a , b , c = extract (Capture.sample n) h
     in summarize (fst a) , summarize (fst b) , summarize (fst c)
 
@@ -453,6 +455,20 @@ module Probe (boundary : T.Access) (ρ : Env) (l r z : Term) where
   verdicts : ℕ → ℕ → Choice Verdict × Choice Verdict × Choice Verdict
   verdicts n d = pair n d l r , pair n d l z , pair n d r z
 
+  private
+    replies : Summary → Bodies → List (Choice Term) × List (Choice Term) × List (Choice Term)
+    replies (a , b , c) δ = answers δ (fst a) , answers δ (fst b) , answers δ (fst c)
+
+    same-log : Bodies → ℕ → Term → Log → Set
+    same-log δ k t xs = Σ (Reply Head) λ u → observe δ k ρ t ≡ hit (xs , u)
+
+  SameAnswers : Summary → Bodies → Set
+  SameAnswers view ε = replies view lookup ≡ replies view ε
+
+  SameLogs : Summary → Bodies → ℕ → Set
+  SameLogs (a , b , c) ε k =
+    same-log ε k l (fst a) × same-log ε k r (fst b) × same-log ε k z (fst c)
+
   module Replay (n : ℕ) (ok : Witness (Capture.sample n)) where
     private
       records = extract (Capture.sample n) ok
@@ -469,18 +485,43 @@ module Probe (boundary : T.Access) (ρ : Env) (l r z : Term) where
 
     Shared = (snd left-report ≡ snd witness-report) × (snd right-report ≡ snd witness-report)
 
-    private
-      replies : Bodies → List (Choice Term) × List (Choice Term) × List (Choice Term)
-      replies δ = answers δ (fst left-report) , answers δ (fst right-report) , answers δ (fst witness-report)
+    -- Full replies preserve suspended arguments and environments.
+    -- SameLogs deliberately forgets all three results and head shapes.
+    Repeats : Bodies → ℕ → Set
+    Repeats ε k = (observe ε k ρ l ≡ hit left-report) × (observe ε k ρ r ≡ hit right-report) ×
+      (observe ε k ρ z ≡ hit witness-report)
 
-    AgreesOn : Bodies → Set
-    AgreesOn ε = replies lookup ≡ replies ε
+    module Checked {view : Summary} (printed : report n ok ≡ view) where
+      AgreesOn = SameAnswers view
+      Logs = SameLogs view
 
-    consulted-bodies : ∀ {ε} → AgreesOn ε →
-      SameOn lookup ε (fst left-report) × SameOn lookup ε (fst right-report) ×
-      SameOn lookup ε (fst witness-report)
-    consulted-bodies e = consulted (fst left-report) (cong fst e) ,
-      consulted (fst right-report) (cong (fst ∘ snd) e) , consulted (fst witness-report) (cong (snd ∘ snd) e)
+      consulted-bodies : ∀ {ε} → AgreesOn ε →
+        SameOn lookup ε (fst left-report) × SameOn lookup ε (fst right-report) ×
+        SameOn lookup ε (fst witness-report)
+      consulted-bodies {ε} h =
+        let e = subst (λ v → SameAnswers v ε) (sym printed) h
+        in consulted (fst left-report) (cong fst e) ,
+           consulted (fst right-report) (cong (fst ∘ snd) e) ,
+           consulted (fst witness-report) (cong (snd ∘ snd) e)
+
+      logs : ∀ {ε k} → Repeats ε k → Logs ε k
+      logs {ε} {k} (a , b , c) = subst (λ v → SameLogs v ε k) printed
+        ((snd left-report , a) , (snd right-report , b) , (snd witness-report , c))
+
+      -- Agreement suffices even for another implementation. Recovering
+      -- body identity from a log requires a common declaration table.
+      replay : ∀ {ε k} → n ≤ k → AgreesOn ε → Repeats ε k
+      replay {ε} h same =
+        let a , b , c = consulted-bodies {ε} same
+        in Lhs.replay ε h a , Rhs.replay ε h b , Operand.replay ε h c
+
+      requires : ∀ {ε k} → ε ⊆ transparent → Logs ε k → AgreesOn ε
+      requires {ε} {k} genuine′ same =
+        let (_ , a) , (_ , b) , (_ , c) = subst (λ v → SameLogs v ε k) (sym printed) same
+            x = same-answers (fst left-report) (Lhs.necessary-answers ε genuine′ {k} a)
+            y = same-answers (fst right-report) (Rhs.necessary-answers ε genuine′ {k} b)
+            w = same-answers (fst witness-report) (Operand.necessary-answers ε genuine′ {k} c)
+        in subst (λ v → SameAnswers v ε) printed (cong₂ _,_ x (cong₂ _,_ y w))
 
 -- Every request, including any past a denial, is stable under
 -- changes to all other bodies. Use the very same policy as conversions.

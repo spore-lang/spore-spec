@@ -108,6 +108,15 @@ record Invocation (plan : Shape (R.Query.witness q)) (sites : List Leaf) (v : Va
     admissible : Envs base (R.Query.Γ q) caller-env mate
     selection : Selected rank sites caller-env (root plan caller-env) v
 
+  -- Identify both endpoint runs with the result of this invocation.
+  -- Selection fixes the value, including when the right endpoint was
+  -- established only after the inductive pass.
+  runs : ∀ {rhs} → Covers rhs → AtEndpoint.RunsAt rhs caller-env v
+  runs {rhs} correct =
+    let _ , paths = R.Review.Universal.all-inputs correct admissible
+    in subst (AtEndpoint.RunsAt rhs caller-env)
+        (unique (snd (snd paths)) (Selected.whole selection)) paths
+
   event = C.at-call (label (Selected.site selection)) caller-env (Selected.locals selection)
 
 record Finished (plan : Shape (R.Query.witness q)) (sites : List Leaf) (initial : Env) (v : Value) : Set where
@@ -133,21 +142,22 @@ module _ {plan : Shape (R.Query.witness q)} {cs : List Leaf}
     (i : At (label (Selected.site s)) (Rtn.labels [] plan)) where
   private
     module C = Trace plan
-    open Selected s using (site; locals; arrived; whole; returns)
+    open Selected s using (site; locals; arrived; returns)
+    current : Invocation plan cs u
+    current = invocation r a b e s
 
     visit-selected : ∀ {rhs} → Covers rhs → C.Visit rhs u (label site) a locals
-    visit-selected {rhs} correct =
-      let _ , paths = R.Review.Universal.all-inputs correct e
-          l , h , _ = subst (AtEndpoint.RunsAt rhs a) (unique (snd (snd paths)) whole) paths
+    visit-selected correct =
+      let l , h , _ = Invocation.runs current correct
       in C.visit i (resume-run l) (resume-run h) arrived (resume-run returns)
 
   direct-call : Leaf.action site ≡ emit → Finished plan cs a u
-  direct-call eq = finished [] (invocation r a b e s) eq λ proof → C.finish (visit-selected proof) eq
+  direct-call eq = finished [] current eq λ proof → C.finish (visit-selected proof) eq
 
   recursive-call : ∀ {ts δ} → Leaf.action site ≡ recur ts →
     Evaluated locals (R.Query.types q) ts δ → Finished plan cs δ u → Finished plan cs a u
   recursive-call eq xs (finished previous last h ok) =
-    finished (invocation r a b e s ∷ previous) last h λ proof →
+    finished (current ∷ previous) last h λ proof →
       C.advance (visit-selected proof) eq xs (ok proof)
 
 -- Keep the proof of completion abstract when instantiating the

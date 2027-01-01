@@ -126,9 +126,31 @@ module Selection (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint�
 
 module Selected = Selection right-end (Sites.Sound.universal local-conversions)
 
+-- Attach the one open observation to all the calls, including the
+-- recursive ones. Its right endpoint is the original one even when
+-- the first pass of the inductive proof used the left side twice.
+private
+  module Source (rhs : Term) = Arms.For.Client D direct
+    (R.query types carrier left-end rhs witness) plan boundary
+
+module Observed (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint′)
+    (observation : Source.Observation endpoint′)
+    {g} {Ω : K.Ctx g} (σ : K.Sub Ω Ordered.Δ) (η : M.Env Ω) where
+  open Selection endpoint′ result-proof σ η public
+  open Arms.For.Client.Observation observation public using (module AccessLog)
+
+  module Replies (inv : Invocation) where
+    private
+      module Answers = Arms.For.Client.Observation.AtResult observation result-proof
+        (Dispatch.Invocation.admissible inv) (Dispatch.Invocation.runs inv result-proof)
+    open Answers public using (lhs; rhs; operand; preserves)
+    open Answers.Force (ground A) public
+
 module Equation (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint′) where
   open Interpretation.Whole result-proof public
-  module Chosen = Selection endpoint′ result-proof
+  module Chosen = Observed endpoint′ result-proof
+
+module Chosen = Observed right-end (Sites.Sound.universal local-conversions)
 
 -- This is a real application, even if several earlier sites made
 -- recursive calls. Reify the final operand in the original family.
