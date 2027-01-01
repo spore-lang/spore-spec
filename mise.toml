@@ -77,31 +77,37 @@ set -eu
 mkdir -p .artifacts
 scratch=$(mktemp -d .artifacts/agda.XXXXXXXX)
 trap 'rm -rf "$scratch"' EXIT
-cp -R proofs "$scratch/"
-(
-  cd "$scratch"
-  # Start clean. Agda can write interfaces in the copy to avoid repeated
-  # checks within a pass. Each process rechecks its sources independently.
-  find proofs -name '*.agdai' -delete
+cp -R proofs "$scratch/core"
+find "$scratch/core" -name '*.agdai' -delete
+cp -R "$scratch/core" "$scratch/higher"
+
+# Both modes check common sources. Isolate their interfaces and split
+# the heap budget between the two workers. xargs waits for both.
+printf '%s\n' "$scratch/core" "$scratch/higher" | xargs -n 1 -P 2 sh -eu -c '
+  cd "$1"
   check_proof() {
-    agda --safe --no-libraries --warning=error --ignore-interfaces -i proofs "$@"
+    agda --safe --no-libraries --warning=error --ignore-interfaces -i . "$@" +RTS -M5G -A16m -RTS
   }
 
-  check_proof --without-K proofs/Everything.agda +RTS -M10G -A16m -RTS
-  check_proof --cubical=no-glue proofs/Cubical/Everything.agda
-  check_proof --cubical=compatible proofs/Cubical/Reference.agda
-  # Only the entry module enables Glue.
-  check_proof proofs/Cubical/Glue.agda
-  check_proof --cubical=compatible proofs/Cubical/Diagrams.agda +RTS -M10G -A16m -RTS
+  if [ "${1##*/}" = core ]; then
+    check_proof --without-K Everything.agda
+  else
+    check_proof --cubical=no-glue Cubical/Everything.agda
+    check_proof --cubical=compatible Cubical/Reference.agda
+    # Only the entry module enables Glue.
+    check_proof Cubical/Glue.agda
+    check_proof --cubical=compatible Cubical/Diagrams.agda
+  fi
+' sh
 
-  # A removed transitive import must not silently drop a proof.
-  find proofs -name '*.agda' -type f | while IFS= read -r source; do
-    if [ ! -f "${source}i" ]; then
-      echo "No Agda entry point checked $source" >&2
-      exit 1
-    fi
-  done
-)
+# A removed transitive import must not silently drop a proof.
+find proofs -name '*.agda' -type f | while IFS= read -r source; do
+  interface=${source#proofs/}i
+  if [ ! -f "$scratch/core/$interface" ] && [ ! -f "$scratch/higher/$interface" ]; then
+    echo "No Agda entry point checked $source" >&2
+    exit 1
+  fi
+done
 '''
 
 [tasks.test]
