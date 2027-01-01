@@ -65,7 +65,7 @@ module Image (π : Action) where
   -- about a pair of programs cannot be made by merely supplying a map.
   Implements : Set
   Implements = ∀ f → let d = D f in
-    D (to f) ≡ define (input d) (rest-types d) (output-type d) (term (code d))
+    D (to f) ≡ define (domains d) (result d) (term (code d))
 
 identity : Action
 identity = redirect id false
@@ -103,4 +103,4 @@ mutual
 
 unchanged : Implements
 unchanged f = let d = D f in
-  cong (define (input d) (rest-types d) (output-type d)) (sym (identical (code d)))
+  cong (define (domains d) (result d)) (sym (identical (code d)))

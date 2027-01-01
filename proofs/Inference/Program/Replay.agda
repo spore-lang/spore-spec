@@ -34,6 +34,43 @@ import Inference.Program.Decision as A
 import Inference.Program.Conversion as V
 import Inference.Unfolding as U
 
+-- Two separately read sources can share an endpoint theorem only if
+-- their declarations and edges agree at every finite position. Keep a
+-- canonical table of cells. M.lookup recovers each input definition,
+-- without requiring equality of arbitrary functions.
+declarations : Program → Program
+declarations f = M.get (M.tabulate f)
+
+at-declaration : ∀ f i → declarations f i ≡ f i
+at-declaration = M.lookup
+
+-- Each generic source body is read once, abstracted over its type
+-- parameters and over links to the instances it calls. A link checks
+-- both the declaration and the actual type arguments after substitution.
+-- Even a phantom parameter or a call discarded by a guard must agree.
+module Instances {n : ℕ} (owner : Fin m → Fin n) (actual : Fin m → List Ty) where
+  record Link (f : Fin n) (args : List Ty) : Set where
+    constructor link
+    field
+      target : Fin m
+      original : owner target ≡ f
+      specialized : actual target ≡ args
+
+  open Link public using (target)
+
+  call-at : ∀ f args → Link f args → Fin m
+  call-at _ _ = target
+
+  -- The very same indices also constrain the body installed at a
+  -- slot. Checking only calls would not detect a swapped instance
+  -- whose type parameters are absent from its signature.
+  data Body : Fin n → List Ty → Set where
+    source : ∀ f args → Definition → Body f args
+
+  install : (∀ i → Body (owner i) (actual i)) → Program
+  install bs i with bs i
+  ... | source _ _ d = d
+
 -- Recompute the common matrix width from the formal telescopes.
 -- Supplying a smaller table to hide a column is a type error here.
 private
@@ -42,7 +79,11 @@ private
   widest {suc k} group = maximum (length (domains (group first))) (widest (group ∘ more))
 
 table-for : (D : Program) → (Fin m → Fin m → List (Matrix (widest D))) → Table m
-table-for D = graph (widest D)
+table-for D h = graph (widest D) (M.get (M.tabulate (λ i → M.get (M.tabulate (h i)))))
+
+at-edge : ∀ D h i j → Table.direct (table-for D h) i j ≡ h i j
+at-edge D h i j = trans (cong (λ f → f j) (M.lookup (λ k → M.get (M.tabulate (h k))) i))
+  (M.lookup (h i) j)
 
 -- Keep the parameter positions of stored calls separate from the
 -- direct matrix: a strict closure descent never changes an input cell.
@@ -130,7 +171,7 @@ module Review (D : Program) (direct : Table m) (question : Query) where
   open Rank.Calls D direct
   open T D direct
   open C D direct
-  open Machine D using (run; _▷_)
+  open Machine D using (run; _▷_; _↝_; return)
   open E D
   open V D using (module Def; module Endpoints)
 
@@ -145,6 +186,19 @@ module Review (D : Program) (direct : Table m) (question : Query) where
       rhs-ok : Has miss Γ right-end carrier
       witness-ok : Has miss Γ witness carrier
     module Total = A.Checked D direct definitions-ok decreasing
+
+  -- Both lexical conversion and a symbolic partition can establish
+  -- this statement. Neither the search depth nor the fuel is part of
+  -- the conclusion at an arbitrary related caller.
+  RunsAt : Env → Value → Set
+  RunsAt ρ v = let steps = λ t → (run t ρ ▷ []) ↝ (return v ▷ [])
+               in steps left-end × steps right-end × steps witness
+
+  record Universal : Set where
+    constructor proven
+    field
+      typed : Typed
+      all-inputs : ∀ {ρ ξ} → Rank.Envs D (Rank.base D) Γ ρ ξ → Σ Value (RunsAt ρ)
 
   private
     _>>=_ = then-match
@@ -162,9 +216,9 @@ module Review (D : Program) (direct : Table m) (question : Query) where
     start : Term → Machine.State D
     start t = run t ρ ▷ []
 
-    observation : ∀ {t} → Run (start t) → List ℕ × Value
+    observation : ∀ {t} → Run (start t) → List (W.Event D) × Value
     observation r =
-      W.rows D (S.demand D (path r) (output r) (snd (S.inputs D ρ))) , value r
+      W.events D (S.demand D (path r) (output r) (snd (S.inputs D ρ))) , value r
 
     record Evidence : Set where
       constructor checked
@@ -195,6 +249,7 @@ module Review (D : Program) (direct : Table m) (question : Query) where
 
       -- The three comparisons are intentionally separate. Agreement of
       -- the endpoints alone cannot type an arbitrary refl argument.
+      output-index = value refl-argument
       report = observation lhs , observation rhs , observation refl-argument ,
         accepts (compare lhs rhs) , accepts (compare lhs refl-argument) ,
         accepts (compare rhs refl-argument)
@@ -279,3 +334,10 @@ module Review (D : Program) (direct : Table m) (question : Query) where
             Endpoints.agrees (path a) (path z) (snd (output a)) (snd (output z))
               (trans (agrees (path a) (output a) env h) (sym witness-eq))
       in agree l p , agree r q
+
+-- Keep the original definitions, order, left index and witness when
+-- reinstating the independently checked right endpoint of recursive Id.
+with-right : ∀ {D direct q} → Review.Typed D direct q → ∀ {rhs} →
+  T.Has D direct miss (Query.Γ q) rhs (Query.carrier q) →
+  Review.Typed D direct (query (Query.types q) (Query.carrier q) (Query.left-end q) rhs (Query.witness q))
+with-right (Review.checked-query defs wf l _ z) r = Review.checked-query defs wf l r z

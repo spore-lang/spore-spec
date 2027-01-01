@@ -12,50 +12,7 @@ open import Foundation
 open Language Name
 import Evidence.Matrix as M
 
-mutual
-  data Head : Set where
-    scalar : Value → Head
-    record′ : Pair → Arg → Arg → Head
-    case′ : Side → Arg → Head
-    function : Term → List Arg → Head
-
-  data Arg : Set where
-    now : Head → Arg
-    delay : Term → List Arg → Arg
-
-Bindings = List Arg
-
-data Outcome : Set where
-  reject : Outcome
-  accept : Bindings → Outcome
-
-extend : Bindings → Outcome → Outcome
-extend _ reject = reject
-extend xs (accept ys) = accept (xs ++ ys)
-
-literal : Bool → Outcome
-literal true = accept []
-literal false = reject
-
-record Retry : Set where
-  constructor retry
-  field
-    subject : Head
-    outer : Bindings
-    rest : Rows
-
-data Request : Set where
-  force : Arg → Request
-  apply : Head → Arg → Request
-  select : Retry → Request
-  guards : Retry → Tests → Term → Bindings → Request
-
-run : Term → Bindings → Request
-run t ρ = force (delay t ρ)
-
-choose : Retry → Tests → Term → Bindings → Outcome → Request
-choose r gs t ρ reject = select r
-choose r gs t ρ (accept xs) = guards r gs t (xs ++ ρ)
+open import Inference.Program.HeadSyntax Name public
 
 private
   variable
@@ -92,7 +49,8 @@ mutual
     beta : run t (l ∷ ρ) ⇓ w → apply (function t ρ) l ⇓ w
     delta : run (body (D f)) (l ∷ []) ⇓ w → apply (scalar (global f)) l ⇓ w
     call : run t ρ ⇓ v → apply v (delay x ρ) ⇓ w → run (app t x) ρ ⇓ w
-    invoke′ : ∀ {xs} → run (apply-all (entry f) xs) ρ ⇓ w → run (invoke f xs) ρ ⇓ w
+    nullary : run (body (D f)) [] ⇓ w → run (invoke f []) ρ ⇓ w
+    invoke′ : ∀ {xs} → run (apply-all (app (entry f) x) xs) ρ ⇓ w → run (invoke f (x ∷ xs)) ρ ⇓ w
     let′ : run x ρ ⇓ u → run t (now u ∷ ρ) ⇓ w → run (let-in x t) ρ ⇓ w
     match′ : run x ρ ⇓ u → select (retry u ρ bs) ⇓ w → run (match x bs) ρ ⇓ w
     row : TestsHead p v o → choose (retry v ρ bs) gs t ρ o ⇓ w →
@@ -136,18 +94,6 @@ mutual
 
 -- Only the projection of a named field invokes match_known. The
 -- strict evaluation of an omitted field has no demand derivation here.
-private
-  omitted? : ∀ p → Dec (p ≡ omitted)
-  omitted? omitted = yes refl
-  omitted? wild = no λ ()
-  omitted? bind = no λ ()
-  omitted? empty = no λ ()
-  omitted? (annotated _ _) = no λ ()
-  omitted? (number _) = no λ ()
-  omitted? (test _) = no λ ()
-  omitted? (tag _ _) = no λ ()
-  omitted? (ordered _ _ _ _) = no λ ()
-
 examine : force l ⇓ v → TestsHead p v o → TestsField p l o
 examine {p = p} d t with omitted? p
 ... | no h = demanded h d t
@@ -174,6 +120,7 @@ mutual
   unique (delta p) (delta q) = unique p q
   unique (call p d) (call q e) with unique p q
   ... | refl = unique d e
+  unique (nullary d) (nullary e) = unique d e
   unique (invoke′ d) (invoke′ e) = unique d e
   unique (let′ p d) (let′ q e) with unique p q
   ... | refl = unique d e
@@ -256,13 +203,8 @@ functional (side p l) (side q r) with unique p q
 -- Read the order of committed rows from the *head* derivation. A
 -- caller can discard a recursive argument, force it twice, or defer
 -- it until a field is observed. Only a completed guard commits.
-private
-  next : ℕ → Outcome → ℕ
-  next i reject = suc i
-  next i (accept _) = i
-
 mutual
-  trace : ∀ {j v} → ℕ → j ⇓ v → List ℕ
+  trace : ∀ {j v} → ℕ → j ⇓ v → List Event
   trace _ ready = []
   trace _ (local _ d) = trace 0 d
   trace _ num = []
@@ -275,32 +217,34 @@ mutual
   trace _ lambda = []
   trace _ acquire = []
   trace _ (beta d) = trace 0 d
-  trace _ (delta d) = trace 0 d
+  trace _ (delta {f = f} d) = inl (f , true) ∷ trace 0 d
   trace _ (call p d) = trace 0 p ++ trace 0 d
+  trace _ (nullary {f = f} d) = inl (f , true) ∷ trace 0 d
   trace _ (invoke′ d) = trace 0 d
   trace _ (let′ p d) = trace 0 p ++ trace 0 d
   trace _ (match′ p d) = trace 0 p ++ trace 0 d
   trace i (row {o = o} p d) = inspected p ++ trace (next i o) d
-  trace i (commit d) = i ∷ trace 0 d
+  trace i (commit d) = inr i ∷ trace 0 d
   trace i (guard {o = o} p h d) = trace 0 p ++ inspected h ++ trace (next i o) d
 
-  inspected : ∀ {p v o} → TestsHead p v o → List ℕ
+  inspected : ∀ {p v o} → TestsHead p v o → List Event
   inspected (ascribed h) = inspected h
   inspected (unwrap p) = accessed p
   inspected (short _ r p) = visited r ++ accessed p
   inspected (both _ r p q) = visited r ++ accessed p ++ accessed q
   inspected _ = []
 
-  visited : ∀ {dir a b} → Routes dir l h a b → List ℕ
+  visited : ∀ {dir a b} → Routes dir l h a b → List Event
   visited front = []
   visited back = []
   visited (descend d r) = trace 0 d ++ visited r
 
-  accessed : ∀ {p l o} → TestsField p l o → List ℕ
+  accessed : ∀ {p l o} → TestsField p l o → List Event
   accessed skipped = []
   accessed (demanded _ d t) = trace 0 d ++ inspected t
 
-rows : ∀ {j v} → Reads j v → List ℕ
-rows (atom d) = trace 0 d
-rows (cell d l r) = trace 0 d ++ rows l ++ rows r
-rows (side d p) = trace 0 d ++ rows p
+-- Read delayed fields in the same order as the constructor readback.
+events : ∀ {j v} → Reads j v → List Event
+events (atom d) = trace 0 d
+events (cell d l r) = trace 0 d ++ events l ++ events r
+events (side d p) = trace 0 d ++ events p

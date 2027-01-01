@@ -47,6 +47,8 @@ import Cartesian.ProgramGoal
 import Cartesian.ProgramIndexed
 import Cartesian.ProgramKernel
 import Cartesian.ProgramMotive
+import Inference.Program.Iteration
+import Inference.Program.Identity
 import Cartesian.ProgramResult
 import Cartesian.ProgramSignature
 import Cartesian.ProgramTagged
@@ -102,6 +104,7 @@ import Inference.Overload
 import Inference.Principal
 import Inference.Program.Clauses
 import Inference.Program.Constructor
+import Inference.Program.Guarded
 import Inference.Program.Instantiation
 import Inference.Program.Observation
 import Inference.Program.Shape

@@ -51,9 +51,11 @@ private
     feed ps (app e x) (closure (bind-all as t) (v ∷ ξ)) t (v ∷ ξ)
       (λ k z → supply run-f p k (call v k (move refl z))) (λ _ _ → move refl)
 
-invoke-body : ∀ f a as b t → D f ≡ define a as b t → Evaluated ρ (a ∷ as) ts xs →
+invoke-body : ∀ f as b t → D f ≡ define as b t → Evaluated ρ as ts xs →
   Prefix (run (invoke f ts) ρ) (run t (push xs []))
-invoke-body f a as b t eq ps k z = move refl
+invoke-body f [] b t eq done′ k z =
+  move refl (move (cong (λ d → hit (run (body d) [] ▷ k)) eq) z)
+invoke-body f (a ∷ as) b t eq ps@(given _ _) k z = move refl
   (feed ps (entry f) (global f) t [] (λ _ → move refl)
     (λ v j → move (cong (λ d → hit (run (body d) (v ∷ []) ▷ j)) eq)) k z)
 

@@ -12,6 +12,7 @@ open Language Name
 open import Inference.Program.Match Name
 open import Inference.Program.Machine D
 import Inference.Program.Demand D as W
+open import Inference.Program.Continuation D using (module Identity)
 import Evidence.Matrix as M
 
 private
@@ -28,27 +29,74 @@ private
     t : Term
     j : Job
 
+-- The client can resume with less access than the original evaluation.
+-- For that simulation retain the source run of every suspension.
+-- Once no more client steps are needed, ordinary demand evidence suffices.
+data Basis : Set where
+  demanded : Basis
+  sourced : (ℕ → Value) → Basis
+
+private
+  assign : Basis → ℕ → Value
+  assign demanded = neutral
+  assign (sourced σ) = σ
+
+  variable
+    σ : ℕ → Value
+
 mutual
-  data Represents : Value → W.Head → Set where
-    other′ : ∀ {xs i} → Represents (other xs i) (W.scalar (other xs i))
-    slot : ∀ {i} → Represents (neutral i) (W.scalar (neutral i))
-    num : ∀ {i} → Represents (lit i) (W.scalar (lit i))
-    bit′ : ∀ {b} → Represents (flag b) (W.scalar (flag b))
-    unit′ : Represents one (W.scalar one)
-    empty′ : Represents none (W.scalar none)
-    name : ∀ {f} → Represents (global f) (W.scalar (global f))
-    pair′ : Available x l → Available y h → Represents (pack k x y) (W.record′ k l h)
-    tag′ : Available x l → Represents (wrap s x) (W.case′ s l)
-    lambda : Aligned ρ θ → Represents (closure t ρ) (W.function t θ)
+  data HeadAt (o : Basis) : Value → W.Head → Set where
+    other′ : ∀ {xs i} → HeadAt o (restrict xs (assign o i)) (W.scalar (other xs i))
+    slot : ∀ {i} → HeadAt o (assign o i) (W.scalar (neutral i))
+    num : ∀ {i} → HeadAt o (lit i) (W.scalar (lit i))
+    bit′ : ∀ {b} → HeadAt o (flag b) (W.scalar (flag b))
+    unit′ : HeadAt o one (W.scalar one)
+    empty′ : HeadAt o none (W.scalar none)
+    name : ∀ {f} → HeadAt o (global f) (W.scalar (global f))
+    pair′ : ArgAt o x l → ArgAt o y h → HeadAt o (pack k x y) (W.record′ k l h)
+    tag′ : ArgAt o x l → HeadAt o (wrap s x) (W.case′ s l)
+    lambda : EnvAt o ρ θ → HeadAt o (closure t ρ) (W.function t θ)
 
-  data Available : Value → W.Arg → Set where
-    later : W.force l W.⇓ a → Represents x a → Available x l
+  data ArgAt : Basis → Value → W.Arg → Set where
+    later : W.force l W.⇓ a → HeadAt demanded x a → ArgAt demanded x l
+    present : HeadAt (sourced σ) x a → ArgAt (sourced σ) x (W.now a)
+    delayed : Runs (run t ρ) x → EnvAt (sourced σ) ρ θ → ArgAt (sourced σ) x (W.delay t θ)
 
-  data Aligned : Env → W.Bindings → Set where
-    nil′ : Aligned [] []
-    push : Available v l → Aligned ρ θ → Aligned (v ∷ ρ) (l ∷ θ)
+  data EnvAt (o : Basis) : Env → W.Bindings → Set where
+    nil′ : EnvAt o [] []
+    push : ArgAt o v l → EnvAt o ρ θ → EnvAt o (v ∷ ρ) (l ∷ θ)
 
-append : Aligned ρ θ → Aligned ξ φ → Aligned (ρ ++ ξ) (θ ++ φ)
+-- The same stored suspension determines a unique result for a fixed
+-- implementation and assignment. Delays keep their source environment,
+-- so this also works for a value that cannot be fully read as data.
+module Source (τ : ℕ → Value) where
+  mutual
+    head : HeadAt (sourced τ) x a → HeadAt (sourced τ) y a → x ≡ y
+    head other′ other′ = refl
+    head slot slot = refl
+    head num num = refl
+    head bit′ bit′ = refl
+    head unit′ unit′ = refl
+    head empty′ empty′ = refl
+    head name name = refl
+    head (pair′ p q) (pair′ u v) = cong₂ (pack _) (argument p u) (argument q v)
+    head (tag′ p) (tag′ q) = cong (wrap _) (argument p q)
+    head (lambda p) (lambda q) = cong (closure _) (environment p q)
+
+    argument : ArgAt (sourced τ) x l → ArgAt (sourced τ) y l → x ≡ y
+    argument (present p) (present q) = head p q
+    argument (delayed p e) (delayed q f) with environment e f
+    ... | refl = unique (complete p) (complete q)
+
+    environment : EnvAt (sourced τ) ρ θ → EnvAt (sourced τ) ξ θ → ρ ≡ ξ
+    environment nil′ nil′ = refl
+    environment (push p e) (push q f) = cong₂ _∷_ (argument p q) (environment e f)
+
+Represents = HeadAt demanded
+Available = ArgAt demanded
+Aligned = EnvAt demanded
+
+append : ∀ {o} → EnvAt o ρ θ → EnvAt o ξ φ → EnvAt o (ρ ++ ξ) (θ ++ φ)
 append nil′ ys = ys
 append (push x xs) ys = push x (append xs ys)
 
@@ -139,6 +187,7 @@ private
   Meaning : Job → Value → Set
   Meaning (return u) v = u ≡ v
   Meaning (run t ρ) v = ∀ {θ} → Aligned ρ θ → Observed (W.run t θ) v
+  Meaning (call-zero f) v = Observed (W.run (body (D f)) []) v
   Meaning (apply f x) v = ∀ {a l} → Represents f a → Available x l → Observed (W.apply a l) v
   Meaning (select r) v = ∀ {r′} → RetryAt r r′ → Observed (W.select r′) v
   Meaning (guards r gs t ρ) v = ∀ {r′ θ} → RetryAt r r′ → Aligned ρ θ → Observed (W.guards r′ gs t θ) v
@@ -218,7 +267,10 @@ private
     _ , (λ _ → _ , W.acquire , name) , c
   earlier (run (app t x) ρ ▷ k) refl (_ , f , _ , g , w , h , c) =
     w , (λ e → let _ , p , r = f e in transform (W.call p) (h r (suspend (g e)))) , c
-  earlier (run (invoke f xs) ρ ▷ k) refl (w , g , c) =
+  earlier (run (invoke f []) ρ ▷ k) refl (w , g , c) =
+    w , (λ _ → transform W.nullary g) , c
+  earlier (call-zero f ▷ k) refl (w , g , c) = w , g nil′ , c
+  earlier (run (invoke f (x ∷ xs)) ρ ▷ k) refl (w , g , c) =
     w , (λ e → transform W.invoke′ (g e)) , c
   earlier (run (let-in x t) ρ ▷ k) refl (_ , f , w , g , c) =
     w , (λ e → let _ , p , r = f e in transform (W.let′ p) (g (push (later W.ready r) e))) , c
@@ -287,25 +339,80 @@ agrees : (run t ρ ▷ []) ↝ (return v ▷ []) → Data v → Aligned ρ θ �
   W.Reads (W.run t θ) w → v ≡ w
 agrees p d e = W.functional (demand p d e)
 
--- Read back a concrete sample or an open telescope as a head environment.
--- Suspensions inside the program remain lazy.
-mutual
-  freeze : (v : Value) → Σ W.Head (Represents v)
-  freeze (other _ _) = _ , other′
-  freeze (neutral _) = _ , slot
-  freeze (lit _) = _ , num
-  freeze (flag _) = _ , bit′
-  freeze one = _ , unit′
-  freeze none = _ , empty′
-  freeze (global _) = _ , name
-  freeze (pack k x y) with freeze x | freeze y
-  ... | _ , l | _ , r = _ , pair′ (later W.ready l) (later W.ready r)
-  freeze (wrap s x) with freeze x
-  ... | _ , l = _ , tag′ (later W.ready l)
-  freeze (closure t ρ) with inputs ρ
-  ... | _ , e = _ , lambda e
+-- Read back a concrete sample or an open telescope once, obtaining
+-- both interpretations of the exact same head environment.
+private
+  ready : ∀ o → HeadAt o v a → ArgAt o v (W.now a)
+  ready demanded h = later W.ready h
+  ready (sourced _) h = present h
 
-  inputs : ∀ ρ → Σ W.Bindings (Aligned ρ)
-  inputs [] = [] , nil′
-  inputs (x ∷ xs) with freeze x | inputs xs
-  ... | _ , h | _ , t = _ , push (later W.ready h) t
+  mutual
+    prepare : ∀ v o → HeadAt o (Change.val (assign o) v) (W.from-value v)
+    prepare (other _ _) _ = other′
+    prepare (neutral _) _ = slot
+    prepare (lit _) _ = num
+    prepare (flag _) _ = bit′
+    prepare one _ = unit′
+    prepare none _ = empty′
+    prepare (global _) _ = name
+    prepare (pack k x y) o = pair′ (ready o (prepare x o)) (ready o (prepare y o))
+    prepare (wrap s x) o = tag′ (ready o (prepare x o))
+    prepare (closure t ρ) o = lambda (prepare-env ρ o)
+
+    prepare-env : ∀ ρ o → EnvAt o (Change.env (assign o) ρ) (W.from-env ρ)
+    prepare-env [] _ = nil′
+    prepare-env (x ∷ xs) o = push (ready o (prepare x o)) (prepare-env xs o)
+
+freeze : (v : Value) → Σ W.Head (Represents v)
+freeze v = W.from-value v , subst (λ x → Represents x (W.from-value v))
+  (Identity.unchanged v) (prepare v demanded)
+
+inputs : ∀ ρ → Σ W.Bindings (Aligned ρ)
+inputs ρ = W.from-env ρ , subst (λ ξ → Aligned ξ (W.from-env ρ))
+  (Identity.same ρ) (prepare-env ρ demanded)
+
+prepared : ∀ σ ρ → EnvAt (sourced σ) (Change.env σ ρ) (W.from-env ρ)
+prepared σ ρ = prepare-env ρ (sourced σ)
+
+-- Substitute in the stored inputs, never in the binding syntax.
+-- A neutral slot can be instantiated with a closure or a record.
+module Instantiate (σ : ℕ → Value) where
+  mutual
+    head : W.Head → W.Head
+    head (W.scalar (neutral i)) = fst (freeze (σ i))
+    head (W.scalar (other xs i)) = fst (freeze (restrict xs (σ i)))
+    head (W.scalar x) = W.scalar x
+    head (W.function t θ) = W.function t (bindings θ)
+    head (W.case′ s a) = W.case′ s (arg′ a)
+    head (W.record′ k a b) = W.record′ k (arg′ a) (arg′ b)
+
+    arg′ : W.Arg → W.Arg
+    arg′ (W.now h) = W.now (head h)
+    arg′ (W.delay t θ) = W.delay t (bindings θ)
+
+    bindings : W.Bindings → W.Bindings
+    bindings [] = []
+    bindings (a ∷ θ) = arg′ a ∷ bindings θ
+
+  -- Forgetting the sources commutes with all the ways to build a
+  -- head. A delay becomes an ordinary demand via the same simulation.
+  mutual
+    forget-head : HeadAt (sourced σ) v a → Represents v (head a)
+    forget-head (other′ {xs} {i}) = snd (freeze (restrict xs (σ i)))
+    forget-head (slot {i}) = snd (freeze (σ i))
+    forget-head num = num
+    forget-head bit′ = bit′
+    forget-head unit′ = unit′
+    forget-head empty′ = empty′
+    forget-head name = name
+    forget-head (pair′ x y) = pair′ (forget-arg x) (forget-arg y)
+    forget-head (tag′ x) = tag′ (forget-arg x)
+    forget-head (lambda e) = lambda (forget-env e)
+
+    forget-arg : ArgAt (sourced σ) v l → Available v (arg′ l)
+    forget-arg (present h) = later W.ready (forget-head h)
+    forget-arg (delayed d e) = suspend (simulate (complete d) (forget-env e))
+
+    forget-env : EnvAt (sourced σ) ρ θ → Aligned ρ (bindings θ)
+    forget-env nil′ = nil′
+    forget-env (push l xs) = push (forget-arg l) (forget-env xs)

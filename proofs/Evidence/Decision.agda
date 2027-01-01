@@ -23,6 +23,12 @@ data Choice (X : Set i) : Set i where
   miss : Choice X
   hit  : X → Choice X
 
+miss≠hit : ∀ {x : A} → ¬ (miss ≡ hit x)
+miss≠hit ()
+
+hit-injective : ∀ {x y : A} → hit x ≡ hit y → x ≡ y
+hit-injective {x = x} = cong (λ { miss → x ; (hit y) → y })
+
 accepted : Choice A → Bool
 accepted miss = false
 accepted (hit _) = true

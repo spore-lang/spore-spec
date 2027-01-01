@@ -113,7 +113,7 @@ mutual
   sites p (apply′ {y = x} (local {i = i} e) h) = call p i x e h ∷ sites p h
   sites p (apply′ h k) = sites p h ++ sites p k
   sites p (bind′ h k) = sites p h ++ sites (add _ p) k
-  sites _ (acquire _) = []
+  sites _ (acquire _ _) = []
   sites p (invoke′ hs _) = actuals p hs
   sites p (match′ h bs _) = sites p h ++ branches p bs
 

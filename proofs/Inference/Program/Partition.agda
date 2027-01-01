@@ -3,7 +3,7 @@
 -- A finite family of symbolic inputs for a dependent goal. Leaves
 -- are fresh slots, not samples. In particular the last exposed list
 -- tail can stand for *any* remaining spine, including one containing
--- functions. A blocked symbolic computation never proves the goal.
+-- functions. The partition never assumes a result for any such tail.
 open import Inference.Program.Syntax
 open import Foundation
 
@@ -12,13 +12,13 @@ module Inference.Program.Partition {Name : Set} (D : Language.Program Name) (ks 
 open Language Name
 open import Inference.Program.Patterns using (free)
 open import Inference.Program.Rank D hiding (join; push)
-open import Inference.Program.Match Name using (module Change; restrict)
+open import Inference.Program.Match Name using (module Change; module Rename; restrict)
 import Evidence.Matrix as M
 open import Evidence.Decision using (nat?)
 
 Assignment = ℕ → Value
 
-private
+module Apart where
   -- Disjoint names in a product. Reusing a single neutral for two
   -- independent fields would validate the false proof fst = snd.
   even odd : ℕ → ℕ
@@ -39,31 +39,12 @@ private
   second σ τ zero = refl
   second σ τ (suc i) = second (σ ∘ suc) (τ ∘ suc) i
 
-  module Rename (f : ℕ → ℕ) (τ σ : Assignment) (p : ∀ i → τ (f i) ≡ σ i) where
-    module R = Change (neutral ∘ f)
-    module T = Change τ
-    module S = Change σ
-
-    mutual
-      value : ∀ x → T.val (R.val x) ≡ S.val x
-      value (neutral i) = p i
-      value (other xs i) = cong (restrict xs) (p i)
-      value (lit _) = refl
-      value (flag _) = refl
-      value one = refl
-      value none = refl
-      value (pack k x y) = cong₂ (pack k) (value x) (value y)
-      value (wrap k x) = cong (wrap k) (value x)
-      value (global _) = refl
-      value (closure b ρ) = cong (closure b) (environment ρ)
-
-      environment : ∀ ρ → T.env (R.env ρ) ≡ S.env ρ
-      environment [] = refl
-      environment (x ∷ ρ) = cong₂ _∷_ (value x) (environment ρ)
-
   module L = Change (neutral ∘ even)
   module R = Change (neutral ∘ odd)
 
+open Apart
+
+private
   split : Pair → Value × Value → Value
   split k (x , y) = pack k (L.val x) (R.val y)
 
@@ -109,30 +90,46 @@ private
 open Generate (λ _ → hole) (other ks 0 ∷ map lit ks) public
 open Generate leaves digits public using () renaming (inputs to candidates)
 
--- Propose a concrete valuation of the slots appearing in one refined
--- caller. Use the same representatives as counterexample search. In
--- particular the first integer is outside the program's literal tests.
--- This is just a proposal: recheck the entire instantiated telescope.
-private
-  fill : ℕ → Ty → ℕ → Assignment → Assignment
-  fill d a i σ j with nat? i j
-  ... | no _ = σ j
-  ... | yes _ with Generate.cells leaves digits d a
-  ...   | x ∷ _ = x
-  ...   | [] = σ j
+-- Search for a concrete instance of a refined lexical scope. A
+-- recursive test can require a nonempty input even when the first
+-- representative is empty. Recheck the caller and all used equations
+-- before accepting. Shared slots receive only one assignment.
+module Examples {A : Set} (d : ℕ) where
+  private
+    Search = Assignment → Choice A
 
-  assign : ℕ → Ty → Value → Assignment → Assignment
-  assign d a (neutral i) = fill d a i
-  assign d int (other _ i) = fill d int i
-  assign d (product a b) (pack tuple x y) = assign d a x ∘ assign d b y
-  assign d (list a) (pack item x y) = assign d a x ∘ assign d (list a) y
-  assign d (sum a _) (wrap left x) = assign d a x
-  assign d (sum _ b) (wrap right x) = assign d b x
-  assign _ _ _ = id
+    try : (Value → Choice A) → Env → Choice A
+    try k [] = miss
+    try k (x ∷ xs) with k x
+    ... | hit p = hit p
+    ... | miss = try k xs
 
-propose : ℕ → List Ty → Env → Assignment
-propose d (a ∷ as) (v ∷ vs) = assign d a v (propose d as vs)
-propose _ _ _ = neutral
+    set : ℕ → Value → Assignment → Assignment
+    set i x σ j with nat? i j
+    ... | yes _ = x
+    ... | no _ = σ j
+
+    fill : Ty → ℕ → Search → Search
+    fill a i k σ with σ i
+    ... | neutral _ = try (λ x → k (set i x σ)) (Generate.cells leaves digits d a)
+    ... | _ = k σ
+
+    assign : Ty → Value → Search → Search
+    assign a (neutral i) = fill a i
+    assign int (other _ i) = fill int i
+    assign (product a b) (pack tuple x y) = assign a x ∘ assign b y
+    assign (list a) (pack item x y) = assign a x ∘ assign (list a) y
+    assign (sum a _) (wrap left x) = assign a x
+    assign (sum _ b) (wrap right x) = assign b x
+    assign _ _ = id
+
+    slots : List Ty → Env → Search → Search
+    slots [] [] k = k
+    slots (a ∷ as) (v ∷ vs) k = assign a v (slots as vs k)
+    slots _ _ _ = λ _ → miss
+
+  propose : List Ty → Env → Search → Choice A
+  propose as vs k = slots as vs k neutral
 
 private
   variable

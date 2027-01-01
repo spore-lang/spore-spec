@@ -31,10 +31,11 @@ private
     bs : Rows
     gs : Tests
 
-  data Same : Context → Context → Set where
-    initial : Same [] []
-    slot : Same Γ Δ → Same ((a , g) ∷ Γ) ((a , h) ∷ Δ)
+data Same : Context → Context → Set where
+  initial : Same [] []
+  slot : Same Γ Δ → Same ((a , g) ∷ Γ) ((a , h) ∷ Δ)
 
+private
   unchanged : ∀ Γ → Same Γ Γ
   unchanged [] = initial
   unchanged (_ ∷ Γ) = slot (unchanged Γ)
@@ -91,10 +92,11 @@ private
     ... | forward i = refer {i = i} r (snd (captured k))
     transport r (apply′ x y) = apply′ (transport r x) (transport r y)
     transport r (bind′ x y) = bind′ (transport r x) (transport (slot r) y)
-    transport {Δ = Δ} r (acquire {f = f} _) =
-      subst (λ d → Has miss Δ (entry (to f)) (input d ⇒ result d)) (ok f) (acquire tt)
+    transport {Δ = Δ} r (acquire {f = f} {a = a} {as} shape _) =
+      subst (λ d → Has miss Δ (entry (to f)) (a ⇒ arrows as (result d))) (ok f)
+        (acquire (trans (cong domains (ok f)) shape) tt)
     transport {Δ = Δ} r (invoke′ {f = f} {xs = xs} h _) =
-      subst (λ d → Has miss Δ (invoke (to f) (terms xs)) (output-type d)) (ok f)
+      subst (λ d → Has miss Δ (invoke (to f) (terms xs)) (result d)) (ok f)
         (invoke′ (subst (λ d → Arguments miss Δ (terms xs) (domains d))
           (sym (ok f)) (actuals r h)) tt)
     transport {Δ = Δ} r (match′ {x = x} u k cover) =
@@ -117,13 +119,18 @@ private
     conditions {Δ = Δ} r (test′ {x = x} u p k) with refit p (origin Δ (term x))
     ... | _ , q , e = test′ (transport r u) q (conditions (extend e r) k)
 
+-- For an external expression only, changing provenance preserves the
+-- judgment. No license for a recursive call crosses this boundary.
+relabel : Same Γ Δ → Has miss Γ t a → Has miss Δ (term t) a
+relabel = transport
+
 typed : Has miss Γ t a → Has miss Γ (term t) a
-typed {Γ} = transport (unchanged Γ)
+typed {Γ} = relabel (unchanged Γ)
 
 -- Use the image's actual checked edge licences for calls in a body.
 -- Copying them from the old owner would not be justified by typing.
 typed-body : Definitions → ∀ f → let d = D f in
-  Has (hit (to f)) (parameters id (domains d) []) (term (code d)) (output-type d)
+  Has (hit (to f)) (parameters id (domains d) []) (term (code d)) (result d)
 typed-body defs f =
-  subst (λ d → Has (hit (to f)) (parameters id (domains d) []) (code d) (output-type d))
+  subst (λ d → Has (hit (to f)) (parameters id (domains d) []) (code d) (result d))
     (ok f) (defs (to f))

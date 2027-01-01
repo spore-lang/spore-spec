@@ -90,6 +90,8 @@ fn no_arguments() -> List[Str] { [] }
 
 被调用者是[具名重载集](#s-overload)时，先选定唯一目标。普通应用 `f(a1, ..., an)` 先取得 f 的函数类型，再检查参数组、实参个数和依赖类型。若 f 本身不可调用，按 [S-interpretation](#s-interpretation) 检查被调用位置。将 `Int`、`Bool` 或 `Str` 当作函数调用属于类型错误。
 
+后续形参的类型和返回类型使用已经检查的实参。例如 [`deliver[B, D, C](tail, x, p, q, k)`](conformance/cases/static/accept/recursive-dependent-arguments.sp) 的指标变成 `i = latest(tail, x)`，依次要求 `p: B(i)` 和 `q: D(i, p)`，结果为 `C(i, p, q)`。若[改传旧的 `seed`](conformance/cases/static/reject/recursive-dependent-wrong-seed.sp)，检查 `p` 时就无法完成转换。代入不捕获[返回类型内部的模式绑定](conformance/cases/static/accept/recursive-index-guarded-substitution.sp)。
+
 #### S-overload
 
 [G-overload](syntax.md#g-overload) 声明一个封闭的候选集合。只收集显式列出的表达式，按声明处的词法环境解析并保留声明身份。名字在整个所在作用域可见。前置引用仍须满足局部变量的作用域和初始化要求。普通 `fn` 各自绑定一个函数值，同名定义不能自动组成候选集。
@@ -235,6 +237,8 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 3. 自动检查不足时，`decreases m` 给出纯全度量，默认采用自然数的严格小于及元组的字典序。对每条组内调用，在该分支的上下文中证明新度量严格小于原度量。一般关系还须提供良基证据。显式度量无法验证时报错，不能用 `~>` 绕过显式 `decreases` 检验。证明搜索超时不构成证据。
 4. 未获证的递归或调用 `~>` 函数均引入 `Runtime` 纯度。组合调用纯度时不能因本地递归已通过而消去外围的 `Runtime`。在要求 `Pure` 的上下文中拒绝，允许推断时保守保留 `Runtime`。运行步数、一次实际执行结果和尾递归优化均不能改变判断。
 
+[递归分支直接返回调用结果](conformance/cases/static/accept/recursive-index-suspended-argument.sp)时，`even(tail)` 虽然没有出现在返回类型中，仍须检查该实参及整次调用的下降关系。原样传递的回调和依赖参数只能提供非增关系。[返回 `Id` 的递归证明](conformance/cases/static/accept/recursive-id-reordered-inputs.sp)还须分别检查两个端点，即使[只有右端点改变](conformance/cases/static/reject/recursive-id-wrong-right.sp)。
+
 #### S-task
 
 [`task { ... }` 与 `await`](syntax.md#g-task) 是面向标准模块 `task.Task` 的表层语法糖，不引入新的语言内核原语、有栈协程或续延类型。
@@ -332,6 +336,8 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 主语在各臂之外形成，按源码顺序选择第一条成功的匹配臂。模式可以重叠，重叠臂的结果不要求相等；兄弟分支的类型互斥与匹配臂的重叠是不同判断。兜底只覆盖剩余输入，不扩大合法模式范围。完全不可达臂的诊断政策仍见待定设计。
 
 `P when C => e` 在 P 的成功环境中按匿名 [S-if](#s-if) 检查 C，在 C 的成功环境中检查 e。模式及守卫中新引入的名字不能重复，只作用于本臂后续部分。守卫的纯度计入整个匹配，所有臂均须通过静态检查。检查穷尽时仅使用不带守卫的臂，照常排除不可能输入。即使条件恒真或看似互补，也[不能单靠守卫补齐覆盖](conformance/cases/static/reject/guard-only.sp)。无条件臂可以分别覆盖各构造子，不必使用通配符。
+
+成功分支可以使用[保存的纯递归结果](conformance/cases/static/accept/match-saved-recursive-result.sp)及其已测试字段。通过[可展开的包装函数](conformance/cases/static/accept/match-transparent-recursive-result.sp)得到同一主语时，这些等式仍然成立。[另一次以不同参数发起的调用](conformance/cases/static/reject/match-saved-recursive-other.sp)不能据此获得相同字段。嵌套守卫失败后，回退分支只保留进入该守卫前已成立的事实。例如[外层守卫](conformance/cases/static/accept/match-recursive-guard-fields.sp)给出 `tail`，内层守卫的失败不会把 `trim(tail)` 精化为 `Empty`，因此兜底臂不能[直接用 `0` 代替 `first(trim(tail))`](conformance/cases/static/reject/match-recursive-guard-fallback.sp)。运行时主语仍按 [S-condition-evidence](#s-condition-evidence) 使用本次保存的结果。
 
 模式中的新绑定逐处写 `let name`，如 `T.C { value: let x }`、`(let left, let right)`。绑定只在成功分支可见。构造头引用已有类型，`_` 不绑定。对 MLTT 归纳类型，若整个匹配在动机 `C(s)` 下检查，构造子分支按该分支的值 `c` 检查为 `C(c)`，字段可依赖前面的字段。空分支集合容许空匹配消去到期望类型。[MLTT 基础](#s-builtin-mltt)
 
@@ -594,6 +600,8 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 
 每次展开都以原检查模块为准，权限[不沿调用传递](conformance/cases/static/reject/open-not-transitive.sp)。例如 [`pub open fn next` 调用私有的 `open fn step`](conformance/cases/dynamic/ok/module-open.sp)，外部可以依次展开两者，却[不能直接写 `math.step`](conformance/cases/static/reject/open-private-name.sp)。去掉 `step` 的 `open` 后，外部仍可展开 `next`，但归约停在 `step`。
 
+同一权限规则适用于守卫、递归调用以及依赖形参的转换。[跨模块调用 `values.latest` 时](conformance/cases/static/accept/recursive-dependent-open-helper.sp)，检查 `p` 需要继续展开 `go`。若[隐藏 `go` 的定义体](conformance/cases/static/reject/recursive-dependent-hidden-helper.sp)，即使对所有具体列表算得的指标都相同，调用者也无法完成这一步。两个表达式仍可[停在同一个不透明调用](conformance/cases/static/accept/conversion-same-private-call.sp)并通过转换。
+
 若只写 `pub fn next`，模块内仍可以展开 `next(n)`，用 `refl(n + 1)` 证明 `next(n) ~= n + 1`。调用方可以[使用导出的证明](conformance/cases/dynamic/ok/module-law.sp)，但[不能自行展开](conformance/cases/static/reject/module-unfold.sp)，也不能把证明自动当成定义等式。`pub static T = Int;` 对外提供类型值 T，不提供 [`T ≡ Int`](conformance/cases/static/reject/opaque-alias.sp)。不展开实现也须按[特化后的签名](conformance/cases/static/accept/opaque-universe.sp)确定类型的宇宙层级，不得[降到第零层](conformance/cases/static/reject/opaque-universe-lowering.sp)。公开的构造器和字段仍有相应的引入、投影和消去规则。显式给出的字段值可投影，字段默认值、派生属性和实例方法的实现不跨模块展开。
 
 语言已规定的计算规则属于签名契约，包括原语、归纳器（含 `Option`）、布尔字面量、整数、有理数、标量、定宽机器整数与自然数运算、[同一与路径](#s-id)的标准构造和转换、透明别名 `builtin.Byte`（`= numeric.U8`），以及 `Int.NonZero`、`Rat.NonZero` 与 `numeric` 各类型的 `NonZero` 精化条件。普通模块导出自定义精化类型，不会同时[公开私有谓词](conformance/cases/static/reject/byte-private-test.sp)。其他普通标准库函数也按声明逐个检查 `open`。模块边界不改变运行时调用，也不免除完整性、终止、严格正性和擦除检查。
@@ -755,6 +763,8 @@ Option 的 Monad 结构描述整个一元类型族及其跨元素类型操作。
 声明头的 `[]` 与一等隐式函数类型 `[A: Type] -> B`／`[A] -> B` 绑定隐式参数，`()` 绑定显式参数。两者均可接收类型或值，后续参数及结果类型可依赖前面的绑定。隐式参数组中省略约束时由上下文推断，不默认补成 `Type`；checking 模式下，期望类型为 `[A] -> B` 时可在外层自动插入对应的隐式 lambda 抽象，显式书写时使用 `[A] => e`。调用者可以省略整个隐式实参组，也可以用后缀 `f[T, value]` 按声明顺序逐项补传。每个补传的实参都须满足对应参数在前序代入后的约束。独立的 `[...]` 仍按 S-list-literals 解释。
 
 每次应用独立求解。[声明处的警告](#s-implicit-parameter)不参与求解，也不改变应用的合法性。省略的隐式实参与位置上的 `_` 产生待解变量。局部约束必须确定唯一解（按定义相等合并）。约束不足、存在多个不等价的解或约束矛盾时，拒绝该次应用。可用补传或类型注解消除歧义。例如 `fn empty[A: Type]() -> List[A] { [] }` 可由期望的 `List[Int]` 推断 A，缺少期望类型时须写 `empty[Int]()`。按位置补传也要满足全部约束。`@{}` 创建独立的未完成目标，按 [S-holes](#s-holes) 检查。
+
+例如[泛型守卫调用](conformance/cases/static/accept/match-generic-recursive-guard.sp)中，`latest(bs, false)` 从参数推出 `A = Bool`，同一分支中的 `latest[Int](xs, 0)` 使用 `A = Int`。两次调用各自在已确定的实参下展开。同一声明中的[递归调用](conformance/cases/static/accept/recursive-index-generic-open.sp)沿用当前类型实参。
 
 若元组实参的依赖类型要等隐式参数求解后才确定，按声明顺序把已检查的前项代入后项，逐项核对原来的分量。例如 [`expose((true, Bool, false, refl(false)))`](conformance/cases/static/accept/eliminate-tuple-inferred.sp) 从第一项推得 `A = Bool`，第二项决定第三项的类型，第四项必须证明 `false ~= false`。换成 [`refl(true)`](conformance/cases/static/reject/eliminate-tuple-inferred-proof.sp) 就无法通过。这个规则只用于构造元组，不能把任意独立分量的元组类型当作依赖元组的子类型。
 

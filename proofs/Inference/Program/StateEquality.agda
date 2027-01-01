@@ -180,6 +180,7 @@ private
   job? (run t ρ) = split (λ (u , ξ) → run u ξ) (term? t and′ env? ρ)
     (λ { (run u ξ) → hit ((u , ξ) , refl) ; _ → miss }) refl
   job? (return v) = split return (val? v) (λ { (return w) → hit (w , refl) ; _ → miss }) refl
+  job? (call-zero f) = split call-zero (name? f) (λ { (call-zero g) → hit (g , refl) ; _ → miss }) refl
   job? (apply f x) = split (λ (g , y) → apply g y) (val? f and′ val? x)
     (λ { (apply g y) → hit ((g , y) , refl) ; _ → miss }) refl
   job? (select r) = split select (retry? r) (λ { (select s) → hit (s , refl) ; _ → miss }) refl
@@ -203,6 +204,14 @@ private
   frame? (guard r p g t ρ) = split (λ (s , q , h , u , ξ) → guard s q h u ξ)
     (retry? r and′ pattern? p and′ tests? g and′ term? t and′ env? ρ)
     (λ { (guard s q h u ξ) → hit ((s , q , h , u , ξ) , refl) ; _ → miss }) refl
+
+-- The congruence rule aligns a complete pattern (including written
+-- field order) and the value whose test is pending.
+pattern-eq : Eq Pattern
+pattern-eq = pattern?
+
+value-eq : Eq Value
+value-eq = val?
 
 state? : Eq State
 state? (j ▷ k) = split (λ (t , l) → t ▷ l) (job? j and′ list? frame? k)

@@ -54,7 +54,7 @@ data Pair : Set where
 
 -- The children of a pattern are in test order. Values and coverage
 -- columns stay in declaration order. A nested selection skips the
--- current field to choose one in the remaining product.
+-- current field to choose one in the later-domains product.
 data FieldOrder : Set where
   direct-order reverse-order : FieldOrder
   further : FieldOrder → FieldOrder
@@ -131,17 +131,20 @@ module Language (Name : Set) where
   arrows [] b = b
   arrows (a ∷ as) b = a ⇒ arrows as b
 
+  -- A nullary invocation enters the definition with the empty
+  -- environment. Only an actual first argument opens a curried tail.
+  later-domains : List Ty → List Ty
+  later-domains [] = []
+  later-domains (_ ∷ as) = as
+
   record Definition : Set where
     constructor define
     field
-      input : Ty
-      rest-types : List Ty
-      output-type : Ty
+      domains : List Ty
+      result : Ty
       code : Term
 
-    domains = input ∷ rest-types
-    result = arrows rest-types output-type
-    body = bind-all rest-types code
+    body = bind-all (later-domains domains) code
   open Definition public
 
   Program = Name → Definition
@@ -161,6 +164,16 @@ module Language (Name : Set) where
     global : Name → Value
 
   Env = List Value
+
+-- Client scripts and strict execution consult the same interface.
+-- Its domain fixes the names in scope, independently of their bodies.
+module BodyMap (Name : Set) where
+  open Language Name using (Term)
+  Bodies = Name → Choice Term
+
+  infix 4 _⊆_
+  _⊆_ : Bodies → Bodies → Set
+  δ ⊆ ε = ∀ f {t} → δ f ≡ hit t → ε f ≡ hit t
 
 -- Replay and the closed examples must agree on the actual signature.
 -- Two independently defined functions out of ⊥ need not be convertible.

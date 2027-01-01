@@ -16,6 +16,8 @@ open import Inference.Program.Patterns using (Context; Origin; free; Mask; modul
 open Scope {Fin m}
 open import Inference.Program.Match (Fin m)
 open import Inference.Program.Machine D
+import Inference.Program.Progress D as Progress
+open import Inference.Program.Continuation D using (Finishes)
 open import Inference.Program.Typing D direct
 open import Inference.Program.Rank D
 open Calls direct
@@ -76,20 +78,25 @@ module Paired (π : Action) (ok : Image.Implements π) where
   Callable : Fin m → Env → Env → Set
   Callable f xs ys = let d = D f in
     Values (domains d) xs ys →
-    Computes (output-type d) (run (code d) (push xs [])) (run (term (code d)) (push ys []))
+    Computes (result d) (run (code d) (push xs [])) (run (term (code d)) (push ys []))
 
   Available : Owner → Axes → Set
   Available s n = ∀ f {xs ys os} → License s f os →
     (∀ i → Holds (source os i) n (sizes (domains (D f)) xs ys i)) → Callable f xs ys
 
   private
-    named : Available s n → ∀ f → License s f [] →
-      Related (input (D f) ⇒ result (D f)) (global f) (global (to f))
-    named ready f permit {x} {y} h =
-      let d = D f in before
-      (abstract-all (rest-types d) (output-type d) (code d) (term (code d)) (x ∷ []) (y ∷ [])
-        (λ k → ready f {os = []} permit (λ _ → tt) (actual h k)))
-      (λ _ → move refl) (λ j → move (cong (λ u → hit (run (body u) (y ∷ []) ▷ j)) (ok f)))
+    named : Available s n → ∀ f {a as} → domains (D f) ≡ a ∷ as → License s f [] →
+      Related (a ⇒ arrows as (result (D f))) (global f) (global (to f))
+    named ready f {a} {as} shape permit {x} {y} h =
+      let d = D f
+          enter = λ ts t v j → hit (run (bind-all (later-domains ts) t) (v ∷ []) ▷ j)
+      in before
+      (abstract-all as (result d) (code d) (term (code d)) (x ∷ []) (y ∷ [])
+        (λ {xs} {ys} k → ready f {os = []} permit (λ _ → tt)
+          (subst (λ ts → Values ts (x ∷ xs) (y ∷ ys)) (sym shape) (actual h k))))
+      (λ j → move (cong (λ ts → enter ts (code d) x j) shape))
+      (λ j → move (trans (cong (λ u → hit (run (body u) (y ∷ []) ▷ j)) (ok f))
+        (cong (λ ts → enter ts (term (code d)) y j) shape)))
 
     record Actuals (n : Axes) (Γ : Context) (ρ ξ : Env) (ts : List Term) (as : List Ty) : Set where
       constructor supplied
@@ -146,13 +153,13 @@ module Paired (π : Action) (ok : Image.Implements π) where
       (λ _ z → move refl (p _ (move refl z))) (λ _ z → move refl (q _ (move refl z)))
     -- A named callback can escape and receive any related argument.
     -- A licence that requires descent at this point cannot justify it.
-    fundamental (acquire {f = name} license) f _ =
-      yield _ _ (λ _ → move refl) (λ _ → move refl) (named f name license , tt)
+    fundamental (acquire {f = name} shape license) f _ =
+      yield _ _ (λ _ → move refl) (λ _ → move refl) (named f name shape license , tt)
     fundamental {Γ = Γ} (invoke′ {f = name} {xs = ts} h license) f e with actuals h f e
     ... | supplied xs ys p q rel bounds = let d = D name in
       before (fresh (f name {xs} {ys} {map (origin Γ) ts} license bounds rel))
-        (invoke-body name (input d) (rest-types d) (output-type d) (code d) refl p)
-        (invoke-body (to name) (input d) (rest-types d) (output-type d) (term (code d)) (ok name) q)
+        (invoke-body name (domains d) (result d) (code d) refl p)
+        (invoke-body (to name) (domains d) (result d) (term (code d)) (ok name) q)
     fundamental (match′ {a = a} {d = d} h rows cover) f e with fundamental h f e
     ... | yield _ _ p q (l , b) = before
       (fresh (select-row rows f e 0 l b (cover (view d a l , tt))))
@@ -214,11 +221,24 @@ module Paired (π : Action) (ok : Image.Implements π) where
       available : Available s n
       available f {xs} {ys} _ _ = call f {xs} {ys} (wf _)
 
-    definition : ∀ f → Related (input (D f) ⇒ result (D f)) (global f) (global (to f))
-    definition f = named {s = miss} {n = base} available f tt
+    definition : ∀ f {a as} → domains (D f) ≡ a ∷ as →
+      Related (a ⇒ arrows as (result (D f))) (global f) (global (to f))
+    definition f shape = named {s = miss} {n = base} available f shape tt
+
+    -- A dependent return can call the same source declaration again.
+    -- Its argument order and size bounds come from the ordinary
+    -- application rule, including arguments supplied by higher-order code.
+    module Inputs {ts as} (h : Arguments s Γ ts as) (e : Envs n Γ ρ ξ) where
+      open Actuals (actuals h available e) public
+
+    -- The typed subject of a later match still has its structural
+    -- origin. Agreement needs that fact to recover the full telescope.
+    tracked : Has s Γ t a → Envs n Γ ρ ξ →
+      Produces (Tracked (origin Γ t) n a) (run t ρ) (run (term t) ξ)
+    tracked h = fundamental h available
 
     evaluate : Has s Γ t a → Envs n Γ ρ ξ → Computes a (run t ρ) (run (term t) ξ)
-    evaluate h e = forget (fundamental h available e)
+    evaluate h e = forget (tracked h e)
 
 -- The reflexive instance uses precisely the same fundamental theorem.
 module Total (bodies : Definitions) (wf : WF Call) where
@@ -229,13 +249,18 @@ module Total (bodies : Definitions) (wf : WF Call) where
   evaluate {t = t} {a = a} {ρ = ρ} {ξ = ξ} h e =
     subst (λ u → Computes a (run t ρ) (run u ξ)) (identical t) (Same.evaluate h e)
 
-  -- Reuse typed evaluation for independently obtained open reductions.
-  -- Both the complete witness and a guard's local argument use this.
+  -- The result relation is an invariant of the whole state, including
+  -- a pending call or the retry continuation of a failed guard.
+  preserve : Has s Γ t a → Envs n Γ ρ ξ →
+    Progress.Preserved (Related a) (run t ρ ▷ []) (run t ξ ▷ [])
+  preserve h e = Progress.produced (evaluate h e)
+
+  terminates : Has miss Γ t a → Envs base Γ ρ ξ → Finishes (run t ρ ▷ [])
+  terminates h e = let p = preserve h e in Progress.Preserved.lhs p , Progress.Preserved.run-l p
+
   results : Has miss Γ t a → Envs base Γ ρ ξ →
     (run t ρ ▷ []) ↝ (return v ▷ []) → (run t ξ ▷ []) ↝ (return w ▷ []) → Related a v w
-  results h e p q with evaluate h e
-  ... | yield a b l r rel with unique (complete l) p | unique (complete r) q
-  ...   | refl | refl = rel
+  results h e = Progress.Trace.results (preserve h e)
 
   closed : Has miss [] t a → Computes a (run t []) (run t [])
   closed h = evaluate {n = base} h nil′
