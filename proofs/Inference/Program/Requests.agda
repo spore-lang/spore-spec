@@ -4,7 +4,7 @@
 -- first. A denied call stays suspended. Its caller can still discard
 -- the result, bind it or demand it again. See Demand for the order.
 open import Foundation
-open import Arithmetic.Natural using (_≤_; bottom; rise; ≤-trans)
+open import Arithmetic.Natural using (_≤_; bottom; rise; ≤-trans; ≤-refl)
 open import Inference.Comparison using (maximum; lower)
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
@@ -314,21 +314,6 @@ module Client (δ : Bodies) (genuine : δ ⊆ transparent) where
       Semantics.Saved σ w (snd a)
     after-input σ e path = Semantics.after-input σ n ρ t e path ok
 
-    -- Reuse the actual reply across programs, including after a
-    -- denial. Each program supplies its own strict run. Its result
-    -- may change if it eventually evaluates a hidden definition.
-    module Replace (E : Program) (policy : Transparency.Access E) where
-      private
-        module New = Machine E
-        open Transparency.Access policy using (lookup) renaming (genuine to exact-policy)
-        module Meaning = ClientSound E lookup exact-policy
-
-      after-replacement : SameOn δ lookup (fst a) → ∀ σ {ξ w} → Sub.env σ ρ ≡ ξ →
-        New._↝_ (New._▷_ (New.run t ξ) []) (New._▷_ (New.return w) []) →
-        Meaning.Saved σ w (snd a)
-      after-replacement same σ h path = Meaning.after-input σ n ρ t h path (replay lookup
-        (Arithmetic.Natural.≤-refl n) same)
-
     -- A single observation can be interpreted twice. The assignments
     -- need not agree on the arguments or on the representation of a
     -- closure. Both interpretations inherit exactly the result relation.
@@ -477,19 +462,38 @@ module Probe (boundary : T.Access) (ρ : Env) (l r z : Term) where
     module Operand = Calls.Recorded {n} {ρ} {z} (snd (snd (snd records)))
 
     -- Equal printed heads can hide different captures or arguments.
-    -- Keep the *complete* reply in the premise of any replacement.
+    -- Preserve the complete reply up to lookup of saved variables.
     private
       left-report = fst (fst records)
       right-report = fst (fst (snd records))
       witness-report = fst (snd (snd records))
 
-    Shared = (snd left-report ≡ snd witness-report) × (snd right-report ≡ snd witness-report)
+    saved-replies = snd left-report , snd right-report , snd witness-report
+
+    private
+      result-of : Report Head → Reply Head
+      result-of = unaliased ∘ snd
+
+    Shared = (result-of left-report ≡ result-of witness-report) ×
+      (result-of right-report ≡ result-of witness-report)
 
     -- Full replies preserve suspended arguments and environments.
     -- SameLogs deliberately forgets all three results and head shapes.
     Repeats : Bodies → ℕ → Set
     Repeats ε k = (observe ε k ρ l ≡ hit left-report) × (observe ε k ρ r ≡ hit right-report) ×
       (observe ε k ρ z ≡ hit witness-report)
+
+    -- Public code can change the order of lookups, or even perform
+    -- more of them. Ignore these logs. A suspended variable can be
+    -- replaced by its binding, but other suspensions must still agree.
+    private
+      answers-with : Bodies → ℕ → Term → Reply Head → Set
+      answers-with ε k t v = Σ (Report Head) λ a →
+        (observe ε k ρ t ≡ hit a) × (result-of a ≡ v)
+
+    Retains : Bodies → ℕ → Set
+    Retains ε k = answers-with ε k l (result-of left-report) ×
+      answers-with ε k r (result-of right-report) × answers-with ε k z (result-of witness-report)
 
     module Checked {view : Summary} (printed : report n ok ≡ view) where
       AgreesOn = SameAnswers view
@@ -514,6 +518,14 @@ module Probe (boundary : T.Access) (ρ : Env) (l r z : Term) where
       replay {ε} h same =
         let a , b , c = consulted-bodies {ε} same
         in Lhs.replay ε h a , Rhs.replay ε h b , Operand.replay ε h c
+
+      from-answers : ∀ {ε} → AgreesOn ε → Retains ε n
+      from-answers {ε} eq =
+        let a , b , c = replay {ε} (≤-refl n) eq
+        in (left-report , a , refl) , (right-report , b , refl) , (witness-report , c , refl)
+
+      recorded : Retains lookup n
+      recorded = from-answers {lookup} refl
 
       requires : ∀ {ε k} → ε ⊆ transparent → Logs ε k → AgreesOn ε
       requires {ε} {k} genuine′ same =

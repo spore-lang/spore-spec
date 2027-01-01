@@ -857,7 +857,14 @@ open CopyKernel public using (proof; commutes)
 
 [原来的 `via(x)`](../../spec/conformance/cases/static/accept/conversion-nullary-opaque.sp) 和 `via(y)` 都调用私有的 `hidden()`。客户端读到了 `via` 的定义体，在 `hidden` 处得到拒绝，没读过 `select`。[换一个实现](../../spec/conformance/cases/static/accept/conversion-replaced-private-body.sp)，让 `hidden()` 改用递归版 `select([1])`。完整执行的值从 `11` 变成 `17`，每个程序内部的等式仍然成立。
 
-[Written.transfer](../Inference/Program/Arms.agda) 固定投影的名字位置和问题。三个开放项必须留下同一个完整结果，包括暂停的实参和环境。[Script.answers](../Inference/Program/Script.agda) 逐条比较新旧实现给实际请求的回答。可见时比较定义体，拒绝时只需仍然拒绝。新实现要独立通过赋型和递降检查，调用图可以变化。`after-replacement` 把保存的结果分别解释到新实现的三次执行上，[determines](../Inference/Program/ClientSound.agda) 再证明对同一个赋值，这三次只能得到相同的值。这里没有预先要求新实现通过转换。
+[Written.reuse](../Inference/Program/Arms.agda) 固定投影的名字位置和查询。比较两端和见证时保留暂停的实参和环境，并沿保存的环境消去变量别名。原来的三个开放结果要在这一步之后相同。新程序须独立通过赋型和递降检查。只要按同一规则比较时仍能取得原来的三份结果，`after-input` 就能在新实现的三次执行中分别解释它们。[same-value](../Inference/Program/ClientSound.agda) 对同一赋值证明三个值相同。这里无需假定新实现的转换成立。
+
+- 未改变已查找的定义时，[Script.answers](../Inference/Program/Script.agda) 逐条比较查找结果。可见时要求定义体相同，被拒绝时只需仍然拒绝。`Written.transfer` 据此重放原有求值，给 `reuse` 提供证据。
+- [再改写公开的 `via`](../../spec/conformance/cases/static/accept/conversion-replaced-public-body.sp)，先匹配 `select([])`，再调用 `hidden()`。多了一次定义查找和分支选择，原来的查找条件已不满足。新程序的 `accessOpen` 核对通过后，`recorded` 仍能提供相同的完整结果。`Retains` 允许三条访问记录分别变化。
+
+[把 `hidden(n)` 的结果保存后再用](../../spec/conformance/cases/static/accept/conversion-same-private-call.sp)，与直接调用 `hidden(n)` 相等。[交换保存与直接调用的位置](../../spec/conformance/cases/static/accept/conversion-replaced-saved-call.sp)，同时让私有函数返回 17，查找和原始实参都变了。[Aliases](../Inference/Program/HeadSyntax.agda) 在每个保存的环境里追踪变量，递归处理记录字段、变体和闭包。暂停的非变量表达式仍保留代码和环境。证明用严格机器实际选中的绑定说明，消去别名对任意后续赋值都保义。
+
+若[只把原程序中保存的实参改为 0](../../spec/conformance/cases/static/reject/conversion-replaced-private-argument.sp)，访问记录和打印的头部逐项不变。取 `n = 2` 时两端分别得到 0 和 2。假如任何额度能在消去别名后保留原有的结果，`reuse` 就会给出与这个反例冲突的等式。
 
 只看打印的头部会丢掉重要信息。[`captured(x)(y)` 返回 `x`](../../spec/conformance/cases/static/reject/conversion-hidden-argument-erasure.sp) 时，和 `captured(x)(0)` 逐点相等。若[改为返回 `y`](../../spec/conformance/cases/static/reject/conversion-replaced-hidden-argument.sp)，取 `y = 8` 就能区分两边。两份源码的请求记录、函数位置和实参数量一致，客户端都拒绝 `refl`。后一份的反例经同一个 `transfer` 反证前一份没有共享的完整结果。这个条件足以搬运证明，逐点相等并不蕴含它。
 
@@ -873,7 +880,7 @@ open CopyKernel public using (proof; commutes)
 
 [ProgramData](ProgramData.agda) 为整数、布尔、单位、列表、和与积给出内核类型，证明读回忠实。[ProgramKernel](ProgramKernel.agda) 在整数槽位上将开放数据直接写成内核项。[ProgramFields.Identify](ProgramFields.agda) 沿用 [ExpressionModel](ExpressionModel.agda) 的逻辑字段接口。它分别求值左端点、右端点与见证，用两次转换把见证上的自反证明搬到两个独立字段之间的内核 `Id`。整棵树、单独暴露的分支和每个末端应用位置都用这个构造。
 
-`ProgramFields.Whole` 接受在任意输入下成立的三次执行证明。它既能接收 [ProgramMotive](ProgramMotive.agda) 的有序程序和递归归纳结论，也能直接接收 `Written.transfer` 的结果。换掉 `hidden` 后，端点和见证按新实现分别求值，再构造新程序的内核 `Id`。这个步骤没有假定两个程序之间存在 `11 ~= 17`，也没有把逐点相等当作开放转换。
+`ProgramFields.Whole` 接受在任意输入下成立的三次执行证明。它既能接收 [ProgramMotive](ProgramMotive.agda) 的有序程序和递归归纳结论，也能接收 `Written.reuse` 和 `Written.transfer` 的结果。换掉 `hidden` 后，端点和见证按新实现分别求值，再构造新程序的内核 `Id`。这个步骤没有假定两个程序之间存在 `11 ~= 17`，也没有把逐点相等当作开放转换。
 
 - `Ordered.proof` 接收原调用者，按源码顺序求值。单独暴露一个分支时，`AtArm.proof` 仍用同一个调用者。
 - `AtSite.proof` 在该位置的局部赋值上构造 `Id`。`Caller.reconstruct` 从保留的参数读回内核调用者。端点使用这个调用者，见证可以使用局部绑定。`local-related` 提供三次求值的一致性。

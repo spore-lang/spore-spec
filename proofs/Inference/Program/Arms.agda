@@ -138,18 +138,18 @@ module For (plan : Rtn.Shape witness) where
         rhs = Read.Rhs.paired slots slots′ caller-ok caller′ (Total.preserve rhs-ok env)
         operand = Read.Operand.paired slots slots′ caller-ok caller′ (Total.preserve witness-ok env)
 
-      -- Fresh implementations can change unused public bodies, hidden
-      -- definitions and even the termination graph. Check their own
-      -- typing and descent. The original three logs and a *shared*
-      -- reply suffice to prove their result, with no conversion premise
-      -- or claim that the original and replacement return the same value.
-      open Read public using (Shared)
-      open AccessLog public using (AgreesOn)
+      open Read public using (Shared; Retains; saved-replies)
+      open AccessLog public using (AgreesOn; recorded)
 
-      transfer : Shared → ∀ E edges (policy : Transparency.Access E) →
-        AgreesOn (Transparency.Access.lookup policy) →
+      -- Reinterpret the original shared reply in a separately typed
+      -- and terminating program. Its actual result may be different.
+      -- An observation of the new implementation supplies 'recorded',
+      -- even when its public wrappers make different requests.
+      reuse : Shared → ∀ E edges (policy : Transparency.Access E) k →
+        Retains (Transparency.Access.lookup policy) k →
         R.Review.Typed m E edges q → R.Review.Universal m E edges q
-      transfer (lz , rz) E edges policy eq typing = R.Review.proven typing all
+      reuse (lz , rz) E edges policy k ((_ , hl , el) , (_ , hr , er) , (_ , hz , ez)) typing =
+        R.Review.proven typing all
         where
           module New = Frames E edges q
           module Exec = Machine E
@@ -160,16 +160,24 @@ module For (plan : Rtn.Shape witness) where
           all : ∀ {ρ ξ} → Order.Envs Order.base Γ ρ ξ → Σ Value (R.Review.RunsAt m E edges q ρ)
           all env =
             let open New.Instance (New.begin env)
-                hl , hr , hz = AccessLog.consulted-bodies {ε = Transparency.Access.lookup policy} eq
                 _ , l = Total.terminates lhs-ok env
                 _ , r = Total.terminates rhs-ok env
                 v , h = Total.terminates witness-ok env
-                a = Read.Lhs.Replace.after-replacement E policy hl slots caller-ok l
-                c = Read.Rhs.Replace.after-replacement E policy hr slots caller-ok r
-                z = Read.Operand.Replace.after-replacement E policy hz slots caller-ok h
+                a = Use.after-input slots k (R.Query.ρ q) left-end caller-ok l hl
+                c = Use.after-input slots k (R.Query.ρ q) right-end caller-ok r hr
+                z = Use.after-input slots k (R.Query.ρ q) witness caller-ok h hz
+                left = Use.same-value slots (trans el (trans lz (sym ez))) a z
+                right = Use.same-value slots (trans er (trans rz (sym ez))) c z
                 at-value = λ j u → Exec._↝_ j (Exec._▷_ (Exec.return u) [])
-            in v , subst (at-value _) (Use.determines slots lz a z) l ,
-                   subst (at-value _) (Use.determines slots rz c z) r , h
+            in v , subst (at-value _) left l , subst (at-value _) right r , h
+
+      -- When all consulted answers match, derive the same evidence
+      -- directly. No new observation or conversion proof is required.
+      transfer : Shared → ∀ E edges (policy : Transparency.Access E) →
+        AgreesOn (Transparency.Access.lookup policy) →
+        R.Review.Typed m E edges q → R.Review.Universal m E edges q
+      transfer shared E edges policy eq =
+        reuse shared E edges policy allowance (AccessLog.from-answers {Transparency.Access.lookup policy} eq)
 
       -- Use the value of a given execution. In particular, it can
       -- come from a recursive invocation deep inside the original call.

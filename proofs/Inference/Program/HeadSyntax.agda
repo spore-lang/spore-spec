@@ -95,3 +95,33 @@ mutual
   from-env : Env → Bindings
   from-env [] = []
   from-env (x ∷ xs) = now (from-value x) ∷ from-env xs
+
+-- Eliminate aliases inside saved arguments without opening a body.
+-- A non-variable suspension retains its entire environment. A variable
+-- keeps only the binding it actually reads, even through a chain of lets.
+module Aliases where
+  variable? : (t : Term) → Choice (Σ ℕ λ i → t ≡ var i)
+  variable? (var i) = hit (i , refl)
+  variable? _ = miss
+
+  resume : Term → Bindings → Arg
+  resume t θ with variable? t
+  ... | miss = delay t θ
+  ... | hit (i , refl) with at i θ
+  ...   | hit a = a
+  ...   | miss = delay (var i) θ
+
+  mutual
+    head : Head → Head
+    head (scalar v) = scalar v
+    head (record′ k x y) = record′ k (argument x) (argument y)
+    head (case′ s x) = case′ s (argument x)
+    head (function t θ) = function t (environment θ)
+
+    argument : Arg → Arg
+    argument (now u) = now (head u)
+    argument (delay t θ) = resume t (environment θ)
+
+    environment : Bindings → Bindings
+    environment [] = []
+    environment (x ∷ xs) = argument x ∷ environment xs

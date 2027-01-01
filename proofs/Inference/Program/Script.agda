@@ -11,7 +11,7 @@ open import Evidence.Decision using (hit-injective; miss≠hit)
 module Inference.Program.Script (m : ℕ) where
 
 open Language (Fin m)
-open import Inference.Program.HeadSyntax (Fin m) using (Arg; Event)
+open import Inference.Program.HeadSyntax (Fin m) using (Arg; Event; Head; module Aliases)
 open BodyMap (Fin m)
 
 -- Construct the next lookup before supplying any body. In particular
@@ -85,6 +85,11 @@ data Reply (X : Set) : Set where
   answer : X → Reply X
   paused : Arg → Reply X
   blocked : Reply X
+
+unaliased : Reply Head → Reply Head
+unaliased (answer v) = answer (Aliases.head v)
+unaliased (paused l) = paused (Aliases.argument l)
+unaliased blocked = blocked
 
 Report : Set → Set
 Report X = Log × Reply X

@@ -453,6 +453,45 @@ determines {a = answer _} refl (kept p) (kept q) = S.Source.head σ p q
 determines {a = paused _} refl (kept p) (kept q) = S.Source.argument σ p q
 determines {a = blocked} refl (kept ()) _
 
+-- Following a variable in a delayed argument uses exactly the binding
+-- selected by the strict machine. No body, fuel or data restriction is
+-- involved, and the argument itself can be another such suspension.
+private
+  module A = W.Aliases
+
+  resume : ∀ t → Runs (run t ρ) v → EnvAt mode ρ θ → ArgAt mode v (A.resume t θ)
+  resume {ρ} t p e with A.variable? t
+  ... | miss = delayed p e
+  ... | hit (i , refl) with complete p
+  ...   | move h d with at i ρ in q
+  ...     | hit x with h | d
+  ...       | refl | move () _
+  ...       | refl | stop with lookup i q e
+  ...         | a , eq , g rewrite eq = g
+
+  mutual
+    head : HeadAt mode v u → HeadAt mode v (A.head u)
+    head {u = W.scalar _} p = p
+    head (S.pair′ l r) = S.pair′ (argument l) (argument r)
+    head (S.tag′ a) = S.tag′ (argument a)
+    head (S.lambda e) = S.lambda (environment e)
+
+    argument : ArgAt mode v l → ArgAt mode v (A.argument l)
+    argument (present h) = present (head h)
+    argument (delayed p e) = resume _ p (environment e)
+
+    environment : EnvAt mode ρ θ → EnvAt mode ρ (A.environment θ)
+    environment nil′ = nil′
+    environment (push a e) = push (argument a) (environment e)
+
+  resolve : ∀ {a} → Saved v a → Saved v (unaliased a)
+  resolve {a = answer _} (kept p) = kept (head p)
+  resolve {a = paused _} (kept p) = kept (argument p)
+  resolve {a = blocked} (kept ())
+
+same-value : ∀ {a b} → unaliased a ≡ unaliased b → Saved v a → Saved w b → v ≡ w
+same-value eq p q = determines eq (resolve p) (resolve q)
+
 -- Arbitrary aligned environments allow a continuation to use the
 -- very same suspension any number of times. A blocked top-level
 -- answer is impossible if this strict run exists.
