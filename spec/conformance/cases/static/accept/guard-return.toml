@@ -1,0 +1,1 @@
+rules = ["S-control-exit", "S-integer-division", "S-task"]

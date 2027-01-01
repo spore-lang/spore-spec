@@ -137,14 +137,39 @@ function scopeVisitor(reference, reserved) {
     if (["MatchArm", "BlockExpr", "FunctionType", "ConditionType"].includes(kind))
       scope = new Set(scope);
     if (kind === "BlockBody_result" || kind === "BlockBody_statements") {
-      // Block declarations can be used before their definition. A let is sequential.
-      for (const part of children) {
-        const item = part.kind === "VisibleDecl" ? part.children.at(-1) : part;
-        const binder =
-          child(item, "NameBinder") ?? child(child(item, "NamedBinding"), "ValueBinder");
-        if (item.kind === "OverloadDecl") bind(ident(item), scope);
-        else if (item.kind !== "LetDecl") bind(ident(binder), scope);
+      // Block declarations can be used before their definition within a segment.
+      // Let bindings and guard statements advance the sequential scope.
+      const hoistSegment = (start) => {
+        for (let i = start; i < children.length; i += 1) {
+          const item =
+            children[i].kind === "VisibleDecl" ? children[i].children.at(-1) : children[i];
+          if (item.kind === "GuardStmt") break;
+          const binder =
+            child(item, "NameBinder") ?? child(child(item, "NamedBinding"), "ValueBinder");
+          if (item.kind === "OverloadDecl") bind(ident(item), scope);
+          else if (item.kind !== "LetDecl") bind(ident(binder), scope);
+        }
+      };
+      hoistSegment(0);
+      for (let i = 0; i < children.length; i += 1) {
+        visit(children[i], scope, instance);
+        const item = children[i].kind === "VisibleDecl" ? children[i].children.at(-1) : children[i];
+        if (item.kind === "GuardStmt") hoistSegment(i + 1);
       }
+      return;
+    }
+    if (kind === "GuardStmt") {
+      const cond = children[1];
+      const elseBlock = children.at(-2);
+      const elseScope = new Set(scope);
+      if (cond.kind === "NamedCondition") {
+        const name = ident(cond);
+        for (const item of cond.children) if (item !== name) visit(item, scope, instance);
+        bind(name, scope);
+        elseScope.add(name.text);
+      } else visit(cond, scope, instance);
+      visit(elseBlock, elseScope, instance);
+      return;
     }
     if (kind === "LetDecl") {
       const binding = children.at(-1);

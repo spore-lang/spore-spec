@@ -386,6 +386,17 @@ match read_status() { Status { code: 0 } => a, _ => b }
 
 普通 `if` 与具名 `if h:` 共享同一个依赖结果族。若 `b: Bool` 且 `R(b)` 在真分支归约为 `Int`、假分支归约为 `Unit`，那么 `if b { 1 } else { () }` 与 `if h: b { 1 } else { () }` 都按 `R(b)` 检查。具名形式额外绑定本次匹配的证据。[对照案例](conformance/cases/static/accept/conditional-dependent-result.sp)
 
+#### S-control-exit
+
+[`guard C else { exit };` 与提前 `return`](syntax.md#g-control-exit) 在类型检查与纯度分析之前按纯词法作用域与控制流延续展开，不引入新的类型核心节点、作用机制或运行时异常。参见[综合静态案例](conformance/cases/static/accept/guard-return.sp)与[动态运行案例](conformance/cases/dynamic/ok/guard-return-runtime.sp)。
+
+- **作用域边界与位置。** `return` 只能出现在 `fn`、`method`、lambda 或 [`task { ... }`](#s-task) 的控制体中，且不能跨越外部 `static`、`when` 精化条件、类型注解、维度抽象 `@i => ...`、`decreases` 度量或嵌套声明边界（见[函数外 `return`](conformance/cases/static/reject/return-outside-fn.sp)与[`when` 中 `return`](conformance/cases/static/reject/return-in-when.sp)）。即使在合法可调用体内，`return` 也只能位于语句、块尾或 `if`/`match`/`let` 初始化式等控制流延续位置，禁止作为调用实参、算术操作数、记录字段、数组/元组元素、条件判断表达式或 `return` 的内部操作数（见[非控制位置 `return`](conformance/cases/static/reject/return-position.sp)）。
+- **延续展开。** 设当前控制位置的后续计算为延续 `rest`：
+  - **语句块项里的 `guard C else { exit };`**：先求值一次 C，匹配成功则在后续语句中引入 C 的全部模式绑定、条件证据及可选的具名证据 `h`；匹配失败则回退到原作用域，仅追加可选具名 `h`（含失败反证），并在其中检查和执行 `else { exit }`。等价展开为 `if C { <rest> } else { <exit> }`（具名形式保持 `if h: C`）。
+  - **`return e`（或省略值的 `return;` 按 `return ()`）**：丢弃当前局部延续 `rest`，直接求值 `e` 作为最近外层 `fn`、`method`、lambda 或 `task` 块的返回结果；在 `task { ... }` 内配合 `task` 展开为 `Task.done(e)`。返回表达式仍须满足[返回类型约束](conformance/cases/static/reject/return-type-mismatch.sp)，无返回值 `return;` 在返回 `Unit` 的作用域中合法。
+  - **嵌套在 `if`、`match` 或 `let x = e;`** 内的 `return` 按局部延续改写向外推进：含 `return` 的 `if` / `match` 将公共延续推入各个仍可能落回的分支（从而同时把条件正反精化证据与模式绑定保留进延续），只有确定无分支需要延续后才略过。
+- **失败块强制退出与不可达检查。** `guard` 的 `else` 块在展开前的静态结构上必须无条件退出（例如以 `return` 结束、每个 `if`/`match` 分支都无条件退出，或穷尽空匹配 `match empty {}`），禁止落回 `guard` 之后（见[未退出的 `guard`](conformance/cases/static/reject/guard-fallthrough.sp)）。在同一作用域块内，任何无条件退出的语句之后不得再出现后续语句或尾表达式（见[退出后的不可达语句](conformance/cases/static/reject/return-unreachable.sp)）。
+
 #### S-view-elimination
 
 当前视图的所有观察与消去必须保持该视图下的相等。`S <: T` 本身不授予通过 T 测试 S 的运行时身份、恢复隐藏字段或调用隐藏成员的能力；类型内部、辅助函数和透明别名也不能绕过此边界。归纳根可观察其公开分支，不能进一步测试分支下未公开的具体子类型。没有 field 的普通 Open 不能区分其空子类型 A/B；将匹配结果包成 Bool 或补上兜底都不使这种测试合法。

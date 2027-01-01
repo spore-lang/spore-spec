@@ -119,6 +119,8 @@ const KEEP = new Set([
   "Atom_hole",
   "LevelAtom_hole",
   "IfExpr",
+  "GuardStmt",
+  "ReturnExpr",
   "TaskExpr",
   "AwaitExpr",
   "AsDecl",
@@ -378,6 +380,9 @@ function peel(node, references) {
       return { n: "RefinedExpr", c: kids };
     case "RestrictedAwaitExpr":
       return { n: "AwaitExpr", c: kids };
+    case "ReturnExpr_unit":
+    case "ReturnExpr_value":
+      return { n: "ReturnExpr", c: kids };
     case "OpenTupleMatch":
     case "TupleMatch":
     case "Atom_tuple":
@@ -484,6 +489,7 @@ export function parserRevision() {
     "headers.mjs",
     "purity.mjs",
     "task.mjs",
+    "control.mjs",
     "inferability.mjs",
     "conditions.mjs",
     "receivers.mjs",

@@ -60,6 +60,10 @@ def _header_checks(specs: list[CaseSpec]) -> list[HeaderCheck]:
                 )
                 or ("S-task" in rules and (spec.stop == "static/accept" or rules <= {"S-task"}))
                 or (
+                    "S-control-exit" in rules
+                    and (spec.stop == "static/accept" or rules <= {"S-control-exit"})
+                )
+                or (
                     "S-default-match" in rules
                     and spec.stop == "static/reject"
                     and rules <= {"S-default-match", "S-inductive"}

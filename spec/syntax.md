@@ -17,7 +17,7 @@
 | 用途 | 硬关键字 |
 | --- | --- |
 | 容器、绑定与成员 | `type`、`module`、`let`、`static`、`fn`、`field`、`method`、`property` |
-| 条件、匹配与等待 | `if`、`else`、`match`、`when`、`await` |
+| 条件、匹配与控制 | `if`、`else`、`match`、`when`、`await`、`return` |
 | 导入 | `import` |
 
 **上下文关键字（软关键字）**只在特定语法结构中起标记作用。识别不查询名字绑定。在其他位置它们可以是标识符，也可以作为普通字符串的字母前缀。
@@ -36,6 +36,7 @@
 | `decreases` | 有定义体的函数或方法头末尾，后接递减度量 |
 | `overload` | [具名重载声明或匿名候选集](#g-overload)的开头 |
 | `refines`、`super` | [记录规则](#g-record-rules)中的 `refines f;`、`as super = f;` 等 |
+| `guard` | 块内守卫语句 `guard C else { ... };` 的开头 |
 | `task` | 任务表达式 `task { ... }` 的开头 |
 
 例如，`pub(client) fn f() -> T;` 限制名字的可见性，`pub(client): T;` 则检查调用结果的归属。同样，`prefix:70 "!" = negate;` 登记运算符，`prefix: Int;` 只检查名为 `prefix` 的项。两种[归属判断](#g-membership)都不引入新名字。
@@ -464,6 +465,15 @@ fn value_or(input: Option[Int], fallback: Int) -> Int {
 具名形式 `if h: C` 将本次匹配的证据绑定在两个分支中。冒号左侧是一个名字，右侧与匿名形式共用文法。紧跟 `=` 的元组模式优先作为完整模式处理，例如 `if h: (0, _) = pair`。
 
 绑定的成功作用域和主语求值顺序见 [S-if](semantics.md#s-if)／[D-if](semantics.md#d-if)。带臂的 `match e { P => result, ... }` 没有尾随 `else`，也不补默认模式。匹配臂可写 `P when C => result`，不用 `if` 作守卫。C 沿用后缀精化的条件文法，显式模式条件与多项条件加括号，不能省略臂的模式。这里的 `when` 不引入 `self`，也不形成精化类型。assert 和循环的退出及运行边界尚未确定。
+
+### G-control-exit
+
+结果块中可在语句位置写守卫语句 `guard C else { ... };`，并在表达式位置写 `return` 或 `return e`：
+
+- **`guard` 为上下文关键字**：仅当紧接条件（支持具名证据 `h:`、模式绑定 `P = e`、默认条件与逗号元组条件）、`else` 和必写的 `{ ... };` 失败块时解析为 `GuardStmt`；作函数名、参数或变量名时仍按普通标识符处理。
+- **`return` 为硬关键字**：不能作标识符或字符串前缀。`return` 后紧跟 `;`、`}`、`,`、`)` 或 `]` 时省略返回值（等价于 `return ()`），否则读取完整表达式。`return` 仅作为顶级 `Expr` 出现，禁止直接出现在运算符右侧或类型头部（例如 `1 + return 0`、`return return 0` 和 `fn f() -> return` 均在文法阶段拒绝）。
+
+作用域限制、控制位置、失败分支强制退出及不可达语句检查见 [S-control-exit](semantics.md#s-control-exit)。
 
 ### G-patterns
 
