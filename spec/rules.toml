@@ -930,6 +930,34 @@ summary = "task 块按从左到右展开为 task.Task.bind 与 done，具名条�
 doc = "spec/semantics.md#s-task"
 
 [[rule]]
+id = "G-cyclic-rec"
+layer = "syntax"
+status = "checked"
+summary = "cyclic 修饰非归纳可循环 type 声明，rec { ... } 为局部表达式位置上下文关键字。"
+doc = "spec/syntax.md#g-cyclic-rec"
+
+[[rule]]
+id = "S-cyclic-type"
+layer = "static"
+status = "documented"
+summary = "cyclic type 保留严格正性但无结构递减证据，不可子类型非循环父类型，排除于 Kan 载体与 Ref 之外。"
+doc = "spec/semantics.md#s-cyclic-type"
+
+[[rule]]
+id = "S-rec"
+layer = "static"
+status = "documented"
+summary = "rec 要求初始化守卫先通过，成环依赖须落于 cyclic type，并在定义相等中保持中性。"
+doc = "spec/semantics.md#s-rec"
+
+[[rule]]
+id = "D-rec"
+layer = "dynamic"
+status = "documented"
+summary = "rec 将成环子图凝缩为单个外部 RC 管理的 SCC 块，external_rc 归零后整块销毁并按 <cycle> 有限呈现。"
+doc = "spec/semantics.md#d-rec"
+
+[[rule]]
 id = "D-platform"
 layer = "dynamic"
 status = "documented"

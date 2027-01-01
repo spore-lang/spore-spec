@@ -1,0 +1,5 @@
+id = "syntax-cyclic-rec-shape"
+left = "cyclic-rec-shape-left.sp"
+right = "cyclic-rec-shape-right.sp"
+same = true
+rules = ["G-cyclic-rec"]

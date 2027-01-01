@@ -1,0 +1,17 @@
+rules = ["S-cyclic-type", "S-rec", "S-purity"]
+
+[[binding]]
+name = "two_ring"
+type = "() -> Node"
+
+[[binding]]
+name = "closure_ring"
+type = "() -> Int"
+
+[[binding]]
+name = "sum_steps"
+type = "(Node, Nat) -> Int"
+
+[[binding]]
+name = "ring_refl"
+type = "Node -> (n ~= n)"

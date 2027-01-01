@@ -28,6 +28,8 @@
 | `open` | 容器侧普通 `fn` 和 `static` [声明](#g-scope-declarations)前，位于可见性之后 |
 | `extern` | 模块内[外部函数签名](#g-extern)的 `fn` 前 |
 | `axiom`、`primitive` | [签名](#g-axiom)的 `fn`、`static` 前；`primitive` 还可用于 [`type` 前](#g-primitive) |
+| `cyclic` | [可循环类型声明](#g-cyclic-rec) `cyclic type ...` 的 `type` 前 |
+| `rec` | [递归构造块](#g-cyclic-rec) `rec { ... }` 的开头 |
 | `where` | 类型或分支头的[判断列表](#g-relations)前 |
 | `as` | 类型或分支正文中引出[`as type`、`as fn`](#g-interpretation) 或 [`as super`](#g-record-rules) |
 | `prefix`、`infix`、`infixl`、`infixr` | [运算符登记](#g-precedence)的开头 |
@@ -412,6 +414,14 @@ static value = -a ** b; # 即 -(a ** b)
 - `if await ready() { ... } else { ... }` 与 `match await tag() { ... }` 允许在控制条件和主语位置使用 `await`，不在模式或声明头中接受 `await`。
 
 `task { ... }` 块与前缀 `await` 在 CST 和结构比较中保留独立节点 `TaskExpr` 与 `AwaitExpr`。详见[任务块语法案例](conformance/cases/syntax/accept/task-block.sp)与 [S-task](semantics.md#s-task)。
+
+### G-cyclic-rec
+
+用 `cyclic type` 声明显式可循环类型，用 `rec { ... }` 在可执行块表达式位置构造递归引用图：
+
+- **`cyclic` 为上下文关键字**：仅当紧接在可修饰 `type` 声明之前且不与 `primitive` 并用时解析为 `cyclicKw`（`primitive cyclic type` 与 `cyclic primitive type` 均在语法阶段拒绝）；在其他位置 `cyclic` 仍作为普通标识符或字符串前缀。`cases` 分支不能再单独写 `cyclic`，直接继承所属类型的可循环标记。
+- **`rec` 为上下文关键字**：仅当在普通表达式位置紧接结果块 `{ ... }` 时解析为 `RecExpr`；用作变量名、参数名或字段名（如 `static rec = Nat.induct;`）时仍按普通标识符处理。声明头表达式及未加括号的控制主语外层不直接消费 `rec { ... }`。
+- `await` 不得直接跨入 `rec { ... }` 边界（由语法作用域检查报告 `E_AWAIT_SCOPE`）。静态约束、初始化检查与强连通分量回收语义见 [S-cyclic-type](semantics.md#s-cyclic-type)、[S-rec](semantics.md#s-rec) 与 [D-rec](semantics.md#d-rec)。
 
 ### G-interpretation
 
