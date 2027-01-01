@@ -884,7 +884,7 @@ doc = "spec/syntax.md#g-purity"
 id = "S-purity"
 layer = "static"
 status = "documented"
-summary = "Purity 只有 Pure 与 Runtime，纯核心中禁止调用非纯箭头，非纯类型不参与立方结构。"
+summary = "Purity 只有 Pure 与 Runtime，纯核心中禁止调用非纯箭头，非纯类型不参与立方结构，Ref 仅限无环数据。"
 doc = "spec/semantics.md#s-purity"
 
 [[rule]]
@@ -905,7 +905,7 @@ doc = "spec/semantics.md#s-termination"
 id = "D-ref"
 layer = "dynamic"
 status = "documented"
-summary = "Ref.new 分配独立可变单元，get 与 set 按实际求值顺序读写共享状态。"
+summary = "Ref.new 分配独立无环可变单元，get 与 set 按实际求值顺序读写共享状态，失活后可即时回收。"
 doc = "spec/semantics.md#d-ref"
 
 [[rule]]

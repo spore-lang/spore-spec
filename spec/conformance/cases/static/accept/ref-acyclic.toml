@@ -1,0 +1,5 @@
+rules = ["S-purity", "S-primitive"]
+
+[[binding]]
+name = "round_trip"
+type = "() ~> Int"
