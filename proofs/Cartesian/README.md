@@ -733,6 +733,10 @@ open CopyKernel public using (proof; commutes)
 
 拒绝时，`Prefix` 保存先前各臂的成功证明和第一处失败的反证。回放核对源码路径、各个已访问位置的局部类型序列、比较结果和报错位置。构造不出作用域或耗尽步数都不给出反证。
 
+[Exposure](../Inference/Program/Exposure.agda) 从同一棵返回树得到要检查的分支。每层将指定的模式、守卫和正文一起移动。若选中的是通配或绑定模式，前面不带守卫的整数与布尔字面量测试仍在它之前。其余分支按原来的相对顺序重试。例如，选中第 3 行，前面只有第 1 行是这样的字面量测试，五行的顺序就从 `[0, 1, 2, 3, 4]` 变为 `[1, 3, 0, 2, 4]`，编号从 0 开始。
+
+`reorders` 证明整棵树的变化可以分解为相邻分支的交换。用同一份交换推导重排各层的原始行号，`Branch.row-order` 就能与 Rust 实际重排的行号逐层比较。第一个候选若就是原树，`member` 直接复用它在检查表中的位置。这样不会重试同一条守卫两次，也不会漏掉该位置的证明义务。
+
 [外层和内层重复同一个守卫](../../spec/conformance/cases/static/accept/match-private-repeated-guard.sp)时，`flags.test(b)` 通过私有递归函数计算 `any([false, b])`。当 `b = true`，外层先成功。把[内层返回值改成 `k(false)`](../../spec/conformance/cases/static/reject/match-private-shadowed-result.sp) 后，整棵树仍然对每个输入返回正确的指标。检查器会在路径 `[1, 0]` 拒绝这个调用。把该臂移到前面以后，同一个 `true` 就能区分两个程序。
 
 `Branch.ProbeAt` 要求在原来的模块权限下解释移到前面的那个见证。传入原树的赋型推导会使见证对不上。`Branch.separates` 使用反例所带的实际输入，给出原树的结果，并证明暴露的分支在这个输入上不可能得到该结果。它不把调换后的反例当成原树的运行轨迹。

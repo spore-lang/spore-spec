@@ -1,10 +1,9 @@
 {-# OPTIONS --safe --without-K #-}
 
 -- All arms must typecheck, including shadowed ones. Client checks their
--- original lexical scopes. A separate test moves each arm in front of
--- its siblings, retaining its guards, telescope and original fallback.
--- The latter may expose a concrete counterexample but cannot replace
--- the source judgment.
+-- original lexical scopes. Exposure separately proves the reordering
+-- used to look for a counterexample. The reordered run can distinguish
+-- an unreachable arm but does not establish the source judgment.
 open import Foundation
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
@@ -35,36 +34,13 @@ open import Inference.Program.Literals D using (layers)
 import Inference.Program.Opening D direct q as O
 import Inference.Program.Requests D as Requests
 import Inference.Program.Returns (Fin m) as Rtn
+import Inference.Program.Exposure (Fin m) as Exposure
 open import Inference.Program.Transparency D using (Access; unrestricted)
 
 private
   variable
-    x t u b : Term
-    p r : Pattern
-    gs hs : Tests
-    bs : Rows
+    u b : Term
     ρ ξ η : Env
-
--- A catch-all can use failed unguarded literal tests. Binding the
--- residual value changes its telescope, but not those exclusions.
-private
-  catch-all : Pattern → Bool
-  catch-all wild = true
-  catch-all bind = true
-  catch-all _ = false
-
-  Candidate = Bool × Rows
-
-  protect : Pattern → Tests → Term → Candidate → Candidate
-  protect (number i) done t (true , bs) = true , arm (number i) done t bs
-  protect (test c) done t (true , bs) = true , arm (test c) done t bs
-  protect _ _ _ a = a
-
-  select-body : Rows → Pattern → Tests → Term → Candidate
-  select-body bs p gs u = catch-all p , arm p gs u bs
-
-  expose : Term → Candidate → Term
-  expose x a = match x (snd a)
 
 module For (plan : Rtn.Shape witness) where
   -- Several shallow patterns may consume successive cells. Expose
@@ -78,57 +54,7 @@ module For (plan : Rtn.Shape witness) where
   bound : ℕ
   bound = maximum (layers left-end right-end witness) (beyond (Rtn.labels [] plan))
 
-  -- A path records precisely which written row to expose. It cannot
-  -- enter the argument of an application or invent a guard.
-  mutual
-    data Focus : ∀ {t} → Rtn.Shape t → Term → Set where
-      original : ∀ {s : Rtn.Shape t} → Focus s t
-      local : ∀ {s : Rtn.Shape t} → Focus s u → Focus (Rtn.binding {x = x} s) (let-in x u)
-      nested : ∀ {s : Rtn.Branches bs} {c} → Pick bs s c → Focus (Rtn.split {x = x} s) (expose x c)
-
-    data Pick (all : Rows) : ∀ {bs} → Rtn.Branches bs → Candidate → Set where
-      this : ∀ {s : Rtn.Shape t} {ss : Rtn.Branches bs} → Focus s u →
-        Pick all (Rtn.row {p = p} {gs = gs} s ss) (select-body all p gs u)
-      later : ∀ {c} {s : Rtn.Shape b} {ss : Rtn.Branches bs} → Pick all ss c →
-        Pick all (Rtn.row {p = r} {gs = hs} s ss) (protect r hs b c)
-
-  private
-    mutual
-      indices : ∀ {s : Rtn.Shape t} → Focus s u → List ℕ
-      indices original = []
-      indices (local h) = indices h
-      indices (nested h) = row-indices 0 h
-
-      row-indices : ∀ {all c} {s : Rtn.Branches bs} → ℕ → Pick all s c → List ℕ
-      row-indices i (this h) = i ∷ indices h
-      row-indices i (later h) = row-indices (suc i) h
-
-    mutual
-      variants : ∀ {t} → Rtn.Shape t → List Term
-      variants {t} s = t ∷ children s
-
-      children : ∀ {t} → Rtn.Shape t → List Term
-      children (Rtn.terminal _) = []
-      children (Rtn.binding {x = x} s) = map (let-in x) (children s)
-      children (Rtn.split {bs} {x} ss) = map (expose x) (arms bs ss)
-
-      arms : Rows → ∀ {bs} → Rtn.Branches bs → List Candidate
-      arms all Rtn.end′ = []
-      arms all (Rtn.row {t = t} {p = p} {gs = gs} s ss) =
-        map (select-body all p gs) (variants s) ++ map (protect p gs t) (arms all ss)
-
-    mutual
-      member : ∀ {s : Rtn.Shape t} → Focus s u → At u (variants s)
-      member original = here
-      member (local {x = x} h) with member h
-      ... | here = here
-      ... | there k = there (M.mapped (let-in x) k)
-      member (nested {x = x} h) = there (M.mapped (expose x) (picked h))
-
-      picked : ∀ {all c} {s : Rtn.Branches bs} → Pick all s c → At c (arms all s)
-      picked (this h) = M.prefix (M.mapped (select-body _ _ _) (member h))
-      picked (later {b = b} {r = r} {hs = hs} {s = s} h) =
-        M.suffix (map (select-body _ r hs) (variants s)) (M.mapped (protect r hs b) (picked h))
+  open Exposure public using (Focus; original; local; nested; this; later)
 
   goal : Term → R.Query m
   goal u = R.query types carrier left-end right-end u
@@ -141,8 +67,8 @@ module For (plan : Rtn.Shape witness) where
 
   search : ℕ → ℕ → Choice Proof
   search d fuel = do
-    h ← M.gather (λ t → F.search (goal t) d fuel) (variants plan)
-    hit λ p → h (member p)
+    h ← M.gather (λ t → F.search (goal t) d fuel) (Exposure.variants plan)
+    hit λ p → h (Exposure.member p)
 
   verify : ∀ d fuel → Witness (search d fuel) → Proof
   verify d fuel = extract (search d fuel)
@@ -306,12 +232,14 @@ module For (plan : Rtn.Shape witness) where
   module Branch {u : Term} (h : Focus plan u) where
     open F (goal u) public using (module Sample; Valid; find; module Counterexample)
 
+    reordered = Exposure.reorders h
+    row-order = map snd (Exposure.path h)
     module ProbeAt = Observe u
     typed-at = extract (R.Review.typecheck m D direct (goal u))
 
     -- Several nested tests may each demand one more list cell,
     -- even when every individual pattern has depth one.
-    selected-path = indices h
+    selected-path = map fst (Exposure.path h)
     horizon = maximum bound (length selected-path)
 
     -- An invalid exposed arm may be shadowed for every caller. In
