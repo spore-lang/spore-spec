@@ -14,6 +14,7 @@ import Syntax as K
 import Model as M
 import Kernel.Spine as S
 import Kernel.Pattern as P
+open import Kernel.Arguments using (module Pair)
 import Cartesian.ProgramSignature D as Types
 open K using (Ctx; Ty; Tm; Sub; _▻_; _[_]; _⟨_⟩; _≈_; _≃_)
 open T using (Pattern; _∗_; prior)
@@ -47,13 +48,6 @@ module Read {g i d} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} (h : P.Fields Γ A �
 
   eta : ∀ (X : Ty Ω k) → X [ initial ] ≈ X
   eta X = K.chain (K.rev (K.extend-at {B = X} K.wk K.top)) (K.eta-split X)
-
-  private
-    module Pair {u v l m} {Ξ : Ctx u} {Υ : Ctx v} {X : Ty Ξ l} {Y : Ty (Ξ ▻ X) m}
-        (ρ : Sub Υ Ξ) (σ : Sub Ω Υ) (t : Tm Ω (K.Σ X Y [ ρ ] [ σ ])) where
-      both = K.cast (K.chain (K.under (K.sub-Σ ρ) σ) (K.sub-Σ σ)) t
-      head = K.fst both
-      tail = K.cast (K.extend-at σ head) (K.snd both)
 
   data Cursor : ∀ {u v l} {Ξ : Ctx u} {Υ : Ctx v} {X : Ty Ξ l} →
       P.Fields Ξ X Δ → ℕ → (ρ : Sub Υ Ξ) (σ : Sub Ω Υ) → Tm Ω (X [ ρ ] [ σ ]) → SSetω where

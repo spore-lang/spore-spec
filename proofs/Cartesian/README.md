@@ -871,6 +871,12 @@ open CopyKernel public using (proof; commutes)
 
 `WithFields` 要求内核字段数与源码中转交的字段数一致。[Kernel.Pattern.Literal](../Kernel/Pattern.agda) 把已赋型的分量依次应用到同一个回调上。每个分量可以依赖指标和所有较早分量。`Supply.After.from-site` 和 `computes` 在任意进一步代入下，把真实末端调用对应到搬运后应用这些分量所得的内核项。
 
+也可以先把后续参数留作变量。在 [`deliver`](../../spec/conformance/cases/static/accept/recursive-dependent-open-helper.sp) 中，令 `i = values.latest(xs, seed)`。先引入 `p : B(i)`，再引入依赖于它的 `q : D(i, p)`，得到类型为 `C(i, p, q)` 的内核项 `Bind.body`。检查这个项时不需要先找到参数类型的闭合值。取 `B(i) = (i ~= 1)` 和 `D(i, p) = (p ~= p)`。若列表为 `[5, 7, 2]`，`i` 算出 2，因而没有能提供 `p` 的闭合代入。
+
+[Kernel.Arguments](../Kernel/Arguments.agda) 按字段表归纳，允许空表、类型参数和依赖于先前参数的证明。`ambient` 去掉新绑定，`lift-fields` 把原代入逐次提升到各字段。`commutes` 证明两种投影在共同前缀上一致。反过来，`joint` 从任意一对相容的赋值构造同时实现两者的环境。`Bind.Compatible` 在这个环境中解释开放项，不要求每个语义值都有对应的源码字面量。
+
+`Bind.After.from-site` 把任意后续代入下的开放项接到实际选中的末端调用。有了实参推导，就能构造内核代入 `Supply.substitution`。[模式消去](ProgramGoal.agda) 和这里的 `unpack` 共用 `Pair`。拆出第一项后，下一项的类型已经代入这一项。`Supply.After.same-result` 证明在任意后续代入下，两种计算方式给出相同的结果。一种把这份代入应用到 `Bind.body`，另一种逐项应用回调。比较时先沿 `fields-agree` 搬运结果，保留返回类型对全部参数的依赖。
+
 局部赋值由槽位映射、赋值后的环境赋型和这个位置实际使用的等式组成。对于闭合数据，`AtSite.sample`、调用者样本和反例搜索共用 [Family.data-env](../Inference/Program/Family.agda)。它逐项检查类型和已组装分量的来源，不能凭空给某个分量增加递降事实。环境含高阶值时，`AtSite.instantiate` 直接接收 `Envs` 证据。
 
 回放另用 `Examples.evidence` 检查每个位置。[Family.suggest](../Inference/Program/Family.agda) 给局部变量和所用的结果槽位提出代表值，`Local.candidate` 再检查环境与等式。如果所用的等式含有可判定的矛盾，`Facts.Compare.inconsistent` 必须从客户端能执行的一条归约证明所有代入都无法满足它。`Local.unselected` 进而排除任何实际选择该位置的执行。`Examples.instances` 给出局部赋值是否存在的判定，`Examples.reached` 为每个真正选中的位置给出实例。找不到样本也证不出矛盾时，回放失败。通用的 `AtSite` 构造不依赖样本。

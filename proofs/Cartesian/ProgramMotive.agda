@@ -15,6 +15,7 @@ import Inference.Program.Replay as R
 import Inference.Program.Transparency as Visibility
 import Inference.Program.Returns as Returns
 import Kernel.Pattern as Fields
+import Kernel.Arguments as Arguments
 import Model as M
 import Syntax as K
 
@@ -90,9 +91,11 @@ module Application {g j} {Ω : K.Ctx g} (σ : K.Sub Ω Ordered.Δ)
     aligned : actual-index ≡ M.sound (K._⟨_⟩ expected τ) η
     aligned = trans same-index (M.sound (K._⟨_⟩ Ordered.aligns σ) γ)
 
-    from-site : (k : Section) →
-      M.id-elim (λ a _ → M.interpret C (γ , a)) (M.sound (K._⟨_⟩ k τ) η actual-index) aligned
-      ≡ M.sound (K._⟨_⟩ (call k) τ) η
+    at-site : Section → M.interpret C (γ , M.sound (K._⟨_⟩ expected τ) η)
+    at-site k = M.id-elim (λ a _ → M.interpret C (γ , a))
+      (M.sound (K._⟨_⟩ k τ) η actual-index) aligned
+
+    from-site : (k : Section) → at-site k ≡ M.sound (K._⟨_⟩ (call k) τ) η
     from-site k = trans (apply-id (λ a → M.interpret C (γ , a)) (M.sound k γ) aligned)
       (sym (computes k τ η))
 
@@ -111,7 +114,6 @@ module WithFields (n : ℕ) (same-end : left-end ≡ right-end)
     checks j = Return.indexed j same-end
     suffix-type = Fields.arrows tail C
     module Index = Ordered.Indexed σ suffix-type
-    open Fields.Literal
 
   -- Tie the kernel telescope to the same number of arguments checked
   -- at every return site, before transporting along the leading index.
@@ -119,17 +121,15 @@ module WithFields (n : ℕ) (same-end : left-end ≡ right-end)
   checked-fields = subst (λ j → Sites.Return.Checked (checks j)) (sym length-ok)
     (Sites.Return.build (checks n) local-conversions)
 
-  module Supply (k : Index.Section) {δ : K.Sub Ω Ψ}
-      (xs : Fields.Components tail (K.single Index.expected) δ) where
-    module Tail = Supplied {D = C} xs (K.apply-top k) (Index.call k)
-    open Tail public using (arguments; call)
+  -- The callback body is usable in the open context of the remaining
+  -- arguments, before a caller supplies any of them.
+  module Bind (k : Index.Section) = Arguments.Callback Index.expected tail
+    {D = C} k (Index.call k) (Index.computes k)
+    (λ τ η → Application.After.at-site σ suffix-type τ η k)
+    (λ τ η → Application.After.from-site σ suffix-type τ η k)
+    renaming (module Open to After)
 
-    module After {h} {Ξ : K.Ctx h} (τ : K.Sub Ξ Ω) (η : M.Env Ξ) where
-      private
-        module Run = Tail.After τ η
-
-      from-site = Run.resume (Application.After.from-site σ suffix-type τ η k)
-      computes = Run.computes (Index.computes k τ η)
+  module Supply (k : Index.Section) = Bind.Supply k
 
 -- Use the open conversions themselves. A local assignment supplies
 -- typed slots and the equations actually used in this branch.
