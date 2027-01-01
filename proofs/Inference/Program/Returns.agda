@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --without-K #-}
 
 -- The index of k or refl is itself a complete expression. A match
--- inside k(t) has one source application; a match whose two bodies
--- apply k has two. A tail call carries the index of its declared
--- result. Distinguish it from a direct application at that index.
+-- inside k(t) has one source application. A match whose two bodies
+-- apply k has two. A recursive call also carries the context that
+-- consumes its result, even when the leading index stays the same.
 module Inference.Program.Returns (Name : Set) where
 
 open import Foundation
@@ -42,6 +42,8 @@ pattern site = terminal emit
 pattern again ts = terminal (recur ts O.preserve)
 pattern passing ts xs fs = terminal (recur ts (O.supply O.retain xs fs))
 pattern reindex ts a rows xs fs = terminal (recur ts (O.supply (O.redirect a rows) xs fs))
+pattern followed ts m xs fs us t = terminal (recur ts (O.provide m xs fs (O.resume us t)))
+pattern inside ts m xs fs us t = terminal (recur ts (O.provide m xs fs (O.inline us t)))
 pattern deferred = terminal (unread O.preserve)
 pattern preparing a rows xs fs = terminal (unread (O.supply (O.redirect a rows) xs fs))
 
@@ -86,15 +88,20 @@ module Suffix (s : O.Signature) (plan : Shape t) where
   -- of the complete substitution permits recording the declared result.
   private
     entries : O.Families → List O.Expr → List O.Expr → List (ℕ × List O.Expr)
-    entries m ps [] = (O.count s , O.result s) ∷ []
+    entries m ps [] = []
     entries m ps (x ∷ xs) =
-      (length ps , O.Symbolic.image m (O.ambient m) (length ps) ps) ∷ entries m (ps ++ (x ∷ [])) xs
+      (length ps , O.Symbolic.image m (O.ambient m) (length ps) (O.inputs s (length ps) ps)) ∷ entries m (ps ++ (x ∷ [])) xs
 
     arguments : O.Change → List O.Expr
     arguments O.preserve = O.variables (O.count s)
-    arguments (O.supply _ xs _) = xs
+    arguments (O.provide _ xs _ _) = xs
 
-  report = map (λ p → entries (O.families (operands p)) [] (arguments (operands p))) (labels [] plan)
+    readings : O.Change → List (ℕ × List O.Expr)
+    readings c with T.Site.decide s c
+    ... | hit (T.Site.valid h) = entries (O.families c) [] (arguments c) ++ T.Site.returns s h
+    ... | _ = []
+
+  report = map (readings ∘ operands) (labels [] plan)
 
   record Typed : Set where
     constructor typed
@@ -149,6 +156,13 @@ module Suffix (s : O.Signature) (plan : Shape t) where
   refute : ∀ path i → failure ≡ hit (path , i) → ¬ Typed
   refute path i eq h =
     let p , loc , _ , bad = denial path i eq in Site.excludes i bad (Typed.transfers h loc)
+
+  -- This log ends at the first bad type, even inside an argument
+  -- of an unused let. Its contents come from the failed derivation.
+  through-error : ∀ {path j args} → failure ≡ hit (path , O.post-at j args) → T.Log
+  through-error {path} {j} {args} eq =
+    let p , _ , _ , _ , log = denial path (O.post-at j args) eq
+    in entries (O.families (operands p)) [] (arguments (operands p)) ++ log
 
   no-arguments : ∀ path j (eq : failure ≡ hit (path , O.family-at j)) →
     let p = fst (denial path (O.family-at j) eq) in

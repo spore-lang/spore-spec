@@ -149,6 +149,10 @@ module Recursive (s : O.Signature) (suffix : Returns.Suffix.Typed (Fin m) s plan
     chain = Dispatch.Finished.checked done′ (Sites.Sound.universal local-conversions)
     open Replay.Applied chain public
 
+  -- Keep a closed observation small. It reads the index, the source
+  -- actions and the complete result of this one invocation.
+  module Sample {ρ ξ} (h : Envs base Γ ρ ξ) = Given h using (output-index; visits; children; actual)
+
   module AtCaller {g} {Ω : K.Ctx g} (σ : K.Sub Ω Ordered.Δ) (η : M.Env Ω) where
     private module S′ = Selected σ η
     open Replay.Applied S′.recorded public
@@ -193,7 +197,7 @@ module Recursive (s : O.Signature) (suffix : Returns.Suffix.Typed (Fin m) s plan
         same = prefix-at inv
         private
           module Call = AppliedAt actual-index (subst Start (sym same) initial)
-        open Call.AtStep (called-at i) public
+        open Call.AtStep (Replay.position (called-at i)) public
         open Call public using (from-source; preserves; computes)
         returns : subst X same Call.value ≡ AppliedAt.value expected-index initial
         returns = transport actual-index same

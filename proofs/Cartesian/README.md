@@ -777,15 +777,29 @@ open CopyKernel public using (proof; commutes)
 
 [结果族也变化](../../spec/conformance/cases/static/accept/recursive-dependent-reindex.sp)时，`C′(i, a, b) = C(i, change(i, a), b)` 还要用到已经变化的 `D′`。在递归调用处传入 `move(i, p, q)` 才能满足这个依赖，[传入旧值](../../spec/conformance/cases/static/reject/recursive-dependent-reindex-prefix.sp)会在检查回调前失败。[固定首指标](../../spec/conformance/cases/static/accept/recursive-dependent-reindex-captured.sp)后，族和函数还可以引用外层字段。`O.saved 0` 指外层的 `p`，`O.arg 0` 指内层新绑定的 `a`。[把外层字段误换成内层形参](../../spec/conformance/cases/static/reject/recursive-dependent-rebound-fields.sp)时，检查在函数体内停止。
 
-[OperandSoundness](../Inference/Program/OperandSoundness.agda) 只对初始字段和函数要求赋型。`Step.accepts` 从一次源码代入构造下一次的赋型，`Step.converts` 证明代入后返回类型的参数序列相同。`Step.reindexes` 对每个族的任意合法输入前缀给出原来的赋型，包含最终结果不使用的族。`AtStep.domains` 把这些映射依次复合到指定的访问位置。[Invocation](../Inference/Program/Invocation.agda) 沿 `CallTrace` 中实际选取的路径做归纳。以自由表达式为值，得到展开后源码的赋型推导。对任意层级的值和依赖关系，`Applied.With.from-source` 直接把初始实参代入这份推导，`preserves` 则沿每次实际调用传递赋型。两条推导的目标类型相同。`Applied.With.computes` 证明解释这份源码与逐次传入新字段和函数得到同一个值。即使[多次组合回调](../../spec/conformance/cases/static/accept/recursive-dependent-composition.sp)，同一分支的不同访问也有各自的字段、函数与余下计算。不更换任何参数时，这条证明特化到恒等代入，另可得到 `WithFields` 对原回调的逐字段结论。[OperandSubstitution](../Inference/Program/OperandSubstitution.agda) 逐个实参证明进一步代入保持这些结果，允许把多个位置映到同一值。
+[OperandSoundness](../Inference/Program/OperandSoundness.agda) 只对初始字段和函数要求赋型。`Step.accepts` 从一次源码代入构造下一次的赋型，直接转交结果时，`Step.converts` 证明代入后返回类型的参数序列相同。`Step.reindexes` 对每个族的任意合法输入前缀给出原来的赋型，包含最终结果不使用的族。`AtStep.domains` 把这些映射依次复合到指定的访问位置。[Invocation](../Inference/Program/Invocation.agda) 沿 `CallTrace` 中实际选取的路径做归纳。以自由表达式为值，得到展开后源码的赋型推导。对任意层级的值和依赖关系，`Applied.With.from-source` 直接把初始实参代入这份推导，`preserves` 则沿每次实际调用传递赋型。两条推导的目标类型相同。`Applied.With.computes` 证明解释这份源码与逐次传入新字段和函数得到同一个值。即使[多次组合回调](../../spec/conformance/cases/static/accept/recursive-dependent-composition.sp)，同一分支的不同访问也有各自的字段、函数与余下计算。不更换任何参数时，这条证明特化到恒等代入，另可得到 `WithFields` 对原回调的逐字段结论。[OperandSubstitution](../Inference/Program/OperandSubstitution.agda) 逐个实参证明进一步代入保持这些结果，允许把多个位置映到同一值。
 
-对调用链中任意一次访问，`AtStep.residual-typed` 从这次调用者和余下的执行重新得到剩余源码的赋型推导。`from-here` 把当时的字段和回调代入这份推导，沿返回类型转换恢复初始目标。`same-source` 证明这样计算与把初始实参代入整份展开式得到同一个值。即使多次进入同一分支，证明也按访问位置区分它们。
+#### 子结果参与后续依赖计算
+
+[逐层构造证据](../../spec/conformance/cases/static/accept/recursive-return-chain.sp)时，子调用给出 `y: C(n, p)`。接着用 `d = prove(n, p, y)` 构造 `e: E(n, p, y, d)`。最后一行 `step(n, p, y, prove(n, p, y), e)` 把同一个 `d` 写成展开式。`Post.Sequence` 逐行检查这些局部定义。转换时只展开已检查的绑定，保留代表子结果的自由变量。于是 `d` 和它的定义可以互换，但[另一个同类型的值](../../spec/conformance/cases/static/reject/recursive-return-stale-index.sp)不能代替 `e` 的最后一个指标。
+
+- `Step.specializes` 算出子目标。以[交换回调](../../spec/conformance/cases/static/accept/recursive-return-changed-motive.sp)为例，子目标是 `C(n, next(n))`，分支目标是 `C(n, first(n))`。`Step.restore` 利用调用者保存的字段和函数，逐行解释余下的计算，把任意合格的子结果变成分支结果。[直接返回 `y`](../../spec/conformance/cases/static/reject/recursive-return-final.sp) 会失败。
+- [子调用嵌在实参里](../../spec/conformance/cases/static/accept/recursive-return-inline.sp)时，`Positions.inside` 在第一条表达式中保留它的唯一位置。用 `let y = …` 直接绑定时，`Positions.followed` 允许多次引用 `y`。两种写法都把子结果放在 `O.saved 0`，后续绑定依次占用新位置。`O.arg` 仍指向当前调用者的字段。
+- [结果族只取首指标](../../spec/conformance/cases/static/accept/recursive-return-short-prefix.sp)时，`C(n)` 的元素仍可用于 `W(n, p, y)`。每次都取对应族声明的前缀，[把 `p` 换成新字段](../../spec/conformance/cases/static/reject/recursive-return-stale-prefix.sp)会使这个证据失效。更换隐式族时，[新指标与原来的字段](../../spec/conformance/cases/static/accept/recursive-return-pullback.sp)还可能来自不同的调用。
+
+`Run.fold` 沿同一条调用链传入实参，再按相反顺序接回各层计算。选择任意一次访问，`ContextAt.body-typed` 在只多出一个子结果变量的环境中证明整个外层表达式的类型。`insert` 允许填入任意符合该次子目标的源码项，`recovers` 证明填入实际剩余计算得到的正是整份展开式。即使多次访问同一行，`AtStep` 也按访问次序区分它们。`at-motive` 把子目标的全部指标实例化，`at-child` 证明余下源码具有该类型，`from-here` 和 `same-source` 在接回外层计算后恢复初始赋型和结果。`body-preserves` 直接解释开放表达式的赋型推导，`body-computes` 证明带入任意子结果后求值与逐层接回相等。`resume-substitution` 证明代入与接回的次序可以交换。只有此前全是尾调用时，`same-motive` 才直接给出两端目标相等。
+
+检查器还记录了每次实际推得的类型，含无类型标注的初始值。`post-at` 用从零开始的行号和嵌套实参路径定位首次失败，`Suffix.through-error` 核对截至该处的推导。[未被使用的错误绑定](../../spec/conformance/cases/static/reject/recursive-return-unused.sp)、[内层实参](../../spec/conformance/cases/static/reject/recursive-return-inner-domain.sp)和[内联子调用](../../spec/conformance/cases/static/reject/recursive-return-inline-domain.sp)都必须在对应的位置停止。
 
 [OperandFlow](../Inference/Program/OperandFlow.agda) 将闭包中每次调用的位置和捕获来源逐项与终止检查器核对，再交给与普通回调共用的环检查。直接传入 `B` 没有捕获调用，写成 `i => B(i)` 则有一次。计算得到的字段和新建函数不能冒充原参数。保存的 `seed` 也不能充当新绑定的 `i` 的下降证据。
 
 在[带嵌套守卫的三字段调用](../../spec/conformance/cases/static/accept/recursive-dependent-guarded-reindex.sp)中，只有 `p` 出现在返回类型里。外层守卫失败时，递归分支保留 `p, q`，更换 `E`，传入 `carry(i, p, q, r)`，并改写回调。两个守卫都成功时，另一个递归分支保留所有族，更换 `q, r`。从同一次选择得到的 `Given.output-index` 和 `Given.actual` 分别核对跨模块展开后的指标和最终完整应用，因而能发现结果类型没有提到的字段被换错。
 
-[ProgramMotive.Recursive](ProgramMotive.agda) 把每次访问的整组字段和操作沿指标等式搬运。`Kernel` 在小类型片段分别构造源码的赋型项 `source-typed`、执行结果的赋型项 `typed` 和连接两者的 `Id` 证明。`After` 对任意内核代入解释这三个项。这里的 `Id` 不提供任意 Spore 表达式的定义相等判定。当前证明要求每个字段族取首指标与所有前序字段，结果族可取一段前缀。递归时各族可以重新计算各自的参数，首指标统一沿用新指标或固定在调用者的指标上。字段表达式由变量与已声明的纯函数应用组成。任意更换类型构造子、非尾位置的递归组合以及运行时箭头仍在范围外。
+[ProgramMotive.Recursive](ProgramMotive.agda) 把每次访问的整组字段和操作沿指标等式搬运。`Kernel` 在小类型片段分别构造源码的赋型项 `source-typed`、执行结果的赋型项 `typed` 和连接两者的 `Id` 证明。`After` 对任意内核代入解释这三个项。这里的 `Id` 不提供任意 Spore 表达式的定义相等判定。当前证明要求每个字段族取首指标与所有前序字段，结果族可取一段前缀。递归时各族可以重新计算各自的参数，首指标统一沿用新指标或固定在调用者的指标上。字段表达式由变量与已声明的纯函数应用组成。一个被选中的分支可以沿结构递归一次，再对结果做任意有限次上述依赖计算。单臂中的多次独立递归、对递归结果再次做模式匹配、任意更换类型构造子及运行时箭头仍在范围外。
+
+[守卫与非尾递归混合](../../spec/conformance/cases/static/accept/recursive-return-guarded.sp)时，给定 `[0, 1, 2]` 和种子 `-4`，先走守卫成功的第 2 臂，随后两次走第 3 臂，最后走空列表分支。每次调用的种子依次为 `-4, 0, 1, 2`。检查器保留已检查的绑定、匹配和守卫，把分支编号与原调用一起取出。用该调用的隐式和显式实参实例化声明的返回类型，再单独归约这次调用。即使外层丢弃子结果，也能逐层核对。
+
+`Sample.visits` 从同一份 `CallTrace.Chain` 核对每次访问的位置和数据实参，`Sample.children` 核对子结果的指标和表达式，`Sample.actual` 则核对原始定义归约得到的最终表达式。`child-at` 证明第 `j` 条子结果恰好来自深度 `j + 1` 的 `ContextAt`，即使多次走同一分支也是如此。样本只用于对照实现，开放证明不以样本深度为限。
 
 #### 逐点结论与开放转换
 

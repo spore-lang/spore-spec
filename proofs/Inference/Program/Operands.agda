@@ -43,19 +43,23 @@ record Operation : Set where
     indices : List Expr
 open Operation public
 
--- B₀ … Bₙ₋₁, C and a list of operations, ending with k.
--- The ordinary fully dependent k is the special case r = n.
+-- B₀ … Bₙ₋₁, C and optionally more families D(i, …, y : C(…)),
+-- E(i, …, y, z : D(…, y)), … . Only B₀ … Bₙ₋₁ are fields
+-- of the recursive function. The last operation is still k.
 record Signature : Set where
-  constructor signature
+  constructor telescope
   field
-    count result-arity : ℕ
+    count result-arity extra : ℕ
     helpers : List Operation
     result : List Expr
 
+  last-family = count + extra
   callback = length helpers
   operations = helpers ++ (op count count result ∷ [])
   width = count + length operations
 open Signature public
+
+pattern signature n r hs ps = telescope n r zero hs ps
 
 -- Keep the distinction between a reference and an eta expansion.
 -- Only a direct reference can supply a weak size-change link.
@@ -106,17 +110,47 @@ leading (redirect a _) = a
 ambient : Families → (ℕ → Expr)
 ambient m = project (leading m) (slot parameter) (λ _ → absent)
 
+-- On the return path the fresh fields are the caller's. Saved slot
+-- zero holds the child result, followed by the local let bindings.
+data Placement : Set where
+  let-bound inserted : Placement
+
+data Continuation : Set where
+  forward : Continuation
+  continue : Placement → List Expr → Expr → Continuation
+
+pattern resume us t = continue let-bound us t
+pattern inline us t = continue inserted us t
+
+-- An inline call occurs exactly once in the first expression. Its
+-- result is not a named binder in any subsequent expression.
+mutual
+  holes : Expr → ℕ
+  holes (saved zero) = 1
+  holes (use _ ts) = occurrences ts
+  holes _ = 0
+
+  occurrences : List Expr → ℕ
+  occurrences [] = 0
+  occurrences (t ∷ ts) = holes t + occurrences ts
+
 data Change : Set where
   preserve : Change
-  supply : Families → List Expr → List Body → Change
+  provide : Families → List Expr → List Body → Continuation → Change
+
+pattern supply m ts bs = provide m ts bs forward
+
+pending : Change → Continuation
+pending preserve = forward
+pending (provide _ _ _ k) = k
 
 pull : Change → Pull
 pull preserve = inherit
-pull (supply m _ _) = leading m
+pull (provide m _ _ _) = leading m
 
 families : Change → Families
 families preserve = retain
-families (supply m _ _) = m
+families (provide m _ _ _) = m
 
 at : List X → ℕ → Choice X
 at [] _ = miss
@@ -159,6 +193,21 @@ _∙_ : Indices X → Indices X → Indices X
 locals : X → List X → List X → Origin → ℕ → X
 locals d xs ys = both (get d xs) (get d ys)
 
+arity-of : Signature → ℕ → ℕ
+arity-of s j with nat? j (count s)
+... | yes _ = result-arity s
+... | no _ = j
+
+-- A value of C may depend on fewer fields than a later D that
+-- quantifies over it. Read exactly C's declared prefix at its slot.
+take : ℕ → List X → List X
+take zero _ = []
+take (suc _) [] = []
+take (suc i) (x ∷ xs) = x ∷ take i xs
+
+inputs : Signature → ℕ → List X → List X
+inputs s j = take (arity-of s j)
+
 module Eval (d : X) (f : Algebra X) where
   mutual
     term : (Origin → ℕ → X) → Expr → X
@@ -169,6 +218,15 @@ module Eval (d : X) (f : Algebra X) where
     terms : (Origin → ℕ → X) → List Expr → List X
     terms ρ [] = []
     terms ρ (x ∷ xs) = term ρ x ∷ terms ρ xs
+
+  private
+    restrict : ∀ ρ i ts → terms ρ (take i ts) ≡ take i (terms ρ ts)
+    restrict ρ zero ts = refl
+    restrict ρ (suc i) [] = refl
+    restrict ρ (suc i) (t ∷ ts) = cong (term ρ t ∷_) (restrict ρ i ts)
+
+  domains : ∀ ρ s j ps → terms ρ (inputs s j ps) ≡ inputs s j (terms ρ ps)
+  domains ρ s j = restrict ρ (arity-of s j)
 
   value : List X → Expr → X
   value xs = term (locals d xs [])
@@ -197,24 +255,39 @@ module Eval (d : X) (f : Algebra X) where
 
   advance : Change → List X → List X × Algebra X
   advance preserve xs = xs , f
-  advance (supply m ts bs) xs = values xs ts , replace (held m xs) bs
+  advance (provide m ts bs _) xs = values xs ts , replace (held m xs) bs
+
+  -- Execute each binding once, in the caller's environment.
+  run : List X → List X → List Expr → Expr → X
+  run xs ys [] t = term (locals d xs ys) t
+  run xs ys (u ∷ us) t = run xs (ys ++ (term (locals d xs ys) u ∷ [])) us t
+
+  unwind : Continuation → List X → X → X
+  unwind forward xs y = y
+  unwind (continue _ us t) xs y = run xs (y ∷ []) us t
 
 module Symbolic = Eval absent use
 
--- In a fresh binder the family is applied to variables. At the
--- call site it is applied to the actual earlier operands instead.
-record Context : Set where
-  constructor context
-  field
-    uses : Families
-    fresh-count old-count : ℕ
+-- Expand local definitions for conversion, leaving the child result
+-- neutral. Caller types do not acquire a reference to that result.
+expand : List Expr → Expr → Expr
+expand bs = Symbolic.term (both (slot parameter) (get absent bs))
 
-  limit = both fresh-count old-count
+weaken : List Expr → List Expr
+weaken = Symbolic.terms (both (slot parameter) (λ _ → absent))
 
-  domain : Origin → ℕ → List Expr
-  domain parameter j = Symbolic.image uses (slot outer) j (variables j)
-  domain outer j = prefix j (slot outer)
-open Context public
+data Context : Set where
+  context : Families → ℕ → ℕ → Context
+  waiting : ℕ → List Expr → Context
+
+limit : Context → Origin → ℕ
+limit (context _ n k) = both n k
+limit (waiting n _) = both n 1
+
+number : Context → Origin → ℕ → ℕ
+number (waiting n _) outer _ = n
+number (waiting _ _) parameter j = j
+number (context _ _ _) _ j = j
 
 plain : ℕ → Context
 plain n = context retain n 0
@@ -234,34 +307,17 @@ private
     t : Expr
     ts ps : List Expr
 
--- Synthesis and spine checking are mutually recursive. Check a
--- later operand against the *actual earlier terms*, not their names
--- in the declaration and not just their family numbers.
-mutual
-  data Derives (fs : List Operation) (Γ : Context) : Expr → ℕ → List Expr → Set where
-    variable′ : ∀ {a} → j < limit Γ a → Derives fs Γ (slot a j) j (domain Γ a j)
-    invoke : at fs j ≡ hit f → length ts ≡ arity f → SpineAt fs Γ retain [] ts →
-      Derives fs Γ (use j ts) (family f) (Symbolic.values ts (indices f))
-
-  data SpineAt (fs : List Operation) (Γ : Context) (m : Families) : List Expr → List Expr → Set where
-    done : SpineAt fs Γ m ps []
-    next : Derives fs Γ t (length ps) (Symbolic.image m (ambient m) (length ps) ps) →
-      SpineAt fs Γ m (ps ++ (t ∷ [])) ts → SpineAt fs Γ m ps (t ∷ ts)
-
-Has : List Operation → ℕ → Expr → ℕ → List Expr → Set
-Has fs n = Derives fs (plain n)
-
-Spine : List Operation → ℕ → List Expr → List Expr → Set
-Spine fs n = SpineAt fs (plain n) retain
-
 -- Keep the first rejected operand and its refutation. Rejection is
 -- justified by a failed typing premise or unequal normal forms.
 data Position : Set where
   family-at operand-at : ℕ → Position
+  post-at : ℕ → List ℕ → Position
 
-data Trial (P : Set) : Set where
-  passed : P → Trial P
-  failed : ℕ → ¬ P → Trial P
+data Verdict (E P : Set) : Set where
+  passed : P → Verdict E P
+  failed : E → ¬ P → Verdict E P
+
+Trial = Verdict ℕ
 
 choice : ∀ {P} → Trial P → Choice P
 choice (passed h) = hit h
@@ -313,39 +369,66 @@ one refl = refl
 missing : ∀ {x : Operation} → ¬ (miss ≡ hit x)
 missing ()
 
-unique : ∀ {i j qs} → Derives fs Γ t i ps → Derives fs Γ t j qs → (i ≡ j) × (ps ≡ qs)
-unique (variable′ _) (variable′ _) = refl , refl
-unique (invoke p _ _) (invoke q _ _) with one (trans (sym p) q)
-... | refl = refl , refl
+module Typing (s : Signature) where
+  domain : Context → Origin → ℕ → List Expr
+  domain (context m _ _) parameter j = Symbolic.image m (slot outer) j (inputs s j (variables j))
+  domain (context _ _ _) outer j = inputs s j (prefix j (slot outer))
+  domain (waiting _ _) parameter j = inputs s j (variables j)
+  domain (waiting _ ps) outer _ = weaken ps
 
-mutual
-  infer : ∀ fs Γ t → Dec (Σ ℕ λ i → Σ (List Expr) (Derives fs Γ t i))
-  infer fs Γ absent = no λ { (_ , _ , ()) }
-  infer fs Γ (slot a j) with fits (suc j) (limit Γ a)
-  ... | yes p = yes (j , domain Γ a j , variable′ p)
-  ... | no h = no λ { (_ , _ , variable′ p) → h p }
-  infer fs Γ (use j ts) with at fs j in eq
-  ... | miss = no λ { (_ , _ , invoke e _ _) → missing (trans (sym eq) e) }
-  ... | hit f with nat? (length ts) (arity f)
-  ...   | no h = no λ { (_ , _ , invoke e p _) →
-        h (trans p (cong arity (one (trans (sym e) eq)))) }
-  ...   | yes p with spine fs Γ retain [] ts
-  ...     | failed _ h = no λ { (_ , _ , invoke _ _ q) → h q }
-  ...     | passed q = yes (_ , _ , invoke eq p q)
+  -- Synthesis and spine checking are mutually recursive. Check a
+  -- later operand against the *actual earlier terms*, not their names
+  -- in the declaration and not just their family numbers.
+  mutual
+    data Derives (fs : List Operation) (Γ : Context) : Expr → ℕ → List Expr → Set where
+      variable′ : ∀ {a} → j < limit Γ a → Derives fs Γ (slot a j) (number Γ a j) (domain Γ a j)
+      invoke : at fs j ≡ hit f → length ts ≡ arity f → SpineAt fs Γ retain [] ts →
+        Derives fs Γ (use j ts) (family f) (Symbolic.values ts (indices f))
 
-  check : ∀ fs Γ t i ps → Dec (Derives fs Γ t i ps)
-  check fs Γ t i ps with infer fs Γ t
-  ... | no h = no λ p → h (i , ps , p)
-  ... | yes (j , qs , h) with nat? j i
-  ...   | no k = no λ p → k (fst (unique h p))
-  ...   | yes refl with agree qs ps
-  ...     | no k = no λ p → k (snd (unique h p))
-  ...     | yes refl = yes h
+    data SpineAt (fs : List Operation) (Γ : Context) (m : Families) : List Expr → List Expr → Set where
+      done : SpineAt fs Γ m ps []
+      next : Derives fs Γ t (length ps) (Symbolic.image m (ambient m) (length ps) (inputs s (length ps) ps)) →
+        SpineAt fs Γ m (ps ++ (t ∷ [])) ts → SpineAt fs Γ m ps (t ∷ ts)
 
-  spine : ∀ fs Γ m ps ts → Trial (SpineAt fs Γ m ps ts)
-  spine fs Γ m ps [] = passed done
-  spine fs Γ m ps (x ∷ xs) with check fs Γ x (length ps) (Symbolic.image m (ambient m) (length ps) ps)
-  ... | no h = failed (length ps) λ { (next p _) → h p }
-  ... | yes p with spine fs Γ m (ps ++ (x ∷ [])) xs
-  ...   | failed j h = failed j λ { (next _ q) → h q }
-  ...   | passed q = passed (next p q)
+  Has : List Operation → ℕ → Expr → ℕ → List Expr → Set
+  Has fs n = Derives fs (plain n)
+
+  Spine : List Operation → ℕ → List Expr → List Expr → Set
+  Spine fs n = SpineAt fs (plain n) retain
+
+  unique : ∀ {i j qs} → Derives fs Γ t i ps → Derives fs Γ t j qs → (i ≡ j) × (ps ≡ qs)
+  unique (variable′ _) (variable′ _) = refl , refl
+  unique (invoke p _ _) (invoke q _ _) with one (trans (sym p) q)
+  ... | refl = refl , refl
+
+  mutual
+    infer : ∀ fs Γ t → Dec (Σ ℕ λ i → Σ (List Expr) (Derives fs Γ t i))
+    infer fs Γ absent = no λ { (_ , _ , ()) }
+    infer fs Γ (slot a j) with fits (suc j) (limit Γ a)
+    ... | yes p = yes (number Γ a j , domain Γ a j , variable′ p)
+    ... | no h = no λ { (_ , _ , variable′ p) → h p }
+    infer fs Γ (use j ts) with at fs j in eq
+    ... | miss = no λ { (_ , _ , invoke e _ _) → missing (trans (sym eq) e) }
+    ... | hit f with nat? (length ts) (arity f)
+    ...   | no h = no λ { (_ , _ , invoke e p _) →
+          h (trans p (cong arity (one (trans (sym e) eq)))) }
+    ...   | yes p with spine fs Γ retain [] ts
+    ...     | failed _ h = no λ { (_ , _ , invoke _ _ q) → h q }
+    ...     | passed q = yes (_ , _ , invoke eq p q)
+
+    check : ∀ fs Γ t i ps → Dec (Derives fs Γ t i ps)
+    check fs Γ t i ps with infer fs Γ t
+    ... | no h = no λ p → h (i , ps , p)
+    ... | yes (j , qs , h) with nat? j i
+    ...   | no k = no λ p → k (fst (unique h p))
+    ...   | yes refl with agree qs ps
+    ...     | no k = no λ p → k (snd (unique h p))
+    ...     | yes refl = yes h
+
+    spine : ∀ fs Γ m ps ts → Trial (SpineAt fs Γ m ps ts)
+    spine fs Γ m ps [] = passed done
+    spine fs Γ m ps (x ∷ xs) with check fs Γ x (length ps) (Symbolic.image m (ambient m) (length ps) (inputs s (length ps) ps))
+    ... | no h = failed (length ps) λ { (next p _) → h p }
+    ... | yes p with spine fs Γ m (ps ++ (x ∷ [])) xs
+    ...   | failed j h = failed j λ { (next _ q) → h q }
+    ...   | passed q = passed (next p q)

@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --without-K #-}
 
--- Tail calls of a dependent declaration. The ordinary program computes
--- indices. A return instruction records the actual callback or all the
--- arguments of a recursive transfer. Reentry checks the entire result
--- index at that transfer, including the effects of later substitutions.
+-- Structural calls of a dependent declaration. The data program
+-- computes the indices. A recursive action keeps the arguments and
+-- any expression waiting for the result. Reentry checks the leading
+-- index under later substitutions, and the suffix checks that use.
 open import Foundation
 open import Data.Dickson using (Fin; first)
 open import Inference.Program.Syntax
@@ -99,8 +99,8 @@ private
 
   columns : Convention → O.Change → List (Choice ℕ)
   columns style O.preserve = O.prefix (size style) hit
-  columns (dependent s) (O.supply _ ts bs) = map field-slot ts ++ map (operation-slot (O.count s)) bs
-  columns by-identity (O.supply _ _ _) = []
+  columns (dependent s) (O.provide _ ts bs _) = map field-slot ts ++ map (operation-slot (O.count s)) bs
+  columns by-identity (O.provide _ _ _ _) = []
 
   origins : Convention → O.Change → Context → List Term → List Origin
   origins style u Γ ts = map (origin Γ) ts ++ map link (columns style u)
@@ -117,7 +117,7 @@ private
     where
     unchanged : ∀ u → Choice (u ≡ O.preserve)
     unchanged O.preserve = hit refl
-    unchanged (O.supply _ _ _) = miss
+    unchanged (O.provide _ _ _ _) = miss
 
 width : Convention → ℕ
 width style = size style + length types

@@ -82,7 +82,32 @@ module Map {ℓ k} {X : Set ℓ} {Y : Set k} {d : X} {e : Y} (r : X → Y) (base
           y = B.advance c (map r xs)
       in (map r (fst x) ≡ fst y) × Preserves (snd x) (snd y)
     advance preserve xs = refl , h
-    advance (supply m ts bs) xs = values xs ts , replace (held m xs) bs
+    advance (provide m ts bs _) xs = values xs ts , replace (held m xs) bs
+
+    run : ∀ xs ys us t → r (A.run xs ys us t) ≡ B.run (map r xs) (map r ys) us t
+    run xs ys [] t = term (together (selects xs) (selects ys)) t
+    run xs ys (u ∷ us) t =
+      let z = A.term (locals d xs ys) u
+          p = term (together (selects xs) (selects ys)) u
+      in trans (run xs (ys ++ (z ∷ [])) us t) (cong (λ zs → B.run (map r xs) zs us t)
+        (trans (spine-map r ys (z ∷ [])) (cong (λ v → map r ys ++ (v ∷ [])) p)))
+
+    unwind : ∀ k xs y → r (A.unwind k xs y) ≡ B.unwind k (map r xs) (r y)
+    unwind forward xs y = refl
+    unwind (continue _ us t) xs y = run xs (y ∷ []) us t
+
+-- Ordinary substitution assigns both groups of slots. Opening a
+-- return expression keeps all its formal parameters as variables.
+module Read {ℓ} {X : Set ℓ} (d : X) (f : Algebra X) (ρ : Origin → ℕ → X) where
+  private
+    module V = Eval d f
+    r = V.term ρ
+  as-map : ∀ ts → V.terms ρ ts ≡ map r ts
+  as-map [] = refl
+  as-map (t ∷ ts) = cong (r t ∷_) (as-map ts)
+
+  interprets : Map.Preserves {d = absent} {e = d} r refl use f
+  interprets j ts = cong (f j) (as-map ts)
 
 module Instantiate {ℓ} {X : Set ℓ} (d : X) (f : Algebra X) (xs old : List X) where
   private
@@ -90,12 +115,7 @@ module Instantiate {ℓ} {X : Set ℓ} (d : X) (f : Algebra X) (xs old : List X)
     ρ = locals d xs old
     r = V.term ρ
     module M = Map {d = absent} {e = d} r refl
-    as-map : ∀ ts → V.terms ρ ts ≡ map r ts
-    as-map [] = refl
-    as-map (t ∷ ts) = cong (r t ∷_) (as-map ts)
-
-  interprets : M.Preserves use f
-  interprets j ts = cong (f j) (as-map ts)
+  open Read d f ρ public
   private module Base = M.Along {use} {f} interprets
 
   supplied : ∀ {n} → length xs ≡ n → map r (variables n) ≡ xs
@@ -104,6 +124,16 @@ module Instantiate {ℓ} {X : Set ℓ} (d : X) (f : Algebra X) (xs old : List X)
     restored : ∀ ys σ → (∀ j → r (σ j) ≡ get d ys j) → map r (prefix (length ys) σ) ≡ ys
     restored [] σ h = refl
     restored (x ∷ ys) σ h = cong₂ _∷_ (h 0) (restored ys (σ ∘ suc) (λ j → h (suc j)))
+
+  -- Conversion checks expand lets. Evaluation instead extends the
+  -- environment with each value. Both see the very same child.
+  opened : ∀ ps → V.terms ρ (weaken ps) ≡ V.values xs ps
+  opened ps = trans (as-map _) (Base.terms (M.together {slot parameter} {λ _ → absent}
+    {get d xs} {get d []} (λ _ → refl) (λ _ → refl)) ps)
+
+  expanded : ∀ bs t → r (expand bs t) ≡ V.term (locals d xs (map r bs)) t
+  expanded bs t = Base.term (M.together {slot parameter} {get absent bs}
+    {get d xs} {get d (map r bs)} (λ _ → refl) (M.selects bs)) t
 
   -- Reading fresh variables in order gives back the entire actual spine.
   actuals : ∀ {n} → length xs ≡ n → V.terms ρ (variables n) ≡ xs

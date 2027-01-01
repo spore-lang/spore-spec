@@ -22,7 +22,15 @@ import Inference.Program.Capture D direct as Capture
 open R (Fin m) using (Action; emit; recur; unread; Label; labels)
 
 private
-  closure = suc (O.count s)
+  -- Pad to the widest declared prefix. A callback can take the
+  -- returned value as well as the fields in its result family.
+  widest : ℕ → List O.Operation → ℕ
+  widest n [] = n
+  widest n (g ∷ gs) with O.fits (O.arity g) n
+  ... | yes _ = widest n gs
+  ... | no _ = widest (O.arity g) gs
+
+  closure = suc (widest (O.last-family s) (O.operations s))
   width = suc closure
   Entry = Choice (ℕ × Matrix width)
 
@@ -49,18 +57,19 @@ private
   saved (hit a) j ts = hit (j , tabulate λ i → tabulate λ k → grade a ts (position i) (position k))
 
   mutual
-    term : Choice O.Pull → O.Expr → List Entry
-    term b (O.use j ts) = saved b (O.callback s ∸ j) ts ∷ terms b ts
-    term _ _ = []
+    term : Choice O.Pull → List Entry → O.Expr → List Entry
+    term b inside (O.use j ts) = saved b (O.callback s ∸ j) ts ∷ terms b inside ts
+    term b inside (O.saved zero) = inside
+    term _ _ _ = []
 
-    terms : Choice O.Pull → List O.Expr → List Entry
-    terms _ [] = []
-    terms b (t ∷ ts) = term b t ++ terms b ts
+    terms : Choice O.Pull → List Entry → List O.Expr → List Entry
+    terms _ _ [] = []
+    terms b inside (t ∷ ts) = term b inside t ++ terms b inside ts
 
   bodies : O.Pull → List O.Body → List Entry
   bodies a [] = []
   bodies a (O.ref _ ∷ bs) = bodies a bs
-  bodies a (O.lambda t ∷ bs) = term (hit a) t ++ bodies a bs
+  bodies a (O.lambda t ∷ bs) = term (hit a) [] t ++ bodies a bs
 
   -- In [i => F(n)] the captured F comes from the implicit group
   -- before the explicit data and operations. The saved n cannot
@@ -69,17 +78,24 @@ private
   hidden a inputs j [] = []
   hidden a inputs j (O.named _ ∷ rest) = hidden a inputs (suc j) rest
   hidden a inputs j (O.computed ts ∷ rest) =
-    saved (hit a) (inputs + O.width s + (O.count s ∸ j)) ts ∷
-    (terms (hit a) ts ++ hidden a inputs (suc j) rest)
+    saved (hit a) (inputs + O.width s + (O.last-family s ∸ j)) ts ∷
+    (terms (hit a) [] ts ++ hidden a inputs (suc j) rest)
 
   families : O.Families → ℕ → List Entry
   families O.retain inputs = []
   families (O.redirect a rows) inputs = hidden a inputs 0 rows
 
+  -- Termination records local heads in source preorder. The
+  -- inserted call may sit below several enclosing applications.
+  position-calls : O.Continuation → List Entry → List Entry
+  position-calls O.forward rec = rec
+  position-calls (O.resume us t) rec = rec ++ terms miss [] (us ++ (t ∷ []))
+  position-calls (O.inline us t) rec = terms miss rec (us ++ (t ∷ []))
+
   sites : Action → List Entry
   sites emit = miss ∷ []
-  sites (recur args (O.supply u ts bs)) =
-    families u (length args) ++ terms miss ts ++ bodies (O.leading u) bs
+  sites (recur args (O.provide u ts bs k)) =
+    position-calls k (families u (length args) ++ terms miss [] ts ++ bodies (O.leading u) bs)
   sites _ = []
 
   collect : List Label → List Entry
