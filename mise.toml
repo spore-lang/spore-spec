@@ -86,7 +86,11 @@ cp -R "$scratch/core" "$scratch/higher"
 printf '%s\n' "$scratch/core" "$scratch/higher" | xargs -n 1 -P 2 sh -eu -c '
   cd "$1"
   check_proof() {
-    agda --safe --no-libraries --warning=error --ignore-interfaces -i . "$@" +RTS -M5G -A16m -RTS
+    # --ignore-interfaces exempts builtins. Give every entry point
+    # a fresh primitive library so its mode cannot affect another.
+    data=$(mktemp -d "$PWD/../prim.XXXXXXXX")
+    Agda_datadir="$data" agda --setup --safe --no-libraries --warning=error \
+      --ignore-interfaces -i . "$@" +RTS -M5G -A16m -RTS
   }
 
   if [ "${1##*/}" = core ]; then
