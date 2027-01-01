@@ -9,6 +9,7 @@ open import Inference.Program.Syntax
 open import Inference.Program.Flow using (Table)
 open import Cartesian.ProgramData
 import Inference.Program.Arms as Arms
+import Inference.Program.CallTrace as CallTrace
 import Cartesian.ProgramFields as Terms
 import Inference.Program.Family as Family
 import Inference.Program.Replay as R
@@ -52,30 +53,82 @@ module AtArm (symbolic : Exposures) {u : Term} (focus : Focus plan u) =
 
 module Ordered = Interpretation.Whole (Sites.Sound.universal local-conversions)
 
-module Equation (endpoint′ : Term)
-    (result-proof : R.Review.Universal m D direct (R.query types carrier left-end endpoint′ witness)) =
-  Interpretation.Whole result-proof
+private module History = CallTrace D q plan
 
 -- Recover the operand actually selected by the ordered program at the
 -- substituted input. Its environment includes exactly the captures
 -- installed by the successful tests, even after several failed rows.
-module Selected {g} {Ω : K.Ctx g} (σ : K.Sub Ω Ordered.Δ) (η : M.Env Ω) where
+module Selection (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint′)
+    {g} {Ω : K.Ctx g} (σ : K.Sub Ω Ordered.Δ) (η : M.Env Ω) where
   private
     module N = Ordered.Natural σ η
     completed = Dispatch.Completion.finish completion (eligible N.γ) (snd (snd N.commutes))
-    reached = Dispatch.Finished.final completed
   applies = Dispatch.Finished.applies completed
-  open Dispatch.Selected reached public
-  open Sites.Reached reached public using (required; under)
-  written = Sites.written position
+  calls = Dispatch.Finished.calls completed
+  recorded = Dispatch.Finished.checked completed result-proof
+
+  -- Retain the entire sequence of calls through a further assignment
+  -- to open machine slots, with the selected sites and their captures.
+  module Later (τ : ℕ → Value) where
+    private module L = History.Later τ
+    replayed = L.replay-all recorded
+    same-calls : ∀ {rhs v es} → History.Chain rhs v (S.env τ (inputs N.γ)) es → es ≡ map L.change calls
+    same-calls = L.same-calls recorded
+
+    same-sites : ∀ {rhs v es} → History.Chain rhs v (S.env τ (inputs N.γ)) es →
+      map History.Entry.source es ≡ map History.Entry.source calls
+    same-sites = L.same-sites recorded
+
+  -- Work over the typed invocations directly. Looking up a call by
+  -- normalizing a membership proof can unfold the entire termination
+  -- argument, even if the client needs only one field of its result.
+  Invocation = Dispatch.Invocation plan Sites.leaves
+    (encode A N.γ (M.sound (K._⟨_⟩ Ordered.argument σ) η))
+  invocations = Dispatch.Finished.invocations completed
+
+  module Along (inv : Invocation) where
+    open Dispatch.Invocation inv using (admissible; selection)
+    open Dispatch.Selected selection public
+    open Sites.Reached selection public using (required; under)
+    written = Sites.written position
+    caller = reconstruct I admissible
+
+    private
+      computed = reify N.γ (Leaf.typing site) fits
+
+    actual-index = fst computed
+
+    same-index : actual-index ≡ M.sound (K._⟨_⟩ Ordered.argument σ) η
+    same-index = faithful A N.γ (unique (snd computed) returns)
 
   private
-    computed = reify N.γ (Leaf.typing site) fits
+    read : Invocation → Input × Output N.γ
+    read i = fst (Along.caller i) , Along.actual-index i
 
-  actual-index = fst computed
+    observe : Input × Output N.γ → Env × Output N.γ
+    observe (γ , x) = inputs γ , x
 
-  same-index : actual-index ≡ M.sound (K._⟨_⟩ Ordered.argument σ) η
-  same-index = faithful A N.γ (unique (snd computed) returns)
+    expected-at : History.Entry → Env × Output N.γ
+    expected-at e = History.Entry.caller e , M.sound (K._⟨_⟩ Ordered.argument σ) η
+
+    compare : ∀ steps → map observe (map read steps) ≡ map expected-at (map Dispatch.Invocation.event steps)
+    compare [] = refl
+    compare (i ∷ is) = cong₂ _∷_ (cong₂ _,_ (snd (Along.caller i)) (Along.same-index i)) (compare is)
+
+  -- The input changes along the trace. The index is the one used to
+  -- type the original dependent arguments at every single call.
+  readings = map read invocations
+
+  readback : map observe readings ≡ map expected-at calls
+  readback = compare invocations
+
+  open Along (Dispatch.Finished.last completed) public
+
+module Selected = Selection right-end (Sites.Sound.universal local-conversions)
+
+module Equation (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint′) where
+  open Interpretation.Whole result-proof public
+  module Chosen = Selection endpoint′ result-proof
 
 -- This is a real application, even if several earlier sites made
 -- recursive calls. Reify the final operand in the original family.
@@ -187,7 +240,7 @@ module Local (c : Leaf) where
   unavailable : Excluded → ¬ Assignment
   unavailable ne a = ne _ (Assignment.equations a)
 
-  unselected : Excluded → ∀ {ρ v n} (s : Dispatch.Selected n Sites.leaves ρ (run witness ρ) v) →
+  unselected : Excluded → ∀ {ρ v n} (s : Dispatch.Selected n Sites.leaves ρ (Dispatch.root plan ρ) v) →
     ¬ (Dispatch.Selected.site s ≡ c)
   unselected ne s e =
     subst (λ d → ∀ σ → ¬ ReviewAt.AtLeaf.Required boundary plan d σ)
@@ -237,7 +290,7 @@ module Examples (ok : Witness populate) where
   ... | inl a = yes a
   ... | inr ne = no (AtSite.unavailable i ne)
 
-  reached : ∀ {ρ v n} (s : Dispatch.Selected n Sites.leaves ρ (run witness ρ) v) →
+  reached : ∀ {ρ v n} (s : Dispatch.Selected n Sites.leaves ρ (Dispatch.root plan ρ) v) →
     AtSite.Assignment (Dispatch.Selected.position s)
   reached s with evidence (Dispatch.Selected.position s)
   ... | inl a = a

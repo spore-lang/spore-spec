@@ -46,7 +46,7 @@ module Collect (boundary : Access) (fuel : ℕ) (typed : Typed) where
 
   mutual
     sites : ∀ {Γ t} (path : List ℕ) (s : Scope Γ) (plan : Rtn.Shape t) → Has miss Γ t Q.carrier →
-      Choice (Dispatch.Collected (Rtn.labels path plan) (Dispatch.Body s t))
+      Choice (Dispatch.Collected (Rtn.labels path plan) (Dispatch.Body s path plan))
     sites {Γ} {t} path s (Rtn.terminal a) h = hit (Dispatch.site (leaf path a Γ s t h fuel))
     sites path s (Rtn.binding plan) (bind′ x h) = do
       m ← read s x
@@ -59,7 +59,7 @@ module Collect (boundary : Access) (fuel : ℕ) (typed : Typed) where
 
     rows : ∀ {Γ a g d bs ms} (path : List ℕ) (s : Scope Γ) (t : Term) (v : Value) (ks : Prior)
       (i : ℕ) (plan : Rtn.Branches bs) → Branches miss Γ a g Q.carrier d bs ms →
-      Choice (Dispatch.Collected (Rtn.indices path i plan) (Dispatch.Alternatives s t v ks a g bs))
+      Choice (Dispatch.Collected (Rtn.indices path i plan) (Dispatch.Alternatives s t v ks a g path i plan))
     rows {Γ} {a} {g} path s t v ks i Rtn.end′ finish = hit (Dispatch.empty-rows {a = a} {g = g})
     rows path s t v ks i (Rtn.row plan ps) (plain {p = p} {Δ = Δ} f h rest) = do
       z ← open-test s t v ks p Δ
@@ -73,7 +73,7 @@ module Collect (boundary : Access) (fuel : ℕ) (typed : Typed) where
       hit (Dispatch.row f z hs ts)
 
     guards : ∀ {Γ gs t} (path : List ℕ) (s : Scope Γ) (plan : Rtn.Shape t) → Conditions miss Γ gs t Q.carrier →
-      Choice (Dispatch.Collected (Rtn.labels path plan) (Dispatch.Guards s gs t))
+      Choice (Dispatch.Collected (Rtn.labels path plan) (Dispatch.Guards s path gs plan))
     guards path s plan (body′ h) = then-match (sites path s plan h) (hit ∘ Dispatch.commit)
     guards path s plan (test′ {x = u} {p = p} {Δ = Δ} x f gs) = do
       m ← read s x
@@ -212,7 +212,7 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
   module Log = Checks AtLeaf.Left AtLeaf.Right (λ c → AtLeaf.examine c position?)
   open Log public using (Prefix; failed-path; failed-report; refute; check-all)
 
-  Collection = Dispatch.Collected (Rtn.labels [] plan) (Dispatch.Body start Q.witness)
+  Collection = Dispatch.Collected (Rtn.labels [] plan) (Dispatch.Body start [] plan)
 
   gather : ℕ → Typed → Choice Collection
   gather n t = Collect.sites boundary n t [] start plan (number-witness t)
@@ -225,13 +225,13 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
 
   -- Work abstractly over the collected sites so proof checking never
   -- needs to unfold the search for a typing derivation.
-  module Evidence (typed : Typed) (leaves : List Leaf) (deliver : Dispatch.Body start Q.witness leaves) where
-    choose : ∀ {ρ ξ} → Envs base Q.Γ ρ ξ → Dispatch.Route (sizes Q.types ρ ξ) leaves ρ (run Q.witness ρ)
+  module Evidence (typed : Typed) (leaves : List Leaf) (deliver : Dispatch.Body start [] plan leaves) where
+    choose : ∀ {ρ ξ} → Envs base Q.Γ ρ ξ → Dispatch.Route (sizes Q.types ρ ξ) leaves ρ (Dispatch.root plan ρ)
     choose e = deliver (begin e) (number-inputs e)
     -- The ordered index program is not itself an execution of k.
     -- A nonrecursive layout finishes at its first selected site.
     -- A recursive one must also justify every intervening call.
-    Completion = Dispatch.Completion leaves
+    Completion = Dispatch.Completion plan leaves
 
     paths = map Leaf.path leaves
     positions = map Dispatch.label leaves
@@ -322,7 +322,7 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
     -- Every completed execution yields the actual instantiation of
     -- one of these open judgments. Its hypotheses are consequences of
     -- the tests taken by this run, even for a suspended recursive call.
-    module Reached {ρ v n} (s : Dispatch.Selected n leaves ρ (run Q.witness ρ) v) where
+    module Reached {ρ v n} (s : Dispatch.Selected n leaves ρ (Dispatch.root plan ρ) v) where
       open Dispatch.Selected s
       open Instance actual
       module Site = AtLeaf site
@@ -355,7 +355,7 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
       delivers : Envs base Q.Γ ρ ξ → Σ Value λ v →
         ((run Q.left-end ρ ▷ []) ↝ (return v ▷ [])) ×
         ((run Q.right-end ρ ▷ []) ↝ (return v ▷ [])) ×
-        Dispatch.Selected (sizes Q.types ρ ξ) leaves ρ (run Q.witness ρ) v
+        Dispatch.Selected (sizes Q.types ρ ξ) leaves ρ (Dispatch.root plan ρ) v
       delivers e with Typed.Total.evaluate typed (Typed.witness-ok typed) e
       ... | yield v _ p _ _ =
         let s = choose e (complete p)
@@ -427,8 +427,9 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
 
     simple : Witness direct-sites → Completion
     simple ok = Dispatch.completion λ e r →
-      let s = choose e r in Dispatch.finished _ _ s
-        (extract direct-sites ok (written (Dispatch.Selected.position s)))
+      let s = choose e r
+          i = written (Dispatch.Selected.position s)
+      in Dispatch.direct-call e s i (extract direct-sites ok i)
 
     open Log.AtSites n leaves public using (verify; reject; report)
     open Log public using (failed-path; failed-report; refute)

@@ -200,20 +200,20 @@ module Check (proof : Client.Checked) (style : Convention) (observed : List (Mat
     terminates : ∀ p → Trace p
     terminates p = derive p (extract decreases safe _)
 
-    last : ∀ {p} → Trace p → Σ Frame λ q →
-      (Frame.action q ≡ emit) × (Frame.answer q ≡ Frame.answer p)
-    last {p} (done-at h) = p , h , refl
-    last (resume-at j h) with last h
-    ... | q , e , r = q , e , trans r (Jump.same j)
+    -- Retain each actual call. Transport the remaining calls to the
+    -- current answer using the equation proved at this jump.
+    private
+      finish-trace : ∀ {p} → Trace p → Dispatch.Finished plan Sites.leaves (Frame.args p) (Frame.answer p)
+      finish-trace {p} (done-at h) = Dispatch.direct-call (Frame.valid p) (Frame.selected p)
+        (Sites.written (Frame.position p)) h
+      finish-trace {p} (resume-at {q} j h) = Dispatch.recursive-call (Frame.valid p) (Frame.selected p)
+        (Sites.written (Frame.position p)) (Jump.recursive j) (Jump.evaluated j)
+        (subst (Dispatch.Finished plan Sites.leaves (Frame.args q)) (Jump.same j) (finish-trace h))
 
-    -- A single proof produces the complete execution and the final
-    -- written application at the very index computed by the caller.
     completes : Sites.Completion
-    Dispatch.Completion.finish completes h r with last (terminates (enter-at _ _ h))
-    ... | q , eq , same =
-      subst (Dispatch.Finished Sites.leaves)
-        (trans same (unique (Dispatch.Selected.whole (Frame.selected (enter-at _ _ h))) r))
-        (Dispatch.finished _ _ (Frame.selected q) eq)
+    Dispatch.Completion.finish completes {ρ} h r =
+      let p = enter-at _ _ h in subst (Dispatch.Finished plan Sites.leaves ρ)
+        (unique (Dispatch.Selected.whole (Frame.selected p)) r) (finish-trace (terminates p))
 
     certified = Client.certify proof completes
 
