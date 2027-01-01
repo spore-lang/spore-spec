@@ -217,6 +217,9 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
   3. 类型计算、定义相等、静态证明、`when` 精化条件、`static` 初值、`property` 定义体、`as type`／`as fn` 解释体及纯函数 `->` 正文中一律禁止调用非 `Pure` 箭头（见[纯函数中拒绝运行时调用](conformance/cases/static/reject/purity-runtime-in-pure.sp)）。运行时函数体不做纯定义归约。
   4. 立方结构只作用于 Kan 类型，见 [S-path](#s-path)。含 `A ~> B`、未确定为 `Pure` 的 `A -[p]-> B`、`Ref`、`ByteBuffer` 或 `HostHandle` 的类型不是 Kan 类型，不能作 `Path` 或维度类型的载体，也不参与 `coe`、`hcom`。同一类型 `Id` 及其消去对这些类型照常成立。
 - **稳定局部结果与运行时原语。** 在 `~>` 正文中，带运行时计算的实参或调用结果须先按从左到右求值一次，以稳定的局部变量进入后续依赖类型或精化证据，禁止重复求值或让局部索引逸出作用域。原语 `builtin.Ref` 的 `new`、`get`、`set` 均要求 `Runtime`（`~>`）；[平台模块](#d-platform)可以把外部操作包装为普通函数或能力记录。
+  - **无环元素约束。** 为防止通过可变单元构造引用环并确保不可达单元可确定性即时回收，[`builtin.Ref[A]`](conformance/cases/static/accept/ref-acyclic.sp) 及其原语操作要求元素类型 A 为静态**无环数据**（经泛型调用与字段展开按结构判定）：
+    - 允许纯基础与数值原语、`ByteBuffer`、`HostHandle`、`Id`、宇宙 `Type@<u>`、条件谓词 `when (C)`、元组／依赖对，以及各可达分支的非擦除独立字段均无环的记录与归纳类型（`erased field` 不进入运行存储，不阻碍无环判定）。
+    - 拒绝 `Ref` 本身、任意函数箭头（含纯箭头 `->`、运行时箭头 `~>` 与纯度变量箭头 `-[p]->`，见[拒绝纯函数](conformance/cases/static/reject/ref-function.sp)、[拒绝运行时箭头](conformance/cases/static/reject/ref-runtime-arrow.sp)、[拒绝泛型函数实例](conformance/cases/static/reject/ref-generic-function.sp)与[拒绝容器包裹函数](conformance/cases/static/reject/ref-option-function.sp)）、`Path` 与维度类型、含未约束存在型分支参数的类型，以及非擦除字段含上述类型的记录（例如含 `get_or` 函数字段的 [`Array`](conformance/cases/static/reject/ref-array.sp) 与[嵌套可变单元](conformance/cases/static/reject/ref-nested.sp)）。
 
 #### S-byte-buffer
 
@@ -1091,7 +1094,7 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 `Ref.new(initial)` 先求值 `initial` 一次，在运行时存储中分配一个独立的可变单元，写入该值并返回指向该单元的句柄。不同次 `Ref.new` 分配的单元彼此独立，修改其中一个不影响另一个。
 
-`Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
+`Ref.get(cell)` 先求值 `cell` 一次，返回该单元当前保存的值。`Ref.set(cell, value)` 先从左到右依次求值 `cell` 和 `value` 各一次，用 `value` 替换该单元当前保存的值，并返回 `()`。同一单元被多次传入或由多个闭包共享时，所有读写按实际求值顺序共享该状态。因 [S-purity](#s-purity) 已禁止通过 `Ref` 形成引用环，运行时可以在不再存在任何可达引用时立即确定性回收对应单元及其不再被持有的旧值，无需保留到当前入口调用结束。见[可变单元示例](conformance/cases/dynamic/ok/ref-basic.sp)。
 
 ### D-byte-buffer
 
