@@ -16,7 +16,9 @@ mise run test:proofs
 
 ## 入口与结构
 
-五个入口各自从源码检查。任务把 `proofs/` 复制到 `.artifacts/` 下的一次性目录，清掉副本中已有的接口。每个 Agda 进程忽略先前的接口，写出本次检查的接口，避免在同一进程中重复检查共享依赖。结束时核对每个 `.agda` 文件都生成了接口，随后删除副本。`Everything` 和 `Cubical.Diagrams` 用 `-M10G` 限制 GHC 堆，用 `-A16m` 调整分配区大小。堆上限不含进程的其他内存。
+五个入口各自从源码检查。普通入口和四个立方入口并行使用两份独立的 `proofs/` 副本。两个进程分别写入自己的目录，共享模块也按各自的选项重查。任务先清除副本中已有的接口，结束时要求每个 `.agda` 文件至少在一份副本中生成接口，随后删除临时目录。每个进程使用 `-M5G -A16m`，同时最多两个进程。合计 10 GiB 的堆上限不含进程的其他内存。
+
+[Agda 2.9.0 的 `--ignore-interfaces` 选项](https://agda.readthedocs.io/en/v2.9.0/tools/command-line-options.html)仍会读取内置模块的接口。任务为每个入口单独设置 `Agda_datadir` 并用 `--setup` 初始化原语库。这样首次运行时两个进程可以各自创建原语文件，`--cubical=no-glue` 下生成的 `Agda.Builtin.Equality` 接口也不会被后续的 `--cubical=compatible` 入口复用。
 
 - [Everything.agda](Everything.agda) — 普通类型论入口，汇总核心一致性（[Consistency.agda](Consistency.agda)）、算术、擦除、推断、宇宙层级、平台契约（`Platform/`）、纯度（`Purity/`）、任务与清理（`Task/`）、视图（`Views/`）及观察回放谓词（[Replay.agda](Replay.agda)）。
   - [Cartesian/Products.agda](Cartesian/Products.agda) 在同一进程中检查依赖运行时箭头的函数表示、填充和相干性实例。

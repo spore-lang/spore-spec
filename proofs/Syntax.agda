@@ -454,6 +454,12 @@ data _≃_ where
 β-right C l r b = then-eq (sub-right-term (either-body C l r) b)
   (cast-cong (sub-right C b) (reindex (β-right-open C l r) (single b)))
 
+-- Derive transport by weakening a family over the extra proof variable.
+transport-id : {a b : Tm Γ A} (D : Ty (Γ ▻ A) j) → Tm Γ (Id a b) →
+  Tm Γ (D [ single a ]) → Tm Γ (D [ single b ])
+transport-id {a = a} D p x = cast (forget-proof D p)
+  (id-induction (D [ wk ]) (cast (rev (forget-proof D (refl a))) x) p)
+
 -- Function extensionality is a derived term. Its two conversions are
 -- explicit and use the same path structure at every argument.
 funext : (R : Rules) → {f h : Tm Γ (Π A B)} →

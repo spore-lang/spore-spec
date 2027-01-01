@@ -330,6 +330,55 @@ module Literal where
   spine (final x p) b = S.more (cast p x) S.done
   spine (next x p ys) b = S.more (cast p x) (spine ys b)
 
+  -- A head may be known only in the model, for instance after a
+  -- transport on a computed index. Apply the same typed spine to it.
+  -- Each further operand is checked after substituting the previous one.
+  applied : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} {D : Ty Δ k} →
+    Components h σ δ → (η : M.Env Θ) →
+    M.interpret (arrows h D) (M.substitute σ η) → M.interpret D (M.substitute δ η)
+  applied empty η f = f
+  applied (final x p) η f = f (M.sound (cast p x) η)
+  applied {D = D} (next x p xs) η f = applied {D = D} xs η (f (M.sound (cast p x) η))
+
+  applies : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} {D : Ty Δ k}
+    (xs : Components h σ δ) (b : Tm Δ D) (u : Tm Θ (arrows h D [ σ ])) (η : M.Env Θ) →
+    M.sound (S.apply (spine xs b) u) η F.≡ applied {D = D} xs η (M.sound u η)
+  applies empty b u η = F.refl
+  applies (final x p) b u η = F.refl
+  applies (next {σ = σ} x p xs) b u η = applies xs b
+    (cast (extend-at σ (cast p x)) (app (cast (sub-Π σ) u) (cast p x))) η
+
+  at-function : {h : Fields Γ A Δ} {σ : Sub Θ Γ} {δ : Sub Θ Δ} {D : Ty Δ k}
+    (xs : Components h σ δ) (f : Tm Γ (arrows h D)) (η : M.Env Θ) →
+    applied {D = D} xs η (M.sound f (M.substitute σ η)) F.≡ M.sound (invoke h {D = D} f) (M.substitute δ η)
+  at-function empty f η = F.refl
+  at-function (final x p) f η = F.refl
+  at-function {D = D} (next x p xs) f η = at-function {D = D} xs (apply-top f) η
+
+  -- Relate a partially applied head to its written function pointwise.
+  -- The evaluation of the argument spine needs no function extensionality.
+  module Supplied {g i d e k} {Γ : Ctx g} {A : Ty Γ i} {Δ : Ctx d} {Ξ : Ctx e}
+      {h : Fields Γ A Δ} {σ : Sub Ξ Γ} {δ : Sub Ξ Δ} {D : Ty Δ k}
+      (xs : Components h σ δ) (f : Tm Γ (arrows h D)) (u : Tm Ξ (arrows h D [ σ ])) where
+    body = invoke h {D = D} f
+    arguments = spine xs body
+
+    call : Tm Ξ (D [ δ ])
+    call = S.apply arguments u
+
+    module After {l} {Ω : Ctx l} (τ : Sub Ω Ξ) (η : M.Env Ω) where
+      private
+        γ = M.substitute τ η
+        feed = applied {D = D} xs γ
+
+      resume : ∀ {v} → v F.≡ M.sound (u ⟨ τ ⟩) η → feed v F.≡ M.sound (call ⟨ τ ⟩) η
+      resume p = F.trans (F.cong feed p) (F.sym (applies xs body u γ))
+
+      computes : M.sound (u ⟨ τ ⟩) η F.≡ M.sound f (M.substitute σ γ) →
+        M.sound (call ⟨ τ ⟩) η F.≡ M.sound body (M.substitute δ γ)
+      computes p = F.trans (applies xs body u γ)
+        (F.trans (F.cong feed p) (at-function {D = D} xs f γ))
+
 -- Supplying a payload does not change the surrounding parameter
 -- assignment. A client only needs to realize the callback there.
 outer : (h : Fields Γ A Δ) (ρ : M.Env (Γ ▻ A)) →

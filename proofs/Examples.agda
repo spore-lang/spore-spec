@@ -55,11 +55,7 @@ id-β : {a : Tm Γ A} (C : Ty (Γ ▻ A ▻ witness a) j) (d : Tm Γ (C [ at-id 
   Tm Γ (Id (id-induction C d (refl a)) d)
 id-β C d = by-computation (β-id C d)
 
--- Derive transport by weakening a family over the extra proof variable.
-move : {a b : Tm Γ A} (D : Ty (Γ ▻ A) j) → Tm Γ (Id a b) →
-  Tm Γ (D [ single a ]) → Tm Γ (D [ single b ])
-move {a = a} D p x = cast (forget-proof D p)
-  (id-induction (D [ wk ]) (cast (rev (forget-proof D (refl a))) x) p)
+open Syntax public using () renaming (transport-id to move)
 
 move-β : (a : Tm Γ A) (D : Ty (Γ ▻ A) j) (x : Tm Γ (D [ single a ])) →
   (ρ : Env Γ) → sound (move D (refl a) x) ρ ≡ sound x ρ

@@ -63,6 +63,37 @@ Related (sum a b) = Either (Related a) (Related b)
 Related (a ⇒ b) = λ f h → ∀ {x y} → Related a x y →
   Produces (Related b) (apply f x) (apply h y)
 
+-- Turn a related pair of callers around without identifying functions.
+-- An arrow consumes the arguments in the opposite order. A tree does
+-- the same at every selector, retaining both actual executions.
+private
+  Symmetric : Rel → Set
+  Symmetric R = ∀ {x y} → R x y → R y x
+
+  back : ∀ {R j k} → Symmetric R → Produces R j k → Produces R k j
+  back h (yield x y l r p) = yield y x r l (h p)
+
+  spine-back : ∀ {R} → Symmetric R → Symmetric (Spine R)
+  spine-back _ empty′ = empty′
+  spine-back h (cell′ x xs) = cell′ (h x) (spine-back h xs)
+
+  tree-back : ∀ {R S} → Symmetric R → Symmetric S → Symmetric (Tree R S)
+  tree-back h _ (tip x) = tip (h x)
+  tree-back h s (split′ f) = split′ λ e →
+    let p = f (s e)
+    in yield (rhs p) (lhs p) (run-r p) (run-l p) (tree-back h s (related p))
+
+converse : ∀ a → Symmetric (Related a)
+converse int (scalar i) = scalar i
+converse bool (scalar b) = scalar b
+converse unit trivial = trivial
+converse (list a) = spine-back (converse a)
+converse (product a b) (pair′ x y) = pair′ (converse a x) (converse b y)
+converse (sum a b) (first′ x) = first′ (converse a x)
+converse (sum a b) (second′ x) = second′ (converse b x)
+converse (tree a i) = tree-back (converse a) (converse i)
+converse (a ⇒ b) f p = back (converse b) (f (converse a p))
+
 Computes : Ty → Job → Job → Set
 Computes a = Produces (Related a)
 

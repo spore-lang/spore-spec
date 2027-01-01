@@ -105,10 +105,9 @@ import Evidence.Decision as E
 import Evidence.Matrix as M
 open import Inference.Program.Match Name using (inspect; Inspection; Result; combine)
 
-private
-  joined : ∀ {a b xs} → combine a b ≡ found xs →
+joined : ∀ {a b xs} → combine a b ≡ found xs →
     Σ Env λ l → Σ Env λ r → (a ≡ found l) × (b ≡ found r) × (xs ≡ l ++ r)
-  joined {a = found l} {found r} refl = l , r , refl , refl , refl
+joined {a = found l} {found r} refl = l , r , refl , refl , refl
 
 recover : ∀ p x {xs} → probe p x ≡ found xs → Equation p x xs
 recover (annotated _ p) x h = annotate (recover p x h)

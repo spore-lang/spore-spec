@@ -77,9 +77,11 @@ mutual
     a , h ← infer s Γ x
     _ , k ← infer s ((a , origin Γ x) ∷ Γ) t
     hit (_ , bind′ h k)
-  infer s Γ (entry f) = do
+  infer s Γ (entry f) with domains (D f) in shape
+  ... | [] = miss
+  ... | a ∷ as = do
     l ← licensed s f []
-    hit (_ , acquire l)
+    hit (_ , acquire shape l)
   infer s Γ (invoke f xs) = do
     h ← arguments s Γ xs (domains (D f))
     l ← licensed s f (map (origin Γ) xs)
@@ -141,4 +143,4 @@ private
     hit λ { first → p ; (more i) → ps i }
 
 definitions : Choice Definitions
-definitions = all λ f → check-at (hit f) (parameters id (domains (D f)) []) (code (D f)) (output-type (D f))
+definitions = all λ f → check-at (hit f) (parameters id (domains (D f)) []) (code (D f)) (result (D f))

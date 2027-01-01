@@ -1,0 +1,1 @@
+fn spin() -> Int { spin() }

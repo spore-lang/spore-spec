@@ -21,7 +21,7 @@ open import Inference.Program.Telescope D using (Prefix; supply; load)
 open import Inference.Program.Rank D using
   (Axes; Envs; Computes; Related; yield; Below; callee; step′; saved; callee-accessible; module Size; module Calls)
 open Calls direct using (Call)
-open import Inference.Program.Decision D direct using (Ground; module Checked)
+open import Inference.Program.Decision D direct using (module Checked)
 import Inference.Program.Conversion D as Conversion
 import Inference.Unfolding as U
 import Inference.Program.Substitution D as Sub
@@ -113,7 +113,7 @@ mutual
   sites p (apply′ {y = x} (local {i = i} e) h) = call p i x e h ∷ sites p h
   sites p (apply′ h k) = sites p h ++ sites p k
   sites p (bind′ h k) = sites p h ++ sites (add _ p) k
-  sites _ (acquire _) = []
+  sites _ (acquire _ _) = []
   sites p (invoke′ hs _) = actuals p hs
   sites p (match′ h bs _) = sites p h ++ branches p bs
 

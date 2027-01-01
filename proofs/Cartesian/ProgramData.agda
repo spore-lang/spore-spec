@@ -25,6 +25,15 @@ data Layout : Ty → SSet where
     sums : ∀ {a b} → ⦃ _ : Layout a ⦄ → ⦃ _ : Layout b ⦄ → Layout (sum a b)
     pairs : ∀ {a b} → ⦃ _ : Layout a ⦄ → ⦃ _ : Layout b ⦄ → Layout (product a b)
 
+-- Both direct execution and selected branch results can be forced.
+ground : ∀ {a} → Layout a → Ground a
+ground ints = tt
+ground bits = tt
+ground units = tt
+ground (lists ⦃ a ⦄) = ground a
+ground (pairs ⦃ a ⦄ ⦃ b ⦄) = ground a , ground b
+ground (sums ⦃ a ⦄ ⦃ b ⦄) = ground a , ground b
+
 private
   variable
     a b : Ty

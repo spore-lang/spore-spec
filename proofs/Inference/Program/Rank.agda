@@ -192,6 +192,14 @@ data Envs (n : Axes) : Context → Env → Env → Set where
   extend : Related a x y → Holds g n (mark a x y) → Envs n Γ ρ ξ →
     Envs n ((a , g) ∷ Γ) (x ∷ ρ) (y ∷ ξ)
 
+-- Query parameters carry no descent assumptions. Reverse only this
+-- free telescope. Rank facts for recursive calls stay in their own
+-- environment and are reconstructed by the corresponding execution.
+reverse-inputs : ∀ ts {ρ ξ} → Envs base (map (λ a → a , free) ts) ρ ξ →
+  Envs base (map (λ a → a , free) ts) ξ ρ
+reverse-inputs [] nil′ = nil′
+reverse-inputs (a ∷ ts) (extend h _ e) = extend (converse a h) tt (reverse-inputs ts e)
+
 append : ∀ {n} → Envs n Γ ρ ξ → Envs n Δ ρ′ ξ′ → Envs n (Γ ++ Δ) (ρ ++ ρ′) (ξ ++ ξ′)
 append nil′ e = e
 append (extend h l es) e = extend h l (append es e)

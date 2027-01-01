@@ -53,9 +53,10 @@ mutual
     abstract′ : Has s ((a , free) ∷ Γ) t b → Has s Γ (lam a t) (a ⇒ b)
     apply′ : Has s Γ x (a ⇒ b) → Has s Γ y a → Has s Γ (app x y) b
     bind′ : Has s Γ x a → Has s ((a , origin Γ x) ∷ Γ) t b → Has s Γ (let-in x t) b
-    acquire : License s f [] → Has s Γ (entry f) (input (D f) ⇒ result (D f))
+    acquire : ∀ {as} → domains (D f) ≡ a ∷ as → License s f [] →
+      Has s Γ (entry f) (a ⇒ arrows as (result (D f)))
     invoke′ : ∀ {xs} → Arguments s Γ xs (domains (D f)) → License s f (map (origin Γ) xs) →
-      Has s Γ (invoke f xs) (output-type (D f))
+      Has s Γ (invoke f xs) (result (D f))
     match′ : ∀ {ms} → Has s Γ x a → Branches s Γ a (origin Γ x) b d bs ms →
       Covers M.any ms → Has s Γ (match x bs) b
 
@@ -85,6 +86,6 @@ captured : ∀ {i} → Has s ((a , free) ∷ Γ) (app (var (suc i)) (var 0)) b �
 captured (apply′ (local p) (local refl)) = _ , p
 
 DefinitionOK : Fin m → Set
-DefinitionOK f = Has (hit f) (parameters id (domains (D f)) []) (code (D f)) (output-type (D f))
+DefinitionOK f = Has (hit f) (parameters id (domains (D f)) []) (code (D f)) (result (D f))
 
 Definitions = ∀ f → DefinitionOK f

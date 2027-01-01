@@ -21,7 +21,6 @@ import Inference.Program.Rank as Rel
 import Inference.Program.Typing as T
 import Inference.Program.Conversion as Conversion
 import Inference.Program.Forwarding as F
-import Inference.Program.Decision as Decision
 import Inference.Program.Substitution as Sub
 open import Cartesian.ProgramData
 import Cartesian.RecursiveKernel as R
@@ -149,19 +148,10 @@ module Verified {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
   module Total = Replay.Review.AtInputs.Evidence.Total e
   open Execution D using (value; path; output; Run)
   open Conversion D using (module Endpoints)
-  open Decision D direct using (Ground)
   open Data {m} n
   open R.Caller n using (Δ)
 
   private
-    ground : ∀ {a} → Layout a → Ground a
-    ground ints = tt
-    ground bits = tt
-    ground units = tt
-    ground (lists ⦃ a ⦄) = ground a
-    ground (pairs ⦃ a ⦄ ⦃ b ⦄) = ground a , ground b
-    ground (sums ⦃ a ⦄ ⦃ b ⦄) = ground a , ground b
-
     l = lhs e
     r = rhs e
     z = refl-argument e

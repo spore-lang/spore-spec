@@ -106,11 +106,13 @@ probe (test b) v = atomic (test b) v
 
 -- The source code in a closure stays fixed. Substitute in its captured
 -- environment, including aliased and higher-order actual arguments.
-module Change (σ : ℕ → Value) where
+-- Refining a fresh variable and renaming an already restricted slot
+-- are distinct operations. Ordinary substitution acts on both alike.
+module Transform (σ reserved : ℕ → Value) where
   mutual
     val : Value → Value
     val (neutral i) = σ i
-    val (other xs i) = restrict xs (σ i)
+    val (other xs i) = restrict xs (reserved i)
     val (lit i) = lit i
     val (flag b) = flag b
     val one = one
@@ -185,7 +187,7 @@ module Change (σ : ℕ → Value) where
       Stable (outcome i f) (outcome (inspect p (val v)) g)
     observed (digit {i} {j}) _ = identical (M.matches (M.int i) j)
     observed (residual {i} {xs} {j}) _ with M.present i xs
-    ... | yes p = avoid i xs (σ j) p
+    ... | yes p = avoid i xs (reserved j) p
     ... | no _ = tt
     observed (truth {b} {c}) _ = identical (M.matches (M.bool b) c)
     observed is-empty _ = refl
@@ -214,3 +216,33 @@ module Change (σ : ℕ → Value) where
   stable empty v = atom empty v
   stable (number i) v = atom (number i) v
   stable (test b) v = atom (test b) v
+
+module Change (σ : ℕ → Value) = Transform σ σ
+
+-- A new assignment factors an old one through a refinement of its
+-- free slots and a renaming of the remaining constrained slots.
+module Via (fill : ℕ → Value) (f : ℕ → ℕ) (τ σ : ℕ → Value)
+    (p : ∀ i → Change.val τ (fill i) ≡ σ i) (e : ∀ i → τ (f i) ≡ σ i) where
+  module R = Transform fill (neutral ∘ f)
+  module T = Change τ
+  module S = Change σ
+
+  mutual
+    value : ∀ x → T.val (R.val x) ≡ S.val x
+    value (neutral i) = p i
+    value (other xs i) = cong (restrict xs) (e i)
+    value (lit _) = refl
+    value (flag _) = refl
+    value one = refl
+    value none = refl
+    value (pack k x y) = cong₂ (pack k) (value x) (value y)
+    value (wrap k x) = cong (wrap k) (value x)
+    value (global _) = refl
+    value (closure b ρ) = cong (closure b) (environment ρ)
+
+    environment : ∀ ρ → T.env (R.env ρ) ≡ S.env ρ
+    environment [] = refl
+    environment (x ∷ ρ) = cong₂ _∷_ (value x) (environment ρ)
+
+module Rename (f : ℕ → ℕ) (τ σ : ℕ → Value) (p : ∀ i → τ (f i) ≡ σ i) =
+  Via (neutral ∘ f) f τ σ p p
