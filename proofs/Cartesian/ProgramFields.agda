@@ -8,13 +8,14 @@ open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax
 open import Inference.Program.Flow using (Table)
 open import Cartesian.ProgramData
+open import Cartesian.ProgramInputs using (Supply)
 import Inference.Program.Replay as R
 import Model as M
 import Syntax as K
 
 module Cartesian.ProgramFields {m : ℕ} (D : Language.Program (Fin m))
     (direct : Table m) (q : R.Query m)
-    ⦃ I : Inputs (R.Query.types q) ⦄ ⦃ A : Layout (R.Query.carrier q) ⦄
+    (caller′ : Supply D (R.Query.types q)) ⦃ A : Layout (R.Query.carrier q) ⦄
     (derivation : R.Review.Typed m D direct q) where
 
 open Language (Fin m)
@@ -23,20 +24,20 @@ open import Inference.Program.Machine D
 open import Inference.Program.Rank D using (yield; Envs; base)
 open import Inference.Program.Typing D direct using (Has)
 open import Inference.Program.Patterns using (Context)
-open Caller D
-open Values {m} (context I)
+open Supply caller′
+open Values {m} scope
 open Checked D
 
-Input = M.Env (context I)
+Input = M.Env scope
 Output = M.interpret (ty A)
 
 open R.Review.Typed derivation using (module Total) renaming (lhs-ok to hl)
 
 inputs : Input → Env
-inputs γ = fst (arguments I γ)
+inputs γ = fst (send γ)
 
 eligible : ∀ γ → Envs base Γ (inputs γ) (inputs γ)
-eligible γ = snd (arguments I γ)
+eligible γ = snd (send γ)
 
 RunsIn : Term → Env → Value → Set
 RunsIn t ρ v = (run t ρ ▷ []) ↝ (return v ▷ [])
@@ -165,6 +166,27 @@ module Identify {endpoint′ : Term} (right-type : Has miss Γ endpoint′ carri
 -- and its interpretation fixed across all those choices.
 module Whole {rhs′ t : Term}
     (result-proof : R.Review.Universal m D direct (R.query types carrier left-end rhs′ t)) where
-  open R.Review.Universal result-proof using (typed; all-inputs)
-  open R.Review.Typed typed using () renaming (rhs-ok to right-type; witness-ok to hz)
+  open R.Review.Universal result-proof using (all-inputs) renaming (typed to whole-typing)
+  open R.Review.Typed whole-typing using () renaming (rhs-ok to right-type; witness-ok to hz)
   open Identify right-type id hz inputs eligible (λ γ → all-inputs (eligible γ)) public
+
+  -- A recursive computation has two independently typed results.
+  -- Both the direct and sum-valued fragments use this kernel Id.
+  module Returned (Y : Input → Set) (P : (γ : Input) → Y γ → Set)
+      (read finish : (γ : Input) → Y γ)
+      (declared : ∀ γ → P γ (read γ)) (preserved : ∀ γ → P γ (finish γ))
+      (same-value : ∀ γ → read γ ≡ finish γ) where
+    source-result = K.field-value read assignment
+    returned = K.field-value finish assignment
+    source-typed : K.Tm Δ (K.field-type (λ γ → P γ (read γ)) assignment)
+    source-typed = K.field-value declared assignment
+    typed : K.Tm Δ (K.field-type (λ γ → P γ (finish γ)) assignment)
+    typed = K.field-value preserved assignment
+    conversion : K.Tm Δ (K.Id source-result returned)
+    conversion = K.cast (K.rev (K.field-id read finish assignment)) (K.field-value same-value assignment)
+
+    module After {g} {Ω : K.Ctx g} (σ : K.Sub Ω Δ) (η : M.Env Ω) where
+      source-preserves = M.sound (K._⟨_⟩ source-typed σ) η
+      preserves = M.sound (K._⟨_⟩ typed σ) η
+      computes : M.sound (K._⟨_⟩ source-result σ) η ≡ M.sound (K._⟨_⟩ returned σ) η
+      computes = M.sound (K._⟨_⟩ conversion σ) η

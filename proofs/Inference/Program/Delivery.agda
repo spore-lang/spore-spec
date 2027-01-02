@@ -10,6 +10,7 @@ open import Inference.Program.Flow using (Table)
 open import Inference.Program.Patterns using (Context; Origin; Fits; Mask)
 import Inference.Program.Patterns as Patterns
 import Inference.Program.Replay as R
+import Inference.Program.Operands as O
 import Data.Enumeration as List
 
 module Inference.Program.Delivery {m : ℕ} (D : Language.Program (Fin m)) (direct : Table m)
@@ -106,12 +107,17 @@ record Invocation (plan : Shape (R.Query.witness q)) (sites : List Leaf) (v : Va
     rank : Axes
     caller-env mate : Env
     admissible : Envs base (R.Query.Γ q) caller-env mate
-    selection : Selected rank sites caller-env (root plan caller-env) v
+    -- The local operand and the family it indexes can change
+    -- together. Record the index map from the original call.
+    operand : Value
+    reindex : O.Pull
+    aligns : O.project reindex v operand ≡ v
+    selection : Selected rank sites caller-env (root plan caller-env) operand
 
   -- Identify both endpoint runs with the result of this invocation.
   -- Selection fixes the value, including when the right endpoint was
   -- established only after the inductive pass.
-  runs : ∀ {rhs} → Covers rhs → AtEndpoint.RunsAt rhs caller-env v
+  runs : ∀ {rhs} → Covers rhs → AtEndpoint.RunsAt rhs caller-env operand
   runs {rhs} correct =
     let _ , paths = R.Review.Universal.all-inputs correct admissible
     in subst (AtEndpoint.RunsAt rhs caller-env)
@@ -119,7 +125,7 @@ record Invocation (plan : Shape (R.Query.witness q)) (sites : List Leaf) (v : Va
 
   event = C.at-call (label (Selected.site selection)) caller-env (Selected.locals selection)
 
-record Finished (plan : Shape (R.Query.witness q)) (sites : List Leaf) (initial : Env) (v : Value) : Set where
+record Finished (plan : Shape (R.Query.witness q)) (sites : List Leaf) (initial : Env) (v local-index : Value) : Set where
   constructor finished
   private
     module C = Trace plan
@@ -134,31 +140,33 @@ record Finished (plan : Shape (R.Query.witness q)) (sites : List Leaf) (initial 
   calls = map Invocation.event invocations
 
   field
-    checked : ∀ {rhs} → Covers rhs → C.Chain rhs v initial calls
+    checked : ∀ {rhs} → Covers rhs → C.Chain rhs local-index initial calls
 
 module _ {plan : Shape (R.Query.witness q)} {cs : List Leaf}
     {a b : Env} {r : Axes} {u : Value} (e : Envs base (R.Query.Γ q) a b)
     (s : Selected r cs a (root plan a) u)
-    (i : At (label (Selected.site s)) (Rtn.labels [] plan)) where
+    (i : At (label (Selected.site s)) (Rtn.labels [] plan)) {v : Value}
+    (a′ : O.Pull) (aligned : O.project a′ v u ≡ v) where
   private
     module C = Trace plan
     open Selected s using (site; locals; arrived; returns)
-    current : Invocation plan cs u
-    current = invocation r a b e s
+    current : Invocation plan cs v
+    current = invocation r a b e u a′ aligned s
 
     visit-selected : ∀ {rhs} → Covers rhs → C.Visit rhs u (label site) a locals
     visit-selected correct =
       let l , h , _ = Invocation.runs current correct
       in C.visit i (resume-run l) (resume-run h) arrived (resume-run returns)
 
-  direct-call : Leaf.action site ≡ emit → Finished plan cs a u
+  direct-call : Leaf.action site ≡ emit → Finished plan cs a v u
   direct-call eq = finished [] current eq λ proof → C.finish (visit-selected proof) eq
 
-  recursive-call : ∀ {ts δ} → Leaf.action site ≡ recur ts →
-    Evaluated locals (R.Query.types q) ts δ → Finished plan cs δ u → Finished plan cs a u
-  recursive-call eq xs (finished previous last h ok) =
+  recursive-call : ∀ {ts δ c w} → Leaf.action site ≡ recur ts c →
+    Evaluated locals (R.Query.types q) ts δ → O.project (O.pull c) u w ≡ u →
+    Finished plan cs δ v w → Finished plan cs a v u
+  recursive-call eq xs step (finished previous last h ok) =
     finished (current ∷ previous) last h λ proof →
-      C.advance (visit-selected proof) eq xs (ok proof)
+      C.advance (visit-selected proof) eq xs step (ok proof)
 
 -- Keep the proof of completion abstract when instantiating the
 -- kernel interpretation. The selected trace is needed only at a
@@ -168,7 +176,7 @@ record Completion (plan : Shape (R.Query.witness q)) (sites : List Leaf) : Set w
   constructor completion
   field
     finish : ∀ {ρ ξ v} → Envs base (R.Query.Γ q) ρ ξ →
-      (run (R.Query.witness q) ρ ▷ []) ↝ (return v ▷ []) → Finished plan sites ρ v
+      (run (R.Query.witness q) ρ ▷ []) ↝ (return v ▷ []) → Finished plan sites ρ v v
 
 private
   join : ∀ cs ds → map label (cs ++ ds) ≡ map label cs ++ map label ds

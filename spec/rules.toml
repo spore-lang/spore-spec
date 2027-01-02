@@ -163,7 +163,7 @@ doc = "spec/semantics.md#s-match"
 id = "S-app"
 layer = "static"
 status = "checked"
-summary = "纯箭头调用必须纯且终止，被调用者是重载集时先选定唯一目标再按普通应用检查。"
+summary = "纯箭头调用必须纯且终止，重载先选定唯一目标，随后按实参顺序无捕获地实例化依赖参数类型和返回类型。"
 doc = "spec/semantics.md#s-app"
 
 [[rule]]
@@ -898,7 +898,7 @@ doc = "spec/semantics.md#s-byte-buffer"
 id = "S-termination"
 layer = "static"
 status = "documented"
-summary = "纯箭头必须可证终止，未证递归或调用 ~> 引入 Runtime 纯度。"
+summary = "纯箭头必须可证终止，调用闭包保存的纯函数与外层递归分别检查下降，未证递归或调用 ~> 引入 Runtime 纯度。"
 doc = "spec/semantics.md#s-termination"
 
 [[rule]]

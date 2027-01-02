@@ -210,6 +210,9 @@ private
 pattern-eq : Eq Pattern
 pattern-eq = pattern?
 
+terms-eq : Eq (List Term)
+terms-eq = terms?
+
 value-eq : Eq Value
 value-eq = val?
 

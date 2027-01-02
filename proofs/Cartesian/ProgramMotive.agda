@@ -10,6 +10,9 @@ open import Inference.Program.Flow using (Table)
 open import Cartesian.ProgramData
 import Inference.Program.Arms as Arms
 import Inference.Program.CallTrace as CallTrace
+import Inference.Program.Invocation as Invocation
+import Inference.Program.Operands as O
+import Cartesian.ProgramInputs as Inputs′
 import Cartesian.ProgramFields as Terms
 import Inference.Program.Family as Family
 import Inference.Program.Replay as R
@@ -43,7 +46,7 @@ open Values {m} (context I)
 open Checked D
 
 private
-  module Interpretation = Terms D direct q Sites.typed
+  module Interpretation = Terms D direct q (Inputs′.ordinary ⦃ I ⦄) Sites.typed
   open Interpretation using (apply-id; inputs; eligible; RunsIn; Together; reify)
   open R.Review.Typed Sites.typed using () renaming (rhs-ok to hr)
 open Interpretation public using (Input; Output; module Identify)
@@ -87,7 +90,7 @@ module Selection (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint�
   invocations = Dispatch.Finished.invocations completed
 
   module Along (inv : Invocation) where
-    open Dispatch.Invocation inv using (admissible; selection)
+    open Dispatch.Invocation inv using (admissible; selection; reindex)
     open Dispatch.Selected selection public
     open Sites.Reached selection public using (required; under)
     written = Sites.written position
@@ -96,10 +99,17 @@ module Selection (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint�
     private
       computed = reify N.γ (Leaf.typing site) fits
 
-    actual-index = fst computed
+    -- Keep the local machine operand even if its current family
+    -- ignores it. Apply the index map accumulated from the source.
+    local-index = fst computed
+    private original-index = M.sound (K._⟨_⟩ Ordered.argument σ) η
+    actual-index = O.project reindex original-index local-index
 
-    same-index : actual-index ≡ M.sound (K._⟨_⟩ Ordered.argument σ) η
-    same-index = faithful A N.γ (unique (snd computed) returns)
+    same-index : actual-index ≡ original-index
+    same-index = faithful A N.γ
+      (trans (O.project-map (encode A N.γ) reindex original-index local-index)
+        (trans (cong (O.project reindex (encode A N.γ original-index)) (unique (snd computed) returns))
+          (Dispatch.Invocation.aligns inv)))
 
   private
     read : Invocation → Input × Output N.γ
@@ -125,6 +135,93 @@ module Selection (endpoint′ : Term) (result-proof : Dispatch.Covers endpoint�
   open Along (Dispatch.Finished.last completed) public
 
 module Selected = Selection right-end (Sites.Sound.universal local-conversions)
+
+-- A nontrivial recursive application has its own source term. Read
+-- it from the completed ordered execution, not the original k.
+module Recursive (s : O.Signature) (suffix : Returns.Suffix.Typed (Fin m) s plan) where
+  module Replay = Invocation D q s suffix
+
+  module Given {ρ ξ} (h : Envs base Γ ρ ξ) where
+    private
+      visit = delivers h
+      done′ = Dispatch.Completion.finish completion h (Dispatch.Selected.whole (snd (snd (snd visit))))
+    output-index = fst visit
+    calls = Dispatch.Finished.calls done′
+    chain = Dispatch.Finished.checked done′ (Sites.Sound.universal local-conversions)
+    open Replay.Applied chain public
+
+  -- Keep a closed observation small. It reads the index, the source
+  -- actions and the complete result of this one invocation.
+  module Sample {ρ ξ} (h : Envs base Γ ρ ξ) = Given h using (output-index; visits; children; actual)
+
+  module AtCaller {g} {Ω : K.Ctx g} (σ : K.Sub Ω Ordered.Δ) (η : M.Env Ω) where
+    private module S′ = Selected σ η
+    open Replay.Applied S′.recorded public
+
+    expected-index = M.sound (K._⟨_⟩ Ordered.lhs σ) η
+    aligned : S′.actual-index ≡ expected-index
+    aligned = trans S′.same-index (M.sound (K._⟨_⟩ Ordered.aligns σ) η)
+
+    -- All the independently reconstructed prefixes use the same
+    -- leading index, even when the field values change at each step.
+    prefix-at : ∀ i → S′.Along.actual-index i ≡ expected-index
+    prefix-at i = trans (S′.Along.same-index i) (M.sound (K._⟨_⟩ Ordered.aligns σ) η)
+
+    -- Interpret an entire application at the independently recovered
+    -- index of any reached call. Transport the whole input package at
+    -- once, including the dependent domains of the replacement functions.
+    private
+      Indices = Output (Ordered.Natural.γ σ η)
+
+      called-at : ∀ {inv : S′.Invocation} {is} → At inv is →
+        At (Dispatch.Invocation.event inv) (map Dispatch.Invocation.event is)
+      called-at here = here
+      called-at (there i) = there (called-at i)
+
+    module Indexed {ℓ k} (X : Indices → Set ℓ) (d : ∀ a → X a)
+        (P : ∀ a → ℕ → List (X a) → X a → Set k)
+        {xs : List (X expected-index)} {f : O.Algebra (X expected-index)}
+        (p : Replay.Run.Typed.Initial (d expected-index) (P expected-index) xs f) where
+      private
+        Start : Indices → Set (ℓ ⊔ k)
+        Start a = Σ (List (X a)) λ ys → Σ (O.Algebra (X a)) (Replay.Run.Typed.Initial (d a) (P a) ys)
+        initial : Start expected-index
+        initial = xs , f , p
+        module AppliedAt (a : Indices) (u : Start a) = With (d a) (P a) (snd (snd u))
+
+        transport : ∀ a (eq : a ≡ expected-index) →
+          subst X eq (AppliedAt.value a (subst Start (sym eq) initial)) ≡ AppliedAt.value expected-index initial
+        transport .expected-index refl = refl
+
+      module AtSite {inv : S′.Invocation} (i : At inv S′.invocations) where
+        actual-index = S′.Along.actual-index inv
+        same = prefix-at inv
+        private
+          module Call = AppliedAt actual-index (subst Start (sym same) initial)
+        open Call.AtStep (Replay.position (called-at i)) public
+        open Call public using (from-source; preserves; computes)
+        returns : subst X same Call.value ≡ AppliedAt.value expected-index initial
+        returns = transport actual-index same
+
+  -- In the small payload fragment reify both computations and the
+  -- proof that they coincide. The preceding theorem also works at
+  -- arbitrary levels and for each further substitution of open data.
+  module Kernel (X : Input → Set) (d : ∀ γ → X γ)
+      (P : (γ : Input) → Output γ → ℕ → List (X γ) → X γ → Set)
+      (xs : ∀ γ → List (X γ)) (f : ∀ γ → O.Algebra (X γ))
+      (valid : ∀ γ → Replay.Run.Typed.Initial (d γ) (P γ (M.sound Ordered.lhs (tt , γ))) (xs γ) (f γ)) where
+    private
+      module App (γ : Input) = AtCaller.With K.ident (tt , γ) (d γ)
+        (P γ (M.sound Ordered.lhs (tt , γ))) (valid γ)
+
+      read-term : ∀ γ → X γ
+      read-term γ = O.Eval.value (d γ) (f γ) (xs γ) (AtCaller.actual K.ident (tt , γ))
+
+      returns : (γ : Input) → X γ → Set
+      returns γ = P γ (M.sound Ordered.lhs (tt , γ)) (O.count s) (App.inferred γ)
+
+    open Ordered using (Δ; assignment)
+    open Ordered.Returned X returns read-term App.value App.from-source App.preserves App.computes public
 
 -- Attach the one open observation to all the calls, including the
 -- recursive ones. Its right endpoint is the original one even when

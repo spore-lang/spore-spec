@@ -112,16 +112,12 @@ record Query : Set where
 -- A rejected summary has to arise from the direct edges and violate
 -- the same criterion used for acceptance. An overapproximation can
 -- preclude such a certificate even when the program terminates.
-module Loop (D : Program) (direct : Table m) (f : Fin m) where
+-- The structural group may have a different number of entries
+-- from the ordinary data program used to type its arguments.
+module Cycle {n} (D : Program) (direct : Table n) (f : Fin n) where
   open Edges direct
   open Rank D
   open Calls direct
-  open C D direct
-  open T D direct
-
-  bodies : Witness definitions → Definitions
-  bodies = extract definitions
-
   private
     raw = Table.direct direct
     module Bad = Sat.Refutation raw f
@@ -150,21 +146,38 @@ module Loop (D : Program) (direct : Table m) (f : Fin m) where
     n (position i) ≡ n (position j)
 
   private
-    repeats : (e : Witness flat) → ∀ n → (∀ j → Acc Below (n j)) →
-      Coincides e n → ¬ Acc Call (f , n)
-    repeats e n ready same h = no-chain (λ _ → f , n) h
+    repeat-edge : (e : Witnessed Flat (raw f f)) → ∀ n → (∀ j → Acc Below (n j)) →
+      (∀ i j → M.entry (fst e) i j ≡ weak → n (position i) ≡ n (position j)) → ¬ Acc Call (f , n)
+    repeat-edge (A , p , q) n ready same h = no-chain (λ _ → f , n) h
       (λ _ → A , p , (λ i → ready (position i)) , λ i j → obey (M.entry A i j) _ _ (q i j) (same i j))
-      where
-      A = fst (extract flat e)
-      p = fst (snd (extract flat e))
-      q = snd (snd (extract flat e))
 
-  stalled : (e : Witness flat) → ∀ xs ys → Values (domains (D f)) xs ys →
-    Coincides e (sizes (domains (D f)) xs ys) → ¬ Acc Call (f , sizes (domains (D f)) xs ys)
-  stalled e xs ys h = repeats e (sizes (domains (D f)) xs ys) (prepared h)
+  -- Refute well-foundedness with this particular transfer, without
+  -- selecting another edge from the same graph.
+  stationary-edge : Witnessed Flat (raw f f) → ¬ WF Call
+  stationary-edge e wf =
+    repeat-edge e base (λ _ → accessible unit trivial) (λ _ _ _ → refl) (wf _)
+
+  at-sizes : ∀ {as} (e : Witness flat) xs ys → Values as xs ys →
+    Coincides e (sizes as xs ys) → ¬ Acc Call (f , sizes as xs ys)
+  at-sizes e xs ys h = repeat-edge (extract flat e) _ (prepared h)
 
   fails : Witness flat → ¬ WF Call
-  fails e wf = repeats e base (λ _ → accessible unit trivial) (λ _ _ _ → refl) (wf _)
+  fails e = stationary-edge (extract flat e)
+
+module Loop (D : Program) (direct : Table m) (f : Fin m) where
+  open Edges direct
+  open Rank D
+  open Calls direct
+  open Cycle D direct f public
+  open C D direct
+  open T D direct
+
+  bodies : Witness definitions → Definitions
+  bodies = extract definitions
+
+  stalled : (e : Witness (stationary f)) → ∀ xs ys → Values (domains (D f)) xs ys →
+    Coincides e (sizes (domains (D f)) xs ys) → ¬ Acc Call (f , sizes (domains (D f)) xs ys)
+  stalled = at-sizes
 
 module Review (D : Program) (direct : Table m) (question : Query) where
   open Query question hiding (ρ)
