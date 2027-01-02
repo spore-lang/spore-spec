@@ -1,0 +1,11 @@
+rules = ["S-byte-array", "D-byte-array", "S-machine-int", "D-machine-int", "D-float", "D-app", "D-if"]
+
+[[binding]]
+name = "window"
+type = "() -> Bool"
+value = "true"
+
+[[binding]]
+name = "snapshot"
+type = "() -> Bool"
+value = "true"

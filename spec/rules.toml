@@ -891,7 +891,7 @@ doc = "spec/semantics.md#s-purity"
 id = "S-byte-array"
 layer = "static"
 status = "documented"
-summary = "ByteArray 是纯值语义连续字节原语类型（支持 Kan 与编译期归约），bytes 标准模块提供端序编解码。"
+summary = "数组与切片共享不可变 ByteArray 类型，支持 Kan 与编译期归约。bytes 模块定义定宽端序编解码。"
 doc = "spec/semantics.md#s-byte-array"
 
 [[rule]]
@@ -912,7 +912,7 @@ doc = "spec/semantics.md#d-ref"
 id = "D-byte-array"
 layer = "dynamic"
 status = "documented"
-summary = "ByteArray 按纯值语义执行读写切片与追加（唯一拥有时原地 COW 更新），bytes 提供全宽端序编解码。"
+summary = "读写受当前切片范围约束。重叠写入、追加和定宽编解码均保留旧值。"
 doc = "spec/semantics.md#d-byte-array"
 
 [[rule]]

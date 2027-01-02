@@ -1,6 +1,6 @@
 @doc.module("""
 Pure little-endian and big-endian wire codecs over `ByteArray` using `numeric` fixed-width types.
-Write `import bytes;` to read and write unaligned fixed-width integers and IEEE 754 floats on binary buffers.
+Write `import bytes;` to read and write unaligned fixed-width integers and IEEE 754 floats in arrays and slices. Offsets are relative to the visible range.
 """)
 
 import numeric;

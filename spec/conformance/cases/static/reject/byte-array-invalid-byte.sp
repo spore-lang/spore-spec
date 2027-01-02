@@ -1,1 +1,1 @@
-fn bad(b: ByteArray) -> Option[ByteArray] { ByteArray.write(b, 0, [256]) }
+fn bad() -> ByteArray { ByteArray.from_list([256]) }

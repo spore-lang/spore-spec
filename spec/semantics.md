@@ -222,11 +222,11 @@ Spore 不内建代数作用声明、处理器或通用续延机制，而是用�
 
 #### S-byte-array
 
-[核心契约](contracts/builtin.sp)的 `builtin.ByteArray: Type@<0>` 表示纯值语义的连续字节序列。按 [S-primitive](#s-primitive) 核对声明身份，不能用[记录构造](conformance/cases/static/reject/byte-array-forged.sp)创建。与 `Str` 相同，`ByteArray` 为纯不可变语义数据，满足 [Kan 条件](#s-path)，既可用作 [`Id` 与 `Path` 的载体](conformance/cases/static/accept/byte-array.sp)，其全部原语（`new`、`from_list`、`length`、`get`、`set`、`write`、`slice`、`to_list`、`push`、`append`、`same`）也只要求纯箭头 `->`，并可在封闭输入上直接参与静态求值与 `refl` 定义归约。
+[核心契约](contracts/builtin.sp)的 `builtin.ByteArray: Type@<0>` 表示不可变的连续字节序列。切片与整段具有同一类型。按 [S-primitive](#s-primitive) 核对声明身份，不能用[记录构造](conformance/cases/static/reject/byte-array-forged.sp)创建。与 `Str` 相同，`ByteArray` 满足 [Kan 条件](#s-path)，可用作 [`Id` 与 `Path` 的载体](conformance/cases/static/accept/byte-array.sp)。所有操作都使用纯箭头 `->`，可在封闭输入上参与静态求值和 `refl` 定义归约。`compact(b)` 在定义上等于 `b`。归约预算耗尽时保留未求值的应用，不能据此归约成 `Option.None`。
 
-`set`、`push` 与 `write` 分别要求 `Byte`（`numeric.U8`）或 `List[Byte]`，在检查期直接拒绝[越界字节元素](conformance/cases/static/reject/byte-array-invalid-byte.sp)或裸 `List[Int]`；`set` 与 `write` 成功时返回更新后的新 `ByteArray` 值（`Option[ByteArray]`），不改变任何已有别名或旧快照的值语义。
+`set` 与 `push` 接受 `Byte`（`numeric.U8`）。`write` 的源和目标均为 `ByteArray`，`slice`、`set` 与 `write` 的结果均为 `Option[ByteArray]`。在 `from_list` 处检查[字节范围](conformance/cases/static/reject/byte-array-invalid-byte.sp)。[原始列表](conformance/cases/static/reject/byte-array-write-list.sp)不能隐式转换为数组。跨 [S-platform](#s-platform) 字节通道时，用 `to_list` 和 `from_list` 显式衔接 `List[Byte]`。
 
-定宽无符号整数与 IEEE 754 浮点数的端序编解码由标准模块 [`bytes`](contracts/bytes.sp) 以纯公开函数（`pub open fn`）建立在 `ByteArray` 与 [`numeric`](contracts/numeric.sp) 之上，不引入额外运行时原语。只有不可变 `List[Byte]`（可经 `ByteArray.to_list` 与 `ByteArray.from_list` 互转）可直接跨 [S-platform](#s-platform) 字节通道。
+标准模块 [`bytes`](contracts/bytes.sp) 以纯公开函数（`pub open fn`）定义端序编解码。语义由 `ByteArray` 的有界操作与 [`numeric`](contracts/numeric.sp) 的字节转换给出。实现可对已解析到这些标准声明的调用直接读写定宽值，须与展开定义的结果一致。
 
 #### S-termination
 
@@ -1105,18 +1105,17 @@ A when (C₁, …, Cₙ) ≡ builtin.Refined@<u, 0>[A, self => when (C₁, …, 
 
 ### D-byte-array
 
-每次调用按 [D-app](#d-app) 从左到右求值各实参一次。`ByteArray` 采用纯不可变值语义：任意旧值及其衍生切片不随后续 `set`、`write`、`push` 或 `append` 改变。实现应在底层引用计数唯一（`RC == 1`）时原地修改或扩充缓冲并在共享（`RC > 1`）时按写时复制（COW）分离；这一优化不得改变任何别名或旧值的观察结果。参见[值语义与共享示例](conformance/cases/dynamic/ok/byte-array-basic.sp)与[端序编解码示例](conformance/cases/dynamic/ok/byte-array-typed.sp)。
+各实参按 [D-app](#d-app) 从左到右求值一次。设 `b` 是长度为 `n` 的数组。所有偏移均相对 `b` 的开头。偏移 `i` 和长度 `m` 指定的范围有效当且仅当 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i`。先在数学整数上判断范围，禁止截断或回绕后再判断。`i = n` 仅允许空范围。
 
-- `ByteArray.new(n)` 成功时返回 `Option.Some`，其中是含 n 个零字节的新数组。负长度、目标无法表示的容量或可报告的存储预留失败返回 `Option.None`。长度可以为零。`ByteArray.length(b)` 返回数组字节数。
-- `ByteArray.from_list(xs)` 按顺序构造包含 `xs` 全部字节的 `ByteArray`；`ByteArray.to_list(b)` 按顺序返回 `List[Byte]`。
-- `ByteArray.get(b, i)` 在 `0 ≤ i < n` 时返回 `Option.Some(b[i])`，否则返回 `Option.None`。
-- `ByteArray.set(b, i, x)` 在 `0 ≤ i < n` 时返回将偏移 `i` 更新为 `x` 的 `Option.Some(b')`，否则返回 `Option.None`。
-- `ByteArray.write(b, i, xs)` 从偏移 `i` 开始顺序写入 `xs` 的 m 个字节；当 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i` 时返回更新后的 `Option.Some(b')`（末端空写 `i = n, m = 0` 有效），否则返回 `Option.None`。
-- `ByteArray.slice(b, i, m)` 当 `0 ≤ i ≤ n` 且 `0 ≤ m ≤ n - i` 时返回 `Option.Some`（从 `i` 开始的 m 个字节构成的 `List[Byte]`），否则返回 `Option.None`。实现可让非空全段切片或 `to_list` 与不可变数组零拷贝共享只读存储，短切片不长期保留整块更大后端数组。
-- `ByteArray.push(b, x)` 返回在末尾追加单个字节 `x` 后的新数组；`ByteArray.append(l, r)` 返回 `l` 与 `r` 拼接后的新数组；`ByteArray.same(l, r)` 逐字节比较结构相等。
-- 标准模块 `bytes` 的 `read_{u16,u32,u64,f32,f64}_{le,be}` 与 `write_{u16,u32,u64,f32,f64}_{le,be}` 建立在 `ByteArray.slice`／`ByteArray.write` 与 `numeric` 字节转换之上，按小端序（`le`）或大端序（`be`）读写 2、4 或 8 字节，偏移无需对齐，越界返回 `Option.None`，并完整保留 `-0.0` 与 NaN 载荷位模式。
+- `ByteArray.new(n)` 返回含 `n` 个零字节的 `Option.Some`。长度为负或目标无法表示该容量时返回 `Option.None`。`ByteArray.length(b)` 返回可见的字节数。
+- `ByteArray.from_list(xs)` 按顺序构造包含 `xs` 全部字节的数组。`ByteArray.to_list(b)` 按顺序返回恰好 `n` 个字节。
+- `ByteArray.slice(b, i, m)` 在范围有效时返回从 `i` 开始的 `m` 个字节组成的数组，封装为 `Option.Some`，否则返回 `Option.None`。[嵌套切片](conformance/cases/dynamic/ok/byte-array-window.sp)不能越过父切片边界。`ByteArray.compact(b)` 保留相同的可见内容，允许长期保存短切片而不保留其余数据。
+- `ByteArray.get(b, i)` 与 `ByteArray.set(b, i, x)` 检查长度为 1 的范围。越界返回 `Option.None`。成功时前者返回 `Option.Some(b[i])`，后者返回 `Option.Some(b')`，其中仅偏移 `i` 更新为 `x`。
+- `ByteArray.write(b, i, source)` 检查长度为 `ByteArray.length(source)` 的范围。有效时以源的原始内容替换该范围，返回更新后的 `Option.Some(b')`，长度仍为 `n`。无效时返回 `Option.None`。即使[源和目标重叠](conformance/cases/dynamic/ok/byte-array-basic.sp)，也按写入前的值读取全部源字节。
+- `ByteArray.push(b, x)` 返回在可见序列末尾追加 `x` 的数组。`ByteArray.append(l, r)` 按顺序拼接两个可见序列。`ByteArray.same(l, r)` 当且仅当可见长度与各字节均相等时返回 `true`。
+- [端序编解码](conformance/cases/dynamic/ok/byte-array-typed.sp) `bytes.read_{u16,u32,u64,f32,f64}_{le,be}` 和 `bytes.write_{u16,u32,u64,f32,f64}_{le,be}` 分别按小端序（`le`）或大端序（`be`）读写 2、4 或 8 字节。偏移无需对齐。范围无效返回 `Option.None`。成功时读取返回定宽值，写入返回更新后的数组，均封装为 `Option.Some`。浮点编解码完整保留负零和 NaN 载荷的位模式。
 
-宿主因资源耗尽而终止的情形按 [S-safety](#s-safety) 处理。
+共享存储、写时复制和最后一次使用时的原地更新均须保留旧数组、所有切片及已导出列表的可观察结果。存储身份不参与相等判定。可表示的分配因宿主资源耗尽而失败时按 [S-safety](#s-safety) 处理，不能伪装成越界。
 
 ### D-platform
 

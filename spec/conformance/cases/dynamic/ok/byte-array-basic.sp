@@ -14,10 +14,6 @@ fn is_none_byte(o: Option[Byte]) -> Bool {
     match o { Option.None {} => true, Option.Some { ... } => false }
 }
 
-fn is_none_bytes(o: Option[List[Byte]]) -> Bool {
-    match o { Option.None {} => true, Option.Some { ... } => false }
-}
-
 fn same_list(xs: List[Byte], ys: List[Byte]) -> Bool {
     match (xs, ys) {
         (List.Empty {}, List.Empty {}) => true,
@@ -27,9 +23,9 @@ fn same_list(xs: List[Byte], ys: List[Byte]) -> Bool {
     }
 }
 
-fn has_bytes(o: Option[List[Byte]], expected: List[Byte]) -> Bool {
+fn has_bytes(o: Option[ByteArray], expected: List[Byte]) -> Bool {
     match o {
-        Option.Some { value: let xs } => same_list(xs, expected),
+        Option.Some { value: let xs } => same_list(ByteArray.to_list(xs), expected),
         Option.None {} => false,
     }
 }
@@ -49,7 +45,7 @@ fn allocation() -> Bool {
             is_none_arr(ByteArray.new(huge)),
             is_none_arr(ByteArray.new(-huge)),
             ByteArray.length(empty) == 0,
-            match ByteArray.write(empty, 0, []) {
+            match ByteArray.write(empty, 0, ByteArray.from_list([])) {
                 Option.Some { value: let b } => ByteArray.same(b, ByteArray.from_list([])),
                 Option.None {} => false,
             },
@@ -63,7 +59,7 @@ fn value_semantics() -> Bool {
         Option.None {} => false,
         Option.Some { value: let zero } => {
             let init = ByteArray.from_list([1u8, 2u8, 3u8, 4u8]);
-            match (ByteArray.set(init, 1, 20u8), ByteArray.write(init, 2, [30u8, 40u8])) {
+            match (ByteArray.set(init, 1, 20u8), ByteArray.write(init, 2, ByteArray.from_list([30u8, 40u8]))) {
                 (Option.Some { value: let s }, Option.Some { value: let w }) => {
                     let appended = ByteArray.append(ByteArray.push(init, 5u8), ByteArray.from_list([6u8]));
                     let part = ByteArray.slice(w, 1, 2);
@@ -86,12 +82,12 @@ fn value_semantics() -> Bool {
                         is_none_byte(ByteArray.get(w, 4)),
                         is_none_arr(ByteArray.set(w, -1, 0u8)),
                         is_none_arr(ByteArray.set(w, 4, 0u8)),
-                        is_none_arr(ByteArray.write(w, 3, [1u8, 2u8])),
-                        is_none_bytes(ByteArray.slice(w, 3, 2)),
-                        is_none_bytes(ByteArray.slice(w, -1, 1)),
-                        is_none_bytes(ByteArray.slice(w, 0, -1)),
-                        is_none_bytes(ByteArray.slice(w, huge, 0)),
-                        is_none_bytes(ByteArray.slice(w, 1, 18446744073709551615)),
+                        is_none_arr(ByteArray.write(w, 3, ByteArray.from_list([1u8, 2u8]))),
+                        is_none_arr(ByteArray.slice(w, 3, 2)),
+                        is_none_arr(ByteArray.slice(w, -1, 1)),
+                        is_none_arr(ByteArray.slice(w, 0, -1)),
+                        is_none_arr(ByteArray.slice(w, huge, 0)),
+                        is_none_arr(ByteArray.slice(w, 1, 18446744073709551615)),
                         has_bytes(ByteArray.slice(w, 4, 0), [])
                     ])
                 },
