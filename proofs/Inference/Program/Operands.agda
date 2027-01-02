@@ -34,14 +34,22 @@ data Expr : Set where
 pattern arg i = slot parameter i
 pattern saved i = slot outer i
 
--- (i, x₀, …, xₐ₋₁) ↦ Fⱼ(i, ts…). Each argument xₖ has type
--- Fₖ(i, x₀, …, xₖ₋₁). A result may use earlier operations.
+-- Function parameters need not have distinct families. Each
+-- declaration identifies its family and uses the initial segment
+-- required by that family. The sequential order remains the default.
+data Domains : Set where
+  sequential : Domains
+  listed : List ℕ → Domains
+
 record Operation : Set where
-  constructor op
+  constructor declared-op
   field
+    profile : Domains
     arity family : ℕ
     indices : List Expr
 open Operation public
+
+pattern op n j ps = declared-op sequential n j ps
 
 -- B₀ … Bₙ₋₁, C and optionally more families D(i, …, y : C(…)),
 -- E(i, …, y, z : D(…, y)), … . Only B₀ … Bₙ₋₁ are fields
@@ -182,6 +190,9 @@ Algebra X = ℕ → List X → X
 Indices : ∀ {ℓ} → Set ℓ → Set ℓ
 Indices X = ℕ → List X → List X
 
+Fibre : ∀ {ℓ} → Set ℓ → Set ℓ
+Fibre X = List X × Algebra X × Indices X
+
 unchanged : Indices X
 unchanged _ xs = xs
 
@@ -266,6 +277,14 @@ module Eval (d : X) (f : Algebra X) where
   unwind forward xs y = y
   unwind (continue _ us t) xs y = run xs (y ∷ []) us t
 
+goal : X → Signature → Fibre X → List X
+goal d s (xs , f , α) = α (count s) (Eval.values d f xs (result s))
+
+shift : X → Fibre X → Change → Fibre X
+shift d (xs , f , α) c =
+  let ys , g = Eval.advance d f c xs
+  in ys , g , (α ∙ Eval.reindex d f (families c) xs)
+
 module Symbolic = Eval absent use
 
 -- Expand local definitions for conversion, leaving the child result
@@ -276,18 +295,34 @@ expand bs = Symbolic.term (both (slot parameter) (get absent bs))
 weaken : List Expr → List Expr
 weaken = Symbolic.terms (both (slot parameter) (λ _ → absent))
 
+requested : Domains → ℕ → ℕ
+requested sequential j = j
+requested (listed is) j = get 0 is j
+
+-- A bound match can return any declared family. Its index terms may
+-- mention older values in the same telescope.
+SlotType = ℕ × List Expr
+
+lookup-slot : List SlotType → ℕ → SlotType
+lookup-slot = get (0 , [])
+
 data Context : Set where
-  context : Families → ℕ → ℕ → Context
-  waiting : ℕ → List Expr → Context
+  parameterized : Domains → Families → ℕ → ℕ → Context
+  received : ℕ → List SlotType → Context
+
+pattern context m n k = parameterized sequential m n k
+waiting : ℕ → List Expr → Context
+waiting n ps = received n ((n , weaken ps) ∷ [])
 
 limit : Context → Origin → ℕ
-limit (context _ n k) = both n k
-limit (waiting n _) = both n 1
+limit (parameterized _ _ n k) = both n k
+limit (received n ds) = both n (length ds)
 
 number : Context → Origin → ℕ → ℕ
-number (waiting n _) outer _ = n
-number (waiting _ _) parameter j = j
-number (context _ _ _) _ j = j
+number (received _ ds) outer j = fst (lookup-slot ds j)
+number (received _ _) parameter j = j
+number (parameterized d _ _ _) parameter j = requested d j
+number (parameterized _ _ _ _) outer j = j
 
 plain : ℕ → Context
 plain n = context retain n 0
@@ -371,10 +406,11 @@ missing ()
 
 module Typing (s : Signature) where
   domain : Context → Origin → ℕ → List Expr
-  domain (context m _ _) parameter j = Symbolic.image m (slot outer) j (inputs s j (variables j))
-  domain (context _ _ _) outer j = inputs s j (prefix j (slot outer))
-  domain (waiting _ _) parameter j = inputs s j (variables j)
-  domain (waiting _ ps) outer _ = weaken ps
+  domain (parameterized d m _ _) parameter j =
+    let i = requested d j in Symbolic.image m (slot outer) i (inputs s i (variables j))
+  domain (parameterized _ _ _ _) outer j = inputs s j (prefix j (slot outer))
+  domain (received _ _) parameter j = inputs s j (variables j)
+  domain (received _ ds) outer j = snd (lookup-slot ds j)
 
   -- Synthesis and spine checking are mutually recursive. Check a
   -- later operand against the *actual earlier terms*, not their names
@@ -382,13 +418,17 @@ module Typing (s : Signature) where
   mutual
     data Derives (fs : List Operation) (Γ : Context) : Expr → ℕ → List Expr → Set where
       variable′ : ∀ {a} → j < limit Γ a → Derives fs Γ (slot a j) (number Γ a j) (domain Γ a j)
-      invoke : at fs j ≡ hit f → length ts ≡ arity f → SpineAt fs Γ retain [] ts →
+      invoke : at fs j ≡ hit f → length ts ≡ arity f → Arguments fs Γ (profile f) retain [] ts →
         Derives fs Γ (use j ts) (family f) (Symbolic.values ts (indices f))
 
-    data SpineAt (fs : List Operation) (Γ : Context) (m : Families) : List Expr → List Expr → Set where
-      done : SpineAt fs Γ m ps []
-      next : Derives fs Γ t (length ps) (Symbolic.image m (ambient m) (length ps) (inputs s (length ps) ps)) →
-        SpineAt fs Γ m (ps ++ (t ∷ [])) ts → SpineAt fs Γ m ps (t ∷ ts)
+    data Arguments (fs : List Operation) (Γ : Context) (d : Domains) (m : Families) : List Expr → List Expr → Set where
+      done : Arguments fs Γ d m ps []
+      next : Derives fs Γ t (requested d (length ps))
+        (Symbolic.image m (ambient m) (requested d (length ps)) (inputs s (requested d (length ps)) ps)) →
+        Arguments fs Γ d m (ps ++ (t ∷ [])) ts → Arguments fs Γ d m ps (t ∷ ts)
+
+  SpineAt : List Operation → Context → Families → List Expr → List Expr → Set
+  SpineAt fs Γ = Arguments fs Γ sequential
 
   Has : List Operation → ℕ → Expr → ℕ → List Expr → Set
   Has fs n = Derives fs (plain n)
@@ -412,8 +452,8 @@ module Typing (s : Signature) where
     ... | hit f with nat? (length ts) (arity f)
     ...   | no h = no λ { (_ , _ , invoke e p _) →
           h (trans p (cong arity (one (trans (sym e) eq)))) }
-    ...   | yes p with spine fs Γ retain [] ts
-    ...     | failed _ h = no λ { (_ , _ , invoke _ _ q) → h q }
+    ...   | yes p with supply-args fs Γ (profile f) retain [] ts
+    ...     | failed _ h = no λ { (_ , _ , invoke e _ q) → h (subst (λ g → Arguments fs Γ (profile g) retain [] ts) (one (trans (sym e) eq)) q) }
     ...     | passed q = yes (_ , _ , invoke eq p q)
 
     check : ∀ fs Γ t i ps → Dec (Derives fs Γ t i ps)
@@ -425,10 +465,14 @@ module Typing (s : Signature) where
     ...     | no k = no λ p → k (snd (unique h p))
     ...     | yes refl = yes h
 
-    spine : ∀ fs Γ m ps ts → Trial (SpineAt fs Γ m ps ts)
-    spine fs Γ m ps [] = passed done
-    spine fs Γ m ps (x ∷ xs) with check fs Γ x (length ps) (Symbolic.image m (ambient m) (length ps) (inputs s (length ps) ps))
+    supply-args : ∀ fs Γ d m ps ts → Trial (Arguments fs Γ d m ps ts)
+    supply-args fs Γ d m ps [] = passed done
+    supply-args fs Γ d m ps (x ∷ xs) with check fs Γ x (requested d (length ps))
+      (Symbolic.image m (ambient m) (requested d (length ps)) (inputs s (requested d (length ps)) ps))
     ... | no h = failed (length ps) λ { (next p _) → h p }
-    ... | yes p with spine fs Γ m (ps ++ (x ∷ [])) xs
+    ... | yes p with supply-args fs Γ d m (ps ++ (x ∷ [])) xs
     ...   | failed j h = failed j λ { (next _ q) → h q }
     ...   | passed q = passed (next p q)
+
+  spine : ∀ fs Γ m ps ts → Trial (SpineAt fs Γ m ps ts)
+  spine fs Γ = supply-args fs Γ sequential

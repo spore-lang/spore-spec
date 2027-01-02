@@ -12,6 +12,7 @@ import Inference.Program.Arms as Arms
 import Inference.Program.CallTrace as CallTrace
 import Inference.Program.Invocation as Invocation
 import Inference.Program.Operands as O
+import Cartesian.ProgramInputs as Inputs′
 import Cartesian.ProgramFields as Terms
 import Inference.Program.Family as Family
 import Inference.Program.Replay as R
@@ -45,7 +46,7 @@ open Values {m} (context I)
 open Checked D
 
 private
-  module Interpretation = Terms D direct q Sites.typed
+  module Interpretation = Terms D direct q (Inputs′.ordinary ⦃ I ⦄) Sites.typed
   open Interpretation using (apply-id; inputs; eligible; RunsIn; Together; reify)
   open R.Review.Typed Sites.typed using () renaming (rhs-ok to hr)
 open Interpretation public using (Input; Output; module Identify)
@@ -216,28 +217,11 @@ module Recursive (s : O.Signature) (suffix : Returns.Suffix.Typed (Fin m) s plan
       read-term : ∀ γ → X γ
       read-term γ = O.Eval.value (d γ) (f γ) (xs γ) (AtCaller.actual K.ident (tt , γ))
 
-      denotes : ∀ γ → read-term γ ≡ App.value γ
-      denotes γ = App.computes γ
-
-      returns : ((γ : Input) → X γ) → Input → Set
-      returns v γ = P γ (M.sound Ordered.lhs (tt , γ)) (O.count s) (App.inferred γ) (v γ)
+      returns : (γ : Input) → X γ → Set
+      returns γ = P γ (M.sound Ordered.lhs (tt , γ)) (O.count s) (App.inferred γ)
 
     open Ordered using (Δ; assignment)
-    source-result = K.field-value read-term assignment
-    returned = K.field-value App.value assignment
-    source-typed : K.Tm Δ (K.field-type (returns read-term) assignment)
-    source-typed = K.field-value (λ γ → App.from-source γ) assignment
-    typed : K.Tm Δ (K.field-type (returns App.value) assignment)
-    typed = K.field-value (λ γ → App.preserves γ) assignment
-
-    conversion : K.Tm Δ (K.Id source-result returned)
-    conversion = K.cast (K.rev (K.field-id read-term App.value assignment)) (K.field-value denotes assignment)
-
-    module After {g} {Ω : K.Ctx g} (σ : K.Sub Ω Δ) (η : M.Env Ω) where
-      source-preserves = M.sound (K._⟨_⟩ source-typed σ) η
-      preserves = M.sound (K._⟨_⟩ typed σ) η
-      computes : M.sound (K._⟨_⟩ source-result σ) η ≡ M.sound (K._⟨_⟩ returned σ) η
-      computes = M.sound (K._⟨_⟩ conversion σ) η
+    open Ordered.Returned X returns read-term App.value App.from-source App.preserves App.computes public
 
 -- Attach the one open observation to all the calls, including the
 -- recursive ones. Its right endpoint is the original one even when

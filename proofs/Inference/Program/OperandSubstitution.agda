@@ -96,6 +96,24 @@ module Map {ℓ k} {X : Set ℓ} {Y : Set k} {d : X} {e : Y} (r : X → Y) (base
     unwind forward xs y = refl
     unwind (continue _ us t) xs y = run xs (y ∷ []) us t
 
+  -- Both a chain prefix and a branching request carry the same
+  -- dependent fields, operations, and composite reindexing.
+  Related : Fibre X → Fibre Y → Set (ℓ ⊔ k)
+  Related (xs , f , α) (ys , g , β) = (map r xs ≡ ys) × Preserves f g × Moves α β
+
+  goal-law : ∀ s u v → Related u v → map r (goal d s u) ≡ goal e s v
+  goal-law s (xs , f , α) (_ , g , β) (refl , h , moves) =
+    trans (moves (count s) (Eval.values d f xs (result s)))
+      (cong (β (count s)) (Along.values {f = f} {g = g} h xs (result s)))
+
+  shifted : ∀ u v → Related u v → ∀ c → Related (shift d u c) (shift e v c)
+  shifted (xs , f , α) (_ , g , β) (refl , h , moves) c =
+    let module A = Along {f = f} {g = g} h
+        ys , valid = A.advance c xs
+    in ys , valid , λ j ts →
+      trans (moves j (Eval.reindex d f (families c) xs j ts))
+        (cong (β j) (A.reindex (families c) xs j ts))
+
 -- Ordinary substitution assigns both groups of slots. Opening a
 -- return expression keeps all its formal parameters as variables.
 module Read {ℓ} {X : Set ℓ} (d : X) (f : Algebra X) (ρ : Origin → ℕ → X) where

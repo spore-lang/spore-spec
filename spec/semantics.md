@@ -104,6 +104,8 @@ fn no_arguments() -> List[Str] { [] }
 
 分支要求的类型约束分支的最终结果。在[交换两个回调的递归](conformance/cases/static/accept/recursive-return-changed-motive.sp)中，子调用返回 `C(n, next(n))`，后续的 `step` 才返回 `C(n, first(n))`。[直接返回子结果](conformance/cases/static/reject/recursive-return-final.sp)或[在内层参数位置用错指标](conformance/cases/static/reject/recursive-return-inner-domain.sp)都无法完成转换。
 
+在[同一分支的两个递归调用](conformance/cases/static/accept/recursive-siblings-dependent.sp)中，分别按各自的实参实例化结果。即使两个结果同属 `C(n)`，依赖其中一项的证据仍需按实际传入的值检查。例如[左右子树各自返回一个值](conformance/cases/static/accept/recursive-result-binary-tree.sp)时，最后一个参数要求 `D(n, b, y)`。[把证明中的 `y` 改成 `x`](conformance/cases/static/reject/recursive-result-other-child.sp) 后，需要这两个指标可以转换。仅有 `x: C(n)` 和 `y: C(n)` 不足以完成这次转换。
+
 #### S-overload
 
 [G-overload](syntax.md#g-overload) 声明一个封闭的候选集合。只收集显式列出的表达式，按声明处的词法环境解析并保留声明身份。名字在整个所在作用域可见。前置引用仍须满足局部变量的作用域和初始化要求。普通 `fn` 各自绑定一个函数值，同名定义不能自动组成候选集。

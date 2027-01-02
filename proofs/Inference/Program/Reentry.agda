@@ -31,7 +31,7 @@ import Inference.Program.Facts D as Facts
 open import Data.Decision using (position?)
 open import Evidence.Decision using (Witness; extract)
 open import Inference.Program.Check D direct using (arguments)
-open import Inference.Program.Returns (Fin m) using (Action; emit; recur; unread)
+open import Inference.Program.Returns (Fin m) using (Action; emit; recur; unread; block)
 
 private
   _>>=_ = then-match
@@ -93,6 +93,7 @@ module Endpoint (t : Term) (well : Has miss Q.Γ t Q.carrier) where
 
   Law : Leaf → Action → Set
   Law c (unread _) = ⊥
+  Law c (block _) = ⊥
   Law c emit = End c
   Law c (recur ts _) = Step c ts
 
@@ -112,6 +113,7 @@ module Endpoint (t : Term) (well : Has miss Q.Γ t Q.carrier) where
 
   inspect : ∀ c a → Choice (Index c a)
   inspect c (unread _) = miss
+  inspect c (block _) = miss
   inspect c emit = hit (index s (Leaf.argument c) (Scope.locals s)
     (λ p i e → J.sound (p , p) i (Instance.caller-ok i) (Instance.locals-ok i) (Total.terminates well e)))
     where

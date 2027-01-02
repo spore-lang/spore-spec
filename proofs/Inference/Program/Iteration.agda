@@ -7,11 +7,15 @@
 open import Foundation
 open import Data.Dickson using (Fin; first)
 open import Inference.Program.Syntax
-open import Inference.Program.Flow using (Table; Matrix; graph; source; module Edges)
+open import Inference.Program.Flow using (Table; Matrix; graph; source; module Edges) renaming (position to axis)
+import Data.Matrix as Matrix
 import Inference.Program.Arms as Arms
 import Inference.Program.Transparency as Visibility
 import Inference.Program.Returns as Returns
 import Inference.Program.Operands as O
+import Inference.Program.Transfers as T
+import Inference.Program.Branch as B
+import Inference.Program.CallTrace as History
 import Inference.Program.Replay as R
 
 module Inference.Program.Iteration {m : ℕ} (D : Language.Program (Fin m))
@@ -25,12 +29,14 @@ open import Inference.Program.Telescope D using (Evaluated)
 open import Inference.Program.Typing D direct using (Arguments; none′; arg′)
 open import Inference.Program.Check D direct using (arguments; check-at)
 import Inference.Program.Reentry D direct problem boundary as Reentry
-open import Inference.Program.Patterns using (Context; Origin; free; input-at; module Scope)
+open import Inference.Program.Patterns using (Context; Origin; free; input-at; under-input; from-fields; module Scope)
 open Scope {Fin m} using (origin)
 open import Evidence.Decision using (Witness; extract)
 open import Evidence.Matrix using (gather)
-open import Data.Decision using (All)
-open import Data.WellFounded using (Acc; below)
+open import Data.Decision using (All; position?)
+open import Inference.Program.StateEquality D position? using (terms-eq)
+import Inference.Program.BranchSharing as Sharing
+open import Data.WellFounded using (Acc; below; WF)
 open Returns (Fin m) using (Action; emit; recur; unread)
 
 private
@@ -141,6 +147,7 @@ module Check (proof : Client.Checked) (style : Convention) (observed : List (Mat
     inspect : ∀ c a → Choice (Transfer c a)
     inspect c (unread _) = miss
     inspect c emit = hit finish
+    inspect c (Layout.block _) = miss
     inspect c (recur ts u) = do
       h ← arguments miss (Leaf.lexical c) ts types
       edge ← license first first (origins style u (Leaf.lexical c) ts)
@@ -181,16 +188,39 @@ module Check (proof : Client.Checked) (style : Convention) (observed : List (Mat
     values {as = []} nil′ = no-values
     values {as = _ ∷ tail} (extend r _ h) = actual r (values {as = tail} h)
 
+  -- The same measured edge is used by an immediate transfer and
+  -- by every individual request in a branching computation.
+  record Arrival (p q : Frame) (ts : List Term) (u : O.Change) : Set where
+    constructor arrive
+    field
+      supplied : Specializes (O.pull u) (Frame.site p) ts
+      evaluated : Evaluated (Frame.locals p) types ts (Frame.args q)
+      smaller : Call (Frame.point q) (Frame.point p)
+      same : O.project (O.pull u) (Frame.answer p) (Frame.answer q) ≡ Frame.answer p
+
+  descend : ∀ p {ts u} → Transfer (Frame.site p) (recur ts u) → Σ Frame λ q → Arrival p q ts u
+  descend p {ts} {u} (repeat h edge pass) = q , arrive pass I.left-run down same
+    where
+    open Frame p
+    module I = Total.Same.Inputs h provenance
+    q = enter-at I.xs I.ys (free-env I.typed)
+    down : Call (Frame.point q) point
+    down = use {h = first} {f = first}
+      {x = sizes types args mates} {y = sizes types I.xs I.ys}
+      {gs = origins style u (Leaf.lexical site) ts} edge (prepared I.typed)
+      (trailing (columns style u) {n = sizes types args mates} (padded (values {as = types} valid)) h I.typed I.bounds)
+
+    same : O.project (O.pull u) answer (Frame.answer q) ≡ answer
+    same = pass (Dispatch.Selected.actual selected) provenance I.left-run (Frame.valid q) returns (Frame.trace q)
+
   record Jump (p q : Frame) : Set where
     constructor jump
     field
       actuals : List Term
       change : O.Change
       recursive : Frame.action p ≡ recur actuals change
-      supplied : Specializes (O.pull change) (Frame.site p) actuals
-      evaluated : Evaluated (Frame.locals p) types actuals (Frame.args q)
-      smaller : Call (Frame.point q) (Frame.point p)
-      same : O.project (O.pull change) (Frame.answer p) (Frame.answer q) ≡ Frame.answer p
+      arrival : Arrival p q actuals change
+    open Arrival arrival public
 
   data Trace (p : Frame) : Set where
     done-at : Frame.action p ≡ emit → Trace p
@@ -205,20 +235,8 @@ module Check (proof : Client.Checked) (style : Convention) (observed : List (Mat
 
       select-next : ∀ p {a} → Transfer (Frame.site p) a → Frame.action p ≡ a → Next p
       select-next p finish eq = inl eq
-      select-next p (repeat {ts = ts} {u = u} h edge pass) eq =
-        inr (q , jump ts u eq pass I.left-run down same)
-        where
-        open Frame p
-        module I = Total.Same.Inputs h provenance
-        q = enter-at I.xs I.ys (free-env I.typed)
-        down : Call (Frame.point q) point
-        down = use {h = first} {f = first}
-          {x = sizes types args mates} {y = sizes types I.xs I.ys}
-          {gs = origins style u (Leaf.lexical site) ts} edge (prepared I.typed)
-          (trailing (columns style u) {n = sizes types args mates} (padded (values {as = types} valid)) h I.typed I.bounds)
-
-        same : O.project (O.pull u) answer (Frame.answer q) ≡ answer
-        same = pass (Dispatch.Selected.actual selected) provenance I.left-run (Frame.valid q) returns (Frame.trace q)
+      select-next p h@(repeat {ts = ts} {u = u} _ _ _) eq =
+        let q , a = descend p h in inr (q , jump ts u eq a)
 
       next : ∀ p → Next p
       next p = select-next p (snd (extract permitted ready) (Frame.position p)) refl
@@ -298,3 +316,122 @@ module Check (proof : Client.Checked) (style : Convention) (observed : List (Mat
 
         universal : Full.Universal
         universal = Full.proven (R.with-right m Sites.typed right-typed) all-inputs
+
+  -- A caller's graph may include both a strict transfer and a
+  -- stationary one. Rule out termination of that size relation at
+  -- the actual latter site, independently of any concrete execution.
+  module Cycle = R.Cycle m D table first
+
+  private
+    Unchanged : List Origin → Set
+    Unchanged gs = ∀ i j → ¬ (source gs j ≡ under-input i)
+
+    unchanged? : ∀ gs → Choice (Unchanged gs)
+    unchanged? [] = hit λ i j ()
+    unchanged? (x ∷ xs) with unchanged? xs
+    ... | miss = miss
+    unchanged? (under-input _ ∷ xs) | hit h = miss
+    unchanged? (free ∷ xs) | hit h = hit λ { i zero () ; i (suc j) → h i j }
+    unchanged? (input-at _ ∷ xs) | hit h = hit λ { i zero () ; i (suc j) → h i j }
+    unchanged? (from-fields _ _ ∷ xs) | hit h = hit λ { i zero () ; i (suc j) → h i j }
+
+    stationary-call : ∀ {c ts u} → Transfer c (recur ts u) →
+      Unchanged (origins style u (Leaf.lexical c) ts) → ¬ WF Call
+    stationary-call (repeat _ (a , at-a , claims) _) no-strict =
+      Cycle.stationary-edge (a , at-a , flat)
+      where
+      flat : Flat a
+      flat i j eq with Matrix.entry a i j | claims i j | eq
+      ... | .strong | h | refl = no-strict (axis i) (axis j) h
+
+  module Branches (s : O.Signature) (mode : B.Mode) (_ : style ≡ dependent s) where
+    private
+      module C = Layout.Blocks s mode plan
+      module H = History D problem plan
+
+      Request : Leaf → List Term → O.Change → Set
+      Request c ts u = Transfer c (recur ts u)
+
+      record Ready (c : Leaf) : Set where
+        constructor ready-at
+        field
+          script : B.Code Term
+          present : Leaf.action c ≡ Layout.block script
+          moves : B.Every (Request c) script
+          linked : Sharing.Paths.Linked mode script
+
+      prepare-at : ∀ c a → Leaf.action c ≡ a → Choice (Ready c)
+      prepare-at c (Layout.block b) eq = do
+        edges ← B.verify {P = Request c} (λ ts u → inspect c (recur ts u)) b
+        consistent ← Sharing.check terms-eq mode b
+        hit (ready-at b eq edges consistent)
+      prepare-at c _ _ = miss
+
+    checks : Choice (C.Typed × All Ready Sites.leaves)
+    checks = do
+      typed ← C.inspect
+      all ← gather (λ c → prepare-at c (Leaf.action c) refl) Sites.leaves
+      hit (typed , all)
+
+    module Refusal (ready : Witness checks) where
+      -- Both the typed prefix and the non-descending call have
+      -- already passed all local conversions and edge checks.
+      checked = fst (extract checks ready)
+
+      private
+        Bad = (List ℕ × List ℕ) × (¬ WF Call)
+        offender : ∀ c → Ready c → Choice Bad
+        offender c (ready-at b _ moves _) = do
+          ts , u , i , stuck ← B.Search.find b
+            (λ ts u → Unchanged (origins style u (Leaf.lexical c) ts))
+            (λ ts u → unchanged? (origins style u (Leaf.lexical c) ts)) b (λ i → i)
+          hit ((Leaf.path c , B.location i) , stationary-call (moves i) stuck)
+
+        locate : ∀ cs → All Ready cs → Choice Bad
+        locate [] _ = miss
+        locate (c ∷ cs) hs with offender c (hs here)
+        ... | hit p = hit p
+        ... | miss = locate cs (hs ∘ there)
+
+        failure = locate Sites.leaves (snd (extract checks ready))
+
+      address : Witness failure → List ℕ × List ℕ
+      address p = fst (extract failure p)
+
+      fails : Witness failure → ¬ WF Call
+      fails p = snd (extract failure p)
+
+    module Accepted (ready : Witness checks) (safe : Witness decreases) where
+      typed = fst (extract checks ready)
+      formed = fst typed
+      private
+        open import Inference.Program.Continuation D using (resume-run)
+        endpoint′ = R.Query.right-end problem
+        Result : Frame → Set
+        Result p = H.Tree s mode endpoint′ (Frame.answer p) (Frame.args p)
+
+        visit : ∀ p → H.Visit endpoint′ (Frame.answer p) (Dispatch.label (Frame.site p)) (Frame.args p) (Frame.locals p)
+        visit p =
+          let open Frame p
+              right-run = fst (snd (snd (delivers valid)))
+          in H.visit (Sites.written position) (resume-run trace) (resume-run right-run)
+            (Dispatch.Selected.arrived selected) (resume-run returns)
+
+        build : ∀ p → Acc Call (Frame.point p) → Result p
+        build p (below smaller) =
+          let open Frame p
+              ok = snd (extract checks ready) position
+              open Ready ok
+              checked = subst C.Good present (snd typed (Sites.written position))
+              at-body = subst (λ a → H.Visit endpoint′ answer (Leaf.path site , a , Leaf.argument site) args locals)
+                present (visit p)
+          in H.node at-body (checked , linked) λ i →
+            let q , evidence = descend p (moves i)
+            in H.down (Frame.args q) (Frame.answer q) (Arrival.evaluated evidence) (Arrival.same evidence)
+               (build q (smaller _ (Arrival.smaller evidence)))
+
+      terminates : ∀ p → Result p
+      terminates p = build p (extract decreases safe _)
+
+      execute : ∀ {ρ ξ} → Envs base (R.Query.Γ problem) ρ ξ → Σ Value λ v → H.Tree s mode endpoint′ v ρ
+      execute valid = let p = enter-at _ _ valid in Frame.answer p , terminates p

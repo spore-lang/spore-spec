@@ -420,6 +420,7 @@ module ReviewAt (boundary : Access) (plan : Rtn.Shape Q.witness) where
     private
       immediate : ∀ a → Choice (a ≡ Rtn.emit)
       immediate Rtn.emit = hit refl
+      immediate (Rtn.block _) = miss
       immediate (Rtn.recur _ _) = miss
       immediate (Rtn.unread _) = miss
 

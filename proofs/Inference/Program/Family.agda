@@ -32,6 +32,7 @@ import Inference.Program.Decision D direct as A
 import Inference.Program.Simulation D as Sim
 import Inference.Program.Demand D as W
 import Data.Decision as C
+import Inference.Program.Binary D as Binary
 import Inference.Program.Guarded D direct q as G
 import Inference.Program.Opening D direct q as O
 
@@ -153,6 +154,13 @@ private
   data-value (sum _ b) (wrap right x) = do
     r ← data-value b x
     hit (second′ r)
+  data-value (tree a _) (wrap left x) = do
+    h ← data-value a x
+    hit (tip h)
+  data-value (tree a bool) (Binary.fork l r) = do
+    p ← data-value (tree a bool) l
+    q′ ← data-value (tree a bool) r
+    hit (Binary.paired {a = a} p q′)
   data-value _ _ = miss
 
   -- The outer caller has only free origins. Let bindings can also

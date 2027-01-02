@@ -9,11 +9,13 @@ open import Data.Decision using (All; prepend)
 import Inference.Program.Transfers as Checks
 open import Data.Dickson using (Fin)
 open import Inference.Program.Syntax using (module Language; hit)
-open import Inference.Program.Operands
+open import Inference.Program.Operands hiding (goal)
+import Inference.Program.Operands as O
 import Inference.Program.OperandSubstitution as Sub
 import Inference.Program.OperandSoundness as Sound
 import Inference.Program.Returns as Returns
 import Inference.Program.CallTrace as History
+import Inference.Program.BranchLinear as Linear
 import Inference.Program.Replay as R
 
 module Inference.Program.Invocation {m : ℕ} (D : Language.Program (Fin m)) (q : R.Query m)
@@ -69,14 +71,14 @@ before here = []
 before (there {y = a} i) = a ∷ before i
 
 Frame : ∀ {ℓ} → Set ℓ → Set ℓ
-Frame X = List X × Algebra X × Indices X
+Frame = Fibre
 
 Tail : List Label → Set
 Tail = All (λ a → pending (change (fst (snd a))) ≡ forward)
 
 module Run {ℓ} {X : Set ℓ} (d : X) where
   goal : Frame X → List X
-  goal (xs , f , α) = α (count s) (Eval.values d f xs (result s))
+  goal = O.goal d s
 
   start : List Label → List X → Algebra X → Frame X
   start [] xs f = xs , f , unchanged
@@ -134,15 +136,15 @@ module Run {ℓ} {X : Set ℓ} (d : X) where
     reached p _ here = p , (λ h → h) , (λ _ → refl) , unit
     reached p h (there i) =
       let ok = h here
-          q′ , use-result , eq , maps = reached (Step.accepts p ok) (λ j → h (there j)) i
+          q′ , use-result , eq , maps = reached (Step.accepts p (fst ok)) (λ j → h (there j)) i
           same = λ (h′ : Tail (_ ∷ before i)) → trans (eq (λ j → h′ (there j))) (Step.converts p ok (h′ here))
-      in q′ , (λ r → Step.restore p ok (use-result r)) , same , compose-maps (Step.reindexes p ok) maps
+      in q′ , (λ r → Step.restore p ok (use-result r)) , same , compose-maps (Step.reindexes p (fst ok)) maps
 
     preserves : ∀ {α xs f} (input : Input α xs f) → Ready actions →
       P (count s) (Input.motive input) (answer actions xs f)
     preserves {actions = []} p _ = Input.direct p
     preserves {actions = a ∷ as} p h =
-      Step.restore p (h here) (preserves {actions = as} (Step.accepts p (h here)) (λ j → h (there j)))
+      Step.restore p (h here) (preserves {actions = as} (Step.accepts p (fst (h here))) (λ j → h (there j)))
 
 -- Rebinding data slots keeps the selected source actions. The
 -- simultaneous field and function substitution can be non-injective.
@@ -151,13 +153,8 @@ module Later {ℓ k} {X : Set ℓ} (d : X) {Y : Set k} (e : Y) (r : X → Y) (ba
 
   -- Compare all fields and every replacement function at a chosen
   -- occurrence, even if the same recursive branch was selected before.
-  Related : Frame X → Frame Y → Set (ℓ ⊔ k)
-  Related (xs , f , α) (ys , g , β) = (map r xs ≡ ys) × Map.Preserves f g × Map.Moves α β
-
-  goal-law : ∀ u v → Related u v → map r (Run.goal d u) ≡ Run.goal e v
-  goal-law (xs , f , α) (_ , g , β) (refl , h , moves) =
-    trans (moves (count s) (Eval.values d f xs (result s)))
-      (cong (β (count s)) (Map.Along.values {f = f} {g = g} h xs (result s)))
+  open Map public using (Related)
+  goal-law = Map.goal-law s
 
   prefix-law : ∀ as xs {ys f g} → map r xs ≡ ys → Map.Preserves f g →
     Related (Run.start d as xs f) (Run.start e as ys g)
@@ -262,6 +259,20 @@ module Recorded {term : Term} {v : Value} {ρ : Env} {es : List Entry}
     h = subst Ready exact (written chain)
   actual = expression as
   derivation = source h
+
+  -- Every recursive position of this actual chain can also be read
+  -- as a block. Its inputs come from the recorded source occurrence.
+  module AsBlock {event : Label} {ts c} (i : At event as)
+      (site : fst (snd event) ≡ Returns.recur ts c) where
+    module B = Linear s
+    checked : B.C.Checked B.C.initial (B.block ts c)
+    checked = B.checked ts c (subst B.S.Checked (cong change site) (h i))
+
+    module AtCaller {ℓ} {X : Set ℓ} (d : X) (xs : List X) (f : Algebra X) where
+      private
+        frame = Run.current d i xs f
+        module Step = B.Execute d (fst frame) (fst (snd frame)) (snd (snd frame))
+      same-return = Step.resumes {L = Label} ts c
 
   -- Reify the pending prefix itself as an open source expression.
   -- Slot zero is the one as-yet unknown result. It can occur many

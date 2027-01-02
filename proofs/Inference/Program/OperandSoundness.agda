@@ -45,27 +45,33 @@ module AtIndex {ℓ k} {X : Set ℓ} (d : X) (R : ℕ → List X → X → Set k
   AtFamily : Indices X → ℕ → List X → X → Set k
   AtFamily α j ps x = R j (α j ps) x
 
-  data Values (α : Indices X) (ys : List X) : List X → Set (ℓ ⊔ k) where
-    empty : Values α ys []
-    extend : AtFamily α (length ys) (inputs s (length ys) ys) x → Values α (ys ++ (x ∷ [])) xs → Values α ys (x ∷ xs)
+  data Chain (ds : Domains) (α : Indices X) (ys : List X) : List X → Set (ℓ ⊔ k) where
+    empty : Chain ds α ys []
+    extend : AtFamily α (requested ds (length ys)) (inputs s (requested ds (length ys)) ys) x →
+      Chain ds α (ys ++ (x ∷ [])) xs → Chain ds α ys (x ∷ xs)
+
+  Values = Chain sequential
 
   private
-    lookup : Values α ys xs → ∀ j → j < length xs →
-      let p = ys ++ prefix j (get d xs) in AtFamily α (length p) (inputs s (length p) p) (get d xs j)
+    lookup : ∀ {ds} → Chain ds α ys xs → ∀ j → j < length xs →
+      let p = ys ++ prefix j (get d xs)
+          i = requested ds (length p)
+      in AtFamily α i (inputs s i p) (get d xs j)
     lookup empty _ ()
     lookup {ys = ys} (extend h _) zero _ rewrite ++-unit ys = h
-    lookup {α} {ys} (extend {x} {xs} _ p) (suc j) (rise b) =
-      subst (λ z → AtFamily α (length z) (inputs s (length z) z) (get d xs j)) (++-assoc ys (x ∷ []) (prefix j (get d xs))) (lookup p j b)
+    lookup {α} {ys} {ds = ds} (extend {x} {xs} _ p) (suc j) (rise b) =
+      subst (λ z → let i = requested ds (length z) in AtFamily α i (inputs s i z) (get d xs j))
+        (++-assoc ys (x ∷ []) (prefix j (get d xs))) (lookup p j b)
 
-    entry : Values α [] xs → ∀ j → j < length xs →
-      AtFamily α j (inputs s j (prefix j (get d xs))) (get d xs j)
-    entry {α} {xs} p j b = subst (λ i → AtFamily α i (inputs s i (prefix j (get d xs))) (get d xs j))
-      (size j (get d xs)) (lookup p j b)
+    entry : ∀ {ds} → Chain ds α [] xs → ∀ j → j < length xs →
+      AtFamily α (requested ds j) (inputs s (requested ds j) (prefix j (get d xs))) (get d xs j)
+    entry {α} {xs} {ds} p j b = subst (λ i → AtFamily α i (inputs s i (prefix j (get d xs))) (get d xs j))
+      (cong (requested ds) (size j (get d xs))) (lookup p j b)
 
   -- Require the function at all valid arguments, including those
   -- that never occur in a test run.
   Valid : Indices X → List Operation → Algebra X → Set (ℓ ⊔ k)
-  Valid α fs f = ∀ {g} j → at fs j ≡ hit g → ∀ xs → length xs ≡ arity g → Values α [] xs →
+  Valid α fs f = ∀ {g} j → at fs j ≡ hit g → ∀ xs → length xs ≡ arity g → Chain (profile g) α [] xs →
     AtFamily α (family g) (Eval.values d f xs (indices g)) (f j xs)
 
   module InterpretIn {α : Indices X} {fs : List Operation} {f : Algebra X} (valid : Valid α fs f)
@@ -91,16 +97,16 @@ module AtIndex {ℓ k} {X : Set ℓ} (d : X) (R : ℕ → List X → X → Set k
         subst (λ ys → AtFamily α (family g) ys (f j (V.terms ρ ts))) (sym (S.application ts (indices g)))
           (valid j e (V.terms ρ ts) (trans (applies ts) l) (spine-sound p))
 
-      spine-sound : SpineAt fs Γ m ps ts → Values (α ∙ V.reindex m xs) (V.terms ρ ps) (V.terms ρ ts)
+      spine-sound : ∀ {ds} → Arguments fs Γ ds m ps ts → Chain ds (α ∙ V.reindex m xs) (V.terms ρ ps) (V.terms ρ ts)
       spine-sound done = empty
-      spine-sound {m} (next {t} {ps} h p) =
-        let j′ = length ps
+      spine-sound {m} {ds = ds} (next {t} {ps} h p) =
+        let j′ = requested ds (length ps)
             z = V.term ρ t
             β = α ∙ V.reindex m xs
             x = subst (λ zs → AtFamily α j′ zs z) (S.supplied-type m j′ (inputs s j′ ps)) (sound h)
             y = subst (λ qs → AtFamily β j′ qs z) (V.domains ρ s j′ ps) x
-        in extend (subst (λ i → AtFamily β i (inputs s i (V.terms ρ ps)) z) (sym (applies ps)) y)
-          (subst (λ ys → Values β ys _) (more ps t) (spine-sound p))
+        in extend (subst (λ i → AtFamily β i (inputs s i (V.terms ρ ps)) z) (cong (requested ds) (sym (applies ps))) y)
+          (subst (λ ys → Chain ds β ys _) (more ps t) (spine-sound p))
 
     length-ok = applies
 
@@ -110,16 +116,16 @@ module AtIndex {ℓ k} {X : Set ℓ} (d : X) (R : ℕ → List X → X → Set k
     vars {f} ρ (suc i) σ = cong (Eval.term d f ρ (σ 0) ∷_) (vars {f} ρ i (σ ∘ suc))
 
   module Interpret {α : Indices X} {fs : List Operation} {f : Algebra X} (valid : Valid α fs f)
-      (base : Families) {xs old : List X}
-      (args : Values (α ∙ Eval.image d f base (get d old)) [] xs) (held : Values α [] old) where
+      (base : Families) {ds : Domains} {xs old : List X}
+      (args : Chain ds (α ∙ Eval.image d f base (get d old)) [] xs) (held : Values α [] old) where
     private
       module V = Eval d f
       module S = Instantiate d f xs old
       ρ = locals d xs old
-      Γ = context base (length xs) (length old)
-      field-at : ∀ a j → j < limit Γ a → AtFamily α j (V.terms ρ (domain Γ a j)) (ρ a j)
-      field-at parameter j p rewrite S.abstracted base j (inputs s j (variables j))
-        | V.domains ρ s j (variables j) | vars {f} ρ j (slot parameter) = entry args j p
+      Γ = parameterized ds base (length xs) (length old)
+      field-at : ∀ a j → j < limit Γ a → AtFamily α (number Γ a j) (V.terms ρ (domain Γ a j)) (ρ a j)
+      field-at parameter j p rewrite S.abstracted base (requested ds j) (inputs s (requested ds j) (variables j))
+        | V.domains ρ s (requested ds j) (variables j) | vars {f} ρ j (slot parameter) = entry args j p
       field-at outer j p rewrite V.domains ρ s j (prefix j (slot outer)) | vars {f} ρ j (slot outer) = entry held j p
 
     open InterpretIn {α} {fs} {f} valid {Γ} {xs} {old} field-at public
@@ -197,7 +203,7 @@ module AtIndex {ℓ k} {X : Set ℓ} (d : X) (R : ℕ → List X → X → Set k
           subst (AtFamily α (family g) (V.terms (locals d ys old) (T.required g))) (agrees b)
             (Interpret.sound {α} {fs′} {f} (operations-ok p) u args (previous (leading u))
               (subst (λ Γ → Derives fs′ Γ (T.applied g b) (family g) (T.required g))
-                (sym (cong₂ (context u) l (size-held (leading u)))) q))
+                (sym (cong₂ (parameterized (profile g) u) l (size-held (leading u)))) q))
 
       each-family : ∀ u → Reindex.Formed s u → Reindexes α (V.reindex u xs)
       each-family retain _ = unit
@@ -208,51 +214,66 @@ module AtIndex {ℓ k} {X : Set ℓ} (d : X) (R : ℕ → List X → X → Set k
               (sym (cong₂ (context u) l (size-held a))) typed
         in trans (J.length-ok _) len , J.spine-sound args
 
-    reindexes : ∀ {c} → Site.Checked s c → Reindexes α (V.reindex (families c) xs)
-    reindexes Site.same-call = unit
-    reindexes (Site.changed {m = m} ok _ _ _ _) = each-family m ok
+    reindexes : ∀ {c} → Site.Supplied s c → Reindexes α (V.reindex (families c) xs)
+    reindexes Site.kept = unit
+    reindexes (Site.supplied {m = m} ok _ _ _) = each-family m ok
 
     -- Project the actual input of the call before checking how
     -- its result will be used.
-    accepts : ∀ {c} → Site.Checked s c → let ys , g = V.advance c xs in Input (next-map (families c)) ys g
-    accepts Site.same-call = p
-    accepts (Site.changed {ts} {bs} {m} _ l h hs _) = supply′ (trans (I.length-ok ts) l)
+    accepts : ∀ {c} → Site.Supplied s c → let ys , g = V.advance c xs in Input (next-map (families c)) ys g
+    accepts Site.kept = p
+    accepts (Site.supplied {ts} {bs} {m} _ l h hs) = supply′ (trans (I.length-ok ts) l)
       (I.spine-sound (subst (λ i → SpineAt fs′ (plain i) m [] ts) (sym (arity-ok p)) h))
       (operation hs)
 
     -- This type can differ from the enclosing motive. The only
     -- allowed dependency on the child is its instantiated type.
-    specializes : ∀ {c} (h : Site.Checked s c) →
+    specializes : ∀ {c} (h : Site.Supplied s c) →
       motive (accepts h) ≡ α n (V.values xs (Site.child s c))
-    specializes Site.same-call = refl
-    specializes (Site.changed {ts} {bs} {m} _ _ _ _ _) =
+    specializes Site.kept = refl
+    specializes (Site.supplied {ts} {bs} {m} _ _ _ _) =
       cong (α n) (sym (Instantiate.Using.Result.specialized d f xs [] bs m n ts (result s)))
 
-    converts : ∀ {c} (h : Site.Checked s c) → pending c ≡ forward → motive (accepts h) ≡ motive p
-    converts Site.same-call _ = refl
-    converts h@(Site.changed {k = forward} _ _ _ _ eq) _ =
-      trans (specializes h) (cong (α n ∘ V.values xs) eq)
+    converts : ∀ {c} (h : Site.Checked s c) → pending c ≡ forward → motive (accepts (fst h)) ≡ motive p
+    converts {c} (h , ok) forward′ =
+      trans (specializes h) (cong (α n ∘ V.values xs)
+        (subst (Post.Completes s (Site.child s c)) forward′ ok))
 
-    module Returning (ps : List Expr) {y : X} (received : AtFamily α n (V.values xs ps) y) where
+    -- Interpret each local in the same caller environment, including
+    -- dependencies on earlier results. A single return opens one slot.
+    Local : List X → SlotType → X → Set k
+    Local ys (i , ps) = AtFamily α i (V.terms (locals d xs ys) ps)
+
+    ReceivingAt : List SlotType → List X → Set k
+    ReceivingAt ds ys = ∀ j → j < length ds → Local ys (lookup-slot ds j) (get d ys j)
+
+    module Receiving (ds : List SlotType) (ys : List X) (at-result : ReceivingAt ds ys) where
       private
-        module Q = Post s ps
-        module S = Instantiate d f xs (y ∷ [])
-        Γ = waiting n ps
-        ρ = locals d xs (y ∷ [])
-        r = V.term ρ
+        module S = Instantiate d f xs ys
+        Γ = received n ds
+        ρ = locals d xs ys
 
         field-at : ∀ a j → j < limit Γ a → AtFamily α (number Γ a j) (V.terms ρ (domain Γ a j)) (ρ a j)
         field-at parameter j l rewrite V.domains ρ s j (variables j) | vars {f} ρ j (slot parameter) =
           entry (fields p) j (subst (j <_) (sym (arity-ok p)) l)
-        field-at outer zero _ rewrite S.opened ps = received
-        field-at outer (suc j) (rise ())
+        field-at outer j l = at-result j l
 
-        module BodyAt = InterpretIn {α} {fs′} {f} (operations-ok p) {Γ} {xs} {y ∷ []} field-at
+      open InterpretIn {α} {fs′} {f} (operations-ok p) {Γ} {xs} {ys} field-at public using (sound)
 
-      -- The same interpretation works for a single return statement
-      -- and for the whole enclosing source context with a fresh child.
       apply-body : ∀ {u} → Derives fs′ Γ u n (weaken (result s)) → R n (motive p) (V.term ρ u)
-      apply-body {u} h = subst (λ vs → AtFamily α n vs (V.term ρ u)) (S.opened (result s)) (BodyAt.sound h)
+      apply-body {u} h = subst (λ vs → AtFamily α n vs (V.term ρ u)) (S.opened (result s)) (sound h)
+
+    module Returning (ps : List Expr) {y : X} (received′ : AtFamily α n (V.values xs ps) y) where
+      private
+        module Q = Post s ps
+        module S = Instantiate d f xs (y ∷ [])
+        ρ = locals d xs (y ∷ [])
+        r = V.term ρ
+        single : ReceivingAt ((n , weaken ps) ∷ []) (y ∷ [])
+        single zero _ rewrite S.opened ps = received′
+        single (suc _) (rise ())
+        module BodyAt = Receiving ((n , weaken ps) ∷ []) (y ∷ []) single
+      open BodyAt public using (apply-body)
 
       -- Keep the typing of *each* intermediate value, including
       -- the indices which refer to the neutral child result.
@@ -275,14 +296,16 @@ module AtIndex {ℓ k} {X : Set ℓ} (d : X) (R : ℕ → List X → X → Set k
       result-ok (Q.yield _) h = h
       result-ok (Q.bind _ q) (_ , h) = result-ok q h
 
-    restore : ∀ {c y} (h : Site.Checked s c) → R n (motive (accepts h)) y →
+    restore : ∀ {c y} (h : Site.Checked s c) → R n (motive (accepts (fst h))) y →
       R n (motive p) (V.unwind (pending c) xs y)
-    restore Site.same-call hy = hy
-    restore {y = y} h@(Site.changed {k = forward} _ _ _ _ _) hy =
-      subst (λ ps → R n ps y) (converts h refl) hy
-    restore {c} {y} h@(Site.changed {k = continue _ _ _} _ _ _ _ (_ , q)) hy =
-      let module Back = Returning (Site.child s c) {y} (subst (λ zs → R n zs y) (specializes h) hy)
-      in Back.result-ok q (Back.verified q)
+    restore {c} {y} (h , ok) hy = restore-to (pending c) ok
+      where
+      received′ = subst (λ zs → R n zs y) (specializes h) hy
+      restore-to : ∀ k → Post.Completes s (Site.child s c) k → R n (motive p) (V.unwind k xs y)
+      restore-to forward eq = subst (λ ps → R n (α n (V.values xs ps)) y) eq received′
+      restore-to (continue _ _ _) (_ , q) =
+        let module Back = Returning (Site.child s c) {y} received′
+        in Back.result-ok q (Back.verified q)
 
 -- Use the syntax itself as the fibre. This turns the relational
 -- theorem into an ordinary source typing derivation at free variables.
@@ -300,7 +323,7 @@ module SourceIn (s : Signature) (Γ : Context)
   open F using (Values; empty; extend)
 
   private
-    as-spine : ∀ {ps xs} → Values unchanged ps xs → SpineAt fs Γ retain ps xs
+    as-spine : ∀ {ds ps xs} → F.Chain ds unchanged ps xs → Arguments fs Γ ds retain ps xs
     as-spine empty = done
     as-spine (extend h hs) = next h (as-spine hs)
 
@@ -345,7 +368,7 @@ module Free (s : Signature) where
         fixed (variable′ {a = outer} ())
         fixed (invoke {j} _ _ hs) = cong (use j) (fixed-args hs)
 
-        fixed-args : ∀ {gs ps ts} → Spine gs n ps ts → Symbolic.terms ρ ts ≡ ts
+        fixed-args : ∀ {gs ds ps ts} → Arguments gs (plain n) ds retain ps ts → Symbolic.terms ρ ts ≡ ts
         fixed-args done = refl
         fixed-args (next h p) = cong₂ _∷_ (fixed h) (fixed-args p)
 

@@ -47,6 +47,9 @@ import Cartesian.ProgramGoal
 import Cartesian.ProgramIndexed
 import Cartesian.ProgramKernel
 import Cartesian.ProgramMotive
+import Cartesian.ProgramInputs
+import Cartesian.ProgramTree
+import Inference.Program.SourceExamples
 import Inference.Program.Iteration
 import Inference.Program.OperandFlow
 import Inference.Program.Identity
