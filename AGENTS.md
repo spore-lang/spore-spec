@@ -15,4 +15,4 @@
 
 - [全仓非形式化质量与一致性审查](.agents/skills/spore-spec-audit/SKILL.md)：用于语言规范设计冲突、符合性案例与双栈单测冗余、检查门禁盲区以及工程架构与文档漂移审查（不覆盖 Agda 证明本身正确性）。
 
-更多规范权威表与提交流程见 [README.md](README.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
+更多规范权威表与提交流程见 [README.md](README.md)（[中文入口](README.zh-CN.md)）与 [CONTRIBUTING.md](CONTRIBUTING.md)。

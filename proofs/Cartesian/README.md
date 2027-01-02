@@ -969,7 +969,7 @@ open CopyKernel public using (proof; commutes)
 
 ### 保留外部的映射和路径
 
-[Directed.Chart](Directed.agda) 要求外部作用保持恒等和复合，并且只用于比较边界的新鲜坐标不改变外部作用。由[内部高阶截面](../README.md#内部依赖运行时箭头)处理填充坐标，保留原图的不可逆映射。
+[Directed.Chart](Directed.agda) 要求外部作用保持恒等和复合，并且只用于比较边界的新鲜坐标不改变外部作用。由[内部高阶截面](../README.zh-CN.md#内部依赖运行时箭头)处理填充坐标，保留原图的不可逆映射。
 
 - [Free](Free.agda) 的自由图允许高阶顶点和边，链长不限。[Cubical.FreeProduct](../Cubical/FreeProduct.agda) 用每条生成边的比较路径构造依赖积，抽象与应用往返保留路径本身。[Cubical.DirectedArrow](../Cubical/DirectedArrow.agda) 将它用于运行时箭头。[Cubical.Merging](../Cubical/Merging.agda) 每步把两个布尔实参合并到 `false`，并引入没有原像的 `true`。填充后仍能分辨应用结果相同而比较路径不同的函数。
 - [Matching](Matching.agda) 每次增加一层索引，每个新位置投向下方每个位置的路径都要给出同一个投影。可增加任意有限层，每层的索引可以有高阶路径。[MatchingArrow](MatchingArrow.agda) 递归构造依赖积和程序，保留所有分支汇合时的约束。[Cubical.Diamond](../Cubical/Diamond.agda) 中两边同时取反可以补齐菱形，只在一侧取反则不行。关于用匹配对象处理依赖类型，参见 [Shulman](https://arxiv.org/abs/1203.3253) 以及 [Kapulkin 与 Lumsdaine](https://arxiv.org/abs/1808.01816)。这里的分层图只处理上述形状。
