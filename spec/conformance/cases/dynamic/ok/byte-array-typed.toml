@@ -1,11 +1,11 @@
-rules = ["S-byte-buffer", "D-byte-buffer", "S-machine-int", "D-machine-int", "S-float", "D-float", "D-app"]
+rules = ["S-byte-array", "D-byte-array", "S-machine-int", "D-machine-int", "S-float", "D-float", "D-app"]
 
 [[binding]]
 name = "typed_ints"
-type = "() ~> (: Int, : Int, : Int, : Int, : Int, : Int, : Bool)"
+type = "() -> (: Int, : Int, : Int, : Int, : Int, : Int, : Bool)"
 value = "(171, 4660, 4660, 4626, 16909060, 16909060, true)"
 
 [[binding]]
 name = "typed_64_and_floats"
-type = "() ~> (: Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int)"
+type = "() -> (: Int, : Int, : Int, : Int, : Int, : Int, : Int, : Int)"
 value = "(72623859790382856, 72623859790382856, 1, 2139095041, 9223372036854775808, 128, 1036831949, 4591870180066957722)"

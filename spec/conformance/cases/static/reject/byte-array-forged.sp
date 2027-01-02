@@ -1,0 +1,1 @@
+fn forge() -> ByteArray { ByteArray {} }

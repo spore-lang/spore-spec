@@ -888,11 +888,11 @@ summary = "Purity 只有 Pure 与 Runtime，纯核心中禁止调用非纯箭头
 doc = "spec/semantics.md#s-purity"
 
 [[rule]]
-id = "S-byte-buffer"
+id = "S-byte-array"
 layer = "static"
 status = "documented"
-summary = "ByteBuffer 是运行时可变原语类型，所有操作要求 ~> 并使用 Option 与强类型 U*/F* 接口。"
-doc = "spec/semantics.md#s-byte-buffer"
+summary = "数组与切片共享不可变 ByteArray 类型，支持 Kan 与编译期归约。bytes 模块定义定宽端序编解码。"
+doc = "spec/semantics.md#s-byte-array"
 
 [[rule]]
 id = "S-termination"
@@ -909,11 +909,11 @@ summary = "Ref.new 分配独立可变单元，get 与 set 按实际求值顺序�
 doc = "spec/semantics.md#d-ref"
 
 [[rule]]
-id = "D-byte-buffer"
+id = "D-byte-array"
 layer = "dynamic"
 status = "documented"
-summary = "ByteBuffer 定长且初值全零，支持 Byte/LE/BE 读写，越界或失败返回 false/None 且不改状态。"
-doc = "spec/semantics.md#d-byte-buffer"
+summary = "读写受当前切片范围约束。重叠写入、追加和定宽编解码均保留旧值。"
+doc = "spec/semantics.md#d-byte-array"
 
 [[rule]]
 id = "G-task"

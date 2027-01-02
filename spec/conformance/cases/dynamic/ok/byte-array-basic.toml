@@ -1,0 +1,11 @@
+rules = ["S-byte-array", "D-byte-array", "D-app", "D-if", "S-match"]
+
+[[binding]]
+name = "allocation"
+type = "() -> Bool"
+value = "true"
+
+[[binding]]
+name = "value_semantics"
+type = "() -> Bool"
+value = "true"
